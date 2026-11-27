@@ -1375,6 +1375,7 @@ export async function obtenerPlantillaEspacioAction(id: string): Promise<Plantil
 
 export async function crearPlantillaGrupoAction(plantillaEspacioId: string, nombre: string, padreId: string | null = null): Promise<PlantillaGrupo> {
   return db.transaction(async (tx) => {
+    if (padreId) await exigirGrupoDePlantilla(tx, padreId, plantillaEspacioId, 'El grupo padre no pertenece a esta plantilla')
     const hermanos = await tx.select().from(s.plantillaGrupos).where(
       padreId
         ? and(eq(s.plantillaGrupos.plantillaEspacioId, plantillaEspacioId), eq(s.plantillaGrupos.padreId, padreId))
@@ -1412,6 +1413,9 @@ export async function crearPlantillaItemAction(
     const esReferencial = validado.esReferencial ?? false
     const fuenteReferencial = validado.fuenteReferencial ?? null
     exigirItemPlantillaValido({ catalogoId, esReferencial, fuenteReferencial })
+    if (validado.plantillaGrupoId) {
+      await exigirGrupoDePlantilla(tx, validado.plantillaGrupoId, validado.plantillaEspacioId, 'El grupo del ítem no pertenece a esta plantilla')
+    }
     const [nuevo] = await tx.insert(s.plantillaItems).values({
       id: undefined,
       plantillaEspacioId: validado.plantillaEspacioId,
@@ -1430,6 +1434,16 @@ export async function crearPlantillaItemAction(
   })
 }
 
+type TransaccionDb = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+/** Un grupo referenciado (padre o grupo de ítem) debe pertenecer a la misma plantilla (H7). */
+async function exigirGrupoDePlantilla(tx: TransaccionDb, grupoId: string, plantillaEspacioId: string, mensaje: string): Promise<void> {
+  const [grupo] = await tx.select({ plantillaEspacioId: s.plantillaGrupos.plantillaEspacioId })
+    .from(s.plantillaGrupos)
+    .where(eq(s.plantillaGrupos.id, grupoId))
+  if (!grupo || grupo.plantillaEspacioId !== plantillaEspacioId) throw new Error(mensaje)
+}
+
 /** Reglas de ítem de plantilla (catálogo o referencial con fuente) antes de tocar la DB. */
 function exigirItemPlantillaValido(entrada: EntradaItemPlantilla): void {
   const resultado = validarItemPlantilla(entrada)
@@ -1440,6 +1454,18 @@ function exigirItemPlantillaValido(entrada: EntradaItemPlantilla): void {
 export async function actualizarPlantillaGrupoAction(id: string, patch: PlantillaGrupoActualizarInput): Promise<PlantillaGrupo | null> {
   const validado = validarEntrada(plantillaGrupoActualizarSchema, patch)
   return db.transaction(async (tx) => {
+    // H8: validar el árbol (ciclos) lee todos los grupos de la plantilla. Dos ediciones concurrentes podían
+    // validar contra un árbol viejo y crear un ciclo. Bloquear la fila de la plantilla dueña con
+    // SELECT ... FOR UPDATE serializa las ediciones de grupos de esa plantilla. Soportado por drizzle 0.36
+    // (`.for('update')`) con el driver postgres-js de lib/db/client.ts.
+    const [dueno] = await tx.select({ plantillaEspacioId: s.plantillaGrupos.plantillaEspacioId })
+      .from(s.plantillaGrupos)
+      .where(eq(s.plantillaGrupos.id, id))
+    if (!dueno) return null
+    await tx.select({ id: s.plantillasEspacio.id })
+      .from(s.plantillasEspacio)
+      .where(eq(s.plantillasEspacio.id, dueno.plantillaEspacioId))
+      .for('update')
     const [actual] = await tx.select().from(s.plantillaGrupos).where(eq(s.plantillaGrupos.id, id))
     if (!actual) return null
     const padreId = validado.padreId === undefined ? actual.padreId : (validado.padreId?.trim() || null)
@@ -1474,6 +1500,9 @@ export async function actualizarPlantillaItemAction(id: string, patch: Plantilla
   return db.transaction(async (tx) => {
     const [actual] = await tx.select().from(s.plantillaItems).where(eq(s.plantillaItems.id, id))
     if (!actual) return null
+    if (validado.plantillaGrupoId?.trim()) {
+      await exigirGrupoDePlantilla(tx, validado.plantillaGrupoId.trim(), actual.plantillaEspacioId, 'El grupo del ítem no pertenece a esta plantilla')
+    }
     const esReferencial = validado.esReferencial ?? actual.esReferencial
     const catalogoId = validado.catalogoId === undefined ? actual.catalogoId : (validado.catalogoId?.trim() || null)
     const fuenteReferencial = esReferencial
