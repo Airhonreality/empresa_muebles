@@ -94,7 +94,15 @@ function construirStorePlantilla(datos: DatosTienda): CotizadorCompatStore {
     catalogo: {
       listar: () => tienda.catalogo.listar(),
       crear: (data: Parameters<CatalogoCompatStore['catalogo']['crear']>[0]) => tienda.catalogo.crear(data),
-      actualizar: (id: string, patch: Parameters<CatalogoCompatStore['catalogo']['actualizar']>[1]) => tienda.catalogo.actualizar(id, patch),
+      // H5: el contenido de la plantilla lleva nombre y precio vivos del producto cargados al leer. Tras
+      // editar un producto se recarga la plantilla (el store de catálogo no emite evento de cambio).
+      actualizar: async (id: string, patch: Parameters<CatalogoCompatStore['catalogo']['actualizar']>[1]) => {
+        try {
+          return await tienda.catalogo.actualizar(id, patch)
+        } finally {
+          await recargar()
+        }
+      },
       eliminar: (id: string) => tienda.catalogo.eliminar(id),
     },
     proveedores: {
