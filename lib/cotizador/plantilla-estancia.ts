@@ -4,7 +4,7 @@
 // datos enviar para que la acción acepte la operación que pidió el usuario.
 import type { GrupoItem, ItemVariante, PlantillaGrupo, PlantillaItem } from '@/lib/data/contracts'
 import { parseNum } from './numeros'
-import type { FuenteReferencialPlantilla, ProductoVivo } from './plantilla-items'
+import { FUENTE_REFERENCIAL_POR_DEFECTO, type FuenteReferencialPlantilla, type ProductoVivo } from './plantilla-items'
 
 /** Campos del ítem que el editor de estancia puede pedir cambiar. Los demás (fotos, ficha técnica,
  *  comentario, anulado, jornadas) no existen en una plantilla y se ignoran. */
@@ -42,8 +42,8 @@ export interface DatosItemPlantillaActualizar {
   grupoReferencial?: string | null
 }
 
-/** Fuente que recibe un referencial creado sin fuente explícita. Queda editable en el modal del ítem. */
-export const FUENTE_REFERENCIAL_POR_DEFECTO: FuenteReferencialPlantilla = 'otro'
+/** Fuente por defecto de un referencial sin fuente explícita (definida en plantilla-items). */
+export { FUENTE_REFERENCIAL_POR_DEFECTO }
 
 export const MENSAJE_ITEM_LIBRE_EN_PLANTILLA =
   'En una plantilla, el ítem a medida debe ser referencial (presupuesto adicional). Los ítems de contrato vienen del catálogo.'
@@ -84,7 +84,9 @@ export function prepararCrearItemPlantilla(entrada: EntradaCrearItemEstancia, pr
 }
 
 /** Datos para actualizarPlantillaItemAction a partir de un parche del editor. Se decide la clase del
- *  ítem resultante: si queda referencial, se desvincula el producto; si queda de catálogo, exige producto. */
+ *  ítem resultante: si queda referencial, se desvincula el producto; si queda de catálogo, exige producto.
+ *  Esto es solo traducción: la regla completa (clase, fuente, producto, coherencia) la valida
+ *  validarItemPlantilla dentro de actualizarPlantillaItemAction antes de escribir, no solo el CHECK de la base. */
 export function prepararActualizarItemPlantilla(
   actual: ItemVariante,
   patch: PatchItemEstancia,

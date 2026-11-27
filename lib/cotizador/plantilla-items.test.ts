@@ -1,6 +1,6 @@
 // Prueba de reglas de ítems de plantilla. Ejecutar: npx tsx lib/cotizador/plantilla-items.test.ts
 import assert from 'node:assert/strict'
-import { validarItemPlantilla, resolverNombrePrecioItem } from './plantilla-items'
+import { validarItemPlantilla, resolverNombrePrecioItem, normalizarItemParaPlantilla } from './plantilla-items'
 
 // Catálogo válido: catalogoId presente, no referencial, sin fuente.
 assert.deepEqual(
@@ -60,5 +60,33 @@ assert.deepEqual(
   ),
   { nombrePersonalizado: 'Nevera', precioUnitario: '2500000' },
 )
+
+// Copia a plantilla (H1): un ítem de catálogo marcado como referencial sin fuente pasa a ser de catálogo.
+assert.deepEqual(
+  normalizarItemParaPlantilla({ catalogoId: 'prod-1', esReferencial: true, fuenteReferencial: null }),
+  { esReferencial: false, fuenteReferencial: null },
+)
+assert.deepEqual(
+  normalizarItemParaPlantilla({ catalogoId: 'prod-1', esReferencial: true, fuenteReferencial: 'obra_civil' }),
+  { esReferencial: false, fuenteReferencial: null },
+)
+
+// Copia a plantilla (H1): referencial sin producto y sin fuente recibe la fuente por defecto.
+assert.deepEqual(
+  normalizarItemParaPlantilla({ catalogoId: null, esReferencial: true, fuenteReferencial: null }),
+  { esReferencial: true, fuenteReferencial: 'otro' },
+)
+
+// Copia a plantilla: referencial sin producto con fuente se conserva tal cual.
+assert.deepEqual(
+  normalizarItemParaPlantilla({ catalogoId: null, esReferencial: true, fuenteReferencial: 'electrodomestico' }),
+  { esReferencial: true, fuenteReferencial: 'electrodomestico' },
+)
+
+// Copia a plantilla: sin producto y sin referencial no es copiable.
+assert.equal(normalizarItemParaPlantilla({ catalogoId: null, esReferencial: false, fuenteReferencial: null }), null)
+
+// Copia a plantilla: referencial con fuente fuera del enumerado no es copiable.
+assert.equal(normalizarItemParaPlantilla({ catalogoId: null, esReferencial: true, fuenteReferencial: 'marciano' }), null)
 
 console.log('plantilla-items: OK')

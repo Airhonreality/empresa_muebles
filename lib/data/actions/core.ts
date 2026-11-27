@@ -27,7 +27,7 @@ import {
   plantillaGrupoActualizarSchema, plantillaItemActualizarSchema,
   type PlantillaGrupoActualizarInput, type PlantillaItemActualizarInput,
 } from '@/lib/validacion/cotizador'
-import { resolverNombrePrecioItem, validarItemPlantilla, type EntradaItemPlantilla } from '@/lib/cotizador/plantilla-items'
+import { normalizarItemParaPlantilla, resolverNombrePrecioItem, validarItemPlantilla, type EntradaItemPlantilla } from '@/lib/cotizador/plantilla-items'
 import type {
   Proyecto, EstadoProyecto, Cliente, EspacioVariante, ItemVariante, EspacioArtefacto,
   ProductoCatalogo, Parametro, Contrato, ProyectosEstadosHistorial, GrupoItem, HitoPagoInput,
@@ -1685,12 +1685,17 @@ export async function guardarEspacioComoPlantillaAction(espacioId: string, nombr
         eq(s.itemsVariante.anulado, false),
       ))
 
-      // Un ítem sin producto de catálogo debe ser referencial con fuente (check de plantilla_items).
-      for (const it of items) {
-        if (!it.catalogoId && !(it.esReferencial && it.fuenteReferencial)) {
-          throw new Error(`El ítem "${it.nombrePersonalizado ?? ''}" no tiene producto de catálogo ni es referencial con fuente; no se puede guardar como plantilla.`)
+      // Reglas de ítem de plantilla al copiar (normalizarItemParaPlantilla): catálogo sin referencial ni
+      // fuente; referencial sin producto con fuente por defecto. Lo no copiable se rechaza antes de insertar.
+      const itemsPlantilla = items.map((it) => {
+        const normalizado = normalizarItemParaPlantilla({ catalogoId: it.catalogoId, esReferencial: it.esReferencial, fuenteReferencial: it.fuenteReferencial })
+        if (!normalizado) {
+          throw new Error(`El ítem "${it.nombrePersonalizado ?? ''}" no tiene producto de catálogo ni es referencial con fuente válida; no se puede guardar como plantilla.`)
         }
-      }
+        const copia = { ...it, ...normalizado }
+        exigirItemPlantillaValido({ catalogoId: copia.catalogoId, esReferencial: copia.esReferencial, fuenteReferencial: copia.fuenteReferencial })
+        return copia
+      })
 
       const mapaGruposOld2New = new Map<string, string>()
       const gruposOrdenados = [...grupos].sort((a, b) => {
@@ -1716,8 +1721,8 @@ export async function guardarEspacioComoPlantillaAction(espacioId: string, nombr
         if (grupoNuevo) mapaGruposOld2New.set(grupo.id, grupoNuevo.id)
       }
 
-      if (items.length > 0) {
-        await tx.insert(s.plantillaItems).values(items.map((it) => ({
+      if (itemsPlantilla.length > 0) {
+        await tx.insert(s.plantillaItems).values(itemsPlantilla.map((it) => ({
           id: undefined,
           plantillaEspacioId: plantilla.id,
           plantillaGrupoId: it.grupoItemId ? mapaGruposOld2New.get(it.grupoItemId) ?? null : null,

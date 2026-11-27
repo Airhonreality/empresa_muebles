@@ -19,7 +19,10 @@ export interface EntradaItemPlantilla {
 
 export type ResultadoItemPlantilla = { ok: true } | { ok: false; error: string }
 
-function esFuenteValida(valor: string | null): valor is FuenteReferencialPlantilla {
+/** Fuente que recibe un referencial que llega sin fuente explícita. Queda editable después. */
+export const FUENTE_REFERENCIAL_POR_DEFECTO: FuenteReferencialPlantilla = 'otro'
+
+export function esFuenteValida(valor: string | null): valor is FuenteReferencialPlantilla {
   return valor !== null && (FUENTES_REFERENCIAL_PLANTILLA as readonly string[]).includes(valor)
 }
 
@@ -61,4 +64,21 @@ export function resolverNombrePrecioItem(
     return { nombrePersonalizado: producto.descripcion, precioUnitario: producto.precioPublico ?? '0' }
   }
   return { nombrePersonalizado: item.nombrePersonalizado, precioUnitario: item.precioUnitario }
+}
+
+/** Normaliza un ítem de la estancia antes de copiarlo a plantilla (guardar espacio como plantilla).
+ *  Con producto de catálogo, el ítem es de catálogo: sin referencial y sin fuente, aunque venga marcado
+ *  como referencial. Sin producto, debe ser referencial; si no trae fuente, recibe la de por defecto.
+ *  Devuelve null si no hay ítem copiable: sin producto ni referencial, o referencial con fuente fuera
+ *  del enumerado. */
+export function normalizarItemParaPlantilla(
+  entrada: EntradaItemPlantilla,
+): { esReferencial: boolean; fuenteReferencial: FuenteReferencialPlantilla | null } | null {
+  if (entrada.catalogoId !== null && entrada.catalogoId.trim() !== '') {
+    return { esReferencial: false, fuenteReferencial: null }
+  }
+  if (!entrada.esReferencial) return null
+  const fuente = entrada.fuenteReferencial ?? FUENTE_REFERENCIAL_POR_DEFECTO
+  if (!esFuenteValida(fuente)) return null
+  return { esReferencial: true, fuenteReferencial: fuente }
 }
