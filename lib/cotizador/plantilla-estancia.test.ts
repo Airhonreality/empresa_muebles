@@ -45,10 +45,29 @@ assert.throws(
   (e: Error) => e.message === MENSAJE_ITEM_LIBRE_EN_PLANTILLA,
 )
 
-// Actualizar: cantidad y grupo en un ítem de catálogo; el precio del parche se descarta.
+// Actualizar: cantidad y grupo en un ítem de catálogo; el precio del parche se descarta y no se
+// reenvía la clase ni el producto, que no cambian (H9: solo lo que el parche cambia).
 assert.deepEqual(
   prepararActualizarItemPlantilla(itemCatalogo, { cantidad: '3', precioUnitario: '999', grupoItemId: 'gr-1' }, producto),
-  { catalogoId: 'prod-1', esReferencial: false, fuenteReferencial: null, grupoReferencial: null, cantidad: '3', plantillaGrupoId: 'gr-1' },
+  { cantidad: '3', plantillaGrupoId: 'gr-1' },
+)
+
+// Actualizar (H9): solo cantidad en un referencial no reenvía nombre, precio, fuente ni clase.
+assert.deepEqual(
+  prepararActualizarItemPlantilla(itemReferencial, { cantidad: '5' }, undefined),
+  { cantidad: '5' },
+)
+
+// Actualizar (H6): reemplazar el producto de un ítem de catálogo por otro producto no cambia la clase.
+assert.deepEqual(
+  prepararActualizarItemPlantilla(itemCatalogo, { catalogoId: 'prod-2', nombrePersonalizado: null, precioUnitario: '1' }, { descripcion: 'Tirador', precioPublico: '9000' }),
+  { catalogoId: 'prod-2' },
+)
+
+// Actualizar (H6): reemplazar el producto de un referencial, sin decir la clase, deja un ítem de catálogo.
+assert.deepEqual(
+  prepararActualizarItemPlantilla(itemReferencial, { catalogoId: 'prod-1', nombrePersonalizado: null, precioUnitario: '25000.00' }, producto),
+  { catalogoId: 'prod-1', esReferencial: false, fuenteReferencial: null, grupoReferencial: null },
 )
 
 // Actualizar: catálogo -> referencial desvincula el producto y toma su nombre y precio como propios.
@@ -72,13 +91,10 @@ assert.deepEqual(
   { catalogoId: 'prod-1', esReferencial: false, fuenteReferencial: null, grupoReferencial: null },
 )
 
-// Actualizar: referencial conserva su precio propio y su fuente.
+// Actualizar: referencial conserva su fuente; solo viaja el precio que cambió (H9).
 assert.deepEqual(
   prepararActualizarItemPlantilla(itemReferencial, { precioUnitario: '2400000' }, undefined),
-  {
-    catalogoId: null, esReferencial: true, fuenteReferencial: 'electrodomestico', grupoReferencial: null,
-    precioUnitario: '2400000',
-  },
+  { precioUnitario: '2400000' },
 )
 
 // Mapeo a forma del editor: total de línea calculado, sin grupo y con nombre del parámetro vivo.

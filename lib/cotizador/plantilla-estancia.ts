@@ -92,8 +92,13 @@ export function prepararActualizarItemPlantilla(
   patch: PatchItemEstancia,
   producto: ProductoVivo | undefined,
 ): DatosItemPlantillaActualizar {
-  const esReferencial = patch.esReferencial ?? actual.esReferencial
-  const catalogoEfectivo = patch.catalogoId !== undefined ? patch.catalogoId : actual.catalogoId
+  // Solo se envía lo que el parche cambia, más lo que la transición de clase exige (H9). La acción
+  // completa el resto con el estado actual.
+  const catalogoPedido = patch.catalogoId === undefined ? undefined : (patch.catalogoId?.trim() || null)
+  // Pedir un producto sin decir la clase deja el ítem de catálogo (H6: reemplazo de producto).
+  const esReferencial = patch.esReferencial ?? (catalogoPedido ? false : actual.esReferencial)
+  const cambiaClase = esReferencial !== actual.esReferencial
+  const catalogoEfectivo = catalogoPedido !== undefined ? catalogoPedido : actual.catalogoId
   const datos: DatosItemPlantillaActualizar = {}
 
   if (esReferencial) {
@@ -102,21 +107,26 @@ export function prepararActualizarItemPlantilla(
       datos.catalogoId = null
       datos.nombrePersonalizado = producto?.descripcion ?? actual.nombrePersonalizado ?? undefined
       datos.precioUnitario = patch.precioUnitario ?? producto?.precioPublico ?? actual.precioUnitario
-    } else {
-      datos.catalogoId = null
-      if (patch.nombrePersonalizado?.trim()) datos.nombrePersonalizado = patch.nombrePersonalizado.trim()
-      if (patch.precioUnitario !== undefined) datos.precioUnitario = patch.precioUnitario
+    } else if (patch.precioUnitario !== undefined) {
+      datos.precioUnitario = patch.precioUnitario
     }
-    datos.esReferencial = true
-    datos.fuenteReferencial = patch.fuenteReferencial ?? actual.fuenteReferencial ?? FUENTE_REFERENCIAL_POR_DEFECTO
-    datos.grupoReferencial = patch.grupoReferencial ?? actual.grupoReferencial ?? null
+    if (patch.nombrePersonalizado?.trim() && !catalogoEfectivo) datos.nombrePersonalizado = patch.nombrePersonalizado.trim()
+    if (patch.esReferencial !== undefined) datos.esReferencial = true
+    if (cambiaClase || patch.fuenteReferencial !== undefined) {
+      datos.fuenteReferencial = patch.fuenteReferencial ?? actual.fuenteReferencial ?? FUENTE_REFERENCIAL_POR_DEFECTO
+    }
+    if (cambiaClase || patch.grupoReferencial !== undefined) {
+      datos.grupoReferencial = patch.grupoReferencial ?? actual.grupoReferencial ?? null
+    }
   } else {
     if (!catalogoEfectivo) throw new Error(MENSAJE_REFERENCIAL_SIN_CATALOGO)
     // Un ítem de catálogo no lleva precio propio: el precio que llegue en el parche se descarta.
-    datos.catalogoId = catalogoEfectivo
-    datos.esReferencial = false
-    datos.fuenteReferencial = null
-    datos.grupoReferencial = null
+    if (catalogoPedido !== undefined || cambiaClase) datos.catalogoId = catalogoEfectivo
+    if (cambiaClase || patch.esReferencial !== undefined) datos.esReferencial = false
+    if (cambiaClase) {
+      datos.fuenteReferencial = null
+      datos.grupoReferencial = null
+    }
   }
 
   if (patch.cantidad !== undefined) datos.cantidad = patch.cantidad
