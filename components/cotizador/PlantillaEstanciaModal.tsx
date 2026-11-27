@@ -90,6 +90,11 @@ export function PlantillaEstanciaModal({ plantillaId, productos, onCambio, onClo
                   Eliminar variante
                 </Button>
               )}
+              {variantes.length === 1 && (
+                <p className="w-full text-[11px] text-text-muted">
+                  Una plantilla conserva al menos una variante. Para quitarla completa, elimínala desde el listado.
+                </p>
+              )}
             </div>
 
             {edicionVariante && (
