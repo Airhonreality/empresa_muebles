@@ -33,7 +33,7 @@ import type {
   Proyecto, EstadoProyecto, Cliente, EspacioVariante, ItemVariante, EspacioArtefacto,
   ProductoCatalogo, Parametro, Contrato, ProyectosEstadosHistorial, GrupoItem, HitoPagoInput,
   EspacioVarianteAcabado, ContenedorDescriptivo,
-  PlantillaEspacio, PlantillaGrupo, PlantillaItem, PlantillaEspacioHidratado,
+  PlantillaEspacio, PlantillaGrupo, PlantillaItem,
 } from '../contracts'
 // VarianteNoEliminableError vive en errors.ts (no en 'use server':
 // Next.js prohíbe exportar clases desde archivos 'use server').
@@ -1336,43 +1336,6 @@ export async function listarVariantesPlantillaAction(plantillaEspacioId: string)
   })
 }
 
-export async function obtenerPlantillaEspacioAction(id: string): Promise<PlantillaEspacioHidratado | null> {
-  const [plantilla] = await db.select().from(s.plantillasEspacio).where(eq(s.plantillasEspacio.id, id))
-  if (!plantilla) return null
-  const grupos = await db.select().from(s.plantillaGrupos).where(eq(s.plantillaGrupos.plantillaEspacioId, id))
-  const itemsGuardados = await db.select().from(s.plantillaItems).where(eq(s.plantillaItems.plantillaEspacioId, id))
-  // Lectura viva: nombre y precio de ítems de catálogo vienen del producto vigente, no de plantilla_items.
-  const idsCatalogo = [...new Set(itemsGuardados.flatMap((it) => (it.catalogoId ? [it.catalogoId] : [])))]
-  const productosVivos = idsCatalogo.length === 0 ? [] : await db.select({
-    id: s.productosCatalogo.id,
-    descripcion: s.productosCatalogo.descripcion,
-    precioPublico: s.productosCatalogo.precioPublico,
-  }).from(s.productosCatalogo).where(inArray(s.productosCatalogo.id, idsCatalogo))
-  const mapaProductos = new Map(productosVivos.map((p) => [p.id, p]))
-  const items = itemsGuardados.map((it) => ({ ...it, ...resolverNombrePrecioItem(it, it.catalogoId ? mapaProductos.get(it.catalogoId) : undefined) }))
-  const mapaGrupos = new Map<string, PlantillaGrupo & { subgrupos: PlantillaGrupo[]; items: PlantillaItem[] }>()
-  for (const g of grupos) {
-    mapaGrupos.set(g.id, { ...g, subgrupos: [], items: [] })
-  }
-  const raices: PlantillaGrupo[] = []
-  for (const g of grupos) {
-    const hydratado = mapaGrupos.get(g.id)!
-    if (g.padreId && mapaGrupos.has(g.padreId)) {
-      mapaGrupos.get(g.padreId)!.subgrupos.push(hydratado)
-    } else {
-      raices.push(hydratado)
-    }
-  }
-  for (const it of items) {
-    const g = it.plantillaGrupoId ? mapaGrupos.get(it.plantillaGrupoId) : null
-    if (g) g.items.push(it)
-  }
-  return {
-    ...plantilla,
-    grupos: raices as unknown as PlantillaGrupo[],
-  } as unknown as PlantillaEspacioHidratado
-}
-
 export async function crearPlantillaGrupoAction(plantillaEspacioId: string, nombre: string, padreId: string | null = null): Promise<PlantillaGrupo> {
   return db.transaction(async (tx) => {
     if (padreId) await exigirGrupoDePlantilla(tx, padreId, plantillaEspacioId, 'El grupo padre no pertenece a esta plantilla')
@@ -1537,8 +1500,7 @@ export async function eliminarPlantillaItemAction(id: string): Promise<boolean> 
 }
 
 /** Grupos e ítems de UNA variante de plantilla (sin el árbol), con nombre y precio vivos del catálogo.
- *  El editor de estancia necesita la lista plana: los ítems sin grupo no aparecen en la hidratación de
- *  obtenerPlantillaEspacioAction. */
+ *  El editor de estancia necesita la lista plana: los ítems sin grupo no caben en el árbol de grupos. */
 export async function listarContenidoPlantillaAction(plantillaEspacioId: string): Promise<{ grupos: PlantillaGrupo[]; items: PlantillaItem[] }> {
   const grupos = await db.select().from(s.plantillaGrupos).where(eq(s.plantillaGrupos.plantillaEspacioId, plantillaEspacioId))
   const itemsGuardados = await db.select().from(s.plantillaItems).where(eq(s.plantillaItems.plantillaEspacioId, plantillaEspacioId))
@@ -1807,12 +1769,5 @@ export async function eliminarPlantillaGrupoAction(id: string): Promise<boolean>
 
     const [eliminado] = await tx.delete(s.plantillaGrupos).where(eq(s.plantillaGrupos.id, id)).returning({ id: s.plantillaGrupos.id })
     return Boolean(eliminado)
-  })
-}
-
-export async function resetearContenidoPlantillaAction(plantillaEspacioId: string): Promise<void> {
-  await db.transaction(async (tx) => {
-    await tx.delete(s.plantillaItems).where(eq(s.plantillaItems.plantillaEspacioId, plantillaEspacioId))
-    await tx.delete(s.plantillaGrupos).where(eq(s.plantillaGrupos.plantillaEspacioId, plantillaEspacioId))
   })
 }

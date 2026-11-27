@@ -1,4 +1,4 @@
-import type { ContenedorDescriptivo, ItemVariante } from '@/lib/data'
+import type { ContenedorDescriptivo } from '@/lib/data'
 
 /** Campos de un ítem que el editor de estancia puede modificar en línea. */
 export type CampoItemEditable = 'cantidad' | 'precioUnitario' | 'nombrePersonalizado' | 'esReferencial' | 'fuenteReferencial' | 'grupoReferencial'
@@ -6,8 +6,6 @@ export type CampoItemEditable = 'cantidad' | 'precioUnitario' | 'nombrePersonali
 export type ActualizarCampoItem = (id: string, field: CampoItemEditable, value: string | boolean) => Promise<void>
 
 export type ActualizarComentarioItem = (id: string, value: string) => Promise<void>
-
-export type ItemDeEstancia = ItemVariante
 
 /** Estado del modal de detalles de un grupo (ContenedorDescriptivo) dentro de la estancia. */
 export interface ContenedorModalEstado {
