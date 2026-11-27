@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {
   prepararCrearItemPlantilla, prepararActualizarItemPlantilla, itemPlantillaComoItemVariante,
-  MENSAJE_ITEM_LIBRE_EN_PLANTILLA, MENSAJE_REFERENCIAL_SIN_CATALOGO,
+  validarAltaItemLibrePlantilla, quitarPrecioDeCatalogo, MENSAJE_ITEM_LIBRE_EN_PLANTILLA, MENSAJE_REFERENCIAL_SIN_CATALOGO,
 } from './plantilla-estancia'
 import type { ItemVariante, PlantillaItem } from '@/lib/data/contracts'
 
@@ -96,6 +96,18 @@ assert.deepEqual(
   prepararActualizarItemPlantilla(itemReferencial, { precioUnitario: '2400000' }, undefined),
   { precioUnitario: '2400000' },
 )
+
+// Precio de catálogo en plantilla (H4): el parche de un ítem de catálogo no lleva precio; el de un
+// referencial conserva el suyo. No muta el parche original.
+const parcheConPrecio = { cantidad: '2', precioUnitario: '999' }
+assert.deepEqual(quitarPrecioDeCatalogo(parcheConPrecio, true), { cantidad: '2' })
+assert.deepEqual(quitarPrecioDeCatalogo(parcheConPrecio, false), { cantidad: '2', precioUnitario: '999' })
+assert.equal(parcheConPrecio.precioUnitario, '999')
+
+// Alta de ítem libre en plantilla (H2): sin nombre se rechaza; sin referencial se rechaza con mensaje.
+assert.equal(validarAltaItemLibrePlantilla({ nombre: '   ', esReferencial: true }), 'El ítem necesita un nombre.')
+assert.equal(validarAltaItemLibrePlantilla({ nombre: 'Repisa', esReferencial: false }), MENSAJE_ITEM_LIBRE_EN_PLANTILLA)
+assert.equal(validarAltaItemLibrePlantilla({ nombre: 'Mármol', esReferencial: true }), null)
 
 // Mapeo a forma del editor: total de línea calculado, sin grupo y con nombre del parámetro vivo.
 const itemPlantilla: PlantillaItem = {

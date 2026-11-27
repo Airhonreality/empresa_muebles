@@ -243,6 +243,7 @@ function EstanciaEditorCuerpo({ destino, catalogo, proyectoId }: EstanciaEditorP
               itemDropdownAbierto={itemDropdownAbierto}
               setItemDropdownAbierto={setItemDropdownAbierto}
               setItemAnidando={setItemAnidando}
+              modoPlantilla={esPlantilla}
             />
           )
 
@@ -357,6 +358,7 @@ function EstanciaEditorCuerpo({ destino, catalogo, proyectoId }: EstanciaEditorP
         setItemLibreEsRef={setItemLibreEsRef}
         grupoAñadiendo={grupoAñadiendo}
         setGrupoAñadiendo={setGrupoAñadiendo}
+        modoPlantilla={esPlantilla}
       />
     </>
   )

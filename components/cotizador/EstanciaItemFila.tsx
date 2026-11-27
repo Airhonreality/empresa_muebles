@@ -23,6 +23,8 @@ export interface EstanciaItemFilaProps {
   itemDropdownAbierto: string | null
   setItemDropdownAbierto: (itemId: string | null) => void
   setItemAnidando: (itemId: string | null) => void
+  /** Destino plantilla: el precio de un ítem de catálogo se muestra solo como lectura. */
+  modoPlantilla: boolean
 }
 
 /** Fila de un ítem de contrato dentro de la estancia (desktop y móvil). Extraída de VarianteContenido. */
@@ -37,6 +39,7 @@ export function EstanciaItemFila({
   itemDropdownAbierto,
   setItemDropdownAbierto,
   setItemAnidando,
+  modoPlantilla,
 }: EstanciaItemFilaProps) {
   const { store } = useCotizadorCompat()
   const isMobile = useIsMobile()
@@ -149,13 +152,20 @@ return (
         </div>
         <div className="col-span-1 text-center text-text-muted text-xs">×</div>
         <div className="col-span-4 sm:w-28">
-          <MoneyInput
-            value={item.precioUnitario}
-            onChange={(v) => actualizarItem(item.id, 'precioUnitario', v)}
-            label=""
-            className="w-full text-right font-mono text-sm"
-            aria-label={`Precio ${prod?.descripcion ?? item.id}`}
-          />
+          {modoPlantilla && item.catalogoId ? (
+            <div className="flex flex-col items-end" title="El precio de un ítem de catálogo se edita en el catálogo">
+              <span className="font-mono text-sm text-text-heading">{formatCOP(precioNum)}</span>
+              <span className="text-[10px] text-text-muted">precio del catálogo</span>
+            </div>
+          ) : (
+            <MoneyInput
+              value={item.precioUnitario}
+              onChange={(v) => actualizarItem(item.id, 'precioUnitario', v)}
+              label=""
+              className="w-full text-right font-mono text-sm"
+              aria-label={`Precio ${prod?.descripcion ?? item.id}`}
+            />
+          )}
         </div>
         <div className="col-span-4 text-right">
           <span className="font-mono text-sm font-semibold text-text-heading">

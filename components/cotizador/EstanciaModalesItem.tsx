@@ -8,6 +8,7 @@ import { Button } from '@/components/veta/button'
 import { obtenerContenedorDescriptivoGrupoAction } from '@/lib/data/actions/core'
 import { useCotizadorCompat } from '@/lib/data/queries/cotizador-compat'
 import type { GrupoItem, ItemVariante, ProductoCatalogo } from '@/lib/data'
+import { quitarPrecioDeCatalogo } from '@/lib/cotizador/plantilla-estancia'
 import type { ContenedorModalEstado } from './estancia-tipos'
 
 export interface EstanciaModalesItemProps {
@@ -51,17 +52,19 @@ export function EstanciaModalesItem({
           destino={modoPlantilla ? 'plantilla' : 'proyecto'}
           onClose={() => setModalItemId(null)}
           onSave={async (cambios) => {
-            await store.items.actualizar(item.id, cambios)
+            // En plantilla, el precio de un ítem de catálogo no se edita: no viaja en el parche (H4).
+            await store.items.actualizar(item.id, modoPlantilla ? quitarPrecioDeCatalogo(cambios, Boolean(item.catalogoId)) : cambios)
           }}
           onReemplazarProducto={async (nuevoProducto, mantenerPrecioActual) => {
             const nuevoPrecio = mantenerPrecioActual
               ? item.precioUnitario
               : (nuevoProducto.precioPublico ?? item.precioUnitario)
-            await store.items.actualizar(item.id, {
+            const parche = {
               catalogoId: nuevoProducto.id,
               nombrePersonalizado: null,
               precioUnitario: nuevoPrecio,
-            })
+            }
+            await store.items.actualizar(item.id, modoPlantilla ? quitarPrecioDeCatalogo(parche, true) : parche)
           }}
           onEliminar={async () => {
             await store.items.eliminar(item.id)

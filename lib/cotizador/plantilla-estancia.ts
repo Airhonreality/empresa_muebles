@@ -51,6 +51,23 @@ export const MENSAJE_ITEM_LIBRE_EN_PLANTILLA =
 export const MENSAJE_REFERENCIAL_SIN_CATALOGO =
   'El ítem referencial no tiene producto de catálogo. Vincula un producto antes de pasarlo a Ítems.'
 
+/** H4: el precio de un ítem de catálogo no se edita en plantilla (viene del producto). El parche que
+ *  sale hacia la acción no lleva precio para esos ítems. Devuelve una copia; no muta el parche. */
+export function quitarPrecioDeCatalogo<T extends { precioUnitario?: string }>(parche: T, esCatalogo: boolean): T {
+  if (!esCatalogo) return parche
+  const copia: T = { ...parche }
+  delete copia.precioUnitario
+  return copia
+}
+
+/** Validación del alta de ítem libre en destino plantilla, antes de llamar al store. Devuelve el mensaje
+ *  para el usuario o null si el alta puede hacerse. Mismas reglas que prepararCrearItemPlantilla. */
+export function validarAltaItemLibrePlantilla(entrada: { nombre: string; esReferencial: boolean }): string | null {
+  if (!entrada.nombre.trim()) return 'El ítem necesita un nombre.'
+  if (!entrada.esReferencial) return MENSAJE_ITEM_LIBRE_EN_PLANTILLA
+  return null
+}
+
 /** Datos para crearPlantillaItemAction. Un ítem de catálogo guarda el nombre del producto solo como
  *  etiqueta (la lectura posterior lo reemplaza por el vivo) y precio 0. Un referencial toma nombre y
  *  precio propios; si llega con producto de catálogo, se toman del producto como snapshot y se desvincula. */

@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactElement } from 'react'
+import { useState, type ReactElement } from 'react'
 import { MoneyInput } from '@/components/veta/money-input'
 import { Modal } from '@/components/veta/modal'
 import { Button } from '@/components/veta/button'
@@ -8,6 +8,7 @@ import { ProductoFormModal } from '@/components/veta/producto-form-modal'
 import { Check } from 'lucide-react'
 import { useCotizadorCompat } from '@/lib/data/queries/cotizador-compat'
 import type { ProductoCatalogo } from '@/lib/data'
+import { validarAltaItemLibrePlantilla } from '@/lib/cotizador/plantilla-estancia'
 
 export interface EstanciaModalesAltaProps {
   espacioVarianteId: string
@@ -28,6 +29,8 @@ export interface EstanciaModalesAltaProps {
   setItemLibreEsRef: (valor: boolean) => void
   grupoAñadiendo: string | null
   setGrupoAñadiendo: (grupoId: string | null) => void
+  /** Destino plantilla: el ítem libre debe ser referencial y el alta espera el resultado antes de cerrar. */
+  modoPlantilla: boolean
 }
 
 /** Alta de producto (crear/editar) y de ítem a medida dentro de la estancia. Extraído de VarianteContenido. */
@@ -50,8 +53,43 @@ export function EstanciaModalesAlta({
   setItemLibreEsRef,
   grupoAñadiendo,
   setGrupoAñadiendo,
+  modoPlantilla,
 }: EstanciaModalesAltaProps): ReactElement {
   const { store } = useCotizadorCompat()
+  const [errorAlta, setErrorAlta] = useState<string | null>(null)
+
+  const cerrarAltaItemLibre = () => {
+    setCreandoItemLibre(false)
+    setGrupoAñadiendo(null)
+    setErrorAlta(null)
+    setItemLibreNombre('')
+    setItemLibreCantidad('1')
+    setItemLibrePrecio('0')
+  }
+
+  /** Destino plantilla: valida antes, espera el resultado y solo cierra si el store creó el ítem.
+   *  Si falla, el store ya avisó (toast) y el modal queda abierto con los datos. */
+  const agregarItemLibrePlantilla = async () => {
+    const error = validarAltaItemLibrePlantilla({ nombre: itemLibreNombre, esReferencial: itemLibreEsRef })
+    if (error) {
+      setErrorAlta(error)
+      return
+    }
+    setErrorAlta(null)
+    const creado = await store.items.crear({
+      id: crypto.randomUUID(),
+      varianteId: espacioVarianteId,
+      catalogoId: null,
+      nombrePersonalizado: itemLibreNombre.trim(),
+      cantidad: itemLibreCantidad,
+      precioUnitario: itemLibrePrecio,
+      esReferencial: true,
+      grupoItemId: grupoAñadiendo ?? undefined,
+    })
+    if (!creado) return
+    cerrarAltaItemLibre()
+  }
+
   return (
     <>
       {crearProducto && (
@@ -101,7 +139,10 @@ export function EstanciaModalesAlta({
       {creandoItemLibre && (
         <Modal
           open={true}
-          onClose={() => setCreandoItemLibre(false)}
+          onClose={() => {
+            setCreandoItemLibre(false)
+            setErrorAlta(null)
+          }}
           title="Agregar Ítem a Medida (Sin Catálogo)"
         >
           <div className="space-y-3">
@@ -155,10 +196,16 @@ export function EstanciaModalesAlta({
                 <Check className="w-3 h-3 shrink-0" /> Se agregará dentro del grupo
               </p>
             )}
+            {errorAlta && (
+              <p role="alert" className="text-xs text-red-700 rounded bg-red-50 px-2 py-1.5">
+                {errorAlta}
+              </p>
+            )}
             <div className="flex justify-end gap-2 pt-2 border-t border-border-subtle">
               <Button variant="ghost" size="md" onClick={() => {
                 setCreandoItemLibre(false)
                 setGrupoAñadiendo(null)
+                setErrorAlta(null)
               }}>
                 Cancelar
               </Button>
@@ -167,6 +214,10 @@ export function EstanciaModalesAlta({
                 size="md"
                 disabled={!itemLibreNombre.trim()}
                 onClick={() => {
+                  if (modoPlantilla) {
+                    void agregarItemLibrePlantilla()
+                    return
+                  }
                   // 2026-10-01: mismo patrón que la búsqueda de catálogo -- id generado antes de
                   // disparar la mutación, para que el resaltado no espere al servidor.
                   const id = crypto.randomUUID()
