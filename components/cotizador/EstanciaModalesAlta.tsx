@@ -11,7 +11,7 @@ import type { ProductoCatalogo } from '@/lib/data'
 
 export interface EstanciaModalesAltaProps {
   espacioVarianteId: string
-  proyectoId: string
+  proyectoId: string | null
   crearProducto: { descripcion?: string } | null
   setCrearProducto: (valor: { descripcion?: string } | null) => void
   productoAEditar: ProductoCatalogo | null

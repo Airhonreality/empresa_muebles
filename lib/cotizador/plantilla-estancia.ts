@@ -1,0 +1,171 @@
+// Traducción pura entre el editor de estancia (forma de ItemVariante / GrupoItem) y las acciones de
+// plantilla (forma de plantilla_items / plantilla_grupos). Sin DB, sin React.
+// Las reglas de clase (catálogo vs referencial) se validan en las acciones; aquí solo se decide QUÉ
+// datos enviar para que la acción acepte la operación que pidió el usuario.
+import type { GrupoItem, ItemVariante, PlantillaGrupo, PlantillaItem } from '@/lib/data/contracts'
+import { parseNum } from './numeros'
+import type { FuenteReferencialPlantilla, ProductoVivo } from './plantilla-items'
+
+/** Campos del ítem que el editor de estancia puede pedir cambiar. Los demás (fotos, ficha técnica,
+ *  comentario, anulado, jornadas) no existen en una plantilla y se ignoran. */
+export type PatchItemEstancia = Partial<Pick<
+  ItemVariante,
+  'catalogoId' | 'cantidad' | 'precioUnitario' | 'nombrePersonalizado' | 'esReferencial' | 'fuenteReferencial' | 'grupoReferencial' | 'grupoItemId'
+>>
+
+export interface EntradaCrearItemEstancia {
+  catalogoId: string | null
+  nombrePersonalizado: string | null
+  cantidad: string
+  precioUnitario: string
+  esReferencial: boolean
+  grupoItemId?: string | null
+}
+
+export interface DatosItemPlantillaCrear {
+  catalogoId?: string | null
+  nombrePersonalizado: string
+  cantidad: string
+  precioUnitario: string
+  esReferencial: boolean
+  fuenteReferencial: FuenteReferencialPlantilla | null
+}
+
+export interface DatosItemPlantillaActualizar {
+  catalogoId?: string | null
+  nombrePersonalizado?: string
+  cantidad?: string
+  precioUnitario?: string
+  esReferencial?: boolean
+  fuenteReferencial?: FuenteReferencialPlantilla | null
+  plantillaGrupoId?: string | null
+  grupoReferencial?: string | null
+}
+
+/** Fuente que recibe un referencial creado sin fuente explícita. Queda editable en el modal del ítem. */
+export const FUENTE_REFERENCIAL_POR_DEFECTO: FuenteReferencialPlantilla = 'otro'
+
+export const MENSAJE_ITEM_LIBRE_EN_PLANTILLA =
+  'En una plantilla, el ítem a medida debe ser referencial (presupuesto adicional). Los ítems de contrato vienen del catálogo.'
+
+export const MENSAJE_REFERENCIAL_SIN_CATALOGO =
+  'El ítem referencial no tiene producto de catálogo. Vincula un producto antes de pasarlo a Ítems.'
+
+/** Datos para crearPlantillaItemAction. Un ítem de catálogo guarda el nombre del producto solo como
+ *  etiqueta (la lectura posterior lo reemplaza por el vivo) y precio 0. Un referencial toma nombre y
+ *  precio propios; si llega con producto de catálogo, se toman del producto como snapshot y se desvincula. */
+export function prepararCrearItemPlantilla(entrada: EntradaCrearItemEstancia, producto: ProductoVivo | undefined): DatosItemPlantillaCrear {
+  if (entrada.catalogoId) {
+    const nombre = producto?.descripcion ?? entrada.nombrePersonalizado?.trim() ?? ''
+    if (!nombre) throw new Error('No se encontró el producto de catálogo.')
+    if (!entrada.esReferencial) {
+      return { catalogoId: entrada.catalogoId, nombrePersonalizado: nombre, cantidad: entrada.cantidad, precioUnitario: '0', esReferencial: false, fuenteReferencial: null }
+    }
+    return {
+      catalogoId: null,
+      nombrePersonalizado: nombre,
+      cantidad: entrada.cantidad,
+      precioUnitario: producto?.precioPublico ?? entrada.precioUnitario,
+      esReferencial: true,
+      fuenteReferencial: FUENTE_REFERENCIAL_POR_DEFECTO,
+    }
+  }
+  if (!entrada.esReferencial) throw new Error(MENSAJE_ITEM_LIBRE_EN_PLANTILLA)
+  const nombre = entrada.nombrePersonalizado?.trim()
+  if (!nombre) throw new Error('El ítem necesita un nombre.')
+  return {
+    catalogoId: null,
+    nombrePersonalizado: nombre,
+    cantidad: entrada.cantidad,
+    precioUnitario: entrada.precioUnitario,
+    esReferencial: true,
+    fuenteReferencial: FUENTE_REFERENCIAL_POR_DEFECTO,
+  }
+}
+
+/** Datos para actualizarPlantillaItemAction a partir de un parche del editor. Se decide la clase del
+ *  ítem resultante: si queda referencial, se desvincula el producto; si queda de catálogo, exige producto. */
+export function prepararActualizarItemPlantilla(
+  actual: ItemVariante,
+  patch: PatchItemEstancia,
+  producto: ProductoVivo | undefined,
+): DatosItemPlantillaActualizar {
+  const esReferencial = patch.esReferencial ?? actual.esReferencial
+  const catalogoEfectivo = patch.catalogoId !== undefined ? patch.catalogoId : actual.catalogoId
+  const datos: DatosItemPlantillaActualizar = {}
+
+  if (esReferencial) {
+    if (catalogoEfectivo) {
+      // Referencial no vincula producto: nombre y precio pasan a ser propios (snapshot del producto).
+      datos.catalogoId = null
+      datos.nombrePersonalizado = producto?.descripcion ?? actual.nombrePersonalizado ?? undefined
+      datos.precioUnitario = patch.precioUnitario ?? producto?.precioPublico ?? actual.precioUnitario
+    } else {
+      datos.catalogoId = null
+      if (patch.nombrePersonalizado?.trim()) datos.nombrePersonalizado = patch.nombrePersonalizado.trim()
+      if (patch.precioUnitario !== undefined) datos.precioUnitario = patch.precioUnitario
+    }
+    datos.esReferencial = true
+    datos.fuenteReferencial = patch.fuenteReferencial ?? actual.fuenteReferencial ?? FUENTE_REFERENCIAL_POR_DEFECTO
+    datos.grupoReferencial = patch.grupoReferencial ?? actual.grupoReferencial ?? null
+  } else {
+    if (!catalogoEfectivo) throw new Error(MENSAJE_REFERENCIAL_SIN_CATALOGO)
+    // Un ítem de catálogo no lleva precio propio: el precio que llegue en el parche se descarta.
+    datos.catalogoId = catalogoEfectivo
+    datos.esReferencial = false
+    datos.fuenteReferencial = null
+    datos.grupoReferencial = null
+  }
+
+  if (patch.cantidad !== undefined) datos.cantidad = patch.cantidad
+  if (patch.grupoItemId !== undefined) datos.plantillaGrupoId = patch.grupoItemId
+  return datos
+}
+
+/** Forma de ItemVariante para el editor. Nombre y precio ya vienen resueltos (lectura viva). */
+export function itemPlantillaComoItemVariante(it: PlantillaItem): ItemVariante {
+  return {
+    id: it.id,
+    varianteId: it.plantillaEspacioId,
+    catalogoId: it.catalogoId,
+    nombrePersonalizado: it.nombrePersonalizado,
+    cantidad: it.cantidad,
+    precioUnitario: it.precioUnitario,
+    totalLinea: String(parseNum(it.cantidad) * parseNum(it.precioUnitario)),
+    anulado: false,
+    esReferencial: it.esReferencial,
+    fuenteReferencial: it.fuenteReferencial,
+    grupoReferencial: it.grupoReferencial,
+    comentario: null,
+    grupoItemId: it.plantillaGrupoId,
+    fotoUrl: null,
+    marca: null,
+    referencia: null,
+    color: null,
+    dimensiones: null,
+    acabado: null,
+    espesor: null,
+    camposPersonalizados: [],
+    jornadasDesarrolloTecnico: '0',
+    jornadasEnsamblajeTaller: '0',
+    jornadasInstalacionObra: '0',
+    createdAt: it.createdAt,
+    updatedAt: it.updatedAt,
+  }
+}
+
+/** Forma de GrupoItem para el editor. En plantilla el grupo no tiene estado de publicación ni producto. */
+export function grupoPlantillaComoGrupoItem(g: PlantillaGrupo): GrupoItem {
+  return {
+    id: g.id,
+    espacioVarianteId: g.plantillaEspacioId,
+    nombre: g.nombre,
+    padreId: g.padreId,
+    orden: g.orden,
+    jornadasDesarrolloTecnico: g.jornadasDesarrolloTecnico,
+    jornadasEnsamblajeTaller: g.jornadasEnsamblajeTaller,
+    jornadasInstalacionObra: g.jornadasInstalacionObra,
+    estado: 'temporal',
+    productoCatalogoId: null,
+  }
+}

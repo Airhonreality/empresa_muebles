@@ -9,6 +9,7 @@ import { EstanciaItemFila } from '@/components/cotizador/EstanciaItemFila'
 import { EstanciaPresupuesto } from '@/components/cotizador/EstanciaPresupuesto'
 import { EstanciaModalesItem } from '@/components/cotizador/EstanciaModalesItem'
 import { EstanciaModalesAlta } from '@/components/cotizador/EstanciaModalesAlta'
+import { EstanciaPlantillaFuente } from '@/components/cotizador/EstanciaPlantillaFuente'
 import { useCotizadorCompat } from '@/lib/data/queries/cotizador-compat'
 import { useItemSelection } from '@/lib/hooks/useItemSelection'
 import type { GrupoItem, ItemVariante, ProductoCatalogo } from '@/lib/data'
@@ -18,16 +19,32 @@ import type { ContenedorModalEstado, DestinoEstancia } from './estancia-tipos'
 export interface EstanciaEditorProps {
   destino: DestinoEstancia
   catalogo: ProductoCatalogo[]
-  proyectoId: string
+  /** Proyecto dueño de la estancia; null cuando el destino es una plantilla del catálogo. */
+  proyectoId: string | null
 }
 
 /**
  * Editor de la estancia: grupos, subgrupos e ítems (contrato y presupuesto adicional).
  * Extraído de VarianteContenido. No incluye fotos, acabados, artefactos, contexto ni jornadas.
+ * El destino decide de dónde leen y a dónde escriben los componentes: el proyecto (store de la
+ * cotización) o una variante de plantilla (acciones de plantilla, vía EstanciaPlantillaFuente).
  */
-export function EstanciaEditor({ destino, catalogo, proyectoId }: EstanciaEditorProps): ReactElement {
+export function EstanciaEditor(props: EstanciaEditorProps): ReactElement {
+  const { destino } = props
+  if (destino.tipo === 'plantilla') {
+    return (
+      <EstanciaPlantillaFuente key={destino.plantillaEspacioId} plantillaEspacioId={destino.plantillaEspacioId}>
+        <EstanciaEditorCuerpo {...props} />
+      </EstanciaPlantillaFuente>
+    )
+  }
+  return <EstanciaEditorCuerpo {...props} />
+}
+
+function EstanciaEditorCuerpo({ destino, catalogo, proyectoId }: EstanciaEditorProps): ReactElement {
   const { store } = useCotizadorCompat()
-  const espacioVarianteId = destino.espacioVarianteId
+  const esPlantilla = destino.tipo === 'plantilla'
+  const espacioVarianteId = destino.tipo === 'proyecto' ? destino.espacioVarianteId : destino.plantillaEspacioId
   const items = store.items.porVariante(espacioVarianteId)
   const productMap = useMemo(() => new Map(catalogo.map((p) => [p.id, p])), [catalogo])
   const itemsContractuales = items.filter((it) => !it.esReferencial)
@@ -248,6 +265,7 @@ export function EstanciaEditor({ destino, catalogo, proyectoId }: EstanciaEditor
               setGrupoAñadiendo={setGrupoAñadiendo}
               setContenedorModal={setContenedorModal}
               setCrearProducto={setCrearProducto}
+              modoPlantilla={esPlantilla}
             />
           )
 

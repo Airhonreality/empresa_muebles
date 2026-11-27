@@ -17,5 +17,8 @@ export interface ContenedorModalEstado {
   error: string | null
 }
 
-/** A quién escribe el editor de estancia. Hoy solo existe el destino de proyecto. */
-export type DestinoEstancia = { tipo: 'proyecto'; espacioVarianteId: string }
+/** A quién escribe el editor de estancia: una variante de proyecto, o una variante de plantilla del catálogo.
+ *  El destino plantilla escribe SOLO con acciones de plantilla (ver EstanciaPlantillaFuente). */
+export type DestinoEstancia =
+  | { tipo: 'proyecto'; espacioVarianteId: string }
+  | { tipo: 'plantilla'; plantillaEspacioId: string; nombreVariante: string }

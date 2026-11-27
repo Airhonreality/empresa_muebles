@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactElement } from 'react'
-import { DropdownMenu } from '@/components/veta/dropdown-menu'
+import { DropdownMenu, type DropdownMenuItem } from '@/components/veta/dropdown-menu'
 import { Button } from '@/components/veta/button'
 import { GrupoDescripcionEditor } from '@/components/cotizador/GrupoDescripcionEditor'
 import { duplicarGrupoAction, actualizarGrupoItemAction, obtenerContenedorDescriptivoGrupoAction } from '@/lib/data/actions/core'
@@ -24,7 +24,12 @@ export interface EstanciaGrupoNodoProps {
   setGrupoAñadiendo: (grupoId: string | null) => void
   setContenedorModal: (valor: ContenedorModalEstado | null) => void
   setCrearProducto: (valor: { descripcion?: string } | null) => void
+  /** Destino plantilla: el grupo no tiene publicación, clonado, detalles ni descripción; solo renombrar y eliminar. */
+  modoPlantilla: boolean
 }
+
+/** Acciones del menú de grupo que existen en una plantilla. El resto depende de un proyecto. */
+const ACCIONES_GRUPO_PLANTILLA = ['editar-grupo', 'eliminar-grupo']
 
 /** Nodo de grupo/subgrupo de la estancia (recursivo). Extraído de VarianteContenido. */
 export function EstanciaGrupoNodo({
@@ -42,6 +47,7 @@ export function EstanciaGrupoNodo({
   setGrupoAñadiendo,
   setContenedorModal,
   setCrearProducto,
+  modoPlantilla,
 }: EstanciaGrupoNodoProps) {
   const { store } = useCotizadorCompat()
     const hijos = hijosDe(grupo.id)
@@ -53,11 +59,18 @@ export function EstanciaGrupoNodo({
           <span className="text-xs font-semibold text-text-heading truncate">{grupo.nombre}</span>
           <div className="flex items-center gap-2 flex-shrink-0">
             <DropdownMenu
-              items={[
+              items={([
                 {
                   id: 'editar-grupo',
                   label: 'Editar nombre',
-                  onClick: () => setNombreNuevoGrupo(grupo.nombre),
+                  onClick: async () => {
+                    if (!modoPlantilla) {
+                      setNombreNuevoGrupo(grupo.nombre)
+                      return
+                    }
+                    const nuevo = window.prompt('Nombre del grupo', grupo.nombre)?.trim()
+                    if (nuevo && nuevo !== grupo.nombre) await store.gruposItem.actualizar(grupo.id, { nombre: nuevo })
+                  },
                   title: 'Editar nombre del grupo',
                 },
                 {
@@ -132,7 +145,7 @@ export function EstanciaGrupoNodo({
                   },
                   title: 'Eliminar grupo (los ítems pasan a Sin grupo)',
                 },
-              ]}
+              ] satisfies DropdownMenuItem[]).filter((accion) => !modoPlantilla || ACCIONES_GRUPO_PLANTILLA.includes(accion.id))}
               menuWidth="w-56"
             />
             <Button
@@ -160,7 +173,7 @@ export function EstanciaGrupoNodo({
             </button>
           </div>
         </div>
-        <GrupoDescripcionEditor grupoId={grupo.id} />
+        {!modoPlantilla && <GrupoDescripcionEditor grupoId={grupo.id} />}
         {creandoGrupoPadreId === grupo.id && (
           <div className="flex items-center gap-2 mt-2 ml-2">
             <input
@@ -205,6 +218,7 @@ export function EstanciaGrupoNodo({
               setGrupoAñadiendo={setGrupoAñadiendo}
               setContenedorModal={setContenedorModal}
               setCrearProducto={setCrearProducto}
+              modoPlantilla={modoPlantilla}
             />
           ))}
         </div>
