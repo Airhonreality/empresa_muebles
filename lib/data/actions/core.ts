@@ -28,6 +28,7 @@ import {
   type PlantillaGrupoActualizarInput, type PlantillaItemActualizarInput,
 } from '@/lib/validacion/cotizador'
 import { normalizarItemParaPlantilla, resolverNombrePrecioItem, validarItemPlantilla, type EntradaItemPlantilla } from '@/lib/cotizador/plantilla-items'
+import { mensajeNombrePlantillaDuplicado, nombreDePlantillaDuplicado } from '@/lib/cotizador/plantilla-nombre'
 import type {
   Proyecto, EstadoProyecto, Cliente, EspacioVariante, ItemVariante, EspacioArtefacto,
   ProductoCatalogo, Parametro, Contrato, ProyectosEstadosHistorial, GrupoItem, HitoPagoInput,
@@ -1250,7 +1251,19 @@ export async function actualizarContenedorDescriptivoGrupoAction(
 // ════════════════════════════════════════════════════════════════════════════════
 
 /** CRUD de plantillas de espacio (clase/blueprint del catálogo). */
+/** Plantilla nueva: el nombre no puede repetir el de otra plantilla (H3). Las plantillas no se fusionan. */
 export async function crearPlantillaEspacioAction(data: Partial<PlantillaEspacio> & { nombre: string }): Promise<PlantillaEspacio> {
+  const validado = validarEntrada(plantillaCrearSchema, data)
+  const existentes = await db.select({ nombre: s.plantillasEspacio.nombre }).from(s.plantillasEspacio)
+  if (nombreDePlantillaDuplicado(validado.nombre, existentes.map((e) => e.nombre))) {
+    throw new Error(mensajeNombrePlantillaDuplicado(validado.nombre))
+  }
+  return crearVariantePlantillaAction(data)
+}
+
+/** Alta de una variante de una plantilla existente: lleva el mismo nombre que la plantilla, así que no
+ *  verifica nombre repetido (repetirlo es lo que la hace variante). Usar crearPlantillaEspacioAction para plantillas nuevas. */
+export async function crearVariantePlantillaAction(data: Partial<PlantillaEspacio> & { nombre: string }): Promise<PlantillaEspacio> {
   const validado = validarEntrada(plantillaCrearSchema, data)
   const [nuevo] = await db.insert(s.plantillasEspacio).values({
     id: validado.id,
@@ -1286,6 +1299,12 @@ export async function actualizarCabeceraPlantillaAction(
   return db.transaction(async (tx) => {
     const [origen] = await tx.select().from(s.plantillasEspacio).where(eq(s.plantillasEspacio.id, plantillaEspacioId))
     if (!origen) return []
+    // Otra plantilla no puede quedar con este nombre (H3). Las filas propias (origen.nombre) no cuentan.
+    const nombreNuevo = validado.nombre ?? cabecera.nombre
+    const existentes = await tx.select({ nombre: s.plantillasEspacio.nombre }).from(s.plantillasEspacio)
+    if (nombreDePlantillaDuplicado(nombreNuevo, existentes.map((e) => e.nombre), origen.nombre)) {
+      throw new Error(mensajeNombrePlantillaDuplicado(nombreNuevo))
+    }
     const actualizadas = await tx.update(s.plantillasEspacio)
       .set({ nombre: validado.nombre, tipoEspacio: validado.tipoEspacio, updatedAt: new Date().toISOString() })
       .where(eq(s.plantillasEspacio.nombre, origen.nombre))
@@ -1658,6 +1677,11 @@ export async function guardarEspacioComoPlantillaAction(espacioId: string, nombr
   if (!origen) throw new Error(`Espacio no encontrado: ${espacioId}`)
 
   return db.transaction(async (tx) => {
+    // Otra plantilla no puede llamarse igual (H3): se rechaza antes de copiar nada.
+    const existentes = await tx.select({ nombre: s.plantillasEspacio.nombre }).from(s.plantillasEspacio)
+    if (nombreDePlantillaDuplicado(nombre, existentes.map((e) => e.nombre))) {
+      throw new Error(mensajeNombrePlantillaDuplicado(nombre))
+    }
     const variantesEspacio = (await tx.select().from(s.espacioVariantes).where(and(
       eq(s.espacioVariantes.proyectoId, origen.proyectoId),
       eq(s.espacioVariantes.nombreEspacio, origen.nombreEspacio),

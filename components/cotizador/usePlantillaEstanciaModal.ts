@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   actualizarCabeceraPlantillaAction, actualizarPlantillaEspacioAction, crearPlantillaEspacioAction,
-  eliminarPlantillaVarianteAction, listarVariantesPlantillaAction,
+  crearVariantePlantillaAction, eliminarPlantillaVarianteAction, listarVariantesPlantillaAction,
 } from '@/lib/data/actions/core'
 import type { PlantillaEspacio } from '@/lib/data/contracts'
 import { TIPOS_ESPACIO } from '@/lib/catalogos/tipos-espacio'
@@ -109,7 +109,7 @@ export function usePlantillaEstanciaModal(plantillaIdInicial: string | undefined
     const base = variantes[0]
     if (edicionVariante.modo === 'nueva') {
       if (!base) throw new Error('La plantilla no tiene una variante base.')
-      const creada = await crearPlantillaEspacioAction({ nombre: base.nombre, tipoEspacio: base.tipoEspacio, nombreVariante: texto })
+      const creada = await crearVariantePlantillaAction({ nombre: base.nombre, tipoEspacio: base.tipoEspacio, nombreVariante: texto })
       await refrescar(plantillaId, creada.id)
     } else {
       if (!varianteActiva) return
