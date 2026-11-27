@@ -335,6 +335,7 @@ function EstanciaEditorCuerpo({ destino, catalogo, proyectoId }: EstanciaEditorP
         setContenedorModal={setContenedorModal}
         itemAnidando={itemAnidando}
         setItemAnidando={setItemAnidando}
+        modoPlantilla={esPlantilla}
       />
 
       <EstanciaModalesAlta

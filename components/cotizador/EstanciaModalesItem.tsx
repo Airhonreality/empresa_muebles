@@ -21,6 +21,8 @@ export interface EstanciaModalesItemProps {
   setContenedorModal: (valor: ContenedorModalEstado | null) => void
   itemAnidando: string | null
   setItemAnidando: (itemId: string | null) => void
+  /** Destino plantilla: el editor de ítem oculta los campos que la plantilla no guarda. */
+  modoPlantilla: boolean
 }
 
 /** Modales de un ítem de la estancia: editor de ítem, detalles de grupo y anidar en grupo. Extraídos de VarianteContenido. */
@@ -35,6 +37,7 @@ export function EstanciaModalesItem({
   setContenedorModal,
   itemAnidando,
   setItemAnidando,
+  modoPlantilla,
 }: EstanciaModalesItemProps): ReactElement {
   const { store } = useCotizadorCompat()
   return (
@@ -45,6 +48,7 @@ export function EstanciaModalesItem({
           producto={producto}
           catalogo={catalogo}
           grupos={grupos}
+          destino={modoPlantilla ? 'plantilla' : 'proyecto'}
           onClose={() => setModalItemId(null)}
           onSave={async (cambios) => {
             await store.items.actualizar(item.id, cambios)

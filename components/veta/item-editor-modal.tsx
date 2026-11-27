@@ -10,6 +10,7 @@ import { ImagePicker } from '@/components/veta/image-picker'
 import { EntityFields } from '@/components/veta/entity-fields'
 import { useToast } from '@/components/veta/toast-provider'
 import { fichaTecnicaFormFields, type FichaTecnicaValues } from '@/lib/forms/ficha-tecnica-form-spec'
+import { FUENTE_REFERENCIAL_POR_DEFECTO, MENSAJE_REFERENCIAL_SIN_CATALOGO } from '@/lib/cotizador/plantilla-estancia'
 import type { CampoPersonalizadoProducto, GrupoItem, ItemVariante, ProductoCatalogo } from '@/lib/data'
 
 interface ItemEditorModalProps {
@@ -18,6 +19,9 @@ interface ItemEditorModalProps {
   catalogo: ProductoCatalogo[]
   /** t-157 (2026-09-10): grupos/subgrupos disponibles en el espacio de este ítem, para asignarlo. */
   grupos: GrupoItem[]
+  /** Destino del ítem. En 'plantilla' se ocultan los campos que una plantilla no guarda (foto, ficha
+   *  técnica, campos personalizados, jornadas) y la fuente referencial no admite "sin especificar". */
+  destino?: 'proyecto' | 'plantilla'
   onClose: () => void
   onSave: (cambios: Partial<ItemVariante>) => Promise<void>
   onReemplazarProducto: (nuevoProducto: ProductoCatalogo, mantenerPrecioActual: boolean) => Promise<void>
@@ -98,6 +102,7 @@ export function ItemEditorModal({
   producto,
   catalogo,
   grupos,
+  destino = 'proyecto',
   onClose,
   onSave,
   onReemplazarProducto,
@@ -105,6 +110,7 @@ export function ItemEditorModal({
   onEditarProducto,
 }: ItemEditorModalProps) {
   const [modo, setModo] = useState<'edicion' | 'reemplazo'>('edicion')
+  const esPlantilla = destino === 'plantilla'
   
   // Campos editables
   const [nombrePersonalizado, setNombrePersonalizado] = useState(
@@ -167,6 +173,8 @@ export function ItemEditorModal({
   const { mostrarError } = useToast()
 
   const totalCalculado = parseNum(cantidad) * parseNum(precioUnitario)
+  // En plantilla, un referencial que pasa a Ítems debe tener producto vinculado: se avisa aquí y no se guarda.
+  const bloqueoReferencial = esPlantilla && !esReferencial && !item.catalogoId
 
   // t-175: las tres mutaciones de abajo (actualizar/reemplazar/eliminar ítem) ya son optimistas
   // -- la fila detrás de este modal cambia al instante, antes de que el servidor responda. Antes
@@ -175,12 +183,13 @@ export function ItemEditorModal({
   // cuanto se dispara la acción; si falla después, el ToastProvider lo avisa (antes era un
   // rechazo de promesa sin capturar -- el botón se desbloqueaba solo sin decir nada).
   const handleGuardarCambios = () => {
+    if (bloqueoReferencial) return
     onSave({
       nombrePersonalizado: nombrePersonalizado.trim() || null,
       cantidad,
       precioUnitario,
       esReferencial,
-      fuenteReferencial: esReferencial ? (fuenteReferencial || null) : null,
+      fuenteReferencial: esReferencial ? (fuenteReferencial || (esPlantilla ? FUENTE_REFERENCIAL_POR_DEFECTO : null)) : null,
       grupoReferencial: esReferencial ? (grupoReferencial.trim() || null) : null,
       grupoItemId: grupoItemId || null,
       fotoUrl: fotoUrl.trim() || null,
@@ -261,6 +270,7 @@ export function ItemEditorModal({
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
             {/* Imagen propia del Ítem (editable) + referencia de catálogo */}
             <div className="sm:w-1/3 space-y-3">
+              {!esPlantilla && (
               <div>
                 <label className="block text-xs font-medium text-text-muted mb-1">
                   Imagen del ítem
@@ -282,6 +292,7 @@ export function ItemEditorModal({
                   />
                 )}
               </div>
+              )}
 
               {producto && (
                 <div className="flex items-center gap-2 rounded-sm border border-border-subtle bg-bg-alt/40 p-1.5">
@@ -388,15 +399,18 @@ export function ItemEditorModal({
                         Fuente referencial
                       </label>
                       <select
-                        value={fuenteReferencial ?? ''}
+                        value={esPlantilla ? (fuenteReferencial ?? FUENTE_REFERENCIAL_POR_DEFECTO) : (fuenteReferencial ?? '')}
                         onChange={(e) => setFuenteReferencial((e.target.value || null) as ItemVariante['fuenteReferencial'])}
                         className="w-full rounded-sm border border-border-subtle bg-bg-paper px-2.5 py-1.5 text-xs text-text-heading focus:border-brand focus:outline-none"
                       >
-                        <option value="">Sin especificar</option>
+                        {!esPlantilla && <option value="">Sin especificar</option>}
                         {FUENTES_REFERENCIALES.map((f) => (
                           <option key={f.valor} value={f.valor}>{f.etiqueta}</option>
                         ))}
                       </select>
+                      {esPlantilla && (
+                        <p className="mt-1 text-[11px] text-text-muted">Sin fuente elegida, la plantilla guarda «Otro».</p>
+                      )}
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-text-muted mb-1">
@@ -438,6 +452,7 @@ export function ItemEditorModal({
           </div>
 
           {/* Ficha técnica (2026-09-22): 6 campos universales + claves personalizadas. */}
+          {!esPlantilla && (
           <div className="space-y-2 rounded-sm border border-border-subtle bg-bg-alt/30 px-3 py-2">
             <span className="block text-xs font-semibold text-text-heading">Ficha técnica</span>
             <EntityFields
@@ -487,8 +502,10 @@ export function ItemEditorModal({
               </div>
             ))}
           </div>
+          )}
 
           {/* 🆕 Jornadas por item (Fase 3.2, 2026-10-29): horas de trabajo por fase */}
+          {!esPlantilla && (
           <div className="space-y-2 rounded-sm border border-border-subtle bg-bg-alt/30 px-3 py-2">
             <span className="block text-xs font-semibold text-text-heading">Jornadas de trabajo</span>
             <p className="text-[11px] text-text-muted mb-2">Horas estimadas de trabajo requeridas por este ítem:</p>
@@ -537,6 +554,11 @@ export function ItemEditorModal({
               </div>
             </div>
           </div>
+          )}
+
+          {bloqueoReferencial && (
+            <p role="alert" className="text-xs text-red-700">{MENSAJE_REFERENCIAL_SIN_CATALOGO}</p>
+          )}
 
           {/* Footer de Acciones */}
           <div className="flex items-center justify-between border-t border-border-subtle pt-3 mt-4">
@@ -558,6 +580,7 @@ export function ItemEditorModal({
                 variant="primary"
                 size="md"
                 onClick={handleGuardarCambios}
+                disabled={bloqueoReferencial}
               >
                 Guardar Cambios
               </Button>
