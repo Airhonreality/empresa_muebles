@@ -3044,6 +3044,7 @@ export function createMockStore(): DataStore {
         const nuevo: PlantillaEspacio = {
           id: generateId('tpl'),
           nombre: data.nombre,
+          nombreVariante: data.nombreVariante ?? 'Inicial',
           tipoEspacio: data.tipoEspacio ?? '',
           descripcion: data.descripcion ?? null,
           icono: data.icono ?? null,
@@ -3072,6 +3073,19 @@ export function createMockStore(): DataStore {
         plantillasArr.splice(idx, 1)
         notify()
         return true
+      },
+      async listarVariantes(plantillaId: string): Promise<PlantillaEspacio[]> {
+        // Mismo criterio que el servidor (listarVariantesPlantillaAction): filas con el mismo `nombre`,
+        // fila de referencia primero, resto por nombreVariante.
+        const origen = plantillasArr.find(p => p.id === plantillaId)
+        if (!origen) return []
+        return plantillasArr
+          .filter(p => p.nombre === origen.nombre)
+          .sort((a, b) => {
+            if (a.id === origen.id) return -1
+            if (b.id === origen.id) return 1
+            return a.nombreVariante.localeCompare(b.nombreVariante)
+          })
       },
       async materializar(_plantillaId: string, _proyectoId: string): Promise<string> {
         throw new Error('materializar no implementado en mock-store — usar server action')

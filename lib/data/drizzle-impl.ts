@@ -440,6 +440,7 @@ export function createDrizzleStore(initial: StoreSnapshot): DrizzleStoreHandle {
         }
         return ok
       },
+      listarVariantes: (plantillaId) => core.listarVariantesPlantillaAction(plantillaId),
       materializar: async (plantillaId, proyectoId) => {
         const espacioId = await core.materializarPlantillaAction(plantillaId, proyectoId)
         // La instancia nueva llega al siguiente ciclo de polling; no se inserta en cache aquí

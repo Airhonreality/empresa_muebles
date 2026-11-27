@@ -1,0 +1,11 @@
+{
+  "leads_window": {
+    "error": "column \"gclid\" does not exist\nLINE 5:             gclid,\n                    ^\n",
+    "service": "erp_leads_window",
+    "tabla": "leads"
+  },
+  "eventos_conversion_offline": {
+    "error": "relation \"eventos_conversion_offline\" does not exist\nLINE 12:         FROM eventos_conversion_offline eco\n                      ^\n",
+    "service": "erp_eventos_conversion_offline"
+  }
+}

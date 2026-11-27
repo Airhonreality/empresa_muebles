@@ -1,0 +1,22 @@
+{
+  "campaign_performance": {
+    "service": "google_ads_campaign_performance",
+    "customer_id": "975-949-1517",
+    "window_days": 60,
+    "filas": [],
+    "total_filas": 0
+  },
+  "search_terms": {
+    "service": "google_ads_search_terms",
+    "customer_id": "975-949-1517",
+    "window_days": 60,
+    "filas": [],
+    "total_filas": 0
+  },
+  "ad_experience": {
+    "service": "ad_experience_report",
+    "customer_id": "975-949-1517",
+    "nota": "Endpoint HTTP REST por implementar (t-029).",
+    "filas": []
+  }
+}

@@ -1,0 +1,770 @@
+{
+  "components/veta/acabado-admin-row.tsx": {
+    "grupo": "componentes_veta",
+    "secciones": [
+      "catalogoAcabados"
+    ],
+    "hooks": {
+      "dataStore": true,
+      "compat": []
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/catalogo/acabados"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "components/veta/cuenta-financiera-modal.tsx": {
+    "grupo": "componentes_veta",
+    "secciones": [
+      "cuentasFinancieras"
+    ],
+    "hooks": {
+      "dataStore": true,
+      "compat": []
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/finanzas",
+      "/erp/finanzas/obligaciones"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "components/veta/cuentas-bancarias-proveedor-modal.tsx": {
+    "grupo": "componentes_veta",
+    "secciones": [
+      "bancos",
+      "proveedoresCuentasBancarias"
+    ],
+    "hooks": {
+      "dataStore": true,
+      "compat": []
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/catalogo",
+      "/erp/compras",
+      "/erp/compras/proveedores/[proveedorId]",
+      "/erp/cotizador/[proyectoId]",
+      "/erp/finanzas",
+      "/erp/finanzas/cuentas-cobro",
+      "/erp/proveedores"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "components/veta/editar-cliente-modal.tsx": {
+    "grupo": "componentes_veta",
+    "secciones": [
+      "clientes"
+    ],
+    "hooks": {
+      "dataStore": true,
+      "compat": []
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/clientes/[clienteId]"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "components/veta/editar-proyecto-modal.tsx": {
+    "grupo": "componentes_veta",
+    "secciones": [
+      "proyectos"
+    ],
+    "hooks": {
+      "dataStore": true,
+      "compat": []
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/cotizador",
+      "/erp/cotizador/[proyectoId]"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "components/veta/movimiento-financiero-modal.tsx": {
+    "grupo": "componentes_veta",
+    "secciones": [
+      "cuentasFinancieras",
+      "movimientosFinancieros",
+      "proveedores",
+      "proyectos"
+    ],
+    "hooks": {
+      "dataStore": false,
+      "compat": [
+        "useFinanzasCompat"
+      ]
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/finanzas"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "components/veta/producto-form-modal.tsx": {
+    "grupo": "componentes_veta",
+    "secciones": [
+      "catalogo",
+      "proveedores"
+    ],
+    "hooks": {
+      "dataStore": true,
+      "compat": []
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/catalogo",
+      "/erp/cotizador/[proyectoId]"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "components/veta/proveedor-form-modal.tsx": {
+    "grupo": "componentes_veta",
+    "secciones": [
+      "proveedores"
+    ],
+    "hooks": {
+      "dataStore": true,
+      "compat": []
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/catalogo",
+      "/erp/compras",
+      "/erp/cotizador/[proyectoId]",
+      "/erp/finanzas",
+      "/erp/finanzas/cuentas-cobro",
+      "/erp/proveedores"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "components/veta/proyecto-rapido-modal.tsx": {
+    "grupo": "componentes_veta",
+    "secciones": [
+      "proyectos"
+    ],
+    "hooks": {
+      "dataStore": true,
+      "compat": []
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/finanzas"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "components/veta/reportar-garantia-modal.tsx": {
+    "grupo": "componentes_veta",
+    "secciones": [
+      "casosGarantia",
+      "modulos",
+      "proyectos"
+    ],
+    "hooks": {
+      "dataStore": true,
+      "compat": []
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [],
+    "pertenece_a_ruta_erp": false
+  },
+  "lib/auth/session.ts": {
+    "grupo": "lib",
+    "secciones": [
+      "clientes"
+    ],
+    "hooks": {
+      "dataStore": true,
+      "compat": []
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/catalogo",
+      "/erp/catalogo/acabados",
+      "/erp/catalogos/espacios-arquitectonicos",
+      "/erp/clientes",
+      "/erp/clientes/[clienteId]",
+      "/erp/comercial",
+      "/erp/compras",
+      "/erp/compras/[ordenCompraId]",
+      "/erp/compras/[ordenCompraId]/recepcion",
+      "/erp/compras/proveedores/[proveedorId]",
+      "/erp/cotizador",
+      "/erp/cotizador/[proyectoId]",
+      "/erp/cotizador/[proyectoId]/contrato",
+      "/erp/cotizador/[proyectoId]/cuenta-cobro",
+      "/erp/cotizador/new",
+      "/erp/equipo",
+      "/erp/equipo/[personaId]",
+      "/erp/finanzas",
+      "/erp/finanzas/cuentas-cobro",
+      "/erp/finanzas/obligaciones",
+      "/erp/finanzas/parametros",
+      "/erp/garantia",
+      "/erp/herramientas",
+      "/erp/login",
+      "/erp/login/activar",
+      "/erp/pedidos-web",
+      "/erp/portafolio",
+      "/erp/portafolio/atributos-tecnicos",
+      "/erp/portafolio/galeria",
+      "/erp/portafolio/nuevo",
+      "/erp/portafolio/testimonios",
+      "/erp/proveedores",
+      "/erp/proyectos/[proyectoId]",
+      "/erp/proyectos/[proyectoId]/calidad",
+      "/erp/proyectos/[proyectoId]/cronograma",
+      "/erp/proyectos/[proyectoId]/desarrollo",
+      "/erp/proyectos/[proyectoId]/documentos",
+      "/erp/proyectos/[proyectoId]/entrega",
+      "/erp/proyectos/[proyectoId]/instalacion",
+      "/erp/proyectos/[proyectoId]/portafolio",
+      "/erp/taller"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "lib/data/DataStoreProvider.tsx": {
+    "grupo": "lib",
+    "secciones": [],
+    "hooks": {
+      "dataStore": true,
+      "compat": []
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/catalogo",
+      "/erp/catalogo/acabados",
+      "/erp/catalogos/espacios-arquitectonicos",
+      "/erp/clientes",
+      "/erp/clientes/[clienteId]",
+      "/erp/comercial",
+      "/erp/compras",
+      "/erp/compras/[ordenCompraId]",
+      "/erp/compras/[ordenCompraId]/recepcion",
+      "/erp/compras/proveedores/[proveedorId]",
+      "/erp/cotizador",
+      "/erp/cotizador/[proyectoId]",
+      "/erp/cotizador/[proyectoId]/contrato",
+      "/erp/cotizador/[proyectoId]/cuenta-cobro",
+      "/erp/cotizador/new",
+      "/erp/equipo",
+      "/erp/equipo/[personaId]",
+      "/erp/finanzas",
+      "/erp/finanzas/cuentas-cobro",
+      "/erp/finanzas/obligaciones",
+      "/erp/finanzas/parametros",
+      "/erp/garantia",
+      "/erp/herramientas",
+      "/erp/pedidos-web",
+      "/erp/portafolio",
+      "/erp/portafolio/atributos-tecnicos",
+      "/erp/portafolio/galeria",
+      "/erp/portafolio/nuevo",
+      "/erp/portafolio/testimonios",
+      "/erp/proveedores",
+      "/erp/proyectos/[proyectoId]",
+      "/erp/proyectos/[proyectoId]/calidad",
+      "/erp/proyectos/[proyectoId]/cronograma",
+      "/erp/proyectos/[proyectoId]/desarrollo",
+      "/erp/proyectos/[proyectoId]/documentos",
+      "/erp/proyectos/[proyectoId]/entrega",
+      "/erp/proyectos/[proyectoId]/instalacion",
+      "/erp/proyectos/[proyectoId]/portafolio",
+      "/erp/taller"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "lib/data/actions/portafolio.ts": {
+    "grupo": "lib",
+    "secciones": [
+      "bitacoraArticulos",
+      "portafolio"
+    ],
+    "hooks": {
+      "dataStore": true,
+      "compat": []
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/catalogo",
+      "/erp/catalogo/acabados",
+      "/erp/catalogos/espacios-arquitectonicos",
+      "/erp/clientes",
+      "/erp/clientes/[clienteId]",
+      "/erp/comercial",
+      "/erp/compras",
+      "/erp/compras/[ordenCompraId]",
+      "/erp/compras/[ordenCompraId]/recepcion",
+      "/erp/compras/proveedores/[proveedorId]",
+      "/erp/cotizador",
+      "/erp/cotizador/[proyectoId]",
+      "/erp/cotizador/[proyectoId]/contrato",
+      "/erp/cotizador/[proyectoId]/cuenta-cobro",
+      "/erp/cotizador/new",
+      "/erp/equipo",
+      "/erp/equipo/[personaId]",
+      "/erp/finanzas",
+      "/erp/finanzas/cuentas-cobro",
+      "/erp/finanzas/obligaciones",
+      "/erp/finanzas/parametros",
+      "/erp/garantia",
+      "/erp/herramientas",
+      "/erp/pedidos-web",
+      "/erp/portafolio",
+      "/erp/portafolio/atributos-tecnicos",
+      "/erp/portafolio/galeria",
+      "/erp/portafolio/nuevo",
+      "/erp/portafolio/testimonios",
+      "/erp/proveedores",
+      "/erp/proyectos/[proyectoId]",
+      "/erp/proyectos/[proyectoId]/calidad",
+      "/erp/proyectos/[proyectoId]/cronograma",
+      "/erp/proyectos/[proyectoId]/desarrollo",
+      "/erp/proyectos/[proyectoId]/documentos",
+      "/erp/proyectos/[proyectoId]/entrega",
+      "/erp/proyectos/[proyectoId]/instalacion",
+      "/erp/proyectos/[proyectoId]/portafolio",
+      "/erp/taller"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "lib/data/actions/public.ts": {
+    "grupo": "lib",
+    "secciones": [
+      "acabadosMuestras",
+      "actasEntrega",
+      "atributosTecnicos",
+      "casosGarantia",
+      "catalogo",
+      "catalogoAcabados",
+      "catalogoProductoAcabados",
+      "clientes",
+      "comunicaciones",
+      "contratos",
+      "espacioVarianteAcabados",
+      "espacios",
+      "gruposItem",
+      "hitos",
+      "instalaciones",
+      "items",
+      "modulos",
+      "movimientosFinancieros",
+      "obligacionesPendientes",
+      "parametros",
+      "portafolio",
+      "productosTienda",
+      "propuestasVersiones",
+      "proyectos",
+      "renderesConceptuales",
+      "testimonios"
+    ],
+    "hooks": {
+      "dataStore": true,
+      "compat": []
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/catalogo",
+      "/erp/catalogo/acabados",
+      "/erp/catalogos/espacios-arquitectonicos",
+      "/erp/clientes",
+      "/erp/clientes/[clienteId]",
+      "/erp/comercial",
+      "/erp/compras",
+      "/erp/compras/[ordenCompraId]",
+      "/erp/compras/[ordenCompraId]/recepcion",
+      "/erp/compras/proveedores/[proveedorId]",
+      "/erp/cotizador",
+      "/erp/cotizador/[proyectoId]",
+      "/erp/cotizador/[proyectoId]/contrato",
+      "/erp/cotizador/[proyectoId]/cuenta-cobro",
+      "/erp/cotizador/new",
+      "/erp/equipo",
+      "/erp/equipo/[personaId]",
+      "/erp/finanzas",
+      "/erp/finanzas/cuentas-cobro",
+      "/erp/finanzas/obligaciones",
+      "/erp/finanzas/parametros",
+      "/erp/garantia",
+      "/erp/herramientas",
+      "/erp/login",
+      "/erp/login/activar",
+      "/erp/pedidos-web",
+      "/erp/portafolio",
+      "/erp/portafolio/atributos-tecnicos",
+      "/erp/portafolio/galeria",
+      "/erp/portafolio/nuevo",
+      "/erp/portafolio/testimonios",
+      "/erp/proveedores",
+      "/erp/proyectos/[proyectoId]",
+      "/erp/proyectos/[proyectoId]/calidad",
+      "/erp/proyectos/[proyectoId]/cronograma",
+      "/erp/proyectos/[proyectoId]/desarrollo",
+      "/erp/proyectos/[proyectoId]/documentos",
+      "/erp/proyectos/[proyectoId]/entrega",
+      "/erp/proyectos/[proyectoId]/instalacion",
+      "/erp/proyectos/[proyectoId]/portafolio",
+      "/erp/taller"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "lib/data/contracts.ts": {
+    "grupo": "lib",
+    "secciones": [],
+    "hooks": {
+      "dataStore": false,
+      "compat": []
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/catalogo",
+      "/erp/catalogo/acabados",
+      "/erp/catalogos/espacios-arquitectonicos",
+      "/erp/clientes",
+      "/erp/clientes/[clienteId]",
+      "/erp/comercial",
+      "/erp/compras",
+      "/erp/compras/[ordenCompraId]",
+      "/erp/compras/[ordenCompraId]/recepcion",
+      "/erp/compras/proveedores/[proveedorId]",
+      "/erp/cotizador",
+      "/erp/cotizador/[proyectoId]",
+      "/erp/cotizador/[proyectoId]/contrato",
+      "/erp/cotizador/[proyectoId]/cuenta-cobro",
+      "/erp/cotizador/new",
+      "/erp/equipo",
+      "/erp/equipo/[personaId]",
+      "/erp/finanzas",
+      "/erp/finanzas/cuentas-cobro",
+      "/erp/finanzas/obligaciones",
+      "/erp/finanzas/parametros",
+      "/erp/garantia",
+      "/erp/herramientas",
+      "/erp/login",
+      "/erp/login/activar",
+      "/erp/pedidos-web",
+      "/erp/portafolio",
+      "/erp/portafolio/atributos-tecnicos",
+      "/erp/portafolio/galeria",
+      "/erp/portafolio/nuevo",
+      "/erp/portafolio/testimonios",
+      "/erp/proveedores",
+      "/erp/proyectos/[proyectoId]",
+      "/erp/proyectos/[proyectoId]/calidad",
+      "/erp/proyectos/[proyectoId]/cronograma",
+      "/erp/proyectos/[proyectoId]/desarrollo",
+      "/erp/proyectos/[proyectoId]/documentos",
+      "/erp/proyectos/[proyectoId]/entrega",
+      "/erp/proyectos/[proyectoId]/instalacion",
+      "/erp/proyectos/[proyectoId]/portafolio",
+      "/erp/taller"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "lib/data/drizzle-impl.ts": {
+    "grupo": "lib",
+    "secciones": [],
+    "hooks": {
+      "dataStore": false,
+      "compat": []
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/catalogo",
+      "/erp/catalogo/acabados",
+      "/erp/catalogos/espacios-arquitectonicos",
+      "/erp/clientes",
+      "/erp/clientes/[clienteId]",
+      "/erp/comercial",
+      "/erp/compras",
+      "/erp/compras/[ordenCompraId]",
+      "/erp/compras/[ordenCompraId]/recepcion",
+      "/erp/compras/proveedores/[proveedorId]",
+      "/erp/cotizador",
+      "/erp/cotizador/[proyectoId]",
+      "/erp/cotizador/[proyectoId]/contrato",
+      "/erp/cotizador/[proyectoId]/cuenta-cobro",
+      "/erp/cotizador/new",
+      "/erp/equipo",
+      "/erp/equipo/[personaId]",
+      "/erp/finanzas",
+      "/erp/finanzas/cuentas-cobro",
+      "/erp/finanzas/obligaciones",
+      "/erp/finanzas/parametros",
+      "/erp/garantia",
+      "/erp/herramientas",
+      "/erp/pedidos-web",
+      "/erp/portafolio",
+      "/erp/portafolio/atributos-tecnicos",
+      "/erp/portafolio/galeria",
+      "/erp/portafolio/nuevo",
+      "/erp/portafolio/testimonios",
+      "/erp/proveedores",
+      "/erp/proyectos/[proyectoId]",
+      "/erp/proyectos/[proyectoId]/calidad",
+      "/erp/proyectos/[proyectoId]/cronograma",
+      "/erp/proyectos/[proyectoId]/desarrollo",
+      "/erp/proyectos/[proyectoId]/documentos",
+      "/erp/proyectos/[proyectoId]/entrega",
+      "/erp/proyectos/[proyectoId]/instalacion",
+      "/erp/proyectos/[proyectoId]/portafolio",
+      "/erp/taller"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "lib/data/index.ts": {
+    "grupo": "lib",
+    "secciones": [],
+    "hooks": {
+      "dataStore": true,
+      "compat": []
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/catalogo",
+      "/erp/catalogo/acabados",
+      "/erp/catalogos/espacios-arquitectonicos",
+      "/erp/clientes",
+      "/erp/clientes/[clienteId]",
+      "/erp/comercial",
+      "/erp/compras",
+      "/erp/compras/[ordenCompraId]",
+      "/erp/compras/[ordenCompraId]/recepcion",
+      "/erp/compras/proveedores/[proveedorId]",
+      "/erp/cotizador",
+      "/erp/cotizador/[proyectoId]",
+      "/erp/cotizador/[proyectoId]/contrato",
+      "/erp/cotizador/[proyectoId]/cuenta-cobro",
+      "/erp/cotizador/new",
+      "/erp/equipo",
+      "/erp/equipo/[personaId]",
+      "/erp/finanzas",
+      "/erp/finanzas/cuentas-cobro",
+      "/erp/finanzas/obligaciones",
+      "/erp/finanzas/parametros",
+      "/erp/garantia",
+      "/erp/herramientas",
+      "/erp/pedidos-web",
+      "/erp/portafolio",
+      "/erp/portafolio/atributos-tecnicos",
+      "/erp/portafolio/nuevo",
+      "/erp/portafolio/testimonios",
+      "/erp/proveedores",
+      "/erp/proyectos/[proyectoId]",
+      "/erp/proyectos/[proyectoId]/calidad",
+      "/erp/proyectos/[proyectoId]/cronograma",
+      "/erp/proyectos/[proyectoId]/desarrollo",
+      "/erp/proyectos/[proyectoId]/documentos",
+      "/erp/proyectos/[proyectoId]/entrega",
+      "/erp/proyectos/[proyectoId]/instalacion",
+      "/erp/proyectos/[proyectoId]/portafolio",
+      "/erp/taller"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "lib/data/mock-store.ts": {
+    "grupo": "lib",
+    "secciones": [],
+    "hooks": {
+      "dataStore": false,
+      "compat": []
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/catalogo",
+      "/erp/catalogo/acabados",
+      "/erp/catalogos/espacios-arquitectonicos",
+      "/erp/clientes",
+      "/erp/clientes/[clienteId]",
+      "/erp/comercial",
+      "/erp/compras",
+      "/erp/compras/[ordenCompraId]",
+      "/erp/compras/[ordenCompraId]/recepcion",
+      "/erp/compras/proveedores/[proveedorId]",
+      "/erp/cotizador",
+      "/erp/cotizador/[proyectoId]",
+      "/erp/cotizador/[proyectoId]/contrato",
+      "/erp/cotizador/[proyectoId]/cuenta-cobro",
+      "/erp/cotizador/new",
+      "/erp/equipo",
+      "/erp/equipo/[personaId]",
+      "/erp/finanzas",
+      "/erp/finanzas/cuentas-cobro",
+      "/erp/finanzas/obligaciones",
+      "/erp/finanzas/parametros",
+      "/erp/garantia",
+      "/erp/herramientas",
+      "/erp/login",
+      "/erp/login/activar",
+      "/erp/pedidos-web",
+      "/erp/portafolio",
+      "/erp/portafolio/atributos-tecnicos",
+      "/erp/portafolio/galeria",
+      "/erp/portafolio/nuevo",
+      "/erp/portafolio/testimonios",
+      "/erp/proveedores",
+      "/erp/proyectos/[proyectoId]",
+      "/erp/proyectos/[proyectoId]/calidad",
+      "/erp/proyectos/[proyectoId]/cronograma",
+      "/erp/proyectos/[proyectoId]/desarrollo",
+      "/erp/proyectos/[proyectoId]/documentos",
+      "/erp/proyectos/[proyectoId]/entrega",
+      "/erp/proyectos/[proyectoId]/instalacion",
+      "/erp/proyectos/[proyectoId]/portafolio",
+      "/erp/taller"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "lib/data/queries/CotizadorSnapBridge.tsx": {
+    "grupo": "lib",
+    "secciones": [
+      "artefactos",
+      "catalogo",
+      "catalogoAcabados",
+      "clientes",
+      "contratos",
+      "espacioVarianteAcabados",
+      "espacios",
+      "gruposItem",
+      "hitos",
+      "items",
+      "parametros",
+      "proveedores",
+      "proyectos"
+    ],
+    "hooks": {
+      "dataStore": true,
+      "compat": []
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/cotizador/[proyectoId]",
+      "/erp/cotizador/[proyectoId]/contrato",
+      "/erp/cotizador/[proyectoId]/cuenta-cobro"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "lib/data/queries/catalogo-compat.tsx": {
+    "grupo": "lib",
+    "secciones": [],
+    "hooks": {
+      "dataStore": false,
+      "compat": [
+        "useCatalogoCompat"
+      ]
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/catalogo"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "lib/data/queries/clientes-compat.tsx": {
+    "grupo": "lib",
+    "secciones": [],
+    "hooks": {
+      "dataStore": false,
+      "compat": [
+        "useClientesCompat"
+      ]
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/clientes",
+      "/erp/clientes/[clienteId]"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "lib/data/queries/cotizador-compat.tsx": {
+    "grupo": "lib",
+    "secciones": [],
+    "hooks": {
+      "dataStore": false,
+      "compat": [
+        "useCotizadorCompat"
+      ]
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/cotizador/[proyectoId]",
+      "/erp/cotizador/[proyectoId]/contrato",
+      "/erp/cotizador/[proyectoId]/cuenta-cobro"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "lib/data/queries/cotizador-lista-compat.tsx": {
+    "grupo": "lib",
+    "secciones": [],
+    "hooks": {
+      "dataStore": false,
+      "compat": [
+        "useCotizadorListaCompat"
+      ]
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/cotizador",
+      "/erp/cotizador/new"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "lib/data/queries/finanzas-compat.tsx": {
+    "grupo": "lib",
+    "secciones": [],
+    "hooks": {
+      "dataStore": false,
+      "compat": [
+        "useFinanzasCompat"
+      ]
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/finanzas"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "lib/data/queries/proyecto-compat.tsx": {
+    "grupo": "lib",
+    "secciones": [],
+    "hooks": {
+      "dataStore": false,
+      "compat": [
+        "useProyectoCompat"
+      ]
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/proyectos/[proyectoId]"
+    ],
+    "pertenece_a_ruta_erp": true
+  },
+  "lib/data/store.ts": {
+    "grupo": "lib",
+    "secciones": [],
+    "hooks": {
+      "dataStore": true,
+      "compat": []
+    },
+    "rutas_erp_que_lo_incluyen_en_cierre": [
+      "/erp/catalogo",
+      "/erp/catalogo/acabados",
+      "/erp/catalogos/espacios-arquitectonicos",
+      "/erp/clientes",
+      "/erp/clientes/[clienteId]",
+      "/erp/comercial",
+      "/erp/compras",
+      "/erp/compras/[ordenCompraId]",
+      "/erp/compras/[ordenCompraId]/recepcion",
+      "/erp/compras/proveedores/[proveedorId]",
+      "/erp/cotizador",
+      "/erp/cotizador/[proyectoId]",
+      "/erp/cotizador/[proyectoId]/contrato",
+      "/erp/cotizador/[proyectoId]/cuenta-cobro",
+      "/erp/cotizador/new",
+      "/erp/equipo",
+      "/erp/equipo/[personaId]",
+      "/erp/finanzas",
+      "/erp/finanzas/cuentas-cobro",
+      "/erp/finanzas/obligaciones",
+      "/erp/finanzas/parametros",
+      "/erp/garantia",
+      "/erp/herramientas",
+      "/erp/login",
+      "/erp/login/activar",
+      "/erp/pedidos-web",
+      "/erp/portafolio",
+      "/erp/portafolio/atributos-tecnicos",
+      "/erp/portafolio/galeria",
+      "/erp/portafolio/nuevo",
+      "/erp/portafolio/testimonios",
+      "/erp/proveedores",
+      "/erp/proyectos/[proyectoId]",
+      "/erp/proyectos/[proyectoId]/calidad",
+      "/erp/proyectos/[proyectoId]/cronograma",
+      "/erp/proyectos/[proyectoId]/desarrollo",
+      "/erp/proyectos/[proyectoId]/documentos",
+      "/erp/proyectos/[proyectoId]/entrega",
+      "/erp/proyectos/[proyectoId]/instalacion",
+      "/erp/proyectos/[proyectoId]/portafolio",
+      "/erp/taller"
+    ],
+    "pertenece_a_ruta_erp": true
+  }
+}

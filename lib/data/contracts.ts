@@ -264,6 +264,8 @@ export interface GrupoItem {
 export interface PlantillaEspacio {
   id: string
   nombre: string
+  /** Variante de la plantilla (igual que EspacioVariante.nombreVariante). Filas con el mismo `nombre` son variantes de una misma plantilla. */
+  nombreVariante: string
   tipoEspacio: string
   descripcion: string | null
   icono: string | null
@@ -295,6 +297,8 @@ export interface PlantillaItem {
   id: string
   plantillaEspacioId: string
   plantillaGrupoId: string | null
+  /** Producto de catálogo vinculado. Si no es null, nombre y precio se leen vivos del producto. */
+  catalogoId: string | null
   nombrePersonalizado: string
   cantidad: string
   precioUnitario: string
@@ -1441,6 +1445,8 @@ export interface DataStore {
     crear(data: Partial<PlantillaEspacio> & { nombre: string }): Promise<PlantillaEspacio>
     actualizar(id: string, patch: Partial<PlantillaEspacio>): Promise<PlantillaEspacio | null>
     eliminar(id: string): Promise<boolean>
+    /** Todas las variantes (filas con el mismo `nombre`) de la plantilla dada; la fila de referencia va primero. */
+    listarVariantes(plantillaId: string): Promise<PlantillaEspacio[]>
     materializar(plantillaId: string, proyectoId: string): Promise<string>
     guardarComoPlantilla(espacioId: string, nombrePlantilla: string): Promise<PlantillaEspacio>
   }

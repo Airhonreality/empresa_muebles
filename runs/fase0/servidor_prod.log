@@ -1,0 +1,11 @@
+npm notice run v3_scaffold@0.1.0 start
+npm notice run next start -p 3100
+   ▲ Next.js 15.5.22
+   - Local:        http://localhost:3100
+   - Network:      http://192.168.11.17:3100
+
+ ✓ Starting...
+ ✓ Ready in 413ms
+◇ injected env (0) from .env.local // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env.local // tip: ⌁ auth for agents [www.vestauth.com]
+[loginEmpleado] login exitoso: hgarciagonzalezsas@gmail.com

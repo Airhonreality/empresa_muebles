@@ -1,0 +1,230 @@
+{
+ "rutas": [
+  {
+   "template": "/erp/catalogo",
+   "url": "/erp/catalogo"
+  },
+  {
+   "template": "/erp/catalogo/acabados",
+   "url": "/erp/catalogo/acabados"
+  },
+  {
+   "template": "/erp/catalogos/espacios-arquitectonicos",
+   "url": "/erp/catalogos/espacios-arquitectonicos"
+  },
+  {
+   "template": "/erp/clientes",
+   "url": "/erp/clientes"
+  },
+  {
+   "template": "/erp/clientes/[clienteId]",
+   "url": "/erp/clientes/0224434a-3610-46e7-b48c-5ac9fb5ff344"
+  },
+  {
+   "template": "/erp/comercial",
+   "url": "/erp/comercial"
+  },
+  {
+   "template": "/erp/compras",
+   "url": "/erp/compras"
+  },
+  {
+   "template": "/erp/cotizador",
+   "url": "/erp/cotizador"
+  },
+  {
+   "template": "/erp/cotizador/[proyectoId]",
+   "url": "/erp/cotizador/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2"
+  },
+  {
+   "template": "/erp/cotizador/[proyectoId]/contrato",
+   "url": "/erp/cotizador/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2/contrato"
+  },
+  {
+   "template": "/erp/cotizador/[proyectoId]/cuenta-cobro",
+   "url": "/erp/cotizador/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2/cuenta-cobro"
+  },
+  {
+   "template": "/erp/cotizador/new",
+   "url": "/erp/cotizador/new"
+  },
+  {
+   "template": "/erp/equipo",
+   "url": "/erp/equipo"
+  },
+  {
+   "template": "/erp/equipo/[personaId]",
+   "url": "/erp/equipo/c2cb4d65-575b-43b4-8c22-49cafd643671"
+  },
+  {
+   "template": "/erp/finanzas",
+   "url": "/erp/finanzas"
+  },
+  {
+   "template": "/erp/finanzas/cuentas-cobro",
+   "url": "/erp/finanzas/cuentas-cobro"
+  },
+  {
+   "template": "/erp/finanzas/obligaciones",
+   "url": "/erp/finanzas/obligaciones"
+  },
+  {
+   "template": "/erp/finanzas/parametros",
+   "url": "/erp/finanzas/parametros"
+  },
+  {
+   "template": "/erp/garantia",
+   "url": "/erp/garantia"
+  },
+  {
+   "template": "/erp/herramientas",
+   "url": "/erp/herramientas"
+  },
+  {
+   "template": "/erp/pedidos-web",
+   "url": "/erp/pedidos-web"
+  },
+  {
+   "template": "/erp/portafolio",
+   "url": "/erp/portafolio"
+  },
+  {
+   "template": "/erp/portafolio/atributos-tecnicos",
+   "url": "/erp/portafolio/atributos-tecnicos"
+  },
+  {
+   "template": "/erp/portafolio/galeria",
+   "url": "/erp/portafolio/galeria"
+  },
+  {
+   "template": "/erp/portafolio/nuevo",
+   "url": "/erp/portafolio/nuevo"
+  },
+  {
+   "template": "/erp/portafolio/testimonios",
+   "url": "/erp/portafolio/testimonios"
+  },
+  {
+   "template": "/erp/proveedores",
+   "url": "/erp/proveedores"
+  },
+  {
+   "template": "/erp/proyectos/[proyectoId]",
+   "url": "/erp/proyectos/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2"
+  },
+  {
+   "template": "/erp/proyectos/[proyectoId]/calidad",
+   "url": "/erp/proyectos/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2/calidad"
+  },
+  {
+   "template": "/erp/proyectos/[proyectoId]/cronograma",
+   "url": "/erp/proyectos/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2/cronograma"
+  },
+  {
+   "template": "/erp/proyectos/[proyectoId]/desarrollo",
+   "url": "/erp/proyectos/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2/desarrollo"
+  },
+  {
+   "template": "/erp/proyectos/[proyectoId]/documentos",
+   "url": "/erp/proyectos/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2/documentos"
+  },
+  {
+   "template": "/erp/proyectos/[proyectoId]/entrega",
+   "url": "/erp/proyectos/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2/entrega"
+  },
+  {
+   "template": "/erp/proyectos/[proyectoId]/instalacion",
+   "url": "/erp/proyectos/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2/instalacion"
+  },
+  {
+   "template": "/erp/proyectos/[proyectoId]/portafolio",
+   "url": "/erp/proyectos/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2/portafolio"
+  },
+  {
+   "template": "/erp/taller",
+   "url": "/erp/taller"
+  }
+ ],
+ "sin_id": [
+  "/erp/compras/[ordenCompraId]",
+  "/erp/compras/[ordenCompraId]/recepcion",
+  "/erp/compras/proveedores/[proveedorId]"
+ ],
+ "fuente": {
+  "/erp/catalogo/acabados": [
+   "/erp/catalogo",
+   "/erp/catalogos/espacios-arquitectonicos",
+   "/erp/clientes",
+   "/erp/comercial",
+   "/erp/compras",
+   "/erp/cotizador",
+   "/erp/equipo",
+   "/erp/finanzas",
+   "/erp/finanzas/cuentas-cobro",
+   "/erp/finanzas/obligaciones",
+   "/erp/garantia",
+   "/erp/herramientas",
+   "/erp/pedidos-web",
+   "/erp/portafolio",
+   "/erp/portafolio/testimonios",
+   "/erp/proveedores",
+   "/erp/taller"
+  ],
+  "/erp/catalogos/espacios-arquitectonicos": [
+   "/erp/catalogo/acabados"
+  ],
+  "/erp/cotizador": [
+   "/erp/cotizador/new"
+  ],
+  "/erp/equipo": [
+   "/erp/equipo/c2cb4d65-575b-43b4-8c22-49cafd643671"
+  ],
+  "/erp/portafolio": [
+   "/erp/portafolio/atributos-tecnicos",
+   "/erp/portafolio/galeria",
+   "/erp/portafolio/nuevo"
+  ],
+  "/erp/proyectos/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2/portafolio": [
+   "/erp/proyectos/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2"
+  ],
+  "/erp/proyectos/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2": [
+   "/erp/proyectos/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2/calidad",
+   "/erp/proyectos/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2/cronograma",
+   "/erp/proyectos/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2/desarrollo",
+   "/erp/proyectos/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2/documentos",
+   "/erp/proyectos/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2/entrega",
+   "/erp/proyectos/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2/instalacion",
+   "/erp/proyectos/b0309f36-b792-4bcf-9ca2-10c7c0c2c8f2/portafolio"
+  ]
+ },
+ "crudo": {
+  "cold": {
+   "/erp/catalogo|normal": [
+    {
+     "status": 200,
+     "t_texto": 1316,
+     "t_load": 1334,
+     "url_final": "/erp/catalogo",
+     "bytes_total": 39737796,
+     "peticiones": 150,
+     "server_actions_n": 5,
+     "server_actions_bytes": 2063,
+     "rsc_bytes": 1457
+    },
+    {
+     "status": 200,
+     "t_texto": 532,
+     "t_load": 530,
+     "url_final": "/erp/catalogo",
+     "bytes_total": 39758283,
+     "peticiones": 151,
+     "server_actions_n": 5,
+     "server_actions_bytes": 23254,
+     "rsc_bytes": 735
+    }
+   ]
+  },
+  "hot": {},
+  "errores": []
+ }
+}

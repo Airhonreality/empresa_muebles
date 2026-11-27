@@ -328,6 +328,7 @@ export function PlantillaEditorModal({ open, onClose, plantillaId, onSave }: Pla
         onSave({
           id: guardada.id,
           nombre: guardada.nombre,
+          nombreVariante: guardada.nombreVariante,
           tipoEspacio: guardada.tipoEspacio,
           descripcion: guardada.descripcion ?? null,
           icono: guardada.icono ?? null,

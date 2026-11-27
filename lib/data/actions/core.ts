@@ -1252,6 +1252,7 @@ export async function crearPlantillaEspacioAction(data: Partial<PlantillaEspacio
   const [nuevo] = await db.insert(s.plantillasEspacio).values({
     id: validado.id,
     nombre: validado.nombre,
+    nombreVariante: validado.nombreVariante ?? 'Inicial',
     tipoEspacio: validado.tipoEspacio,
     descripcion: validado.descripcion ?? null,
     icono: validado.icono ?? null,
@@ -1283,11 +1284,38 @@ export async function listarPlantillasEspacioAction(): Promise<PlantillaEspacio[
   return rows as unknown as PlantillaEspacio[]
 }
 
+/** Variantes de una plantilla = filas de plantillas_espacio con el mismo `nombre` (igual que
+ *  espacio_variantes agrupa por nombre_espacio). La fila de referencia va primero. */
+export async function listarVariantesPlantillaAction(plantillaEspacioId: string): Promise<PlantillaEspacio[]> {
+  const [origen] = await db.select().from(s.plantillasEspacio).where(eq(s.plantillasEspacio.id, plantillaEspacioId))
+  if (!origen) return []
+  const rows = await db.select().from(s.plantillasEspacio).where(eq(s.plantillasEspacio.nombre, origen.nombre))
+  return (rows as unknown as PlantillaEspacio[]).sort((a, b) => {
+    if (a.id === origen.id) return -1
+    if (b.id === origen.id) return 1
+    return (a.nombreVariante ?? '').localeCompare(b.nombreVariante ?? '')
+  })
+}
+
 export async function obtenerPlantillaEspacioAction(id: string): Promise<PlantillaEspacioHidratado | null> {
   const [plantilla] = await db.select().from(s.plantillasEspacio).where(eq(s.plantillasEspacio.id, id))
   if (!plantilla) return null
   const grupos = await db.select().from(s.plantillaGrupos).where(eq(s.plantillaGrupos.plantillaEspacioId, id))
-  const items = await db.select().from(s.plantillaItems).where(eq(s.plantillaItems.plantillaEspacioId, id))
+  const itemsGuardados = await db.select().from(s.plantillaItems).where(eq(s.plantillaItems.plantillaEspacioId, id))
+  // Lectura viva: nombre y precio de ítems de catálogo vienen del producto vigente, no de plantilla_items.
+  const idsCatalogo = [...new Set(itemsGuardados.flatMap((it) => (it.catalogoId ? [it.catalogoId] : [])))]
+  const productosVivos = idsCatalogo.length === 0 ? [] : await db.select({
+    id: s.productosCatalogo.id,
+    descripcion: s.productosCatalogo.descripcion,
+    precioPublico: s.productosCatalogo.precioPublico,
+  }).from(s.productosCatalogo).where(inArray(s.productosCatalogo.id, idsCatalogo))
+  const mapaProductos = new Map(productosVivos.map((p) => [p.id, p]))
+  const items = itemsGuardados.map((it) => {
+    const producto = it.catalogoId ? mapaProductos.get(it.catalogoId) : undefined
+    return producto
+      ? { ...it, nombrePersonalizado: producto.descripcion, precioUnitario: producto.precioPublico ?? '0' }
+      : it
+  })
   const mapaGrupos = new Map<string, PlantillaGrupo & { subgrupos: PlantillaGrupo[]; items: PlantillaItem[] }>()
   for (const g of grupos) {
     mapaGrupos.set(g.id, { ...g, subgrupos: [], items: [] })
@@ -1331,12 +1359,13 @@ export async function crearPlantillaGrupoAction(plantillaEspacioId: string, nomb
 export async function crearPlantillaItemAction(
   plantillaEspacioId: string,
   plantillaGrupoId: string | null,
-  data: { nombrePersonalizado: string; cantidad?: string; precioUnitario?: string; esReferencial?: boolean; fuenteReferencial?: 'electrodomestico' | 'obra_civil' | 'servicio_tercero' | 'otro' | null; grupoReferencial?: string | null; orden?: number }
+  data: { nombrePersonalizado: string; catalogoId?: string | null; cantidad?: string; precioUnitario?: string; esReferencial?: boolean; fuenteReferencial?: 'electrodomestico' | 'obra_civil' | 'servicio_tercero' | 'otro' | null; grupoReferencial?: string | null; orden?: number }
 ): Promise<PlantillaItem> {
   return db.transaction(async (tx) => {
     const validado = validarEntrada(plantillaItemCrearSchema, {
       plantillaEspacioId,
       plantillaGrupoId,
+      catalogoId: data.catalogoId ?? null,
       nombrePersonalizado: data.nombrePersonalizado,
       cantidad: data.cantidad ?? '1',
       precioUnitario: data.precioUnitario ?? '0',
@@ -1349,6 +1378,7 @@ export async function crearPlantillaItemAction(
       id: undefined,
       plantillaEspacioId: validado.plantillaEspacioId,
       plantillaGrupoId: validado.plantillaGrupoId ?? null,
+      catalogoId: validado.catalogoId ?? null,
       nombrePersonalizado: validado.nombrePersonalizado,
       cantidad: validado.cantidad,
       precioUnitario: validado.precioUnitario,
@@ -1361,149 +1391,219 @@ export async function crearPlantillaItemAction(
   })
 }
 
+/** Orden de variantes: la fila de referencia primero, el resto por nombreVariante. */
+function ordenarVariantesOrigenPrimero<T extends { id: string; nombreVariante: string | null }>(origenId: string) {
+  return (a: T, b: T): number => {
+    if (a.id === origenId) return -1
+    if (b.id === origenId) return 1
+    return (a.nombreVariante ?? '').localeCompare(b.nombreVariante ?? '')
+  }
+}
+
+/** Materializa TODAS las variantes de la plantilla como variantes del mismo espacio en el proyecto
+ *  (mismo nombre_espacio). Snapshot: los ítems de catálogo toman nombre y precio vigentes del
+ *  producto en este momento; la copia no queda enlazada a la plantilla. Devuelve el id del espacio
+ *  de la variante de referencia (la que queda activa). */
 export async function materializarPlantillaAction(plantillaEspacioId: string, proyectoId: string): Promise<string> {
   return db.transaction(async (tx) => {
-    const [plantilla] = await tx.select().from(s.plantillasEspacio).where(eq(s.plantillasEspacio.id, plantillaEspacioId))
-    if (!plantilla) throw new Error(`Plantilla no encontrada: ${plantillaEspacioId}`)
+    const [origen] = await tx.select().from(s.plantillasEspacio).where(eq(s.plantillasEspacio.id, plantillaEspacioId))
+    if (!origen) throw new Error(`Plantilla no encontrada: ${plantillaEspacioId}`)
 
-    const grupos = await tx.select().from(s.plantillaGrupos).where(eq(s.plantillaGrupos.plantillaEspacioId, plantillaEspacioId))
-    const items = await tx.select().from(s.plantillaItems).where(eq(s.plantillaItems.plantillaEspacioId, plantillaEspacioId))
+    const variantes = (await tx.select().from(s.plantillasEspacio).where(eq(s.plantillasEspacio.nombre, origen.nombre)))
+      .sort(ordenarVariantesOrigenPrimero(origen.id))
+
+    // Carga previa de grupos e ítems de todas las variantes para resolver catálogo en una sola consulta.
+    const datos = []
+    for (const v of variantes) {
+      const grupos = await tx.select().from(s.plantillaGrupos).where(eq(s.plantillaGrupos.plantillaEspacioId, v.id))
+      const items = await tx.select().from(s.plantillaItems).where(eq(s.plantillaItems.plantillaEspacioId, v.id))
+      datos.push({ v, grupos, items })
+    }
+    const idsCatalogo = [...new Set(datos.flatMap((d) => d.items.flatMap((it) => (it.catalogoId ? [it.catalogoId] : []))))]
+    const productos = idsCatalogo.length === 0 ? [] : await tx.select({
+      id: s.productosCatalogo.id,
+      descripcion: s.productosCatalogo.descripcion,
+      precioPublico: s.productosCatalogo.precioPublico,
+    }).from(s.productosCatalogo).where(inArray(s.productosCatalogo.id, idsCatalogo))
+    const mapaProductos = new Map(productos.map((p) => [p.id, p]))
 
     const hermanos = await tx.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.proyectoId, proyectoId))
-    const [nuevoEspacio] = await tx.insert(s.espacioVariantes).values({
-      proyectoId,
-      nombreEspacio: plantilla.nombre,
-      nombreVariante: 'Inicial',
-      tipoEspacio: plantilla.tipoEspacio,
-      activa: true,
-      visibleEnPropuestaPublica: true,
-      orden: hermanos.length,
-      jornadasDesarrolloTecnico: plantilla.jornadasDesarrolloTecnico,
-      jornadasEnsamblajeTaller: plantilla.jornadasEnsamblajeTaller,
-      jornadasInstalacionObra: plantilla.jornadasInstalacionObra,
-      plantillaEspacioId,
-    }).returning()
-    if (!nuevoEspacio) throw new Error('No se pudo crear el espacio de destino')
+    const ordenNuevo = hermanos.length
 
-    const espacioId = nuevoEspacio.id
-
-    const mapaGruposOld2New = new Map<string, string>()
-    const gruposOrdenados = [...grupos].sort((a, b) => {
-      const depth = (g: typeof grupos[0], visited = new Set<string>()): number => {
-        if (!g.padreId || visited.has(g.id)) return 0
-        visited.add(g.id)
-        const padre = grupos.find((x) => x.id === g.padreId)
-        return padre ? 1 + depth(padre, visited) : 0
-      }
-      return depth(a) - depth(b)
-    })
-    for (const grupo of gruposOrdenados) {
-      const nuevoPadreId = grupo.padreId ? mapaGruposOld2New.get(grupo.padreId) ?? null : null
-      const [grupoNuevo] = await tx.insert(s.gruposItem).values({
-        espacioVarianteId: espacioId,
-        nombre: grupo.nombre,
-        padreId: nuevoPadreId,
-        orden: grupo.orden,
-        jornadasDesarrolloTecnico: grupo.jornadasDesarrolloTecnico,
-        jornadasEnsamblajeTaller: grupo.jornadasEnsamblajeTaller,
-        jornadasInstalacionObra: grupo.jornadasInstalacionObra,
-        estado: 'temporal',
-        productoCatalogoId: null,
+    let espacioOrigenId: string | null = null
+    for (const { v, grupos, items } of datos) {
+      const [nuevoEspacio] = await tx.insert(s.espacioVariantes).values({
+        proyectoId,
+        nombreEspacio: origen.nombre,
+        nombreVariante: v.nombreVariante,
+        tipoEspacio: v.tipoEspacio,
+        // Una sola variante activa por espacio: la de referencia.
+        activa: v.id === origen.id,
+        visibleEnPropuestaPublica: true,
+        orden: ordenNuevo,
+        jornadasDesarrolloTecnico: v.jornadasDesarrolloTecnico,
+        jornadasEnsamblajeTaller: v.jornadasEnsamblajeTaller,
+        jornadasInstalacionObra: v.jornadasInstalacionObra,
+        plantillaEspacioId: v.id,
       }).returning()
-      if (grupoNuevo) mapaGruposOld2New.set(grupo.id, grupoNuevo.id)
+      if (!nuevoEspacio) throw new Error('No se pudo crear el espacio de destino')
+      if (v.id === origen.id) espacioOrigenId = nuevoEspacio.id
+
+      const espacioId = nuevoEspacio.id
+
+      const mapaGruposOld2New = new Map<string, string>()
+      const gruposOrdenados = [...grupos].sort((a, b) => {
+        const depth = (g: typeof grupos[0], visited = new Set<string>()): number => {
+          if (!g.padreId || visited.has(g.id)) return 0
+          visited.add(g.id)
+          const padre = grupos.find((x) => x.id === g.padreId)
+          return padre ? 1 + depth(padre, visited) : 0
+        }
+        return depth(a) - depth(b)
+      })
+      for (const grupo of gruposOrdenados) {
+        const nuevoPadreId = grupo.padreId ? mapaGruposOld2New.get(grupo.padreId) ?? null : null
+        const [grupoNuevo] = await tx.insert(s.gruposItem).values({
+          espacioVarianteId: espacioId,
+          nombre: grupo.nombre,
+          padreId: nuevoPadreId,
+          orden: grupo.orden,
+          jornadasDesarrolloTecnico: grupo.jornadasDesarrolloTecnico,
+          jornadasEnsamblajeTaller: grupo.jornadasEnsamblajeTaller,
+          jornadasInstalacionObra: grupo.jornadasInstalacionObra,
+          estado: 'temporal',
+          productoCatalogoId: null,
+        }).returning()
+        if (grupoNuevo) mapaGruposOld2New.set(grupo.id, grupoNuevo.id)
+      }
+
+      if (items.length > 0) {
+        await tx.insert(s.itemsVariante).values(items.map((it) => {
+          const producto = it.catalogoId ? mapaProductos.get(it.catalogoId) : undefined
+          if (it.catalogoId && !producto) {
+            throw new Error(`Producto de catálogo no encontrado para el ítem "${it.nombrePersonalizado}": ${it.catalogoId}`)
+          }
+          return {
+            id: undefined,
+            varianteId: espacioId,
+            catalogoId: it.catalogoId ?? null,
+            nombrePersonalizado: producto ? producto.descripcion : it.nombrePersonalizado,
+            cantidad: it.cantidad,
+            // Snapshot del precio vigente del catálogo (mismo campo que usa el cotizador: precioPublico).
+            precioUnitario: producto ? (producto.precioPublico ?? '0') : it.precioUnitario,
+            totalLinea: null,
+            anulado: false,
+            esReferencial: it.esReferencial,
+            fuenteReferencial: it.fuenteReferencial,
+            grupoReferencial: it.grupoReferencial,
+            comentario: null,
+            grupoItemId: it.plantillaGrupoId ? mapaGruposOld2New.get(it.plantillaGrupoId) ?? null : null,
+            fotoUrl: null,
+            marca: null,
+            referencia: null,
+            color: null,
+            dimensiones: null,
+            acabado: null,
+            espesor: null,
+            camposPersonalizados: [],
+            jornadasDesarrolloTecnico: '0',
+            jornadasEnsamblajeTaller: '0',
+            jornadasInstalacionObra: '0',
+          }
+        }))
+      }
     }
 
-    if (items.length > 0) {
-      await tx.insert(s.itemsVariante).values(items.map((it) => ({
-        id: undefined,
-        varianteId: espacioId,
-        catalogoId: null,
-        nombrePersonalizado: it.nombrePersonalizado,
-        cantidad: it.cantidad,
-        precioUnitario: it.precioUnitario,
-        totalLinea: null,
-        anulado: false,
-        esReferencial: it.esReferencial,
-        fuenteReferencial: it.fuenteReferencial,
-        grupoReferencial: it.grupoReferencial,
-        comentario: null,
-        grupoItemId: it.plantillaGrupoId ? mapaGruposOld2New.get(it.plantillaGrupoId) ?? null : null,
-        fotoUrl: null,
-        marca: null,
-        referencia: null,
-        color: null,
-        dimensiones: null,
-        acabado: null,
-        espesor: null,
-        camposPersonalizados: [],
-        jornadasDesarrolloTecnico: '0',
-        jornadasEnsamblajeTaller: '0',
-        jornadasInstalacionObra: '0',
-      })))
-    }
-
-    return espacioId
+    if (!espacioOrigenId) throw new Error('No se pudo materializar la variante de referencia')
+    return espacioOrigenId
   })
 }
 
+/** Guarda TODAS las variantes del espacio (mismo proyecto y nombre_espacio que la variante origen)
+ *  como variantes de una plantilla con el mismo nombre. Conserva catalogo_id de cada ítem; el precio
+ *  de ítems de catálogo NO se copia (la plantilla lo lee del catálogo), el de referenciales sí.
+ *  Grupos y subgrupos se remapean por variante. Los ítems anulados no se copian. */
 export async function guardarEspacioComoPlantillaAction(espacioId: string, nombre: string): Promise<PlantillaEspacio> {
   const [origen] = await db.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.id, espacioId))
   if (!origen) throw new Error(`Espacio no encontrado: ${espacioId}`)
 
-  const [plantilla] = await db.insert(s.plantillasEspacio).values({
-    nombre: nombre,
-    tipoEspacio: origen.tipoEspacio ?? '',
-    orden: 0,
-    activa: true,
-    jornadasDesarrolloTecnico: origen.jornadasDesarrolloTecnico ?? '0',
-    jornadasEnsamblajeTaller: origen.jornadasEnsamblajeTaller ?? '0',
-    jornadasInstalacionObra: origen.jornadasInstalacionObra ?? '0',
-  }).returning()
-  if (!plantilla) throw new Error('No se pudo crear la plantilla')
-
   return db.transaction(async (tx) => {
-    const grupos = await tx.select().from(s.gruposItem).where(eq(s.gruposItem.espacioVarianteId, espacioId))
-    const items = await tx.select().from(s.itemsVariante).where(eq(s.itemsVariante.varianteId, espacioId))
+    const variantesEspacio = (await tx.select().from(s.espacioVariantes).where(and(
+      eq(s.espacioVariantes.proyectoId, origen.proyectoId),
+      eq(s.espacioVariantes.nombreEspacio, origen.nombreEspacio),
+    ))).sort(ordenarVariantesOrigenPrimero(origen.id))
 
-    const mapaGruposOld2New = new Map<string, string>()
-    const gruposOrdenados = [...grupos].sort((a, b) => {
-      const depth = (g: typeof grupos[0], visited = new Set<string>()): number => {
-        if (!g.padreId || visited.has(g.id)) return 0
-        visited.add(g.id)
-        const padre = grupos.find((x) => x.id === g.padreId)
-        return padre ? 1 + depth(padre, visited) : 0
-      }
-      return depth(a) - depth(b)
-    })
-    for (const grupo of gruposOrdenados) {
-      const nuevoPadreId = grupo.padreId ? mapaGruposOld2New.get(grupo.padreId) ?? null : null
-      const [grupoNuevo] = await tx.insert(s.plantillaGrupos).values({
-        plantillaEspacioId: plantilla.id,
-        nombre: grupo.nombre,
-        padreId: nuevoPadreId,
-        orden: grupo.orden,
-        jornadasDesarrolloTecnico: grupo.jornadasDesarrolloTecnico,
-        jornadasEnsamblajeTaller: grupo.jornadasEnsamblajeTaller,
-        jornadasInstalacionObra: grupo.jornadasInstalacionObra,
+    let plantillaOrigen: PlantillaEspacio | null = null
+
+    for (const variante of variantesEspacio) {
+      const [plantilla] = await tx.insert(s.plantillasEspacio).values({
+        nombre: nombre,
+        nombreVariante: variante.nombreVariante || 'Inicial',
+        tipoEspacio: variante.tipoEspacio ?? '',
+        orden: 0,
+        activa: true,
+        jornadasDesarrolloTecnico: variante.jornadasDesarrolloTecnico ?? '0',
+        jornadasEnsamblajeTaller: variante.jornadasEnsamblajeTaller ?? '0',
+        jornadasInstalacionObra: variante.jornadasInstalacionObra ?? '0',
       }).returning()
-      if (grupoNuevo) mapaGruposOld2New.set(grupo.id, grupoNuevo.id)
+      if (!plantilla) throw new Error('No se pudo crear la plantilla')
+      if (variante.id === origen.id) plantillaOrigen = plantilla as unknown as PlantillaEspacio
+
+      const grupos = await tx.select().from(s.gruposItem).where(eq(s.gruposItem.espacioVarianteId, variante.id))
+      const items = await tx.select().from(s.itemsVariante).where(and(
+        eq(s.itemsVariante.varianteId, variante.id),
+        eq(s.itemsVariante.anulado, false),
+      ))
+
+      // Un ítem sin producto de catálogo debe ser referencial con fuente (check de plantilla_items).
+      for (const it of items) {
+        if (!it.catalogoId && !(it.esReferencial && it.fuenteReferencial)) {
+          throw new Error(`El ítem "${it.nombrePersonalizado ?? ''}" no tiene producto de catálogo ni es referencial con fuente; no se puede guardar como plantilla.`)
+        }
+      }
+
+      const mapaGruposOld2New = new Map<string, string>()
+      const gruposOrdenados = [...grupos].sort((a, b) => {
+        const depth = (g: typeof grupos[0], visited = new Set<string>()): number => {
+          if (!g.padreId || visited.has(g.id)) return 0
+          visited.add(g.id)
+          const padre = grupos.find((x) => x.id === g.padreId)
+          return padre ? 1 + depth(padre, visited) : 0
+        }
+        return depth(a) - depth(b)
+      })
+      for (const grupo of gruposOrdenados) {
+        const nuevoPadreId = grupo.padreId ? mapaGruposOld2New.get(grupo.padreId) ?? null : null
+        const [grupoNuevo] = await tx.insert(s.plantillaGrupos).values({
+          plantillaEspacioId: plantilla.id,
+          nombre: grupo.nombre,
+          padreId: nuevoPadreId,
+          orden: grupo.orden,
+          jornadasDesarrolloTecnico: grupo.jornadasDesarrolloTecnico,
+          jornadasEnsamblajeTaller: grupo.jornadasEnsamblajeTaller,
+          jornadasInstalacionObra: grupo.jornadasInstalacionObra,
+        }).returning()
+        if (grupoNuevo) mapaGruposOld2New.set(grupo.id, grupoNuevo.id)
+      }
+
+      if (items.length > 0) {
+        await tx.insert(s.plantillaItems).values(items.map((it) => ({
+          id: undefined,
+          plantillaEspacioId: plantilla.id,
+          plantillaGrupoId: it.grupoItemId ? mapaGruposOld2New.get(it.grupoItemId) ?? null : null,
+          catalogoId: it.catalogoId ?? null,
+          nombrePersonalizado: it.nombrePersonalizado ?? '',
+          cantidad: it.cantidad,
+          precioUnitario: it.catalogoId ? '0' : it.precioUnitario,
+          esReferencial: it.esReferencial,
+          fuenteReferencial: it.fuenteReferencial,
+          grupoReferencial: it.grupoReferencial,
+        })))
+      }
     }
 
-    if (items.length > 0) {
-      await tx.insert(s.plantillaItems).values(items.map((it) => ({
-        id: undefined,
-        plantillaEspacioId: plantilla.id,
-        plantillaGrupoId: it.grupoItemId ? mapaGruposOld2New.get(it.grupoItemId) ?? null : null,
-        nombrePersonalizado: it.nombrePersonalizado ?? '',
-        cantidad: it.cantidad,
-        precioUnitario: it.precioUnitario,
-        esReferencial: it.esReferencial,
-        fuenteReferencial: it.fuenteReferencial,
-        grupoReferencial: it.grupoReferencial,
-      })))
-    }
-
-    return plantilla as unknown as PlantillaEspacio
+    if (!plantillaOrigen) throw new Error('No se pudo crear la plantilla de la variante origen')
+    return plantillaOrigen
   })
 }
 

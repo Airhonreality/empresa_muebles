@@ -1,0 +1,25 @@
+{
+  "status": "claves_faltantes",
+  "faltantes": [
+    "estado",
+    "hallazgos",
+    "metricas_clave",
+    "recomendaciones",
+    "confianza"
+  ],
+  "datos_parciales": {
+    "status": "error_llm",
+    "motivo": "GOOGLE_API_KEY no definida. Ponla en el .env de la marca (restaurado desde secrets.enc.yaml via scripts/restore-secrets.sh).",
+    "model": "gemini-2.5-pro"
+  },
+  "claves_esperadas": [
+    "estado",
+    "hallazgos",
+    "metricas_clave",
+    "recomendaciones",
+    "confianza"
+  ],
+  "agent": "Econometrista Causal",
+  "run_id": "2026-11-02_172224",
+  "evaluated_at": "2026-11-02T17:22:38.271771"
+}

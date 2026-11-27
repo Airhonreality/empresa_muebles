@@ -184,6 +184,7 @@ export type ClienteActualizarInput = z.infer<typeof clienteActualizarSchema>
 export const plantillaCrearSchema = z.object({
   id: idNoVacio.optional(),
   nombre: z.string().trim().min(1, 'no puede estar vacío'),
+  nombreVariante: z.string().trim().min(1, 'no puede estar vacío').optional(),
   tipoEspacio: idNoVacio,
   descripcion: textoOpcional,
   icono: textoOpcional,
@@ -197,6 +198,7 @@ export type PlantillaCrearInput = z.infer<typeof plantillaCrearSchema>
 
 export const plantillaActualizarSchema = z.object({
   nombre: z.string().trim().min(1, 'no puede estar vacío').optional(),
+  nombreVariante: z.string().trim().min(1, 'no puede estar vacío').optional(),
   tipoEspacio: idNoVacio.optional(),
   descripcion: textoOpcional,
   icono: textoOpcional,
@@ -224,6 +226,7 @@ export const plantillaItemCrearSchema = z.object({
   id: idNoVacio.optional(),
   plantillaEspacioId: idNoVacio,
   plantillaGrupoId: textoOpcional,
+  catalogoId: textoOpcional,
   nombrePersonalizado: z.string().trim().min(1, 'no puede estar vacío'),
   cantidad: numeroDecimalTexto.optional(),
   precioUnitario: montoCopTexto.optional(),

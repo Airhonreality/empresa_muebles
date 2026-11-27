@@ -1,0 +1,10 @@
+{
+  "ids_encontrados": {
+    "cotizador": true,
+    "proyectos": true,
+    "clientes": true,
+    "equipo": true,
+    "compras": false,
+    "proveedores": false
+  }
+}

@@ -33,7 +33,7 @@ import { ParametrosFinancierosModal } from '@/components/veta/parametros-financi
 import { ModalPresentador } from '@/components/veta/ModalPresentador'
 import { generarSlides, type ProductoCatalogo, type ItemVariante, type EspacioVariante, type EspacioArtefacto, type GrupoItem, type ContenedorDescriptivo } from '@/lib/data'
 import { CotizadorCompatProvider, useCotizadorCompat, type CotizadorCompatStore } from '@/lib/data/queries/cotizador-compat'
-import { eliminarProyectoAction, crearNotaReunionAction, duplicarGrupoAction, actualizarGrupoItemAction, obtenerContenedorDescriptivoGrupoAction, materializarPlantillaAction, listarPlantillasEspacioAction } from '@/lib/data/actions/core'
+import { eliminarProyectoAction, crearNotaReunionAction, duplicarGrupoAction, actualizarGrupoItemAction, obtenerContenedorDescriptivoGrupoAction, materializarPlantillaAction, listarPlantillasEspacioAction, guardarEspacioComoPlantillaAction } from '@/lib/data/actions/core'
 import { PARAMETROS_DEFAULT, type ParametrosJornadas } from '@/lib/modules/finanzas'
 import { TIPOS_ESPACIO } from '@/lib/catalogos/tipos-espacio'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
@@ -1306,6 +1306,26 @@ function EspacioGroup({
   const [nombreTemp, setNombreTemp] = useState(nombreEspacio)
   const [mostrarMenuDuplicar, setMostrarMenuDuplicar] = useState(false)
   const [eliminandoEspacio, setEliminandoEspacio] = useState(false)
+  const { mostrarError: mostrarErrorPlantilla, mostrarInfo: mostrarInfoPlantilla } = useToast()
+  const [mostrarGuardarPlantilla, setMostrarGuardarPlantilla] = useState(false)
+  const [nombrePlantillaTemp, setNombrePlantillaTemp] = useState('')
+  const [guardandoPlantilla, setGuardandoPlantilla] = useState(false)
+
+  // Copia la variante activa (grupos, subgrupos e ítems) como plantilla reutilizable.
+  const guardarComoPlantilla = async () => {
+    const nombre = nombrePlantillaTemp.trim()
+    if (!nombre || guardandoPlantilla) return
+    setGuardandoPlantilla(true)
+    try {
+      await guardarEspacioComoPlantillaAction(varianteActiva.id, nombre)
+      setMostrarGuardarPlantilla(false)
+      mostrarInfoPlantilla(`Plantilla "${nombre}" guardada.`)
+    } catch (err) {
+      mostrarErrorPlantilla(err instanceof Error ? err.message : 'No se pudo guardar la plantilla. Intenta de nuevo.')
+    } finally {
+      setGuardandoPlantilla(false)
+    }
+  }
 
   // El total del header refleja siempre la variante ACTIVA (la que cuenta),
   // no la que se estǸ mirando en ese momento �?" cambiar de tab para comparar
@@ -1446,6 +1466,17 @@ function EspacioGroup({
                     <path d="M6.6 7v4M9.4 7v4" strokeLinecap="round" />
                   </svg>
                 </button>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setNombrePlantillaTemp(nombreEspacio); setMostrarGuardarPlantilla(true) }}
+                    className="p-1.5 rounded text-text-muted hover:text-gold-600 hover:bg-bg-alt transition-colors duration-fast"
+                    aria-label={`Guardar ${nombreEspacio} como plantilla`}
+                    title="Guardar como plantilla (copia grupos, subgrupos e ítems de la variante activa)"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                    <path d="M4 2.5h8a1 1 0 0 1 1 1V14l-5-3-5 3V3.5a1 1 0 0 1 1-1z" strokeLinejoin="round" />
+                  </svg>
+                </button>
                 </span>
           )}
           <select
@@ -1531,6 +1562,38 @@ function EspacioGroup({
           </div>
         </div>
       </div>
+
+      <Modal
+        open={mostrarGuardarPlantilla}
+        onClose={() => { if (!guardandoPlantilla) setMostrarGuardarPlantilla(false) }}
+        title="Guardar como plantilla"
+      >
+        <form
+          className="space-y-3"
+          onSubmit={(e) => { e.preventDefault(); void guardarComoPlantilla() }}
+        >
+          <p className="text-xs text-text-muted">
+            Se copiará la variante activa de «{nombreEspacio}» (grupos, subgrupos e ítems) como una plantilla reutilizable.
+          </p>
+          <input
+            type="text"
+            autoFocus
+            value={nombrePlantillaTemp}
+            onChange={(e) => setNombrePlantillaTemp(e.target.value)}
+            placeholder="Nombre de la plantilla"
+            aria-label="Nombre de la plantilla"
+            className="w-full rounded border border-border-subtle bg-bg-paper px-3 py-2 text-sm text-text-heading focus:border-gold-400 focus:outline-none"
+          />
+          <div className="flex justify-end gap-2 pt-2 border-t border-border-subtle">
+            <Button type="button" variant="ghost" size="md" disabled={guardandoPlantilla} onClick={() => setMostrarGuardarPlantilla(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" variant="primary" size="md" disabled={!nombrePlantillaTemp.trim() || guardandoPlantilla}>
+              {guardandoPlantilla ? 'Guardando...' : 'Guardar plantilla'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       {expandido && (
         <>
