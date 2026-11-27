@@ -1,8 +1,0 @@
-{
-  "status": "error",
-  "motivo": "No module named 'cliente_llm'",
-  "leads_validos": 0,
-  "leads_descartados": 0,
-  "razones_descarte": [],
-  "relevancia_hipotesis_negocio": "auditor no disponible"
-}

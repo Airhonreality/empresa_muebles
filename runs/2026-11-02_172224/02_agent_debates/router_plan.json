@@ -1,8 +1,0 @@
-{
-  "status": "error",
-  "motivo": "No module named 'cliente_llm'",
-  "consultas": [],
-  "agentes_invocar": [],
-  "should_execute": false,
-  "razon": "router no disponible"
-}
