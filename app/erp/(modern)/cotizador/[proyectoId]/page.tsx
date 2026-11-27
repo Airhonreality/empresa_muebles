@@ -11,6 +11,7 @@ import { Package, Copy, Trash2, Check } from 'lucide-react'
 import { MoneyInput } from '@/components/veta/money-input'
 import { parteEnteraDb } from '@/lib/utils/dinero'
 import { calcularTotalesCotizacion } from '@/lib/dinero/calculo'
+import { parseNum, formatCOP } from '@/lib/cotizador/numeros'
 import { NumberInput } from '@/components/veta/number-input'
 import { SmartSearch } from '@/components/veta/smart-search'
 import { ImagePicker } from '@/components/veta/image-picker'
@@ -72,25 +73,10 @@ function GrupoReferencialInput({ value, onChange }: { value: string; onChange: (
   )
 }
 
-function formatCOP(amount: number): string {
-  return new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount)
-}
-
 // Semántica decidida por el Supervisor (2026-08-09): tarifa horaria por rol
 // (panel Finanzas, claves valor_hora_*) × jornadas por espacio (días).
 // Una jornada = HORAS_POR_JORNADA horas-hombre.
 const HORAS_POR_JORNADA = 8
-
-function parseNum(s: string | null | undefined): number {
-  if (!s) return 0
-  const n = Number(s)
-  return Number.isFinite(n) ? n : 0
-}
 
 /** Mismo helper que parametros-financieros-modal.tsx: deja solo dígitos, para alimentar
  *  MoneyInput (que espera un string de dígitos crudos, no un numeric string con decimales). */
