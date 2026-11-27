@@ -33,11 +33,20 @@ export function usePlantillaEstanciaModal(plantillaIdInicial: string | undefined
 
   const varianteActiva = variantes.find((v) => v.id === varianteId) ?? null
 
+  // H10: si cambia la plantilla con el modal montado, la carga anterior se descarta (flag de cancelación)
+  // y el estado de la plantilla previa se limpia antes de cargar la nueva.
   useEffect(() => {
-    if (!plantillaIdInicial) return
+    let cancelado = false
+    setPlantillaId(plantillaIdInicial)
+    setVariantes([])
+    setVarianteId(null)
+    setEdicionVariante(null)
+    setError(null)
+    if (!plantillaIdInicial) return () => { cancelado = true }
     void (async () => {
       try {
         const lista = await listarVariantesPlantillaAction(plantillaIdInicial)
+        if (cancelado) return
         const base = lista[0]
         if (!base) {
           setError('La plantilla ya no existe.')
@@ -48,9 +57,12 @@ export function usePlantillaEstanciaModal(plantillaIdInicial: string | undefined
         setNombre(base.nombre)
         setTipoEspacio(base.tipoEspacio)
       } catch (err) {
-        setError(mensajeError(err))
+        if (!cancelado) setError(mensajeError(err))
       }
     })()
+    return () => {
+      cancelado = true
+    }
   }, [plantillaIdInicial])
 
   const refrescar = useCallback(async (id: string, seleccionarId?: string) => {
