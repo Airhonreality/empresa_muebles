@@ -1,9 +1,11 @@
 'use client'
 
-import type { ReactElement } from 'react'
+import { useState, type ReactElement } from 'react'
 import { DropdownMenu, type DropdownMenuItem } from '@/components/veta/dropdown-menu'
 import { Button } from '@/components/veta/button'
+import { useToast } from '@/components/veta/toast-provider'
 import { GrupoDescripcionEditor } from '@/components/cotizador/GrupoDescripcionEditor'
+import { RenombrarGrupoModal } from '@/components/cotizador/RenombrarGrupoModal'
 import { duplicarGrupoAction, actualizarGrupoItemAction, obtenerContenedorDescriptivoGrupoAction } from '@/lib/data/actions/core'
 import { useCotizadorCompat } from '@/lib/data/queries/cotizador-compat'
 import type { GrupoItem, ItemVariante } from '@/lib/data'
@@ -50,6 +52,8 @@ export function EstanciaGrupoNodo({
   modoPlantilla,
 }: EstanciaGrupoNodoProps) {
   const { store } = useCotizadorCompat()
+  const { mostrarError } = useToast()
+  const [renombrando, setRenombrando] = useState(false)
     const hijos = hijosDe(grupo.id)
     const itemsPropios = itemsDelGrupo(grupo.id)
     return (
@@ -68,8 +72,7 @@ export function EstanciaGrupoNodo({
                       setNombreNuevoGrupo(grupo.nombre)
                       return
                     }
-                    const nuevo = window.prompt('Nombre del grupo', grupo.nombre)?.trim()
-                    if (nuevo && nuevo !== grupo.nombre) await store.gruposItem.actualizar(grupo.id, { nombre: nuevo })
+                    setRenombrando(true)
                   },
                   title: 'Editar nombre del grupo',
                 },
@@ -140,7 +143,7 @@ export function EstanciaGrupoNodo({
                   variant: 'destructive',
                   onClick: async () => {
                     const ok = await store.gruposItem.eliminar(grupo.id)
-                    if (!ok) window.alert('No se puede eliminar: este grupo tiene subgrupos dentro. Elimínalos primero.')
+                    if (!ok) mostrarError('No se puede eliminar: este grupo tiene subgrupos dentro. Elimínalos primero.')
                     setContenedorModal(null)
                   },
                   title: 'Eliminar grupo (los ítems pasan a Sin grupo)',
@@ -173,6 +176,16 @@ export function EstanciaGrupoNodo({
             </button>
           </div>
         </div>
+        {renombrando && (
+          <RenombrarGrupoModal
+            nombreActual={grupo.nombre}
+            onClose={() => setRenombrando(false)}
+            onGuardar={async (nombre) => {
+              setRenombrando(false)
+              await store.gruposItem.actualizar(grupo.id, { nombre })
+            }}
+          />
+        )}
         {!modoPlantilla && <GrupoDescripcionEditor grupoId={grupo.id} />}
         {creandoGrupoPadreId === grupo.id && (
           <div className="flex items-center gap-2 mt-2 ml-2">

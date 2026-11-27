@@ -13,6 +13,7 @@ import {
   prepararCrearItemPlantilla, type EntradaCrearItemEstancia, type PatchItemEstancia,
 } from '@/lib/cotizador/plantilla-estancia'
 import type { ProductoVivo } from '@/lib/cotizador/plantilla-items'
+import { useToast } from '@/components/veta/toast-provider'
 
 interface ContenidoPlantilla {
   grupos: PlantillaGrupo[]
@@ -25,6 +26,7 @@ interface DatosTienda {
   productos: ProductoCatalogo[]
   tienda: CatalogoCompatStore
   recargar: () => Promise<void>
+  avisarError: (mensaje: string) => void
 }
 
 function mensajeError(err: unknown): string {
@@ -39,7 +41,7 @@ function aVivo(producto: ProductoCatalogo | undefined): ProductoVivo | undefined
  *  componentes compartidos del editor. Cada escritura va a una acción de plantilla; si falla, avisa y
  *  no deja datos a medias; después recarga el contenido en cualquier caso. */
 function construirStorePlantilla(datos: DatosTienda): CotizadorCompatStore {
-  const { plantillaEspacioId, contenido, productos, tienda, recargar } = datos
+  const { plantillaEspacioId, contenido, productos, tienda, recargar, avisarError } = datos
   const productoPorId = new Map(productos.map((p) => [p.id, p]))
   const vivo = (id: string | null | undefined) => (id ? aVivo(productoPorId.get(id)) : undefined)
   const items = contenido.items.map(itemPlantillaComoItemVariante)
@@ -50,7 +52,7 @@ function construirStorePlantilla(datos: DatosTienda): CotizadorCompatStore {
     try {
       return await operacion()
     } catch (err) {
-      window.alert(mensajeError(err))
+      avisarError(mensajeError(err))
       return respaldo
     } finally {
       await recargar()
@@ -112,6 +114,7 @@ export interface EstanciaPlantillaFuenteProps {
  *  de la variante con listarContenidoPlantillaAction y lo recarga tras cada escritura. */
 export function EstanciaPlantillaFuente({ plantillaEspacioId, children }: EstanciaPlantillaFuenteProps) {
   const { store: tienda } = useCatalogoCompat()
+  const { mostrarError } = useToast()
   const [contenido, setContenido] = useState<ContenidoPlantilla | null>(null)
   const [errorCarga, setErrorCarga] = useState<string | null>(null)
 
@@ -130,8 +133,8 @@ export function EstanciaPlantillaFuente({ plantillaEspacioId, children }: Estanc
 
   const productos = tienda.catalogo.listar()
   const store = useMemo(
-    () => (contenido ? construirStorePlantilla({ plantillaEspacioId, contenido, productos, tienda, recargar }) : null),
-    [contenido, plantillaEspacioId, productos, tienda, recargar],
+    () => (contenido ? construirStorePlantilla({ plantillaEspacioId, contenido, productos, tienda, recargar, avisarError: mostrarError }) : null),
+    [contenido, plantillaEspacioId, productos, tienda, recargar, mostrarError],
   )
 
   if (errorCarga) return <p className="text-sm text-red-700">No se pudo cargar la plantilla: {errorCarga}</p>
