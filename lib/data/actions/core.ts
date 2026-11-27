@@ -24,7 +24,10 @@ import {
   itemCrearSchema, itemActualizarSchema, espacioCrearSchema, espacioActualizarSchema,
   jornadasSchema, parametrosFinancierosSchema, clienteCrearSchema, clienteActualizarSchema,
   plantillaCrearSchema, plantillaActualizarSchema, plantillaItemCrearSchema,
+  plantillaGrupoActualizarSchema, plantillaItemActualizarSchema,
+  type PlantillaGrupoActualizarInput, type PlantillaItemActualizarInput,
 } from '@/lib/validacion/cotizador'
+import { resolverNombrePrecioItem, validarItemPlantilla, type EntradaItemPlantilla } from '@/lib/cotizador/plantilla-items'
 import type {
   Proyecto, EstadoProyecto, Cliente, EspacioVariante, ItemVariante, EspacioArtefacto,
   ProductoCatalogo, Parametro, Contrato, ProyectosEstadosHistorial, GrupoItem, HitoPagoInput,
@@ -1310,12 +1313,7 @@ export async function obtenerPlantillaEspacioAction(id: string): Promise<Plantil
     precioPublico: s.productosCatalogo.precioPublico,
   }).from(s.productosCatalogo).where(inArray(s.productosCatalogo.id, idsCatalogo))
   const mapaProductos = new Map(productosVivos.map((p) => [p.id, p]))
-  const items = itemsGuardados.map((it) => {
-    const producto = it.catalogoId ? mapaProductos.get(it.catalogoId) : undefined
-    return producto
-      ? { ...it, nombrePersonalizado: producto.descripcion, precioUnitario: producto.precioPublico ?? '0' }
-      : it
-  })
+  const items = itemsGuardados.map((it) => ({ ...it, ...resolverNombrePrecioItem(it, it.catalogoId ? mapaProductos.get(it.catalogoId) : undefined) }))
   const mapaGrupos = new Map<string, PlantillaGrupo & { subgrupos: PlantillaGrupo[]; items: PlantillaItem[] }>()
   for (const g of grupos) {
     mapaGrupos.set(g.id, { ...g, subgrupos: [], items: [] })
@@ -1374,20 +1372,135 @@ export async function crearPlantillaItemAction(
       grupoReferencial: data.grupoReferencial ?? null,
       orden: data.orden,
     })
+    const catalogoId = validado.catalogoId?.trim() || null
+    const esReferencial = validado.esReferencial ?? false
+    const fuenteReferencial = validado.fuenteReferencial ?? null
+    exigirItemPlantillaValido({ catalogoId, esReferencial, fuenteReferencial })
     const [nuevo] = await tx.insert(s.plantillaItems).values({
       id: undefined,
       plantillaEspacioId: validado.plantillaEspacioId,
       plantillaGrupoId: validado.plantillaGrupoId ?? null,
-      catalogoId: validado.catalogoId ?? null,
+      catalogoId,
       nombrePersonalizado: validado.nombrePersonalizado,
       cantidad: validado.cantidad,
-      precioUnitario: validado.precioUnitario,
-      esReferencial: validado.esReferencial,
-      fuenteReferencial: validado.fuenteReferencial,
+      // Precio propio solo para referencial; en ítem de catálogo el precio se lee vivo del producto.
+      precioUnitario: esReferencial ? validado.precioUnitario : '0',
+      esReferencial,
+      fuenteReferencial,
       grupoReferencial: validado.grupoReferencial,
       orden: validado.orden ?? 0,
     }).returning()
     return nuevo as unknown as PlantillaItem
+  })
+}
+
+/** Reglas de ítem de plantilla (catálogo o referencial con fuente) antes de tocar la DB. */
+function exigirItemPlantillaValido(entrada: EntradaItemPlantilla): void {
+  const resultado = validarItemPlantilla(entrada)
+  if (!resultado.ok) throw new Error(resultado.error)
+}
+
+/** Edita nombre, padre u orden de un grupo de plantilla. Rechaza ciclos y padres de otra plantilla. */
+export async function actualizarPlantillaGrupoAction(id: string, patch: PlantillaGrupoActualizarInput): Promise<PlantillaGrupo | null> {
+  const validado = validarEntrada(plantillaGrupoActualizarSchema, patch)
+  return db.transaction(async (tx) => {
+    const [actual] = await tx.select().from(s.plantillaGrupos).where(eq(s.plantillaGrupos.id, id))
+    if (!actual) return null
+    const padreId = validado.padreId === undefined ? actual.padreId : (validado.padreId?.trim() || null)
+    if (padreId !== null && padreId !== actual.padreId) {
+      const hermanosYAncestros = await tx.select({ id: s.plantillaGrupos.id, padreId: s.plantillaGrupos.padreId })
+        .from(s.plantillaGrupos)
+        .where(eq(s.plantillaGrupos.plantillaEspacioId, actual.plantillaEspacioId))
+      const padrePorId = new Map(hermanosYAncestros.map((g) => [g.id, g.padreId]))
+      if (!padrePorId.has(padreId)) throw new Error('El grupo padre no pertenece a esta plantilla')
+      const visitados = new Set<string>()
+      for (let cursor: string | null = padreId; cursor !== null && !visitados.has(cursor); cursor = padrePorId.get(cursor) ?? null) {
+        if (cursor === id) throw new Error('Un grupo no puede quedar dentro de sus propios subgrupos')
+        visitados.add(cursor)
+      }
+    }
+    const [actualizado] = await tx.update(s.plantillaGrupos)
+      .set({
+        nombre: validado.nombre ?? actual.nombre,
+        padreId,
+        orden: validado.orden ?? actual.orden,
+        updatedAt: new Date().toISOString(),
+      })
+      .where(eq(s.plantillaGrupos.id, id))
+      .returning()
+    return (actualizado as unknown as PlantillaGrupo) ?? null
+  })
+}
+
+/** Edita un ítem de plantilla. La regla de clase se evalúa sobre el estado RESULTANTE, no sobre el parche. */
+export async function actualizarPlantillaItemAction(id: string, patch: PlantillaItemActualizarInput): Promise<PlantillaItem | null> {
+  const validado = validarEntrada(plantillaItemActualizarSchema, patch)
+  return db.transaction(async (tx) => {
+    const [actual] = await tx.select().from(s.plantillaItems).where(eq(s.plantillaItems.id, id))
+    if (!actual) return null
+    const esReferencial = validado.esReferencial ?? actual.esReferencial
+    const catalogoId = validado.catalogoId === undefined ? actual.catalogoId : (validado.catalogoId?.trim() || null)
+    const fuenteReferencial = esReferencial
+      ? (validado.fuenteReferencial === undefined ? actual.fuenteReferencial : validado.fuenteReferencial)
+      : null
+    exigirItemPlantillaValido({ catalogoId, esReferencial, fuenteReferencial })
+    if (validado.precioUnitario !== undefined && !esReferencial) {
+      throw new Error('El precio propio solo aplica a ítems referenciales; el precio de un ítem de catálogo viene del producto.')
+    }
+    const [actualizado] = await tx.update(s.plantillaItems)
+      .set({
+        catalogoId,
+        esReferencial,
+        fuenteReferencial,
+        grupoReferencial: esReferencial ? (validado.grupoReferencial === undefined ? actual.grupoReferencial : validado.grupoReferencial) : null,
+        nombrePersonalizado: validado.nombrePersonalizado ?? actual.nombrePersonalizado,
+        cantidad: validado.cantidad ?? actual.cantidad,
+        precioUnitario: esReferencial ? (validado.precioUnitario ?? actual.precioUnitario) : '0',
+        plantillaGrupoId: validado.plantillaGrupoId === undefined ? actual.plantillaGrupoId : (validado.plantillaGrupoId?.trim() || null),
+        orden: validado.orden ?? actual.orden,
+        updatedAt: new Date().toISOString(),
+      })
+      .where(eq(s.plantillaItems.id, id))
+      .returning()
+    return (actualizado as unknown as PlantillaItem) ?? null
+  })
+}
+
+export async function eliminarPlantillaItemAction(id: string): Promise<boolean> {
+  const eliminados = await db.delete(s.plantillaItems).where(eq(s.plantillaItems.id, id)).returning({ id: s.plantillaItems.id })
+  return eliminados.length > 0
+}
+
+/** Grupos e ítems de UNA variante de plantilla (sin el árbol), con nombre y precio vivos del catálogo.
+ *  El editor de estancia necesita la lista plana: los ítems sin grupo no aparecen en la hidratación de
+ *  obtenerPlantillaEspacioAction. */
+export async function listarContenidoPlantillaAction(plantillaEspacioId: string): Promise<{ grupos: PlantillaGrupo[]; items: PlantillaItem[] }> {
+  const grupos = await db.select().from(s.plantillaGrupos).where(eq(s.plantillaGrupos.plantillaEspacioId, plantillaEspacioId))
+  const itemsGuardados = await db.select().from(s.plantillaItems).where(eq(s.plantillaItems.plantillaEspacioId, plantillaEspacioId))
+  const idsCatalogo = [...new Set(itemsGuardados.flatMap((it) => (it.catalogoId ? [it.catalogoId] : [])))]
+  const productosVivos = idsCatalogo.length === 0 ? [] : await db.select({
+    id: s.productosCatalogo.id,
+    descripcion: s.productosCatalogo.descripcion,
+    precioPublico: s.productosCatalogo.precioPublico,
+  }).from(s.productosCatalogo).where(inArray(s.productosCatalogo.id, idsCatalogo))
+  const mapaProductos = new Map(productosVivos.map((p) => [p.id, p]))
+  const items = itemsGuardados.map((it) => ({ ...it, ...resolverNombrePrecioItem(it, it.catalogoId ? mapaProductos.get(it.catalogoId) : undefined) }))
+  return {
+    grupos: grupos as unknown as PlantillaGrupo[],
+    items: items as unknown as PlantillaItem[],
+  }
+}
+
+/** Borra una variante completa de plantilla (sus ítems, sus grupos y la fila) en una transacción.
+ *  Las variantes de otras plantillas y los espacios de proyectos que la materializaron no se tocan. */
+export async function eliminarPlantillaVarianteAction(id: string): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [variante] = await tx.select({ id: s.plantillasEspacio.id }).from(s.plantillasEspacio).where(eq(s.plantillasEspacio.id, id))
+    if (!variante) return false
+    await tx.delete(s.plantillaItems).where(eq(s.plantillaItems.plantillaEspacioId, id))
+    await tx.delete(s.plantillaGrupos).where(eq(s.plantillaGrupos.plantillaEspacioId, id))
+    const eliminadas = await tx.delete(s.plantillasEspacio).where(eq(s.plantillasEspacio.id, id)).returning({ id: s.plantillasEspacio.id })
+    return eliminadas.length > 0
   })
 }
 
