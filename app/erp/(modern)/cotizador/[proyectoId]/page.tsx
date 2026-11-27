@@ -7,7 +7,7 @@ import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { EntityHeader } from '@/components/veta/entity-header'
 import { EntityActionsBar, type EntityAction } from '@/components/veta/entity-actions-bar'
-import { Package, Copy, Check } from 'lucide-react'
+import { Package, Copy } from 'lucide-react'
 import { MoneyInput } from '@/components/veta/money-input'
 import { parteEnteraDb } from '@/lib/utils/dinero'
 import { calcularTotalesCotizacion } from '@/lib/dinero/calculo'
@@ -20,8 +20,6 @@ import { leerImagenes } from '@/lib/imagen/persistencia'
 import type { ImagenGuardada } from '@/lib/imagen/tipos'
 import { GalleryOverlay } from '@/components/veta/gallery-lightbox'
 import { FilePicker } from '@/components/veta/file-picker'
-import { ItemEditorModal } from '@/components/veta/item-editor-modal'
-import { ProductoFormModal } from '@/components/veta/producto-form-modal'
 import { AcabadoPicker, type AcabadoSeleccionado } from '@/components/veta/acabado-picker'
 import { Modal } from '@/components/veta/modal'
 
@@ -32,7 +30,7 @@ import { ParametrosFinancierosModal } from '@/components/veta/parametros-financi
 import { ModalPresentador } from '@/components/veta/ModalPresentador'
 import { generarSlides, type ProductoCatalogo, type ItemVariante, type EspacioVariante, type EspacioArtefacto, type GrupoItem, type ContenedorDescriptivo } from '@/lib/data'
 import { CotizadorCompatProvider, useCotizadorCompat, type CotizadorCompatStore } from '@/lib/data/queries/cotizador-compat'
-import { eliminarProyectoAction, crearNotaReunionAction, obtenerContenedorDescriptivoGrupoAction, materializarPlantillaAction, listarPlantillasEspacioAction, guardarEspacioComoPlantillaAction } from '@/lib/data/actions/core'
+import { eliminarProyectoAction, crearNotaReunionAction, materializarPlantillaAction, listarPlantillasEspacioAction, guardarEspacioComoPlantillaAction } from '@/lib/data/actions/core'
 import { PARAMETROS_DEFAULT, type ParametrosJornadas } from '@/lib/modules/finanzas'
 import { TIPOS_ESPACIO } from '@/lib/catalogos/tipos-espacio'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
@@ -47,7 +45,8 @@ import { EstanciaPresupuesto } from '@/components/cotizador/EstanciaPresupuesto'
 import { EstanciaItemFila } from '@/components/cotizador/EstanciaItemFila'
 import { EstanciaBusquedaCatalogo } from '@/components/cotizador/EstanciaBusquedaCatalogo'
 import { EstanciaGrupoNodo } from '@/components/cotizador/EstanciaGrupoNodo'
-import { ContenedorDetalles } from '@/components/veta/contenedor-detalles'
+import { EstanciaModalesItem } from '@/components/cotizador/EstanciaModalesItem'
+import { EstanciaModalesAlta } from '@/components/cotizador/EstanciaModalesAlta'
 import { MarkdownField } from '@/components/veta/markdown-field'
 import { BulkActionsBar } from '@/components/cotizador/BulkActionsBar'
 import { useItemSelection } from '@/lib/hooks/useItemSelection'
@@ -2259,266 +2258,39 @@ function VarianteContenido({
           </div>
         </div>
 
-      {modalItem && (
-        <ItemEditorModal
-          item={modalItem}
-          producto={modalProd}
-          catalogo={catalogo}
-          grupos={grupos}
-          onClose={() => setModalItemId(null)}
-          onSave={async (cambios) => {
-            await store.items.actualizar(modalItem.id, cambios)
-          }}
-          onReemplazarProducto={async (nuevoProducto, mantenerPrecioActual) => {
-            const nuevoPrecio = mantenerPrecioActual
-              ? modalItem.precioUnitario
-              : (nuevoProducto.precioPublico ?? modalItem.precioUnitario)
-            await store.items.actualizar(modalItem.id, {
-              catalogoId: nuevoProducto.id,
-              nombrePersonalizado: null,
-              precioUnitario: nuevoPrecio,
-            })
-          }}
-          onEliminar={async () => {
-            await store.items.eliminar(modalItem.id)
-          }}
-          onEditarProducto={(producto) => setProductoAEditar(producto)}
-        />
-      )}
+      <EstanciaModalesItem
+        item={modalItem}
+        producto={modalProd}
+        catalogo={catalogo}
+        grupos={grupos}
+        setModalItemId={setModalItemId}
+        setProductoAEditar={setProductoAEditar}
+        contenedorModal={contenedorModal}
+        setContenedorModal={setContenedorModal}
+        itemAnidando={itemAnidando}
+        setItemAnidando={setItemAnidando}
+      />
 
-      {/* Modal de detalles del grupo (Compartido con espacio vía ContenedorDescriptivo) */}
-      {contenedorModal && (
-        <Modal
-          open={true}
-          onClose={() => setContenedorModal(null)}
-          title={contenedorModal.cargando ? 'Cargando detalles…' : `Detalles del grupo`}
-          maxWidthClassName="max-w-2xl"
-        >
-          {contenedorModal.cargando ? (
-            <p className="text-xs text-text-muted italic">Cargando detalles del grupo…</p>
-          ) : contenedorModal.error ? (
-            <div className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-              {contenedorModal.error}
-              <button
-                type="button"
-                onClick={() => {
-                  setContenedorModal({ ...contenedorModal, cargando: true, error: null })
-                  void obtenerContenedorDescriptivoGrupoAction(contenedorModal.grupoId).then(
-                    (c) =>
-                      setContenedorModal({
-                        grupoId: contenedorModal.grupoId,
-                        contenedor: c ?? null,
-                        cargando: false,
-                        error: null,
-                      }),
-                    (err) =>
-                      setContenedorModal({
-                        grupoId: contenedorModal.grupoId,
-                        contenedor: null,
-                        cargando: false,
-                        error: err instanceof Error ? err.message : 'No se pudieron cargar los detalles.',
-                      }),
-                  )
-                }}
-                className="mt-2 underline text-sm text-red-600 hover:text-red-700"
-              >
-                Reintentar
-              </button>
-            </div>
-          ) : !contenedorModal.contenedor ? (
-            <div className="rounded border border-border-subtle bg-bg-paper p-4 text-sm text-text-muted">
-              Este grupo aún no tiene detalles cargados.
-            </div>
-          ) : (
-            <ContenedorDetalles contenedor={contenedorModal.contenedor} />
-          )}
-        </Modal>
-      )}
-
-      {/* Modal para anidar item en grupo */}
-      {itemAnidando && (
-        <Modal
-          open={true}
-          onClose={() => setItemAnidando(null)}
-          title="Anidar Item en Grupo"
-        >
-          <div className="space-y-3">
-            <p className="text-xs text-text-muted">
-              Selecciona el grupo donde deseas anidar este item:
-            </p>
-            {grupos.length === 0 ? (
-              <p className="text-xs text-text-muted italic">
-                No hay grupos creados. Crea un grupo primero.
-              </p>
-            ) : (
-              <div className="space-y-1 max-h-64 overflow-y-auto">
-                {grupos.map((grupo) => (
-                  <button
-                    key={grupo.id}
-                    type="button"
-                    onClick={async () => {
-                      await store.items.actualizar(itemAnidando, { grupoItemId: grupo.id })
-                      setItemAnidando(null)
-                    }}
-                    className="w-full text-left px-3 py-2 rounded border border-border-subtle hover:bg-bg-alt hover:border-gold-400 transition-all text-xs text-text-heading"
-                  >
-                    {'  '.repeat(grupo.padreId ? 1 : 0)}{grupo.nombre}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="flex justify-end pt-2 border-t border-border-subtle">
-              <Button
-                variant="ghost"
-                size="md"
-                onClick={() => setItemAnidando(null)}
-              >
-                Cancelar
-              </Button>
-            </div>
-          </div>
-        </Modal>
-      )}
-
-      {crearProducto && (
-        <ProductoFormModal
-          open={true}
-          proyectoOrigenId={proyectoId}
-          initialDescripcion={crearProducto.descripcion}
-          catalogo={store.catalogo.listar()}
-          proveedores={store.proveedores.listar()}
-          crearProducto={store.catalogo.crear}
-          actualizarProducto={store.catalogo.actualizar}
-          eliminarProducto={store.catalogo.eliminar}
-          crearProveedor={store.proveedores.crear}
-          onClose={() => setCrearProducto(null)}
-          onSaved={(producto) => {
-            // Crear desde el cotizador = crear + agregar al espacio actual. El id se
-            // genera acá para reutilizar el mismo resaltado optimista de la búsqueda.
-            const id = crypto.randomUUID()
-            void store.items.crear({
-              id,
-              varianteId: espacio.id,
-              catalogoId: producto.id,
-              nombrePersonalizado: null,
-              cantidad: '1',
-              precioUnitario: producto.precioPublico ?? '0',
-              esReferencial: false,
-            })
-            setCrearProducto(null)
-          }}
-        />
-      )}
-
-      {productoAEditar && (
-        <ProductoFormModal
-          open={true}
-          producto={productoAEditar}
-          catalogo={store.catalogo.listar()}
-          proveedores={store.proveedores.listar()}
-          crearProducto={store.catalogo.crear}
-          actualizarProducto={store.catalogo.actualizar}
-          eliminarProducto={store.catalogo.eliminar}
-          crearProveedor={store.proveedores.crear}
-          onClose={() => setProductoAEditar(null)}
-        />
-      )}
-
-      {creandoItemLibre && (
-        <Modal
-          open={true}
-          onClose={() => setCreandoItemLibre(false)}
-          title="Agregar Ítem a Medida (Sin Catálogo)"
-        >
-          <div className="space-y-3">
-            <p className="text-xs text-text-muted">
-              Crea un ítem a la medida para este espacio sin salir de la cotización.
-            </p>
-            <div>
-              <label className="block text-xs font-medium text-text-muted mb-1">
-                Descripción o Nombre del Ítem *
-              </label>
-              <input
-                type="text"
-                value={itemLibreNombre}
-                onChange={(e) => setItemLibreNombre(e.target.value)}
-                placeholder="Ej: Módulo especial a medida"
-                className="w-full rounded border border-border-subtle bg-bg-paper px-2.5 py-1.5 text-xs text-text-heading focus:border-brand focus:outline-none"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-text-muted mb-1">Cantidad</label>
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={itemLibreCantidad}
-                  onChange={(e) => setItemLibreCantidad(e.target.value)}
-                  className="w-full rounded border border-border-subtle bg-bg-paper px-2.5 py-1.5 font-mono text-xs text-text-heading focus:border-brand focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-text-muted mb-1">Precio Unitario (COP)</label>
-                <MoneyInput
-                  value={itemLibrePrecio}
-                  onChange={setItemLibrePrecio}
-                  className="w-full text-xs"
-                />
-              </div>
-            </div>
-            <label className="flex items-center gap-2 text-xs text-gold-700 cursor-pointer w-fit rounded border border-dashed border-gold-300 bg-gold-50/40 px-2 py-1.5">
-              <input
-                type="checkbox"
-                checked={itemLibreEsRef}
-                onChange={(e) => setItemLibreEsRef(e.target.checked)}
-                className="rounded text-gold-500 focus:ring-gold-400"
-              />
-              <span>Es referencial (presupuesto adicional, no cuenta en el contrato)</span>
-            </label>
-            {grupoAñadiendo && (
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-700 rounded bg-blue-50/50 px-2 py-1">
-                <Check className="w-3 h-3 shrink-0" /> Se agregará dentro del grupo
-              </p>
-            )}
-            <div className="flex justify-end gap-2 pt-2 border-t border-border-subtle">
-              <Button variant="ghost" size="md" onClick={() => {
-                setCreandoItemLibre(false)
-                setGrupoAñadiendo(null)
-              }}>
-                Cancelar
-              </Button>
-              <Button
-                variant="primary"
-                size="md"
-                disabled={!itemLibreNombre.trim()}
-                onClick={() => {
-                  // 2026-10-01: mismo patrón que la búsqueda de catálogo -- id generado antes de
-                  // disparar la mutación, para que el resaltado no espere al servidor.
-                  const id = crypto.randomUUID()
-                  void store.items.crear({
-                    id,
-                    varianteId: espacio.id,
-                    catalogoId: null,
-                    nombrePersonalizado: itemLibreNombre.trim(),
-                    cantidad: itemLibreCantidad,
-                    precioUnitario: itemLibrePrecio,
-                    esReferencial: itemLibreEsRef,
-                    grupoItemId: grupoAñadiendo ?? undefined,
-                  })
-                  setCreandoItemLibre(false)
-                  setGrupoAñadiendo(null)
-                  setItemLibreNombre('')
-                  setItemLibreCantidad('1')
-                  setItemLibrePrecio('0')
-                }}
-              >
-                + Agregar a Cotización
-              </Button>
-            </div>
-          </div>
-        </Modal>
-      )}
+      <EstanciaModalesAlta
+        espacioVarianteId={espacio.id}
+        proyectoId={proyectoId}
+        crearProducto={crearProducto}
+        setCrearProducto={setCrearProducto}
+        productoAEditar={productoAEditar}
+        setProductoAEditar={setProductoAEditar}
+        creandoItemLibre={creandoItemLibre}
+        setCreandoItemLibre={setCreandoItemLibre}
+        itemLibreNombre={itemLibreNombre}
+        setItemLibreNombre={setItemLibreNombre}
+        itemLibreCantidad={itemLibreCantidad}
+        setItemLibreCantidad={setItemLibreCantidad}
+        itemLibrePrecio={itemLibrePrecio}
+        setItemLibrePrecio={setItemLibrePrecio}
+        itemLibreEsRef={itemLibreEsRef}
+        setItemLibreEsRef={setItemLibreEsRef}
+        grupoAñadiendo={grupoAñadiendo}
+        setGrupoAñadiendo={setGrupoAñadiendo}
+      />
 
       {zoomFotosArtefacto && (
         <GalleryOverlay
