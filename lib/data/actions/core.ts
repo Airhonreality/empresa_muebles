@@ -1277,6 +1277,23 @@ export async function actualizarPlantillaEspacioAction(id: string, patch: Partia
   return (actualizado as unknown as PlantillaEspacio) ?? null
 }
 
+/** Cabecera de plantilla: el nombre agrupa las variantes, así que se escribe en todas las filas en una transacción. */
+export async function actualizarCabeceraPlantillaAction(
+  plantillaEspacioId: string,
+  cabecera: { nombre: string; tipoEspacio: string },
+): Promise<PlantillaEspacio[]> {
+  const validado = validarEntrada(plantillaActualizarSchema, cabecera)
+  return db.transaction(async (tx) => {
+    const [origen] = await tx.select().from(s.plantillasEspacio).where(eq(s.plantillasEspacio.id, plantillaEspacioId))
+    if (!origen) return []
+    const actualizadas = await tx.update(s.plantillasEspacio)
+      .set({ nombre: validado.nombre, tipoEspacio: validado.tipoEspacio, updatedAt: new Date().toISOString() })
+      .where(eq(s.plantillasEspacio.nombre, origen.nombre))
+      .returning()
+    return actualizadas as unknown as PlantillaEspacio[]
+  })
+}
+
 export async function eliminarPlantillaEspacioAction(id: string): Promise<boolean> {
   const eliminados = await db.delete(s.plantillasEspacio).where(eq(s.plantillasEspacio.id, id)).returning({ id: s.plantillasEspacio.id })
   return eliminados.length > 0

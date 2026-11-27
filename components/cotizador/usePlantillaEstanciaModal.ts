@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import {
-  actualizarPlantillaEspacioAction, crearPlantillaEspacioAction, eliminarPlantillaVarianteAction, listarVariantesPlantillaAction,
+  actualizarCabeceraPlantillaAction, actualizarPlantillaEspacioAction, crearPlantillaEspacioAction,
+  eliminarPlantillaVarianteAction, listarVariantesPlantillaAction,
 } from '@/lib/data/actions/core'
 import type { PlantillaEspacio } from '@/lib/data/contracts'
 import { TIPOS_ESPACIO } from '@/lib/catalogos/tipos-espacio'
@@ -84,9 +85,7 @@ export function usePlantillaEstanciaModal(plantillaIdInicial: string | undefined
       await refrescar(creada.id, creada.id)
       return
     }
-    for (const v of variantes) {
-      await actualizarPlantillaEspacioAction(v.id, { nombre: nombreLimpio, tipoEspacio })
-    }
+    await actualizarCabeceraPlantillaAction(plantillaId, { nombre: nombreLimpio, tipoEspacio })
     await refrescar(plantillaId)
   })
 
