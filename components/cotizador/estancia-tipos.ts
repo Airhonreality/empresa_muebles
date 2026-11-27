@@ -16,3 +16,6 @@ export interface ContenedorModalEstado {
   cargando: boolean
   error: string | null
 }
+
+/** A quién escribe el editor de estancia. Hoy solo existe el destino de proyecto. */
+export type DestinoEstancia = { tipo: 'proyecto'; espacioVarianteId: string }
