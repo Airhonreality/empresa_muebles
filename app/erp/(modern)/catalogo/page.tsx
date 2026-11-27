@@ -14,7 +14,7 @@ import { Package } from 'lucide-react'
 import { type ProductoCatalogo, type PlantillaEspacio } from '@/lib/data'
 import { useCatalogoCompat } from '@/lib/data/queries/catalogo-compat'
 import { eliminarPlantillaEspacioAction, listarPlantillasEspacioAction } from '@/lib/data/actions/core'
-import { PlantillaEditorModal } from '@/components/veta/PlantillaEditorModal'
+import { PlantillaEstanciaModal } from '@/components/cotizador/PlantillaEstanciaModal'
 import { formatRelativeDate } from '@/lib/utils/format'
 
 function formatCOP(amount: number): string {
@@ -82,8 +82,7 @@ function CatalogoPageContent() {
   const [proyectoOrigenId, setProyectoOrigenId] = useState<string | null>(null)
   const [yaAbiertoDesdeLaURL, setYaAbiertoDesdeLaURL] = useState(false)
   const [plantillas, setPlantillas] = useState<PlantillaEspacio[]>([])
-  // Editor de plantilla existente (PlantillaEditorModal). Se conserva hasta que el editor de
-  // estancia compartido (fase 2.B) lo reemplace: sin él no hay forma de editar plantillas.
+  // Editor de plantilla (PlantillaEstanciaModal): se monta solo mientras está abierto.
   const [plantillaEditorAbierto, setPlantillaEditorAbierto] = useState(false)
   const [plantillaEditandoId, setPlantillaEditandoId] = useState<string | undefined>(undefined)
 
@@ -143,8 +142,7 @@ function CatalogoPageContent() {
     setPlantillaEditorAbierto(true)
   }
 
-  const guardarPlantillaEditor = async () => {
-    void cargarPlantillas()
+  const cerrarEditorPlantilla = () => {
     setPlantillaEditorAbierto(false)
     setPlantillaEditandoId(undefined)
   }
@@ -351,12 +349,14 @@ function CatalogoPageContent() {
         />
       )}
 
-      <PlantillaEditorModal
-        open={plantillaEditorAbierto}
-        onClose={() => setPlantillaEditorAbierto(false)}
-        plantillaId={plantillaEditandoId}
-        onSave={guardarPlantillaEditor}
-      />
+      {plantillaEditorAbierto && (
+        <PlantillaEstanciaModal
+          plantillaId={plantillaEditandoId}
+          productos={productos}
+          onCambio={() => void cargarPlantillas()}
+          onClose={cerrarEditorPlantilla}
+        />
+      )}
     </div>
   )
 }
