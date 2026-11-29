@@ -81,7 +81,13 @@ dev                      → rama huérfana (sin historia de main) donde se cons
 
 - No se debe hacer push ni merge a `main` sin aprobación explícita del Supervisor (checkpoint final de la migración).
 - No se debe modificar ni hacer push a `legacy-agnostic-backup` — es un snapshot congelado.
-- No se debe usar el motor "Agnostic Seed" ni ningún patrón schema-driven genérico equivalente en el código nuevo.
+- **Prohibido persistir entidades de negocio sin tablas tipadas** (blobs JSON genéricos, EAV, o un almacén único tipo `agnostic_records`). Motivo: el motor "Agnostic Seed" guardaba datos sin tipos, claves foráneas ni restricciones; ese es el problema, no la generación de código.
+- **Prohibido escribir en una tabla saltándose sus reglas de negocio** (estados, cálculos de montos, historial, permisos). Toda escritura pasa por la función de su entidad.
+- **Permitido** (buena ingeniería, no se considera un patrón "Agnostic"):
+  - especificaciones declarativas por entidad (campos, validaciones y permiso en un solo lugar), con tipos derivados del esquema en tiempo de compilación;
+  - helpers de escritura compartidos que solo operen sobre una **lista explícita de entidades** y ejecuten el hook de reglas de negocio de cada una;
+  - describir campos para validación, documentación o para exponerlos a un modelo de lenguaje.
+  - **No permitido:** leer columnas de la base en tiempo de ejecución para decidir qué escribir.
 - No se debe migrar un registro de datos "as-is" sin haberlo revisado en el diagnóstico de Fase 0 (ya completado — ver `arnes/estado.md` §"FASE 0 COMPLETA"; el diagnóstico detallado quedó archivado en la rama `arnes-historico-fase0`).
 - No se debe modificar el schema de datos (ORM) ni las reglas de este `AGENTS.md` sin pasar por el checkpoint de Supervisor.
 - Credenciales y secretos nunca viven en archivos versionados. Las credenciales reales (Neon, R2, GitHub) ya existen en las variables de entorno de Vercel de este mismo proyecto — no hay que crear ni copiar ninguna.
