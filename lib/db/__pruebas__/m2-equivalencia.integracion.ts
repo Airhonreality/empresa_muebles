@@ -18,6 +18,10 @@ import type { SesionEmpleado } from '../../auth/session'
 import { ejecutar, type DepsOps } from '../../ops/ejecutar'
 import { repositorioPropuestasDrizzle, repositorioProcedenciaDrizzle } from '../../ops/repositorio'
 
+// Desde M3 el tope por movimiento es obligatorio (falla cerrado sin variable). Se fija al valor que tenía el
+// defecto anterior (1.000.000) para que las dos variantes se comparen con el mismo tope. Los hijos heredan el entorno.
+process.env.ASISTENTE_TOPE_MOVIMIENTO_PESOS ??= '1000000'
+
 type Variante = 'legacy' | 'nueva'
 type Ex = ReturnType<typeof drizzle<typeof schema>>
 

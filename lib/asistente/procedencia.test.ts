@@ -9,6 +9,9 @@ import { Procedencia, type DefinicionAsistente } from './herramientas'
 import { filasDeDescubrimiento, VENTANA_PROCEDENCIA_MS, type FilaProcedencia, type RepositorioProcedencia } from './procedencia'
 import { mundoFalso, registroFalso, repoPropuestasFalso } from './__pruebas__/prueba-registro'
 
+// Desde M3 el tope por movimiento NO tiene valor por defecto (falla cerrado si falta). Estas pruebas lo fijan.
+process.env.ASISTENTE_TOPE_MOVIMIENTO_PESOS ??= '5000000'
+
 const CUENTA = '66666666-6666-4666-8666-666666666666'
 const T0 = new Date('2026-11-27T15:00:00.000Z')
 const MIN = 60 * 1000

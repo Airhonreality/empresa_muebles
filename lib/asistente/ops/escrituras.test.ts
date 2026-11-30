@@ -3,11 +3,14 @@
 import assert from 'node:assert/strict'
 import type { SesionEmpleado } from '../../auth/session'
 import { ErrorDuplicado, ErrorProcedencia, ErrorRevalidacion } from '../errores'
+
+// Desde M3 el tope por movimiento NO tiene valor por defecto (falla cerrado si falta). Estas pruebas lo fijan.
+process.env.ASISTENTE_TOPE_MOVIMIENTO_PESOS ??= '5000000'
 import { ejecutarOperacion, type DepsOperaciones } from '../operaciones'
 import { Procedencia, type DefinicionAsistente } from '../herramientas'
 import { confirmarPropuesta, type EstadoPropuesta, type Propuesta, type RepositorioPropuestas } from '../propuestas'
 import { mundoFalso, registroFalso, type MundoFalso } from '../__pruebas__/prueba-registro'
-import { topeMovimientoPesos, TOPE_MOVIMIENTO_POR_DEFECTO, VARIABLE_TOPE_MOVIMIENTO } from './finanzas'
+import { topeMovimientoPesos, VARIABLE_TOPE_MOVIMIENTO } from './finanzas'
 
 /** Entorno de prueba: solo la variable del tope. */
 function entorno(valor: string | undefined): Record<string, string | undefined> {
@@ -158,8 +161,8 @@ const casos: Array<[string, () => Promise<void>]> = [
       else process.env[VARIABLE_TOPE_MOVIMIENTO] = previo
     }
   }],
-  ['tope: sin variable usa el defecto; valor inválido falla cerrado', async () => {
-    assert.equal(topeMovimientoPesos(entorno(undefined)), TOPE_MOVIMIENTO_POR_DEFECTO)
+  ['tope: sin variable falla cerrado; valor inválido falla cerrado', async () => {
+    assert.throws(() => topeMovimientoPesos(entorno(undefined)), /Falta la variable/)
     assert.equal(topeMovimientoPesos(entorno('500000')), 500000)
     assert.throws(() => topeMovimientoPesos(entorno('-5')), /entero positivo/)
     assert.throws(() => topeMovimientoPesos(entorno('mil')), /entero positivo/)

@@ -10,6 +10,7 @@ import { DOCUMENTOS_CONOCIMIENTO, INDICE_CONOCIMIENTO } from '../asistente/conoc
 import { catalogoEspacios, catalogoProductosBuscar } from './entidades/catalogo'
 import { cotizacionBuscar, cotizacionConsultar, cotizacionCrearCompleta } from './entidades/cotizacion'
 import { finanzasCuentas, finanzasMovimientoRegistrar } from './entidades/finanzas'
+import { finanzasLoteMovimientos } from './entidades/finanzas-lote'
 import { ayudaProcedimiento } from './entidades/ayuda'
 import { propuestasCancelar, propuestasConfirmar, propuestasListar } from './entidades/propuestas'
 import { clientesBuscar, clientesCrear } from './entidades/clientes'
@@ -25,6 +26,7 @@ export const OPERACIONES: readonly OperacionDefinida[] = Object.freeze([
   cotizacionCrearCompleta,
   finanzasCuentas,
   finanzasMovimientoRegistrar,
+  finanzasLoteMovimientos,
   ...ayudaProcedimiento(cargarDocumentosDe(DOCUMENTOS_CONOCIMIENTO), INDICE_CONOCIMIENTO),
   propuestasListar,
   propuestasConfirmar,

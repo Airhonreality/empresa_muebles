@@ -12,7 +12,6 @@ import {
 } from '../../ops/entidades/finanzas'
 
 export {
-  TOPE_MOVIMIENTO_POR_DEFECTO,
   VARIABLE_TOPE_MOVIMIENTO,
   esquemaMovimiento,
   topeMovimientoPesos,

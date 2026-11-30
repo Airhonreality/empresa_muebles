@@ -13,17 +13,17 @@ import { sumarMontos } from '../dinero'
 import { movimientoManualSchema } from '../../validacion/finanzas'
 import { formatoPesos } from './cotizacion-logica'
 
-/** Tope por movimiento si no hay variable de entorno. Pesos enteros. */
-export const TOPE_MOVIMIENTO_POR_DEFECTO = 1_000_000
 export const VARIABLE_TOPE_MOVIMIENTO = 'ASISTENTE_TOPE_MOVIMIENTO_PESOS'
 
 /**
- * Tope por movimiento (pesos enteros). Se lee al usar, no al cargar. Un valor inválido en la variable falla
- * CERRADO: lanza en vez de usar un tope adivinado.
+ * Tope por movimiento (pesos enteros). Decisión del director (decisiones_ejecucion_total, M3 §6): SIN valor por
+ * defecto. Se lee al usar, no al cargar. Si falta o no es un entero positivo, falla CERRADO (ConfiguracionInvalida).
  */
 export function topeMovimientoPesos(entorno: Record<string, string | undefined> = process.env): number {
   const crudo = entorno[VARIABLE_TOPE_MOVIMIENTO]
-  if (crudo === undefined || crudo.trim() === '') return TOPE_MOVIMIENTO_POR_DEFECTO
+  if (crudo === undefined || crudo.trim() === '') {
+    throw new ConfiguracionInvalida(`Falta la variable ${VARIABLE_TOPE_MOVIMIENTO} (tope por movimiento, en pesos). No se registran movimientos hasta configurarla.`)
+  }
   const n = Number(crudo)
   if (!Number.isInteger(n) || n <= 0) {
     throw new ConfiguracionInvalida(`${VARIABLE_TOPE_MOVIMIENTO} debe ser un entero positivo (pesos). No se registran movimientos hasta corregirla.`)
