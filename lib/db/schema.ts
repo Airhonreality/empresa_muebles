@@ -1,5 +1,5 @@
 import type { FotoRaw } from "@/lib/imagen/tipos";
-import { pgTable, uuid, text, integer, timestamp, foreignKey, unique, numeric, boolean, jsonb, pgEnum, check } from "drizzle-orm/pg-core"
+import { pgTable, uuid, text, integer, timestamp, foreignKey, unique, numeric, boolean, jsonb, pgEnum, check, primaryKey } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 export const estadoContrato = pgEnum("estado_contrato", ['borrador', 'firmado'])
@@ -2129,4 +2129,24 @@ export const tokensMcp = pgTable("tokens_mcp", {
   creadoEn: timestamp("creado_en", { mode: 'string' }).defaultNow().notNull(),
   ultimoUsoEn: timestamp("ultimo_uso_en", { mode: 'string' }),
   revocadoEn: timestamp("revocado_en", { mode: 'string' }),
+  // Migración 0041 (F2, D-G): vencimiento a 90 días y alcance por dominio (null = todos los permitidos).
+  expiraEn: timestamp("expira_en", { mode: 'string', withTimezone: true }).notNull(),
+  dominios: text().array(),
 })
+
+// Migración 0041 (F2, D-H): procedencia de ids en tabla propia con vencimiento de 60 minutos.
+export const procedenciaAsistente = pgTable("procedencia_asistente", {
+  id: uuid().defaultRandom().primaryKey().notNull(),
+  usuarioId: uuid("usuario_id").notNull().references(() => usuarios.id),
+  tipo: text().notNull(),
+  valor: uuid().notNull(),
+  creadoEn: timestamp("creado_en", { mode: 'string', withTimezone: true }).defaultNow().notNull(),
+  venceEn: timestamp("vence_en", { mode: 'string', withTimezone: true }).notNull(),
+})
+
+// Migración 0041 (F2, D-G): contador de peticiones por token y minuto (límite de 60 por minuto).
+export const limiteUsoMcp = pgTable("limite_uso_mcp", {
+  tokenId: uuid("token_id").notNull().references(() => tokensMcp.id),
+  ventana: timestamp("ventana", { mode: 'string', withTimezone: true }).notNull(),
+  cuenta: integer().default(0).notNull(),
+}, (t) => [primaryKey({ columns: [t.tokenId, t.ventana], name: "limite_uso_mcp_token_ventana_pk" })])
