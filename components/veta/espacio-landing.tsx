@@ -62,6 +62,10 @@ export interface EspacioLandingConfig {
   h1: string;
   subtitulo: string;
   parrafoDescriptor: string;
+  /** Encabezado secundario opcional del hero (lo usa la landing de cocinas). */
+  h2Secundario?: string;
+  /** Texto corto de apoyo bajo el H2 secundario. */
+  textoSecundario?: string;
   imageKey: keyof typeof HOME_IMAGES_SEO;
   materiales?: { titulo: string; cuerpo: string; imageSrc?: string; imageAlt?: string }[];
   faqs?: { pregunta: string; respuesta: string }[];
@@ -112,7 +116,7 @@ export interface FotoGaleriaEspacio {
 }
 
 export async function EspacioLanding({ config, galeria = [], tipoEspacio }: { config: EspacioLandingConfig; galeria?: FotoGaleriaEspacio[]; tipoEspacio?: string }) {
-  const { slug, nombreCategoria, h1, subtitulo, parrafoDescriptor, imageKey } = config;
+  const { slug, nombreCategoria, h1, subtitulo, parrafoDescriptor, imageKey, h2Secundario, textoSecundario } = config;
   const visita: VisitaSeccionConfig = config.visita ?? VISITA_POR_DEFECTO;
   const heroImageFallback = HOME_IMAGES_SEO[imageKey];
   const heroImages = await obtenerHeroCarouselImagesAction(tipoEspacio || slug);
@@ -162,7 +166,18 @@ export async function EspacioLanding({ config, galeria = [], tipoEspacio }: { co
             <h1 className="font-display text-4xl md:text-5xl lg:text-6xl font-semibold text-white leading-[1.1] tracking-tight">
               {h1}
             </h1>
-            
+
+            {h2Secundario && (
+              <h2 className="mt-6 text-white text-xl lg:text-2xl font-semibold leading-relaxed">
+                {h2Secundario}
+              </h2>
+            )}
+            {textoSecundario && (
+              <p className="mt-2 text-gold-100/60 text-sm lg:text-base font-light leading-relaxed">
+                {textoSecundario}
+              </p>
+            )}
+
             <p className="mt-8 text-gold-100/80 text-lg lg:text-xl font-light leading-relaxed">
               {subtitulo}
             </p>

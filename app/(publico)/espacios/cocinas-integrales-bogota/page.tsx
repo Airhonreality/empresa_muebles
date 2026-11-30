@@ -16,17 +16,19 @@ export const revalidate = 3600;
 const CONFIG: EspacioLandingConfig = {
   slug: 'cocinas-integrales-bogota',
   nombreCategoria: 'Cocinas Integrales',
-  h1: 'Cocinas integrales en Bogotá: diseño a medida',
+  h1: 'Diseño, Fabricación y Remodelación de Cocinas Integrales en Bogotá — Precios de Fábrica',
   subtitulo: 'Cocinas integrales en Bogotá, diseñadas y fabricadas por nosotros: estructura en melamina RH de 18 mm, herrajes europeos y acabados a tu medida.',
+  h2Secundario: 'Especialistas en Remodelación de Cocinas Integrales Modernas y de Lujo',
+  textoSecundario: 'Diseñamos y fabricamos muebles a la medida para proyectos de remodelación total o parcial en casas y apartamentos en Bogotá.',
   parrafoDescriptor:
     'Fabricantes directos en Bogotá. Sin intermediarios: diseñamos, fabricamos e instalamos tu cocina integral.',
   imageKey: 'espaciosCocinas',
-  ctaTexto: 'Agenda una visita sin costo',
+  ctaTexto: 'Cotizar mi cocina integral por WhatsApp',
   visita: {
-    titulo: 'Agenda una visita sin costo',
+    titulo: '¿Deseas cotizar tu cocina integral? Agenda tu visita técnica sin costo.',
     cuerpo:
       'Un diseñador visita tu espacio en Bogotá, toma las medidas contigo y conversa sobre materiales y acabados. Con eso armamos una cotización preliminar, sin compromiso. Si ya tienes las medidas, puedes enviarlas desde el formulario, pero no es necesario.',
-    ctaPrincipal: 'Agendar visita sin costo',
+    ctaPrincipal: 'Cotizar mi cocina integral por WhatsApp',
     mostrarGuiaMedidas: true,
   },
   direccion: 'Cra. 72a #71A 57, Bogotá',
@@ -70,12 +72,12 @@ const CONFIG: EspacioLandingConfig = {
 };
 
 export const metadata: Metadata = {
-  title: 'Cocinas Integrales en Bogotá | Diseño a Medida',
+  title: 'Diseño, Fabricación y Remodelación de Cocinas Integrales en Bogotá — Precios de Fábrica',
   description: DESCRIPCION_SEO,
   alternates: { canonical: `${SITE_URL}/espacios/${CONFIG.slug}` },
   icons: { apple: '/apple-touch-icon.png' },
   ...socialMeta({
-    title: 'Cocinas Integrales en Bogotá | Diseño a Medida',
+    title: 'Diseño, Fabricación y Remodelación de Cocinas Integrales en Bogotá — Precios de Fábrica',
     description: DESCRIPCION_SEO,
     path: `/espacios/${CONFIG.slug}`,
   }),
