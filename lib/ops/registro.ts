@@ -1,13 +1,14 @@
 // lib/ops/registro.ts
 // Lista única de operaciones, agrupada por dominio. Las funciones reciben la lista para que las pruebas
-// usen un registro propio; la producción usa OPERACIONES. Vacío hasta M2: las operaciones del asistente
-// se portan una a una (M2), no en este paso.
+// usen un registro propio; la producción usa OPERACIONES. Se llena operación por operación en M2.
 import type { SesionEmpleado } from '../auth/session'
 import { puedeEjecutar, type Superficie } from './autorizar'
 import { ConfiguracionInvalida } from './errores'
 import type { OperacionDefinida } from './definir'
+import { clientesBuscar } from './entidades/clientes'
 
-export const OPERACIONES: readonly OperacionDefinida[] = Object.freeze([])
+/** Registro de producción (M2): operaciones portadas del asistente. Cada una pasó su equivalencia (ver evidencia M2). */
+export const OPERACIONES: readonly OperacionDefinida[] = Object.freeze([clientesBuscar])
 
 /** Valida que no haya nombres repetidos y devuelve la lista congelada. */
 export function crearRegistro(ops: readonly OperacionDefinida[]): readonly OperacionDefinida[] {
