@@ -5,7 +5,7 @@
 // - modo 'mock': construye createMockStore() una sola vez (idéntico al comportamiento anterior).
 // - modo 'drizzle': recibe el snapshot inicial ya hidratado por el layout raíz (Server Component,
 //   sin loading flicker) y mantiene la reactividad multi-usuario con tres piezas:
-//   1. Long-polling acotado + LISTEN/NOTIFY de Postgres (longPollVersionAction) — reemplaza el
+//   1. Long-polling acotado + LISTEN/NOTIFY de Postgres (GET /api/reactividad/longpoll) — reemplaza el
 //      setInterval(3s) ciego de t-131, sin re-consultar la base en loop.
 //   2. Elección de pestaña líder (navigator.locks) + BroadcastChannel — solo la pestaña líder
 //      mantiene el long-poll abierto; reparte snapshots y señales de actividad a sus hermanas.
@@ -18,7 +18,7 @@ import type { StoreSnapshot } from './snapshot'
 import { createMockStore } from './mock-store'
 import { createDrizzleStore, type DrizzleStoreHandle } from './drizzle-impl'
 import { fetchSnapshotAction, fetchSnapshotTablesAction, fetchVersionTokenAction } from './actions/hydrate'
-import { longPollVersionAction } from './actions/longpoll'
+import type { LongPollResult } from './longpoll'
 import {
   updatesDesdeResultados,
   type SnapshotTableUpdate,
@@ -66,6 +66,13 @@ async function fetchDeltaConReintento(tablas: string[]): Promise<SnapshotTablesR
     }
   }
   return null
+}
+
+// Long-poll por GET, fuera de la cola de server actions de Next (ver lib/data/longpoll.ts).
+async function longPollVersion(version: string): Promise<LongPollResult> {
+  const res = await fetch(`/api/reactividad/longpoll?version=${encodeURIComponent(version)}`, { cache: 'no-store' })
+  if (!res.ok) throw new Error(`long-poll HTTP ${res.status}`)
+  return (await res.json()) as LongPollResult
 }
 
 export function DataStoreProvider({
@@ -212,7 +219,7 @@ export function DataStoreProvider({
         }
 
         try {
-          const result = await longPollVersionAction(versionRef.current)
+          const result = await longPollVersion(versionRef.current)
           if (cancelled) return
           if (result.changed) {
             const respuestaDelta =

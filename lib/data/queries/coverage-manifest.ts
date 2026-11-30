@@ -167,7 +167,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'listarPortafolioPublicadosAction',
   'listarProductosTiendaVisiblesAction',
   'listarTestimoniosPublicadosAction',
-  'longPollVersionAction',
   'marcarFallidaInstalacionAction',
   'marcarInstaladaAction',
   'marcarPagadaCuentaCobroAction',

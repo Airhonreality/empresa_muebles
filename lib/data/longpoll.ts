@@ -1,17 +1,18 @@
-'use server'
+// 2026-11-30: ya NO es server action. Next encola las server actions en serie (app-router action queue):
+// mientras este ciclo, de hasta MAX_WAIT_MS, estaba abierto, cualquier escritura (crear plantilla,
+// guardar producto...) quedaba detrás y no se despachaba. Se expone por GET en
+// app/api/reactividad/longpoll/route.ts, fuera de esa cola.
 // Long-polling con LISTEN/NOTIFY de Postgres (t-132, ver arnes/lineas/ola7/tecnico/m07b_reactividad_multiusuario.md).
 // Reemplaza el setInterval(3s) ciego de t-131: en vez de "¿pasó algo? no." cada pocos segundos,
 // esta acción se queda esperando (acotada a MAX_WAIT_MS) hasta que el trigger SQL de
 // drizzle/v3/0004_veta_notify_trigger.sql avisa por el canal 'veta_changes', o hasta que
 // expira el tiempo máximo — lo que ocurra primero.
 import { client } from '@/lib/db/client'
-import { fetchVersionTokenAction } from './hydrate'
+import { fetchVersionTokenAction } from './actions/hydrate'
 
 // Acotado con margen bajo cualquier límite de duración de función de Vercel (Hobby/Pro).
-// El límite real de la función se declara con `export const maxDuration` en app/layout.tsx
-// (una función 'use server' no puede exportar nada que no sea una función async — Next.js lo
-// rechaza en build). Verificar ese valor contra el límite configurado en el dashboard de Vercel
-// antes de subir MAX_WAIT_MS.
+// El límite real lo declara app/api/reactividad/longpoll/route.ts (export const maxDuration). Verificar
+// ese valor contra el límite configurado en el dashboard de Vercel antes de subir MAX_WAIT_MS.
 const MAX_WAIT_MS = 20_000
 const NOTIFY_DEBOUNCE_MS = 100
 

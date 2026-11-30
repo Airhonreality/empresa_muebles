@@ -10,8 +10,8 @@ export const metadata: Metadata = {
   robots: 'noindex, nofollow',
 }
 
-// Duración máxima de función para longPollVersionAction (lib/data/actions/longpoll.ts, t-132).
-// La config se declara acá porque una función 'use server' no puede exportar valores no-función.
+// Duración máxima de función para las páginas y acciones bajo /erp. El long-poll de reactividad (t-132)
+// declara la suya en app/api/reactividad/longpoll/route.ts.
 export const maxDuration = 25
 export const dynamic = 'force-dynamic'
 
