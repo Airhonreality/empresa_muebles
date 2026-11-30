@@ -83,14 +83,6 @@ casos.push(['normalizarDescripcion, centavos y componerDescripcion iguales', () 
   assert.equal(nueva.componerDescripcion({ descripcion: 'Pago' }), rama.componerDescripcion({ descripcion: 'Pago' }))
 }])
 
-casos.push(['topeLotePesos: mismo valor con variable válida; ambas fallan sin variable o con valor inválido', () => {
-  assert.equal(nueva.topeLotePesos({ ASISTENTE_TOPE_LOTE_PESOS: '5000000' }), rama.topeLotePesos({ ASISTENTE_TOPE_LOTE_PESOS: '5000000' }))
-  for (const entorno of [{}, { ASISTENTE_TOPE_LOTE_PESOS: '' }, { ASISTENTE_TOPE_LOTE_PESOS: '-1' }, { ASISTENTE_TOPE_LOTE_PESOS: 'mil' }]) {
-    assert.throws(() => nueva.topeLotePesos(entorno))
-    assert.throws(() => rama.topeLotePesos(entorno))
-  }
-}])
-
 casos.push(['fechaBogota y diaSiguiente coinciden con la rama', () => {
   const ahora = new Date('2026-11-29T03:00:00.000Z') // 28 de noviembre en Bogotá
   assert.equal(nueva.fechaBogota(ahora), rama.fechaBogota(ahora))

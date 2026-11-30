@@ -11,7 +11,7 @@ import { MockLanguageModelV4 } from 'ai/test'
 import { crearBaseEfimera, verificarUrlSegura } from './base-efimera'
 import { SEMBRADO, sembrar } from './m2-datos'
 import type { SesionEmpleado } from '../../auth/session'
-import { VARIABLE_TOPE_MOVIMIENTO } from '../../ops/entidades/finanzas'
+import { fijarTopes, TOPES_PRUEBA } from './topes-prueba'
 
 const SESION: SesionEmpleado = { usuarioId: SEMBRADO.usuario, personaId: null, nombre: 'Prueba M3', email: 'm2-admin@prueba.test', rol: 'admin' }
 
@@ -62,11 +62,10 @@ function modeloSimulado() {
 async function main() {
   const base = await crearBaseEfimera('m3turno')
   process.env.DATABASE_URL = verificarUrlSegura(base.url)
-  const previoTope = process.env[VARIABLE_TOPE_MOVIMIENTO]
-  process.env[VARIABLE_TOPE_MOVIMIENTO] = '5000000'
   const raw = postgres(base.url, { prepare: false, max: 2 })
   try {
     await sembrar(raw)
+    await fijarTopes(raw, TOPES_PRUEBA)
     const { turnoHttp } = await import('../../asistente/ruta')
     const { atenderMensaje } = await import('../../asistente/servicio')
     const { depsProduccion } = await import('../../asistente/repositorio')
@@ -152,8 +151,6 @@ async function main() {
     assert.ok(usos.some((u) => (u as { herramienta?: string }).herramienta === 'finanzas.cuentas'), 'el registro de uso anota la búsqueda')
     console.log('m3-turno: completo')
   } finally {
-    if (previoTope === undefined) delete process.env[VARIABLE_TOPE_MOVIMIENTO]
-    else process.env[VARIABLE_TOPE_MOVIMIENTO] = previoTope
     await raw.end({ timeout: 5 })
     await base.destruir()
   }

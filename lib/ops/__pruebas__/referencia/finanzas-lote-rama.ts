@@ -17,27 +17,6 @@ import { movimientoManualSchema } from '../../../validacion/finanzas'
 import { formatoPesos } from '../../entidades/cotizacion-logica'
 
 export const MAX_FILAS_LOTE = 200
-export const VARIABLE_TOPE_LOTE = 'ASISTENTE_TOPE_LOTE_PESOS'
-
-/**
- * Tope del monto total del lote (pesos enteros). SIN valor por defecto: si falta o no es un entero
- * positivo, la operación se rechaza con un mensaje claro. Se lee al usar, no al cargar el módulo.
- */
-export function topeLotePesos(entorno: Record<string, string | undefined> = process.env): number {
-  const crudo = entorno[VARIABLE_TOPE_LOTE]
-  if (crudo === undefined || crudo.trim() === '') {
-    throw new Error(
-      `Falta la variable ${VARIABLE_TOPE_LOTE} (tope del monto total de un lote, en pesos). ` +
-        'No se preparan lotes de movimientos hasta configurarla.',
-    )
-  }
-  const n = Number(crudo)
-  if (!Number.isInteger(n) || n <= 0) {
-    throw new Error(`${VARIABLE_TOPE_LOTE} debe ser un entero positivo (pesos). No se preparan lotes hasta corregirla.`)
-  }
-  return n
-}
-
 // ── Entrada ────────────────────────────────────────────────────────
 
 /**

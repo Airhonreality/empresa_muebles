@@ -17,7 +17,7 @@ import { bucleChat } from '../../ops/adaptadores/chat'
 import type { DepsOps } from '../../ops/ejecutar'
 import { OPERACIONES } from '../../ops/registro'
 import { repositorioPropuestasDrizzle, repositorioProcedenciaDrizzle } from '../../ops/repositorio'
-import { VARIABLE_TOPE_MOVIMIENTO } from '../../ops/entidades/finanzas'
+import { fijarTopes, TOPES_PRUEBA } from './topes-prueba'
 
 const AHORA = new Date('2026-11-29T15:00:00.000Z')
 const SESION: SesionEmpleado = { usuarioId: SEMBRADO.usuario, personaId: null, nombre: 'Prueba M3', email: 'm2-admin@prueba.test', rol: 'admin' }
@@ -69,10 +69,9 @@ function modeloSimulado(escenario: 'valido' | 'inventado') {
 async function main() {
   const base = await crearBaseEfimera('m3chat')
   const raw = postgres(verificarUrlSegura(base.url), { prepare: false, max: 1 })
-  const previo = process.env[VARIABLE_TOPE_MOVIMIENTO]
-  process.env[VARIABLE_TOPE_MOVIMIENTO] = '5000000'
   try {
     await sembrar(raw)
+    await fijarTopes(raw, TOPES_PRUEBA)
     const ex = drizzle(raw, { schema })
     const nucleo: DepsOps = {
       ex,
@@ -104,8 +103,6 @@ async function main() {
 
     console.log('m3-chat: completo')
   } finally {
-    if (previo === undefined) delete process.env[VARIABLE_TOPE_MOVIMIENTO]
-    else process.env[VARIABLE_TOPE_MOVIMIENTO] = previo
     await raw.end({ timeout: 5 })
     await base.destruir()
   }

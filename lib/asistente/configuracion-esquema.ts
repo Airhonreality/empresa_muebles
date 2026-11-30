@@ -4,6 +4,7 @@
 // clave del proveedor, que vive en otra ruta. Campo desconocido -> error (.strict()).
 // Las reglas de seguridad del prompt NO son configurables: no existe ningún campo para ellas.
 import { z } from 'zod'
+import { esquemaTopesMovimientos } from '../validacion/topes-movimientos'
 import {
   ALERTA_FRACCION,
   MAX_TOKENS_RESPUESTA,
@@ -36,6 +37,8 @@ export const esquemaConfiguracion = z
       .array(z.string().min(1).max(120), { error: 'Lista de herramientas inválida' })
       .max(100)
       .refine((ids) => new Set(ids).size === ids.length, 'Herramienta repetida'),
+    /** Topes de movimiento y lote (clave topes_movimientos). Opcional: si no viene, el guardado no toca la clave. */
+    topesMovimientos: esquemaTopesMovimientos.optional(),
   }, { error: 'Campo no permitido en la configuración del asistente' })
   .refine((c) => c.topeDiarioGlobalUsd >= c.topeDiarioUsuarioUsd, {
     message: 'El tope global no puede ser menor que el tope por usuario',

@@ -9,6 +9,11 @@ import {
   TOPE_DIARIO_GLOBAL_USD,
   TOPE_DIARIO_USUARIO_USD,
 } from '@/lib/asistente/opciones-configuracion'
+import {
+  MENSAJE_LOTE_MENOR_QUE_MOVIMIENTO,
+  OPCIONES_TOPE_LOTE_PESOS,
+  OPCIONES_TOPE_MOVIMIENTO_PESOS,
+} from '@/lib/validacion/topes-movimientos'
 
 export const CLASE_CONTROL =
   'min-h-[44px] w-full rounded-sm border border-border-subtle bg-bg-paper px-3 text-base text-text-primary outline-none focus:border-brand focus:shadow-ring-focus'
@@ -22,6 +27,9 @@ export interface FormularioConfiguracion {
   topeDiarioUsuarioUsd: string
   topeDiarioGlobalUsd: string
   alertaFraccion: string
+  /** Topes de movimientos (clave topes_movimientos): valores predefinidos, en pesos. */
+  topesMovimientoPesos: string
+  topesLotePesos: string
   herramientasHabilitadas: string[]
 }
 
@@ -34,6 +42,8 @@ export const FORMULARIO_VACIO: FormularioConfiguracion = {
   topeDiarioUsuarioUsd: '',
   topeDiarioGlobalUsd: '',
   alertaFraccion: '',
+  topesMovimientoPesos: '',
+  topesLotePesos: '',
   herramientasHabilitadas: [],
 }
 
@@ -57,6 +67,8 @@ export const OPCIONES: Record<CampoOpcion, readonly number[]> = {
   topeDiarioUsuarioUsd: TOPE_DIARIO_USUARIO_USD,
   topeDiarioGlobalUsd: TOPE_DIARIO_GLOBAL_USD,
   alertaFraccion: ALERTA_FRACCION,
+  topesMovimientoPesos: OPCIONES_TOPE_MOVIMIENTO_PESOS,
+  topesLotePesos: OPCIONES_TOPE_LOTE_PESOS,
 }
 
 const NOMBRE_CAMPO: Record<CampoOpcion, string> = {
@@ -66,6 +78,8 @@ const NOMBRE_CAMPO: Record<CampoOpcion, string> = {
   topeDiarioUsuarioUsd: 'el tope diario por usuario',
   topeDiarioGlobalUsd: 'el tope diario global',
   alertaFraccion: 'la alerta',
+  topesMovimientoPesos: 'el tope por movimiento',
+  topesLotePesos: 'el tope por lote',
 }
 
 /** Errores de validación en el orden en que aparecen en el formulario. Vacío = se puede guardar. */
@@ -78,6 +92,9 @@ export function erroresFormulario(f: FormularioConfiguracion, modelos: ModeloLis
   }
   if (f.topeDiarioUsuarioUsd && f.topeDiarioGlobalUsd && Number(f.topeDiarioGlobalUsd) < Number(f.topeDiarioUsuarioUsd)) {
     errores.push('El tope global no puede ser menor que el tope por usuario')
+  }
+  if (f.topesMovimientoPesos && f.topesLotePesos && Number(f.topesLotePesos) < Number(f.topesMovimientoPesos)) {
+    errores.push(MENSAJE_LOTE_MENOR_QUE_MOVIMIENTO)
   }
   return errores
 }
@@ -93,6 +110,10 @@ export function aCuerpo(f: FormularioConfiguracion) {
     topeDiarioUsuarioUsd: Number(f.topeDiarioUsuarioUsd),
     topeDiarioGlobalUsd: Number(f.topeDiarioGlobalUsd),
     alertaFraccion: Number(f.alertaFraccion),
+    topesMovimientos: {
+      movimientoPesos: Number(f.topesMovimientoPesos),
+      lotePesos: Number(f.topesLotePesos),
+    },
     herramientasHabilitadas: f.herramientasHabilitadas,
   }
 }

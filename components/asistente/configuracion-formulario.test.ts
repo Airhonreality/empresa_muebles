@@ -11,6 +11,8 @@ const COMPLETO: FormularioConfiguracion = {
   topeDiarioUsuarioUsd: '5',
   topeDiarioGlobalUsd: '50',
   alertaFraccion: '0.8',
+  topesMovimientoPesos: '20000000',
+  topesLotePesos: '100000000',
   herramientasHabilitadas: ['cotizacion.buscar'],
 }
 
@@ -37,16 +39,24 @@ const casos: Array<[string, () => void]> = [
   }],
   ['formulario vacío: todos los errores de selección', () => {
     const errores = erroresFormulario(FORMULARIO_VACIO, [MODELO])
-    assert.equal(errores.length, 7)
+    assert.equal(errores.length, 9)
   }],
   ['cuerpo de guardado: números reales y solo campos del esquema', () => {
     const cuerpo = aCuerpo(COMPLETO)
     assert.deepEqual(Object.keys(cuerpo).sort(), [
       'alertaFraccion', 'herramientasHabilitadas', 'maxTokensRespuesta', 'modelo', 'pasosMaximos', 'proveedor',
-      'temperatura', 'topeDiarioGlobalUsd', 'topeDiarioUsuarioUsd',
+      'temperatura', 'topeDiarioGlobalUsd', 'topeDiarioUsuarioUsd', 'topesMovimientos',
     ])
+    assert.deepEqual(cuerpo.topesMovimientos, { movimientoPesos: 20000000, lotePesos: 100000000 })
     assert.equal(cuerpo.temperatura, 0.2)
     assert.equal(cuerpo.alertaFraccion, 0.8)
+  }],
+  ['topes de movimientos: lote menor que movimiento se marca antes de guardar', () => {
+    const errores = erroresFormulario({ ...COMPLETO, topesMovimientoPesos: '50000000', topesLotePesos: '25000000' }, [MODELO])
+    assert.deepEqual(errores, ['El tope de lote no puede ser menor que el tope por movimiento'])
+  }],
+  ['topes de movimientos: sin valor elegido pide elegirlo', () => {
+    assert.deepEqual(erroresFormulario({ ...COMPLETO, topesLotePesos: '' }, [MODELO]), ['Elige el tope por lote'])
   }],
   ['búsqueda de modelos: ignora mayúsculas y tildes, y busca por id', () => {
     assert.equal(coincide(MODELO, 'MODELO prueba'), true)

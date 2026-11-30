@@ -124,6 +124,7 @@ export type ClaveConfiguracion =
   | 'maxTokensRespuesta'
   | 'pasosMaximos'
   | 'herramientasHabilitadas'
+  | 'topes_movimientos'
 
 export interface DepsConfiguracion {
   leer: () => Promise<unknown>
@@ -194,6 +195,7 @@ export async function guardarConfiguracionHttp(
     if (noValida !== undefined) return { status: 400, body: { error: `Herramienta no disponible: ${noValida}` } }
 
     const valores = valoresAGuardar(v)
+    if (v.topesMovimientos !== undefined) valores.push(['topes_movimientos', v.topesMovimientos])
     valores.push(['precios', { entradaPorMillon: modelo.precioPor1MEntradaUsd, salidaPorMillon: modelo.precioPor1MSalidaUsd }])
     for (const [clave, valor] of valores) {
       await deps.guardar(clave, valor, sesion.usuarioId)

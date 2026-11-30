@@ -5,6 +5,7 @@ import { Button } from '@/components/veta/button';
 import { ClavesProveedor, type ClaveVista } from './ClavesProveedor';
 import { llamarAsistente } from './api';
 import { ParametrosModelo, type HerramientaHabilitable } from './ParametrosModelo';
+import { TopesMovimientos } from './TopesMovimientos';
 import { SelectorModelo } from './SelectorModelo';
 import {
   aCuerpo,
@@ -22,6 +23,7 @@ interface ConfiguracionVista {
   pasosMaximos: number | null;
   herramientasHabilitadas: string[];
   topes: { usuarioDiaUsd: number; globalDiaUsd: number; alertaFraccion: number } | null;
+  topesMovimientos: { movimientoPesos: number; lotePesos: number } | null;
   claves: ClaveVista[];
   herramientasDisponibles: HerramientaHabilitable[];
 }
@@ -31,6 +33,7 @@ export function PanelConfiguracion() {
   const [claves, setClaves] = useState<ClaveVista[]>([]);
   const [herramientas, setHerramientas] = useState<HerramientaHabilitable[]>([]);
   const [sinTopes, setSinTopes] = useState(false);
+  const [sinTopesMovimientos, setSinTopesMovimientos] = useState(false);
   const [formulario, setFormulario] = useState<FormularioConfiguracion>(FORMULARIO_VACIO);
   const [modelos, setModelos] = useState<ModeloLista[] | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -47,6 +50,7 @@ export function PanelConfiguracion() {
     setClaves(c.claves);
     setHerramientas(c.herramientasDisponibles);
     setSinTopes(c.topes === null);
+    setSinTopesMovimientos(c.topesMovimientos === null);
     setFormulario({
       proveedor: c.modelo?.proveedor ?? 'openrouter',
       modelo: c.modelo?.modelo ?? '',
@@ -56,6 +60,8 @@ export function PanelConfiguracion() {
       topeDiarioUsuarioUsd: c.topes ? String(c.topes.usuarioDiaUsd) : '',
       topeDiarioGlobalUsd: c.topes ? String(c.topes.globalDiaUsd) : '',
       alertaFraccion: c.topes ? String(c.topes.alertaFraccion) : '',
+      topesMovimientoPesos: c.topesMovimientos ? String(c.topesMovimientos.movimientoPesos) : '',
+      topesLotePesos: c.topesMovimientos ? String(c.topesMovimientos.lotePesos) : '',
       herramientasHabilitadas: c.herramientasHabilitadas,
     });
   }
@@ -97,6 +103,11 @@ export function PanelConfiguracion() {
           Configura los topes de gasto antes de usar el chat. Sin topes, el asistente no llama al modelo.
         </p>
       )}
+ {sinTopesMovimientos && (
+        <p role="status" className="rounded-sm border border-border-subtle px-3 py-2 text-sm text-text-primary">
+          Falta el tope de movimientos y lote. Sin ellos, el asistente no registra movimientos ni lotes.
+        </p>
+      )}
       {aviso && <p role="status" className="text-sm text-text-primary">{aviso}</p>}
       {error && <p role="alert" className="text-sm text-error-stroke">{error}</p>}
 
@@ -106,6 +117,7 @@ export function PanelConfiguracion() {
         <h3 id="modelo-titulo" className="font-semibold text-text-heading">Modelo y parámetros</h3>
         <SelectorModelo formulario={formulario} modelos={modelos} onCambio={cambiar} onModelos={setModelos} />
         <ParametrosModelo formulario={formulario} herramientas={herramientas} onCambio={cambiar} />
+        <TopesMovimientos formulario={formulario} onCambio={cambiar} />
 
         {errores.length > 0 && (
           <div className="flex flex-col gap-1">

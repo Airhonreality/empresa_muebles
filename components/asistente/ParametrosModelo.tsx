@@ -17,7 +17,8 @@ interface Props {
   onCambio: (cambios: Partial<FormularioConfiguracion>) => void;
 }
 
-type CampoSelect = keyof typeof OPCIONES;
+/** Campos con etiqueta en este bloque. Los topes de movimientos tienen su propio bloque (TopesMovimientos.tsx). */
+type CampoSelect = Exclude<keyof typeof OPCIONES, 'topesMovimientoPesos' | 'topesLotePesos'>;
 
 const ETIQUETAS: Record<CampoSelect, { label: string; texto: (v: number) => string }> = {
   temperatura: { label: 'Temperatura (creatividad)', texto: (v) => (v === 0 ? '0 (más precisa)' : String(v)) },

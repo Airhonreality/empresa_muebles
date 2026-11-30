@@ -15,33 +15,18 @@ import { ejecutar, type DepsOps } from '../../ops/ejecutar'
 import { OPERACIONES } from '../../ops/registro'
 import { repositorioPropuestasDrizzle, repositorioProcedenciaDrizzle } from '../../ops/repositorio'
 import { ConfiguracionInvalida, EntradaInvalida, ProcedenciaInvalida, NoEncontrado } from '../../ops/errores'
-import { VARIABLE_TOPE_MOVIMIENTO } from '../../ops/entidades/finanzas'
-import { VARIABLE_TOPE_LOTE } from '../../ops/entidades/finanzas-lote'
+import { fijarTopes, TOPES_PRUEBA } from './topes-prueba'
 
 const AHORA = new Date('2026-11-29T15:00:00.000Z')
 const SESION: SesionEmpleado = { usuarioId: SEMBRADO.usuario, personaId: null, nombre: 'Prueba M3', email: 'm2-admin@prueba.test', rol: 'admin' }
 const OTRO: SesionEmpleado = { usuarioId: 'aaaaaaaa-0000-4000-8000-0000000000f2', personaId: null, nombre: 'Otro', email: 'otro@prueba.test', rol: 'admin' }
 
-function entorno(vars: Record<string, string | undefined>): () => void {
-  const previas = Object.fromEntries(Object.keys(vars).map((k) => [k, process.env[k]]))
-  for (const [k, v] of Object.entries(vars)) {
-    if (v === undefined) delete process.env[k]
-    else process.env[k] = v
-  }
-  return () => {
-    for (const [k, v] of Object.entries(previas)) {
-      if (v === undefined) delete process.env[k]
-      else process.env[k] = v
-    }
-  }
-}
-
 async function main() {
   const base = await crearBaseEfimera('m3lote')
   const raw = postgres(verificarUrlSegura(base.url), { prepare: false, max: 1 })
-  const restaurar = entorno({ [VARIABLE_TOPE_MOVIMIENTO]: '5000000', [VARIABLE_TOPE_LOTE]: '10000000' })
   try {
     await sembrar(raw)
+    await fijarTopes(raw, TOPES_PRUEBA)
     const ex = drizzle(raw, { schema })
     const deps: DepsOps = {
       ex,
@@ -120,26 +105,24 @@ async function main() {
     console.log('ok   cuenta no buscada: procedencia rechaza la propuesta')
 
     // 7) Tope por movimiento: falla cerrado si la variable falta, y rechaza montos sobre el tope.
-    const sinTope = entorno({ [VARIABLE_TOPE_MOVIMIENTO]: undefined })
+    await fijarTopes(raw, null)
     await assert.rejects(correr('finanzas.lote_movimientos', lote([filaOk({ descripcion: 'Sin tope' })])), ConfiguracionInvalida)
-    sinTope()
-    const topeBajo = entorno({ [VARIABLE_TOPE_MOVIMIENTO]: '100000' })
+    await fijarTopes(raw, { movimientoPesos: 100000, lotePesos: 10000000 })
     await assert.rejects(correr('finanzas.lote_movimientos', lote([filaOk({ descripcion: 'Tope', monto: '150000' })])), EntradaInvalida)
-    topeBajo()
-    console.log('ok   tope por movimiento: falla cerrado sin variable y rechaza sobre el tope')
+    await fijarTopes(raw, TOPES_PRUEBA)
+    console.log('ok   tope por movimiento: falla cerrado sin la clave y rechaza sobre el tope')
 
     // 8) Tope revalidado al confirmar: si baja el tope entre proponer y confirmar, no se escribe nada.
     const p3 = await correr('finanzas.lote_movimientos', lote([filaOk({ descripcion: 'Revalida', monto: '400000' })]))
     const antesConfirmar = (await ex.select().from(s.movimientosFinancieros)).length
-    const bajar = entorno({ [VARIABLE_TOPE_MOVIMIENTO]: '100000' })
+    await fijarTopes(raw, { movimientoPesos: 100000, lotePesos: 10000000 })
     await assert.rejects(ejecutar('propuestas.confirmar', { id: (p3 as { propuestaId: string }).propuestaId }, { sesion: SESION, superficie: 'mcp' }, deps))
-    bajar()
+    await fijarTopes(raw, TOPES_PRUEBA)
     assert.equal((await ex.select().from(s.movimientosFinancieros)).length, antesConfirmar, 'cero filas nuevas si falla la revalidación')
     console.log('ok   tope revalidado al confirmar: cero filas escritas')
 
     console.log('m3-lote: completo')
   } finally {
-    restaurar()
     await raw.end({ timeout: 5 })
     await base.destruir()
   }

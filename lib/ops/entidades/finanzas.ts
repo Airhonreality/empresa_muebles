@@ -8,28 +8,11 @@ import { eq, sql } from 'drizzle-orm'
 import * as s from '@/lib/db/schema'
 import { definir } from '../definir'
 import type { Ejecutor } from '../repositorio'
-import { ConfiguracionInvalida, EntradaInvalida, NoEncontrado } from '../errores'
+import { EntradaInvalida, NoEncontrado } from '../errores'
 import { sumarMontos } from '../dinero'
 import { movimientoManualSchema } from '../../validacion/finanzas'
 import { formatoPesos } from './cotizacion-logica'
-
-export const VARIABLE_TOPE_MOVIMIENTO = 'ASISTENTE_TOPE_MOVIMIENTO_PESOS'
-
-/**
- * Tope por movimiento (pesos enteros). Decisión del director (decisiones_ejecucion_total, M3 §6): SIN valor por
- * defecto. Se lee al usar, no al cargar. Si falta o no es un entero positivo, falla CERRADO (ConfiguracionInvalida).
- */
-export function topeMovimientoPesos(entorno: Record<string, string | undefined> = process.env): number {
-  const crudo = entorno[VARIABLE_TOPE_MOVIMIENTO]
-  if (crudo === undefined || crudo.trim() === '') {
-    throw new ConfiguracionInvalida(`Falta la variable ${VARIABLE_TOPE_MOVIMIENTO} (tope por movimiento, en pesos). No se registran movimientos hasta configurarla.`)
-  }
-  const n = Number(crudo)
-  if (!Number.isInteger(n) || n <= 0) {
-    throw new ConfiguracionInvalida(`${VARIABLE_TOPE_MOVIMIENTO} debe ser un entero positivo (pesos). No se registran movimientos hasta corregirla.`)
-  }
-  return n
-}
+import { leerTopesMovimientos } from '../topes-movimientos'
 
 /** Entrada del movimiento. Tipo y formato de monto igual que el alta manual (movimientoManualSchema). */
 export const esquemaMovimiento = z.object({
@@ -46,8 +29,9 @@ export const esquemaMovimiento = z.object({
   descripcion: z.string().trim().min(1, 'la descripción no puede estar vacía').max(200),
 })
 
-function verificarTope(monto: string): void {
-  const tope = topeMovimientoPesos()
+/** Tope por movimiento leído de configuracion_asistente (topes_movimientos). Falla cerrado si falta. */
+async function verificarTope(ex: Ejecutor, monto: string): Promise<void> {
+  const { movimientoPesos: tope } = await leerTopesMovimientos(ex)
   if (Number(monto) > tope) throw new EntradaInvalida(`El monto supera el tope de ${formatoPesos(tope)} por movimiento.`)
 }
 
@@ -95,7 +79,7 @@ export const finanzasMovimientoRegistrar = definir({
   entrada: esquemaMovimiento,
   salida: z.object({ movimientoId: z.string() }),
   proponer: async (entrada, ctx) => {
-    verificarTope(entrada.monto)
+    await verificarTope(ctx.ex, entrada.monto)
     const cuenta = await buscarCuenta(ctx.ex, entrada.cuentaId)
     if (!cuenta) throw new NoEncontrado('La cuenta indicada no existe.')
     const sentido = entrada.tipo === 'entrada' ? 'Entrada' : 'Salida'
@@ -106,7 +90,7 @@ export const finanzasMovimientoRegistrar = definir({
   },
   aplicar: async (payload, tx) => {
     const entrada = esquemaMovimiento.parse((payload as { entrada: unknown }).entrada)
-    verificarTope(entrada.monto)
+    await verificarTope(tx, entrada.monto)
     const cuenta = await buscarCuenta(tx, entrada.cuentaId)
     if (!cuenta) throw new NoEncontrado('La cuenta indicada ya no existe.')
     // Misma regla que crearMovimientoManualAction (lib/data/actions/f6.ts): entrada = crédito, salida = débito.

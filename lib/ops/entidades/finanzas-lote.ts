@@ -12,29 +12,12 @@ import { and, eq, inArray, ne, or, sql } from 'drizzle-orm'
 import * as s from '@/lib/db/schema'
 import { definir } from '../definir'
 import type { Ejecutor } from '../repositorio'
-import { ConfiguracionInvalida, EntradaInvalida, NoEncontrado } from '../errores'
+import { EntradaInvalida, NoEncontrado } from '../errores'
 import { movimientoManualSchema } from '../../validacion/finanzas'
 import { formatoPesos } from './cotizacion-logica'
-import { topeMovimientoPesos } from './finanzas'
+import { leerTopesMovimientos } from '../topes-movimientos'
 
 export const MAX_FILAS_LOTE = 200
-export const VARIABLE_TOPE_LOTE = 'ASISTENTE_TOPE_LOTE_PESOS'
-
-/**
- * Tope del monto total del lote (pesos enteros). Sin valor por defecto: si falta o no es un entero positivo,
- * falla cerrado. Se lee al usar, no al cargar el módulo.
- */
-export function topeLotePesos(entorno: Record<string, string | undefined> = process.env): number {
-  const crudo = entorno[VARIABLE_TOPE_LOTE]
-  if (crudo === undefined || crudo.trim() === '') {
-    throw new ConfiguracionInvalida(`Falta la variable ${VARIABLE_TOPE_LOTE} (tope del monto total de un lote, en pesos). No se preparan lotes hasta configurarla.`)
-  }
-  const n = Number(crudo)
-  if (!Number.isInteger(n) || n <= 0) {
-    throw new ConfiguracionInvalida(`${VARIABLE_TOPE_LOTE} debe ser un entero positivo (pesos). No se preparan lotes hasta corregirla.`)
-  }
-  return n
-}
 
 // ── Entrada ────────────────────────────────────────────────────────
 
@@ -277,8 +260,7 @@ export const finanzasLoteMovimientos = definir({
   salida: z.object({ filasInsertadas: z.number(), movimientoIds: z.array(z.string()) }),
   proponer: async (entrada, ctx) => {
     // Topes primero: si faltan, se falla cerrado antes de leer nada.
-    const topeLote = topeLotePesos()
-    const topeFila = topeMovimientoPesos()
+    const { lotePesos: topeLote, movimientoPesos: topeFila } = await leerTopesMovimientos(ctx.ex)
     const nombreCuenta = await existeCuenta(ctx.ex, entrada.cuentaId, true)
     if (nombreCuenta === null) throw new NoEncontrado('La cuenta indicada no existe.')
 
@@ -320,8 +302,7 @@ export const finanzasLoteMovimientos = definir({
   aplicar: async (payload, tx) => {
     const guardado = esquemaGuardado.parse(payload)
     // El tope se vuelve a comprobar: pudo cambiar la variable entre proponer y confirmar.
-    const topeLote = topeLotePesos()
-    const topeFila = topeMovimientoPesos()
+    const { lotePesos: topeLote, movimientoPesos: topeFila } = await leerTopesMovimientos(tx)
     for (const f of guardado.filas) {
       if (Number(f.monto) > topeFila) throw new EntradaInvalida(`El monto supera el tope de ${formatoPesos(topeFila)} por movimiento.`)
     }

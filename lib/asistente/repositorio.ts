@@ -231,6 +231,7 @@ export async function leerConfiguracionAdmin() {
     pasosMaximos: valores.pasosMaximos ?? null,
     herramientasHabilitadas: valores.herramientasHabilitadas ?? [],
     topes: valores.topes ?? null,
+    topesMovimientos: valores.topes_movimientos ?? null,
     precios: valores.precios ?? null,
     claves,
   }
