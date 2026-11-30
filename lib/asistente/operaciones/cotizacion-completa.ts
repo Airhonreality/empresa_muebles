@@ -2,7 +2,6 @@
 // Operación cotizacion.crear_completa del asistente ANTERIOR (t-200 paso 4). La lógica pura vive en
 // lib/ops/entidades/cotizacion-logica.ts (M2) y se reexporta aquí; este archivo solo conserva el envoltorio
 // legacy (transacción con reintento, ErrorRevalidacion y definición de registro). Se borra en M3.
-import { z } from 'zod'
 import { codigoPg, ErrorRevalidacion } from '../errores'
 import { MAX_INTENTOS_CODIGO } from '../../ops/escrituras'
 import type { DefinicionEscritura } from '../herramientas'
