@@ -34,6 +34,31 @@ const eslintConfig = [
       }],
     },
   },
+  {
+    // DT-12: scripts/ son utilidades de un solo uso (migraciones, siembras, ajustes de imágenes) que no
+    // forman parte del producto. Se excluyen SOLO estas reglas, por archivo, con justificación:
+    // - *.js de scripts/: CommonJS con require() heredado de cuando se corrían con node directo.
+    //   Se reescribirían como ESM si alguno vuelve a usarse; hoy su costo supera su beneficio.
+    // - any en estos archivos: las respuestas de la API de Notion y de sharp llegan sin tipo y los
+    //   scripts las leen de forma libre. Tiparlas no aporta nada a un script que ya corrió.
+    // Cualquier otra regla sigue activa en estos archivos.
+    files: ["scripts/**/*.js"],
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
+    },
+  },
+  {
+    files: [
+      "scripts/dedupe-portfolio.ts",
+      "scripts/fix-orientation-r2.ts",
+      "scripts/seed-notion.ts",
+      "scripts/test-middleware.ts",
+      "scripts/ultimate-fix.ts",
+    ],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "off",
+    },
+  },
 ];
 
 export default eslintConfig;

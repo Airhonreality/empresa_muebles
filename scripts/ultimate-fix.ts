@@ -49,7 +49,7 @@ async function run() {
     let imgCounter = 1;
     const newUrls: string[] = [];
 
-    for (let line of lines) {
+    for (const line of lines) {
       if (line.match(/^[a-zA-Z]/) && !line.includes(':\\')) {
         currentCategoria = line.replace(/[:\/]+$/g, '').trim();
         imgCounter = 1;
