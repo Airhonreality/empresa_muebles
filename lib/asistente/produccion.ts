@@ -16,14 +16,12 @@ import {
   agregarClaveProveedor,
   cargarConfiguracion,
   conversaciones,
-  depsPropuestasProduccion,
   depsProduccion,
   eliminarClaveProveedor,
   guardarValorConfiguracion,
   leerConfiguracionAdmin,
   propuestasPendientes,
 } from './repositorio'
-import { cancelarPropuesta, confirmarPropuesta } from './propuestas'
 import { atenderMensaje } from './servicio'
 import type { SesionEmpleado } from '../auth/session'
 import type { DepsCatalogoHttp, DepsClaves, DepsConfiguracion } from './ruta'
@@ -62,11 +60,6 @@ export async function detalle(conversacionId: string, usuarioId: string) {
   const propuestas = (await propuestasPendientes(conversacionId, usuarioId)) ?? []
   return { mensajes, propuestas }
 }
-
-const depsPropuestas = depsPropuestasProduccion(REGISTRO_OPERACIONES)
-
-export const resolverPropuesta = (accion: 'confirmar' | 'cancelar', id: string, usuario: SesionEmpleado) =>
-  accion === 'confirmar' ? confirmarPropuesta(id, usuario, depsPropuestas) : cancelarPropuesta(id, usuario, depsPropuestas)
 
 /** Un catálogo en caché por proveedor (1 hora). Anthropic y Google no tienen listado: ver catalogo-modelos.ts. */
 const CATALOGOS: Record<ProveedorConCatalogo, CatalogoModelos> = {

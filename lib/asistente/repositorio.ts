@@ -11,7 +11,7 @@ import { ErrorConfiguracionInvalida, validarConfiguracionGuardada } from './conf
 import type { ClaveRegistro, EventoRotacion, RepositorioClaves } from './claves'
 import { modeloPorDefecto, obtenerModelo, type ProveedorAsistente } from './modelo'
 import { ErrorConfiguracionIncompleta, type ConfiguracionTurno, type DepsTurno, type LlamadaRegistro, type Mensaje, type RepositorioUso } from './bucle'
-import type { DepsPropuestas, EstadoPropuesta, Propuesta, RepositorioPropuestas } from './propuestas'
+import type { EstadoPropuesta, Propuesta, RepositorioPropuestas } from './propuestas'
 import { VENTANA_PROCEDENCIA_MS, type FilaProcedencia, type RepositorioProcedencia } from './procedencia'
 import { tituloDe, type RepositorioConversaciones, type ResumenConversacion } from './servicio'
 
@@ -196,11 +196,6 @@ export const procedenciaPersistente: RepositorioProcedencia = {
       .where(and(eq(t.usuarioId, usuarioId), gte(t.creadoEn, desde.toISOString())))
     return filas.map((f) => ({ herramienta: f.herramienta, id: f.id }))
   },
-}
-
-/** Dependencias reales para confirmar/cancelar propuestas (bloque E las usa). */
-export function depsPropuestasProduccion(registro: DepsPropuestas['registro']): DepsPropuestas {
-  return { repo: propuestas, ahora: () => new Date(), registro }
 }
 
 /** Dependencias reales para ejecutarTurno. La ruta HTTP (bloque E) las usa. */

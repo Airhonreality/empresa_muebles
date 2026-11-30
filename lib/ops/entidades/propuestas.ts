@@ -59,7 +59,7 @@ export const propuestasConfirmar = definir({
   dominio: 'propuestas',
   tipo: 'lectura',
   permiso: 'erp:acceso',
-  superficies: ['mcp'],
+  superficies: ['chat', 'mcp'],
   entrada: esquemaId,
   salida: z.object({ estado: z.string(), resultado: z.unknown().nullable(), sinCambios: z.boolean() }),
   ejecutar: async ({ id }, ctx) => {
@@ -79,7 +79,7 @@ export const propuestasCancelar = definir({
   dominio: 'propuestas',
   tipo: 'lectura',
   permiso: 'erp:acceso',
-  superficies: ['mcp'],
+  superficies: ['chat', 'mcp'],
   entrada: esquemaId,
   salida: z.object({ estado: z.string(), sinCambios: z.boolean() }),
   ejecutar: async ({ id }, ctx) => {
