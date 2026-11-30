@@ -9,21 +9,13 @@ import { EntityHeader } from '@/components/veta/entity-header'
 import { EntityActionsBar, type EntityAction } from '@/components/veta/entity-actions-bar'
 import { Package, Copy, Trash2, Check } from 'lucide-react'
 import { MoneyInput } from '@/components/veta/money-input'
-import { parteEnteraDb } from '@/lib/utils/dinero'
 import { calcularTotalesCotizacion } from '@/lib/dinero/calculo'
 import { NumberInput } from '@/components/veta/number-input'
 import { SmartSearch } from '@/components/veta/smart-search'
-import { ImagePicker } from '@/components/veta/image-picker'
-import { SlotImagen } from '@/components/imagen/slot-imagen'
-import { SLOT_ESPACIO_FOTOS, SLOT_ESPACIO_DISENIO, SLOT_ESPACIO_REFERENCIA } from '@/lib/imagen/slots/cotizador'
-import { leerImagenes } from '@/lib/imagen/persistencia'
-import type { ImagenGuardada } from '@/lib/imagen/tipos'
 import { GalleryOverlay } from '@/components/veta/gallery-lightbox'
-import { FilePicker } from '@/components/veta/file-picker'
 import { ItemMiniatura } from '@/components/veta/item-miniatura'
 import { ItemEditorModal } from '@/components/veta/item-editor-modal'
 import { ProductoFormModal } from '@/components/veta/producto-form-modal'
-import { AcabadoPicker, type AcabadoSeleccionado } from '@/components/veta/acabado-picker'
 import { Modal } from '@/components/veta/modal'
 
 import { ContratoModal } from '../ContratoModal'
@@ -31,10 +23,9 @@ import { CuentaCobroModal } from '@/components/veta/cuenta-cobro-modal'
 import { EditarProyectoModal } from '@/components/veta/editar-proyecto-modal'
 import { ParametrosFinancierosModal } from '@/components/veta/parametros-financieros-modal'
 import { ModalPresentador } from '@/components/veta/ModalPresentador'
-import { generarSlides, type ProductoCatalogo, type ItemVariante, type EspacioVariante, type EspacioArtefacto, type GrupoItem, type ContenedorDescriptivo } from '@/lib/data'
+import { generarSlides, type ProductoCatalogo, type ItemVariante, type EspacioVariante, type GrupoItem, type ContenedorDescriptivo } from '@/lib/data'
 import { CotizadorCompatProvider, useCotizadorCompat, type CotizadorCompatStore } from '@/lib/data/queries/cotizador-compat'
 import { eliminarProyectoAction, crearNotaReunionAction, duplicarGrupoAction, actualizarGrupoItemAction, obtenerContenedorDescriptivoGrupoAction, materializarPlantillaAction, listarPlantillasEspacioAction } from '@/lib/data/actions/core'
-import { PARAMETROS_DEFAULT, type ParametrosJornadas } from '@/lib/modules/finanzas'
 import { TIPOS_ESPACIO } from '@/lib/catalogos/tipos-espacio'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { useIsMobile } from '@/lib/hooks/useMediaQuery'
@@ -43,16 +34,16 @@ import { useDebouncedInput } from '@/lib/hooks/useDebouncedInput'
 import { useEstadoPublicacionPropuesta } from '@/lib/data/queries/useCotizadorQueries'
 import { VersionesPropuestaModal } from '@/components/veta/versiones-propuesta-modal'
 import { formatRelativeDate } from '@/lib/utils/format'
-import { destinosProyectoValidos } from '@/lib/data/transiciones-proyecto'
+import { derivarTarifas, buildJornadasMap, destinosEstadoValidos, parseNum, aDigitos, type TarifasMO, type JornadasTuple } from '@/lib/cotizador/tarifas'
 import { GrupoNodo } from '@/components/cotizador/GrupoNodo'
+import { FormArtefacto } from '../components/FormArtefacto'
+import { FormArtefactoEdicion } from '../components/FormArtefactoEdicion'
+import { FormDetallesEspacio } from '../components/FormDetallesEspacio'
 import { GrupoDescripcionEditor } from '@/components/cotizador/GrupoDescripcionEditor'
 import { DropdownMenu } from '@/components/veta/dropdown-menu'
 import { ContenedorDetalles } from '@/components/veta/contenedor-detalles'
-import { MarkdownField } from '@/components/veta/markdown-field'
 import { BulkActionsBar } from '@/components/cotizador/BulkActionsBar'
 import { useItemSelection } from '@/lib/hooks/useItemSelection'
-import { useAutosave, combinarEstados } from '@/lib/hooks/autosave'
-import { AutosaveStatus } from '@/components/veta/autosave-status'
 import { formatCurrency } from '@/lib/utils/format'
 import { montosManoObra, sumarMontosManoObra } from '@/lib/propuesta/mano-obra'
 
@@ -74,65 +65,6 @@ function GrupoReferencialInput({ value, onChange }: { value: string; onChange: (
   )
 }
 
-// Semántica decidida por el Supervisor (2026-08-09): tarifa horaria por rol
-// (panel Finanzas, claves valor_hora_*) × jornadas por espacio (días).
-// Una jornada = HORAS_POR_JORNADA horas-hombre.
-const HORAS_POR_JORNADA = 8
-
-function parseNum(s: string | null | undefined): number {
-  if (!s) return 0
-  const n = Number(s)
-  return Number.isFinite(n) ? n : 0
-}
-
-/** Mismo helper que parametros-financieros-modal.tsx: deja solo dígitos, para alimentar
- *  MoneyInput (que espera un string de dígitos crudos, no un numeric string con decimales). */
-// t-194: antes quitaba todo lo que no fuera dígito, así que "250000.00" (numeric de Postgres)
-// se volvía "25000000" (×100). Ahora toma solo la parte entera.
-function aDigitos(s: string | null | undefined): string {
-  return parteEnteraDb(s)
-}
-
-interface TarifasMO {
-  tarifaDev: number
-  tarifaAssembly: number
-  tarifaInstall: number
-}
-
-function derivarTarifas(store: Pick<CotizadorCompatStore, 'parametros'>): TarifasMO {
-  const parametros = obtenerParametrosJornadas(store)
-  const hora = (rol: keyof ParametrosJornadas['valorHoraPorRol']) => parseNum(parametros.valorHoraPorRol[rol])
-  return {
-    tarifaDev: hora('desarrollador'),
-    tarifaAssembly: hora('carpintero'),
-    tarifaInstall: hora('auxiliar'),
-  }
-}
-
-type JornadasTuple = { dev: string; ens: string; inst: string }
-
-function buildJornadasMap(espacios: EspacioVariante[]): Record<string, JornadasTuple> {
-  const map: Record<string, JornadasTuple> = {}
-  espacios.forEach((e) => {
-    map[e.id] = { dev: e.jornadasDesarrolloTecnico, ens: e.jornadasEnsamblajeTaller, inst: e.jornadasInstalacionObra }
-  })
-  return map
-}
-
-function obtenerParametrosJornadas(store: Pick<CotizadorCompatStore, 'parametros'>): ParametrosJornadas {
-  const p = (k: string) => store.parametros.obtenerPorClave(k)?.valorTexto ?? store.parametros.obtenerPorClave(k)?.valorNumeric ?? null
-  return {
-    valorHoraPorRol: {
-      desarrollador: p('valor_hora_desarrollador') ?? PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.desarrollador,
-      carpintero: p('valor_hora_carpintero') ?? PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.carpintero,
-      auxiliar: p('valor_hora_auxiliar') ?? PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.auxiliar,
-    },
-    horasPorTarea: {},
-    arriendoTallerPorDia: p('arriendo_taller_por_dia') ?? PARAMETROS_DEFAULT.jornadas.arriendoTallerPorDia,
-    diasHabilesPorMes: parseInt(p('dias_habiles_por_mes') ?? String(PARAMETROS_DEFAULT.jornadas.diasHabilesPorMes)),
-  }
-}
-
 // Selector de estado del header (2026-10-01): mismo mapeo de labels que el Kanban comercial
 // (`app/erp/comercial/page.tsx`), duplicado a propósito -- son dos pantallas independientes y
 // el mapeo es de 10 líneas, no amerita una dependencia cruzada entre rutas.
@@ -147,14 +79,6 @@ const ESTADO_LABELS_HEADER: Record<string, string> = {
   entregado: 'Entregado',
   perdida: 'Perdida',
   cancelada: 'Cancelada',
-}
-
-/** Destinos válidos desde `estadoActual` según el parámetro `transiciones_proyecto` -- el mismo
- *  criterio que ya usa `actualizarEstadoProyectoAction` para validar server-side. Si el parámetro
- *  no existe o no trae el estado, no hay destinos (el selector no se muestra). */
-function destinosEstadoValidos(store: Pick<CotizadorCompatStore, 'parametros'>, estadoActual: string): string[] {
-  const raw = store.parametros.obtenerPorClave('transiciones_proyecto')?.valorTexto
-  return destinosProyectoValidos(estadoActual, raw)
 }
 
 export default function CotizadorPage() {
@@ -3204,342 +3128,3 @@ function extensionArchivoUrl(url: string): string {
   }
 }
 
-function FormArtefacto({
-  espacioId,
-  onGuardado,
-  onCancelar,
-}: {
-  espacioId: string
-  onGuardado: () => void
-  onCancelar: () => void
-}) {
-  const { store } = useCotizadorCompat()
-  const [categoria, setCategoria] = useState<EspacioArtefacto['categoria']>('determinante')
-  const [tipo, setTipo] = useState('')
-  const [dimensiones, setDimensiones] = useState('')
-  const [ubicacion, setUbicacion] = useState('')
-  const [descripcion, setDescripcion] = useState('')
-  const [fotoUrls, setFotoUrls] = useState<string[]>([])
-  const [archivosUrls, setArchivosUrls] = useState<string[]>([])
-  const { guard: guardCrearArtefacto, isPending: creandoArtefacto } = usePendingGuard()
-
-  const handleGuardar = useCallback(async () => {
-    if (!tipo.trim()) return
-    await store.artefactos.crear({
-      espacioVarianteId: espacioId,
-      categoria,
-      tipoSpecifique: tipo.trim(),
-      dimensionesMm: dimensiones.trim() || null,
-      ubicacion: ubicacion.trim() || null,
-      descripcion: descripcion.trim() || null,
-      fotoUrls,
-      archivosUrls,
-    })
-    onGuardado()
-  }, [espacioId, categoria, tipo, dimensiones, ubicacion, descripcion, fotoUrls, archivosUrls, store, onGuardado])
-
-  return (
-    <div className="space-y-2 rounded border border-border-subtle bg-bg-paper p-3">
-      <div className="grid grid-cols-2 gap-2">
-        <label className="flex flex-col gap-1">
-          <span className="text-[11px] text-text-muted">Categoría</span>
-          <select
-            value={categoria}
-            onChange={(e) => setCategoria(e.target.value as EspacioArtefacto['categoria'])}
-            className="rounded border border-border-subtle bg-bg-paper px-2 py-1 text-xs text-text-heading focus:border-gold-400 focus:outline-none"
-          >
-            <option value="determinante">Determinante</option>
-            <option value="electrodomestico">Electrodoméstico</option>
-            <option value="bloqueante">Bloqueante</option>
-            <option value="obra_civil">Obra civil</option>
-            <option value="servicio_tercero">Servicio tercero</option>
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-[11px] text-text-muted">Nombre / Modelo*</span>
-          <input
-            type="text"
-            value={tipo}
-            onChange={(e) => setTipo(e.target.value)}
-            className="rounded border border-border-subtle bg-bg-paper px-2 py-1 text-xs text-text-heading focus:border-gold-400 focus:outline-none"
-            placeholder="Ej. Impresora 4×4"
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-[11px] text-text-muted">Dimensiones (mm)</span>
-          <input
-            type="text"
-            value={dimensiones}
-            onChange={(e) => setDimensiones(e.target.value)}
-            className="rounded border border-border-subtle bg-bg-paper px-2 py-1 text-xs text-text-heading focus:border-gold-400 focus:outline-none"
-            placeholder="400×400×300"
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-[11px] text-text-muted">Ubicación</span>
-          <input
-            type="text"
-            value={ubicacion}
-            onChange={(e) => setUbicacion(e.target.value)}
-            className="rounded border border-border-subtle bg-bg-paper px-2 py-1 text-xs text-text-heading focus:border-gold-400 focus:outline-none"
-            placeholder="Isla central"
-          />
-        </label>
-      </div>
-      <label className="flex flex-col gap-1">
-        <span className="text-[11px] text-text-muted">Descripción (opcional)</span>
-        <textarea
-          value={descripcion}
-          onChange={(e) => setDescripcion(e.target.value)}
-          rows={2}
-          className="rounded border border-border-subtle bg-bg-paper px-2 py-1 text-xs text-text-heading focus:border-gold-400 focus:outline-none"
-          placeholder="Notas técnicas, condiciones de instalación, referencias..."
-        />
-      </label>
-      <ImagePicker label="Fotos (una o varias)" value={fotoUrls} onChange={setFotoUrls} uploadToR2 r2Prefix="cotizador/artefactos" />
-      <FilePicker label="Fichas técnicas / archivos (PDF, planos...)" value={archivosUrls} onChange={setArchivosUrls} accept=".pdf,.dwg,.dxf,.doc,.docx,.xls,.xlsx,.zip"
-        r2Prefix="cotizador/artefactos/archivos" />
-      <div className="flex items-center gap-2 pt-1">
-        <button
-          type="button"
-          onClick={() => guardCrearArtefacto(handleGuardar)}
-          disabled={creandoArtefacto}
-          className="rounded bg-gold-500 px-3 py-1 text-xs font-medium text-white hover:bg-gold-600 transition-colors duration-fast disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          {creandoArtefacto ? 'Guardando...' : 'Guardar'}
-        </button>
-        <button
-          type="button"
-          onClick={onCancelar}
-          className="rounded border border-border-subtle px-3 py-1 text-xs text-text-muted hover:bg-bg-alt transition-colors duration-fast"
-        >
-          Cancelar
-        </button>
-      </div>
-    </div>
-  )
-}
-
-function FormArtefactoEdicion({
-  artefacto,
-  onGuardado,
-}: {
-  artefacto: EspacioArtefacto
-  onGuardado: () => void
-}) {
-  const { store } = useCotizadorCompat()
-  const [dimensiones, setDimensiones] = useState(artefacto.dimensionesMm ?? '')
-  const [tipo, setTipo] = useState(artefacto.tipoSpecifique ?? '')
-  const [ubicacion, setUbicacion] = useState(artefacto.ubicacion ?? '')
-  const [descripcion, setDescripcion] = useState(artefacto.descripcion ?? '')
-  const [fotoUrls, setFotoUrls] = useState<string[]>(artefacto.fotoUrls ?? [])
-  const [archivosUrls, setArchivosUrls] = useState<string[]>(artefacto.archivosUrls ?? [])
-
-  // Editar un artefacto existente es autoguardado: no hay "requeridos" que impidan guardar a
-  // medias (crear uno nuevo sí exige nombre → ese form conserva su botón explícito).
-  const cambios = useMemo(
-    () => ({
-      tipoSpecifique: tipo.trim() || null,
-      dimensionesMm: dimensiones.trim() || null,
-      ubicacion: ubicacion.trim() || null,
-      descripcion: descripcion.trim() || null,
-      fotoUrls,
-      archivosUrls,
-    }),
-    [tipo, dimensiones, ubicacion, descripcion, fotoUrls, archivosUrls],
-  )
-  const autosave = useAutosave({
-    valor: cambios,
-    guardar: (patch) => store.artefactos.actualizar(artefacto.id, patch),
-  })
-  const cerrar = () => {
-    autosave.flush()
-    onGuardado()
-  }
-
-  return (
-    <div className="space-y-2 rounded border border-border-subtle bg-bg-paper p-3">
-      <div className="grid grid-cols-2 gap-2">
-        <label className="flex flex-col gap-1">
-          <span className="text-[11px] text-text-muted">Nombre / Modelo</span>
-          <input
-            type="text"
-            value={tipo}
-            onChange={(e) => setTipo(e.target.value)}
-            className="rounded border border-border-subtle bg-bg-paper px-2 py-1 text-xs text-text-heading focus:border-gold-400 focus:outline-none"
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-[11px] text-text-muted">Dimensiones (mm)</span>
-          <input
-            type="text"
-            value={dimensiones}
-            onChange={(e) => setDimensiones(e.target.value)}
-            className="rounded border border-border-subtle bg-bg-paper px-2 py-1 text-xs text-text-heading focus:border-gold-400 focus:outline-none"
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-[11px] text-text-muted">Ubicación</span>
-          <input
-            type="text"
-            value={ubicacion}
-            onChange={(e) => setUbicacion(e.target.value)}
-            className="rounded border border-border-subtle bg-bg-paper px-2 py-1 text-xs text-text-heading focus:border-gold-400 focus:outline-none"
-          />
-        </label>
-      </div>
-      <label className="flex flex-col gap-1">
-        <span className="text-[11px] text-text-muted">Descripción</span>
-        <textarea
-          value={descripcion}
-          onChange={(e) => setDescripcion(e.target.value)}
-          rows={2}
-          className="rounded border border-border-subtle bg-bg-paper px-2 py-1 text-xs text-text-heading focus:border-gold-400 focus:outline-none"
-          placeholder="Notas técnicas, condiciones de instalación, referencias..."
-        />
-      </label>
-      <ImagePicker label="Fotos (una o varias)" value={fotoUrls} onChange={setFotoUrls} uploadToR2 r2Prefix="cotizador/artefactos" />
-      <FilePicker label="Fichas técnicas / archivos (PDF, planos...)" value={archivosUrls} onChange={setArchivosUrls} accept=".pdf,.dwg,.dxf,.doc,.docx,.xls,.xlsx,.zip"
-        r2Prefix="cotizador/artefactos/archivos" />
-      <div className="flex items-center justify-between gap-2 pt-1">
-        <AutosaveStatus estado={autosave.estado} onReintentar={autosave.reintentar} />
-        <button
-          type="button"
-          onClick={cerrar}
-          className="rounded border border-border-subtle px-3 py-1 text-xs text-text-muted hover:bg-bg-alt transition-colors duration-fast"
-        >
-          Listo
-        </button>
-      </div>
-    </div>
-  )
-}
-
-function FormDetallesEspacio({
-  espacio,
-  onGuardado,
-}: {
-  espacio: EspacioVariante
-  onGuardado: () => void
-}) {
-  const { store } = useCotizadorCompat()
-  const [descripcion, setDescripcion] = useState(espacio.descripcion ?? '')
-  // t-175 (2026-09-30): catálogo de acabados leído una sola vez al abrir el form — se usa tanto
-  // para hidratar la selección inicial como para pasarlo al picker.
-  const catalogoAcabadosDisponibles = store.catalogoAcabados.listar()
-  const [colores, setColores] = useState<AcabadoSeleccionado[]>(() => {
-    return store.espacioVarianteAcabados
-      .porEspacio(espacio.id)
-      .map((asociacion): AcabadoSeleccionado | null => {
-        const acabado = catalogoAcabadosDisponibles.find((c) => c.id === asociacion.acabadoId)
-        if (!acabado) return null
-        return {
-          acabado: {
-            id: acabado.id,
-            nombre: acabado.nombre,
-            familia: acabado.familia,
-            colorHex: acabado.colorHex,
-            imagenTexturaUrl: acabado.imagenTexturaUrl,
-            textura: acabado.textura,
-          },
-          descripcionUso: asociacion.descripcionUso,
-        }
-      })
-      .filter((x): x is AcabadoSeleccionado => x !== null)
-  })
-  // Forma completa (alt, pie, descripción). La proyección trae `imagenes*` desde la columna jsonb;
-  // si no existe, cae a la lista vieja de URLs.
-  const [fotosEspacio, setFotosEspacio] = useState<ImagenGuardada[]>(() => leerImagenes(espacio.imagenesEspacio ?? espacio.fotosEspacio))
-  const [fotosDisenio, setFotosDisenio] = useState<ImagenGuardada[]>(() => leerImagenes(espacio.imagenesDisenio ?? espacio.fotosDisenio))
-  const [fotosReferencia, setFotosReferencia] = useState<ImagenGuardada[]>(() => leerImagenes(espacio.imagenesReferencia ?? espacio.fotosReferencia))
-
-  // 2026-10-29: autoguardado por sección. Cada grupo de campos es un patch coalescido
-  // (debounce 700 ms + una sola escritura en vuelo) y las mutaciones van serializadas por
-  // scope de TanStack, así el servidor termina con lo último que vio el usuario.
-  const detalles = useMemo(
-    () => ({ descripcion: descripcion.trim() || null, imagenesEspacio: fotosEspacio, imagenesDisenio: fotosDisenio, imagenesReferencia: fotosReferencia }),
-    [descripcion, fotosEspacio, fotosDisenio, fotosReferencia],
-  )
-  const autosaveDetalles = useAutosave({
-    valor: detalles,
-    guardar: (patch) => store.espacios.actualizar(espacio.id, patch),
-  })
-
-  // t-175: reemplaza por completo a espacio.colores (jsonb) como fuente de verdad — relación
-  // real con texto libre de destino por acabado. Es otra mutación (delete+insert), por eso
-  // tiene su propio autoguardado.
-  const acabadosAsociados = useMemo(
-    () => colores.map((c) => ({ acabadoId: c.acabado.id, descripcionUso: c.descripcionUso })),
-    [colores],
-  )
-  const autosaveAcabados = useAutosave({
-    valor: acabadosAsociados,
-    guardar: (items) => store.espacioVarianteAcabados.reemplazarTodos(espacio.id, items),
-  })
-
-  const estadoAutosave = combinarEstados(autosaveDetalles.estado, autosaveAcabados.estado)
-  const reintentarAutosave = () => {
-    autosaveDetalles.reintentar()
-    autosaveAcabados.reintentar()
-  }
-  const cerrarSeccion = () => {
-    autosaveDetalles.flush()
-    autosaveAcabados.flush()
-    onGuardado()
-  }
-
-  const ayudaCls = 'text-[11px] text-text-muted'
-
-  return (
-    <div className="space-y-3 rounded border border-border-subtle bg-bg-paper p-3">
-      {/* 2026-09-30 (diagnóstico UX): "Nombre del espacio"/"Variante" se quitaron de este form --
-          eran un tercer camino redundante para lo mismo que ya edita el ícono de lápiz en el
-          header de la tarjeta (mismo patrón de "dos UI para un solo dato" ya corregido en el
-          flujo de referenciales). Queda un solo lugar para renombrar: el lápiz del header. */}
-
-      {/* Fotos del espacio por tipo (t-200): cada slot a ancho completo, con su colección y su panel */}
-      <div className="flex flex-col gap-4">
-        <SlotImagen slot={SLOT_ESPACIO_FOTOS} value={fotosEspacio} onChange={setFotosEspacio} r2Prefix="cotizador/espacio" />
-        <SlotImagen slot={SLOT_ESPACIO_DISENIO} value={fotosDisenio} onChange={setFotosDisenio} r2Prefix="cotizador/disenio" />
-        <SlotImagen slot={SLOT_ESPACIO_REFERENCIA} value={fotosReferencia} onChange={setFotosReferencia} r2Prefix="cotizador/referencia" />
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <div className="col-span-2">
-          <MarkdownField
-            label="Descripción"
-            value={descripcion}
-            onChange={setDescripcion}
-            height={150}
-            placeholder="Describe el espacio: títulos, listas, negritas…"
-            helpText="Se muestra en la propuesta pública y en el PDF."
-          />
-        </div>
-      </div>
-
-      <p className={ayudaCls}>
-        La variante activa se controla desde el header del espacio, junto al ícono de ojo y el tab con punto verde.
-      </p>
-
-      {/* Selector visual de acabados de catálogo (ZU_04), relacional + alta rápida (t-175) */}
-      <AcabadoPicker
-        label="Colores y Acabados de la Variante"
-        acabadosDisponibles={catalogoAcabadosDisponibles}
-        value={colores}
-        onChange={setColores}
-        onCrearAcabado={(data) => store.catalogoAcabados.crear(data)}
-      />
-
-      <div className="flex items-center justify-between gap-2 pt-1">
-        <AutosaveStatus estado={estadoAutosave} onReintentar={reintentarAutosave} />
-        <button
-          type="button"
-          onClick={cerrarSeccion}
-          className="rounded border border-border-subtle px-3 py-1 text-xs text-text-muted hover:bg-bg-alt transition-colors duration-fast"
-        >
-          Listo
-        </button>
-      </div>
-    </div>
-  )
-}
