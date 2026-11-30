@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { useParams, useSearchParams } from 'next/navigation'
+import Image from 'next/image'
 import { CotizadorCompatProvider, useCotizadorCompat } from '@/lib/data/queries/cotizador-compat'
 import { Button } from '@/components/veta/button'
 import { numeroALetrasPesos } from '@/lib/utils/numero-a-letras'
@@ -221,7 +222,7 @@ function CuentaCobroPrintInner({ proyectoId }: { proyectoId: string }) {
             <div className="cuenta-firma-title">El Contratista</div>
             <div className="cuenta-firma-line" />
             <span className="cuenta-firma-wrap">
-              <img src="/firma_representante.png" alt="Firma" className="cuenta-firma-img" />
+              <Image src="/firma_representante.png" alt="Firma" width={932} height={323} unoptimized loading="eager" className="cuenta-firma-img" />
               Firma: ______________________
             </span>
             <div className="cuenta-firma-datos">

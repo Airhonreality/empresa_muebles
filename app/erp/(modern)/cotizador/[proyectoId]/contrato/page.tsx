@@ -1,6 +1,7 @@
 'use client'
 
 import { useParams } from 'next/navigation'
+import Image from 'next/image'
 import { CotizadorCompatProvider, useCotizadorCompat } from '@/lib/data/queries/cotizador-compat'
 import { Button } from '@/components/veta/button'
 import { MarkdownContent } from '@/components/veta/markdown-content'
@@ -342,7 +343,7 @@ function ContratoPrintInner({ proyectoId }: { proyectoId: string }) {
                 {(bloque.espacio.fotosDisenio ?? []).length > 0 && (
                   <div className="objeto-espacio-fotos">
                     {(bloque.espacio.fotosDisenio ?? []).map((url, i) => (
-                      <img key={i} src={url} alt="" className="objeto-espacio-foto" />
+                      <Image key={i} src={url} alt="" width={130} height={72} unoptimized loading="eager" className="objeto-espacio-foto" />
                     ))}
                   </div>
                 )}
@@ -706,7 +707,7 @@ function ContratoPrintInner({ proyectoId }: { proyectoId: string }) {
             <div className="signature-title">EL CONTRATISTA</div>
             <br /><br /><br />
             <span className="firma-wrap">
-              <img src="/firma_representante.png" alt="Firma" className="firma-img" />
+              <Image src="/firma_representante.png" alt="Firma" width={932} height={323} unoptimized loading="eager" className="firma-img" />
               Firma: ___________________________
             </span><br />
             Nombre: {EMISOR.repLegal}<br />
