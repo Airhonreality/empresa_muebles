@@ -316,7 +316,31 @@ async function cargarAcabadosPorEspacio(
   return acabadosPorEspacio
 }
 
-export const hidratarClientePropuesta = protegerAccion({ publica: true, motivo: "Rehidrata datos ya recibidos del caller para la propuesta pública; lee acabados del store. Revisar si debe ser solo interna." }, async function hidratarClientePropuesta(
+// D-N1-2 (evidencia G1): campos que la respuesta pública de la propuesta NO lleva. Son ids de personal, ids
+// internos sin uso en la propuesta, notas/correos internos del contrato y trazabilidad de plantilla. La
+// presentación (importes, fechas, cliente, garantía, acabados, etc.) se conserva. Se aplica al final, así
+// `clienteId` se usa para hidratar el cliente antes de retirarse.
+const CAMPOS_INTERNOS_PROYECTO = ['comercialId', 'comercialVendedorId', 'verificadorId', 'clienteId', 'descripcionSemantica', 'fechaEntradaDesarrollo'] as const
+const CAMPOS_INTERNOS_CONTRATO = ['proyectoId', 'emailAsunto', 'emailCuerpo', 'holguraDias'] as const
+const CAMPOS_INTERNOS_ESPACIO = ['proyectoId', 'plantillaEspacioId'] as const
+
+function omitirCampos<T extends object>(obj: T, claves: readonly string[]): T {
+  const copia = { ...obj } as Record<string, unknown>
+  for (const c of claves) delete copia[c]
+  return copia as T
+}
+
+function quitarCamposInternos(p: PropuestaPublicaData | null): PropuestaPublicaData | null {
+  if (!p) return null
+  return {
+    ...p,
+    proyecto: omitirCampos(p.proyecto, CAMPOS_INTERNOS_PROYECTO),
+    espacios: p.espacios.map((e) => omitirCampos(e, CAMPOS_INTERNOS_ESPACIO)),
+    contrato: p.contrato ? omitirCampos(p.contrato, CAMPOS_INTERNOS_CONTRATO) : p.contrato,
+  }
+}
+
+async function hidratarClienteSinFiltrar(
   data: PropuestaPublicaData | null,
 ): Promise<PropuestaPublicaData | null> {
   if (!data) return null
@@ -391,6 +415,12 @@ export const hidratarClientePropuesta = protegerAccion({ publica: true, motivo: 
       ? { nombre: c.nombre, documento: c.documento ?? null, telefono: c.telefono ?? null, email: c.email ?? null, domicilio: c.domicilio ?? null }
       : null,
   }
+}
+
+export const hidratarClientePropuesta = protegerAccion({ publica: true, motivo: "Rehidrata datos ya recibidos del caller para la propuesta pública; lee acabados del store. Revisar si debe ser solo interna." }, async function hidratarClientePropuesta(
+  data: PropuestaPublicaData | null,
+): Promise<PropuestaPublicaData | null> {
+  return quitarCamposInternos(await hidratarClienteSinFiltrar(data))
 });
 
 
