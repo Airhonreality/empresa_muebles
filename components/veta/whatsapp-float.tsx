@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { AsesoriaModal } from './asesoria-modal';
+import { AsesoriaModal } from '@/components/negocio/asesoria-modal';
 import { AsesoriaModalPisos } from './asesoria-modal-pisos';
 import { EMISOR } from '@/lib/negocio/emisor';
 

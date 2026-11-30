@@ -13,7 +13,7 @@ import { useFinanzasCompat } from "@/lib/data/queries/finanzas-compat";
 import { Button } from "@/components/veta/button";
 import { MobileDock } from "@/components/veta/mobile-dock";
 import { StatCard } from "@/components/veta/stat-card";
-import { CuentaFinancieraModal } from "@/components/veta/cuenta-financiera-modal";
+import { CuentaFinancieraModal } from "@/components/negocio/cuenta-financiera-modal";
 import { DataTable, type DataTableColumn } from "@/components/veta/data-table";
 import { FiltrosLibro } from "@/components/veta/finanzas/filtros-libro";
 import { MovimientoLibroCard } from "@/components/veta/finanzas/movimiento-libro-card";
@@ -23,7 +23,7 @@ import { useToast } from "@/components/veta/toast-provider";
 import {
   MovimientoFinancieroModal,
   type TipoMovimientoManual,
-} from "@/components/veta/movimiento-financiero-modal";
+} from "@/components/negocio/movimiento-financiero-modal";
 import { formatCurrency } from "@/lib/utils/format";
 
 const ORIGEN_OBLIGACION_LABELS: Record<OrigenObligacion, string> = {

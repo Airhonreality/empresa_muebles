@@ -6,8 +6,8 @@ import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { DataTable, type DataTableColumn } from '@/components/veta/data-table'
 import { InputField } from '@/components/veta/input-field'
-import { ProveedorFormModal } from '@/components/veta/proveedor-form-modal'
-import { CuentasBancariasProveedorModal } from '@/components/veta/cuentas-bancarias-proveedor-modal'
+import { ProveedorFormModal } from '@/components/negocio/proveedor-form-modal'
+import { CuentasBancariasProveedorModal } from '@/components/negocio/cuentas-bancarias-proveedor-modal'
 import { useDataStore, type Proveedor } from '@/lib/data'
 
 function formatCOP(amount: string | null | undefined): string {

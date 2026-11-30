@@ -15,13 +15,7 @@ import { useDataStore, type Herramienta, type EstadoOperativoHerramienta, type O
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { parteEnteraDb } from '@/lib/utils/dinero'
 import { formatCurrency } from '@/lib/utils/format'
-
-const ESTADO_LABELS: Record<EstadoOperativoHerramienta, string> = {
-  operativa: 'Operativa',
-  reparacion: 'En reparación',
-  fuera_servicio: 'Fuera de servicio',
-  necesita_reposicion: 'Necesita reposición',
-}
+import { ETIQUETA_ESTADO_HERRAMIENTA as ESTADO_LABELS } from '@/lib/dominio/estados-herramientas'
 
 const ESTADO_TONES: Record<EstadoOperativoHerramienta, 'neutral' | 'info' | 'warning' | 'danger'> = {
   operativa: 'info',
@@ -79,7 +73,7 @@ function AccionesHerramienta({
       // capturada por uno u otro (violación de Axioma 1, Independencia).
       acciones.push(
         { label: 'Enviar a reparación', estado: 'reparacion', variant: 'secondary' },
-        { label: 'Necesita reposición', estado: 'necesita_reposicion', variant: 'ghost' },
+        { label: ESTADO_LABELS.necesita_reposicion, estado: 'necesita_reposicion', variant: 'ghost' },
       )
       break
     case 'reparacion':
@@ -88,12 +82,12 @@ function AccionesHerramienta({
       acciones.push(
         { label: 'Reparación exitosa', estado: 'operativa', variant: 'primary' },
         { label: 'Reparación fallida', estado: 'fuera_servicio', variant: 'destructive' },
-        { label: 'Necesita reposición', estado: 'necesita_reposicion', variant: 'ghost' },
+        { label: ESTADO_LABELS.necesita_reposicion, estado: 'necesita_reposicion', variant: 'ghost' },
       )
       break
     case 'fuera_servicio':
       acciones.push(
-        { label: 'Necesita reposición', estado: 'necesita_reposicion', variant: 'ghost' },
+        { label: ESTADO_LABELS.necesita_reposicion, estado: 'necesita_reposicion', variant: 'ghost' },
       )
       break
     case 'necesita_reposicion':
@@ -120,7 +114,7 @@ function AccionesHerramienta({
           onClick={() => onReponer(herramienta.id)}
           className="text-xs px-2 text-amber-700 hover:bg-amber-50"
         >
-          Necesita reposición
+          {ESTADO_LABELS.necesita_reposicion}
         </Button>
       )}
       {ocRepo && (
@@ -237,7 +231,7 @@ export default function HerramientasPage() {
           <option value="operativa">Operativa</option>
           <option value="reparacion">En reparación</option>
           <option value="fuera_servicio">Fuera de servicio</option>
-          <option value="necesita_reposicion">Necesita reposición</option>
+          <option value="necesita_reposicion">{ESTADO_LABELS.necesita_reposicion}</option>
         </select>
         <span className="ml-auto text-sm text-text-muted">
           {herramientasFiltradas.length} de {herramientas.length}

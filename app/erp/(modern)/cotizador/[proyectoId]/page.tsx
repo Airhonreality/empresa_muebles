@@ -14,15 +14,15 @@ import { NumberInput } from '@/components/veta/number-input'
 import { SmartSearch } from '@/components/veta/smart-search'
 import { GalleryOverlay } from '@/components/veta/gallery-lightbox'
 import { ItemMiniatura } from '@/components/veta/item-miniatura'
-import { ItemEditorModal } from '@/components/veta/item-editor-modal'
-import { ProductoFormModal } from '@/components/veta/producto-form-modal'
+import { ItemEditorModal } from '@/components/negocio/item-editor-modal'
+import { ProductoFormModal } from '@/components/negocio/producto-form-modal'
 import { Modal } from '@/components/veta/modal'
 
 import { ContratoModal } from '../ContratoModal'
-import { CuentaCobroModal } from '@/components/veta/cuenta-cobro-modal'
-import { EditarProyectoModal } from '@/components/veta/editar-proyecto-modal'
-import { ParametrosFinancierosModal } from '@/components/veta/parametros-financieros-modal'
-import { ModalPresentador } from '@/components/veta/ModalPresentador'
+import { CuentaCobroModal } from '@/components/negocio/cuenta-cobro-modal'
+import { EditarProyectoModal } from '@/components/negocio/editar-proyecto-modal'
+import { ParametrosFinancierosModal } from '@/components/negocio/parametros-financieros-modal'
+import { ModalPresentador } from '@/components/negocio/ModalPresentador'
 import { generarSlides, type ProductoCatalogo, type ItemVariante, type EspacioVariante, type GrupoItem, type ContenedorDescriptivo } from '@/lib/data'
 import { CotizadorCompatProvider, useCotizadorCompat, type CotizadorCompatStore } from '@/lib/data/queries/cotizador-compat'
 import { eliminarProyectoAction, crearNotaReunionAction, duplicarGrupoAction, actualizarGrupoItemAction, obtenerContenedorDescriptivoGrupoAction, materializarPlantillaAction, listarPlantillasEspacioAction } from '@/lib/data/actions/core'
@@ -32,7 +32,7 @@ import { useIsMobile } from '@/lib/hooks/useMediaQuery'
 import { useToast } from '@/components/veta/toast-provider'
 import { useDebouncedInput } from '@/lib/hooks/useDebouncedInput'
 import { useEstadoPublicacionPropuesta } from '@/lib/data/queries/useCotizadorQueries'
-import { VersionesPropuestaModal } from '@/components/veta/versiones-propuesta-modal'
+import { VersionesPropuestaModal } from '@/components/negocio/versiones-propuesta-modal'
 import { formatRelativeDate } from '@/lib/utils/format'
 import { derivarTarifas, buildJornadasMap, destinosEstadoValidos, parseNum, aDigitos, type TarifasMO, type JornadasTuple } from '@/lib/cotizador/tarifas'
 import { GrupoNodo } from '@/components/cotizador/GrupoNodo'
@@ -47,6 +47,7 @@ import { useItemSelection } from '@/lib/hooks/useItemSelection'
 import { formatCurrency } from '@/lib/utils/format'
 import { urlsDe } from '@/lib/imagen/persistencia'
 import { montosManoObra, sumarMontosManoObra } from '@/lib/propuesta/mano-obra'
+import { ETIQUETA_ESTADO_PROYECTO_ERP as ESTADO_LABELS_HEADER } from '@/lib/dominio/estados-proyecto'
 
 /* Wrapper local para el input de "Grupo referencial": vive dentro de un `.map()`, así que el hook
    no puede llamarse directamente en el callback del map (violaría Rules of Hooks) -- por eso se
@@ -69,18 +70,6 @@ function GrupoReferencialInput({ value, onChange }: { value: string; onChange: (
 // Selector de estado del header (2026-10-01): mismo mapeo de labels que el Kanban comercial
 // (`app/erp/comercial/page.tsx`), duplicado a propósito -- son dos pantallas independientes y
 // el mapeo es de 10 líneas, no amerita una dependencia cruzada entre rutas.
-const ESTADO_LABELS_HEADER: Record<string, string> = {
-  activa: 'Lead',
-  enviada: 'Propuesta',
-  negociacion: 'En Negociación',
-  en_contrato: 'En Contrato',
-  retoma: 'Retoma de Medidas',
-  pre_produccion: 'Pre-Producción',
-  produccion: 'Producción',
-  entregado: 'Entregado',
-  perdida: 'Perdida',
-  cancelada: 'Cancelada',
-}
 
 export default function CotizadorPage() {
   const params = useParams()

@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useMemo, type ReactNode } from 'react
 import { ArrowDown, LayoutGrid, Wallet } from 'lucide-react'
 import { MetaItem } from '@/components/veta/meta-item'
 import { GalleryOverlay } from '@/components/veta/gallery-lightbox'
-import { ProductSheetModal } from '@/components/veta/product-sheet-modal'
+import { ProductSheetModal } from '@/components/negocio/product-sheet-modal'
 import type { GaleriaPropuestaFoto } from '@/components/veta/galeria-propuesta'
 import {
   SidebarTreePropuesta,

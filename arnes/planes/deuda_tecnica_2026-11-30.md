@@ -46,3 +46,38 @@
 
 - En la carpeta principal hay trabajo sin commitear de otra sesión (`core.ts` y el cotizador) y archivos sin rastrear, entre ellos `.infisical.json`, que puede contener credenciales. Revisar antes de cualquier commit.
 - `estado.md` y el ledger no registran los merges de seguridad y de anti-hardcode.
+
+## 6. R11 — prefijos R2
+
+Inventario de `r2Prefix="..."` escritos a mano en pantallas y componentes (WS-H, parte 3). No se cambió ningún valor: el prefijo define la ruta del objeto en R2, así que cambiarlo mueve archivos existentes. Antes de tocarlos hay que decidir por caso de uso.
+
+| Archivo | Caso de uso | Prefijo |
+|---------|-------------|---------|
+| `app/erp/(datastore)/catalogo/acabados/page.tsx:49` | Foto de acabado (admin) | `catalogo/acabados/` |
+| `components/veta/acabado-admin-row.tsx:93` | Foto de acabado (fila admin) | `catalogo/acabados/` |
+| `components/veta/acabado-picker.tsx:286` | Foto de acabado (selector) | `catalogo/acabados/` |
+| `app/erp/(datastore)/equipo/[personaId]/page.tsx:247` | Foto de persona | `equipo` |
+| `app/erp/(datastore)/garantia/page.tsx:189` | Fotos de caso de garantía | `garantia` |
+| `app/erp/(datastore)/herramientas/page.tsx:322` | Foto de herramienta | `herramientas` |
+| `app/erp/(datastore)/portafolio/atributos-tecnicos/page.tsx:84` y `:274` | Imagen de atributo técnico | `atributos-tecnicos` |
+| `app/erp/(datastore)/portafolio/galeria/page.tsx:108` | Render conceptual de galería | `renders-conceptuales` |
+| `app/erp/(datastore)/portafolio/nuevo/page.tsx:405` | Imagen de ficha de portafolio (alta) | `portafolio` |
+| `app/erp/(datastore)/proyectos/[proyectoId]/portafolio/page.tsx:348` | Imagen de ficha de portafolio (desde proyecto) | `portafolio` |
+| `app/erp/(datastore)/proyectos/[proyectoId]/documentos/page.tsx:240` | Documentos del proyecto | `documentos` |
+| `app/erp/(datastore)/proyectos/[proyectoId]/entrega/page.tsx:124` | Fotos de acta de entrega | `entrega` |
+| `app/erp/(modern)/cotizador/components/FormArtefacto.tsx:104` y `:106` | Fotos de artefacto y archivos del artefacto | `cotizador/artefactos` y `cotizador/artefactos/archivos` |
+| `app/erp/(modern)/cotizador/components/FormArtefactoEdicion.tsx:92` y `:94` | Igual que FormArtefacto (edición) | `cotizador/artefactos` y `cotizador/artefactos/archivos` |
+| `app/erp/(modern)/cotizador/components/FormDetallesEspacio.tsx:99`, `:100`, `:101` | Fotos de espacio, diseño y referencia | `cotizador/espacio`, `cotizador/disenio`, `cotizador/referencia` |
+| `components/cotizador/GrupoFotosUpload.tsx:67`, `:80`, `:93` | Fotos de espacio, diseño y referencia (grupos) | `cotizador/grupos/espacio/`, `cotizador/grupos/diseno/`, `cotizador/grupos/referencia/` |
+| `components/negocio/item-editor-modal.tsx:265` (antes `components/veta/`) | Imagen de ítem del cotizador | `cotizador/items/` |
+| `components/negocio/movimiento-financiero-modal.tsx:277` (antes `components/veta/`) | Comprobante financiero | `finanzas/comprobantes` |
+
+Valores por defecto (no escritos en pantallas, pero usados si no se pasa prefijo): `components/veta/image-picker.tsx:106` `"general"`, `components/veta/file-picker.tsx:47` `"archivos"`, `lib/r2/upload.ts:153` `"archivos"`.
+
+Casos con prefijo distinto para el mismo caso de uso (hay que decidir cuál queda):
+
+1. **Fotos de espacio, diseño y referencia del cotizador**: `FormDetallesEspacio` usa `cotizador/espacio|disenio|referencia`, y `GrupoFotosUpload` usa `cotizador/grupos/espacio/|diseno/|referencia/`. Además, el primero usa `disenio` y el segundo `diseno`. Son dos rutas de almacenamiento para la misma foto.
+2. **Imagen de ficha de portafolio**: `portafolio/nuevo` y `proyectos/[proyectoId]/portafolio` comparten `portafolio` (coherente). Pero `portafolio/galeria` usa `renders-conceptuales`; si los renders son fotos de la misma ficha, es un segundo prefijo para el mismo dominio.
+3. **Foto de acabado**: el mismo prefijo `catalogo/acabados/` aparece en tres archivos. Es coherente, pero el valor está repetido como literal; conviene una constante única si se cambia.
+
+Pendiente: definir el prefijo por caso de uso (una constante por caso en un módulo de dominio) y migrar rutas existentes en R2 solo con checkpoint del Supervisor, porque mueve objetos en producción.

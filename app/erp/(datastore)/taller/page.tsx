@@ -8,28 +8,25 @@ import { Modal } from '@/components/veta/modal'
 import { useDataStore, type Cliente, type Modulo, type Proyecto, type Instalacion, type CasoGarantia } from '@/lib/data'
 import { transicionModuloValida } from '@/lib/modules/f4f5f6/gates'
 import { useSmartSearch } from '@/lib/hooks/useSmartSearch'
+import { ESTADOS_MODULO, ETIQUETA_ESTADO_MODULO } from '@/lib/dominio/estados-taller'
+import { ETIQUETA_ESTADO_GARANTIA } from '@/lib/dominio/estados-garantia'
 
-const ESTADOS_MODULO = ['por_armar', 'en_armado', 'armado', 'en_calidad'] as const
 type EstadoModulo = (typeof ESTADOS_MODULO)[number]
 type EstadoInstalacion = 'programada' | 'en_curso' | 'instalada' | 'fallida'
 type EstadoGarantia = 'reportado' | 'diagnosticado' | 'en_reparacion' | 'resuelto' | 'cerrado'
 
 type EstadoGate = EstadoModulo | EstadoInstalacion | EstadoGarantia | 'instalacion' | 'garantia'
 
+// Gate de taller: módulo y garantía vienen de sus módulos de dominio; el resto son las
+// etiquetas propias del gate (instalación y "Garantía" como tarjeta de caso).
 const ETIQUETA_ESTADO: Record<EstadoGate, string> = {
-  por_armar: 'Por armar',
-  en_armado: 'En armado',
-  armado: 'Armado',
-  en_calidad: 'En calidad',
+  ...ETIQUETA_ESTADO_MODULO,
   programada: 'Instalación',
   en_curso: 'En curso',
   instalada: 'Instalada',
   fallida: 'Fallida',
+  ...ETIQUETA_ESTADO_GARANTIA,
   reportado: 'Garantía',
-  diagnosticado: 'Diagnosticado',
-  en_reparacion: 'En reparación',
-  resuelto: 'Resuelto',
-  cerrado: 'Cerrado',
   instalacion: 'Instalación',
   garantia: 'Garantía',
 }

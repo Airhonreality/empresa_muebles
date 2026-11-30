@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { AsesoriaModal } from './asesoria-modal';
+import { AsesoriaModal } from '@/components/negocio/asesoria-modal';
 import { obtenerPrecioAsesoria3dAction } from '@/lib/data/actions/public';
 import { formatearPrecioAsesoria3d, PRECIO_ASESORIA_3D_SIN_DATO } from '@/lib/utils/format';
 

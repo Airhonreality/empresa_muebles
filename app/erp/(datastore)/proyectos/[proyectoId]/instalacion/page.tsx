@@ -6,13 +6,7 @@ import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { useDataStore, type EstadoInstalacion, type Instalacion } from '@/lib/data'
 import { P24, rangoInstalacionValido } from '@/lib/modules/f4f5f6/gates'
-
-const ETIQUETA_ESTADO: Record<EstadoInstalacion, string> = {
-  programada: 'Programada',
-  en_curso: 'En curso',
-  instalada: 'Instalada',
-  fallida: 'Fallida',
-}
+import { ETIQUETA_ESTADO_INSTALACION as ETIQUETA_ESTADO } from '@/lib/dominio/estados-taller'
 
 const BADGE_TONE: Record<EstadoInstalacion, 'neutral' | 'warning' | 'info' | 'danger'> = {
   programada: 'neutral',

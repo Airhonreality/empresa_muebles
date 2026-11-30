@@ -7,7 +7,7 @@ import { EntityFields, type EntityFieldSpec } from '@/components/veta/entity-fie
 import { ImagePicker } from '@/components/veta/image-picker'
 import { FilePicker } from '@/components/veta/file-picker'
 import { ProductoFicha, type ProductoFichaData } from '@/components/veta/producto-ficha'
-import { ProveedorFormModal } from '@/components/veta/proveedor-form-modal'
+import { ProveedorFormModal } from '@/components/negocio/proveedor-form-modal'
 import {
   useDataStore,
   type CampoPersonalizadoProducto,

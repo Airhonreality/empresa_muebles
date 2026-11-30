@@ -24,6 +24,16 @@ import {
 import { useProyectoCompat } from '@/lib/data/queries/proyecto-compat'
 import { formatCurrency } from '@/lib/utils/format'
 import { urlsDe } from '@/lib/imagen/persistencia'
+import { ETIQUETA_ESTADO_MODULO, ETIQUETA_ESTADO_INSTALACION } from '@/lib/dominio/estados-taller'
+
+// Etiquetas de módulo: las cuatro de taller más dos estados propios de la ficha de proyecto.
+const MODULO_ESTADO_LABEL: Record<string, string> = {
+  ...ETIQUETA_ESTADO_MODULO,
+  aprobado: 'Aprobado',
+  en_instal: 'En instalación',
+}
+
+const INSTALACION_ESTADO_LABEL: Record<string, string> = ETIQUETA_ESTADO_INSTALACION
 
 function formatDate(iso: string): string {
   const date = new Date(iso)
@@ -296,22 +306,6 @@ const ORIGEN_REPROCESO_LABEL: Record<string, string> = {
   instalacion: 'Instalación',
   garantia: 'Garantía',
   recepcion: 'Recepción',
-}
-
-const MODULO_ESTADO_LABEL: Record<string, string> = {
-  por_armar: 'Por armar',
-  en_armado: 'En armado',
-  armado: 'Armado',
-  en_calidad: 'En calidad',
-  aprobado: 'Aprobado',
-  en_instal: 'En instalación',
-}
-
-const INSTALACION_ESTADO_LABEL: Record<string, string> = {
-  programada: 'Programada',
-  en_curso: 'En curso',
-  instalada: 'Instalada',
-  fallida: 'Fallida',
 }
 
 const ARTEFACTO_TIPO_LABEL: Record<string, string> = {
