@@ -25,7 +25,7 @@ import { ParametrosFinancierosModal } from '@/components/negocio/parametros-fina
 import { ModalPresentador } from '@/components/negocio/ModalPresentador'
 import { generarSlides, type ProductoCatalogo, type ItemVariante, type EspacioVariante, type GrupoItem, type ContenedorDescriptivo } from '@/lib/data'
 import { CotizadorCompatProvider, useCotizadorCompat, type CotizadorCompatStore } from '@/lib/data/queries/cotizador-compat'
-import { eliminarProyectoAction, crearNotaReunionAction, duplicarGrupoAction, actualizarGrupoItemAction, obtenerContenedorDescriptivoGrupoAction, materializarPlantillaAction, listarPlantillasEspacioAction } from '@/lib/data/actions/core'
+import { eliminarProyectoAction, crearNotaReunionAction, actualizarGrupoItemAction, obtenerContenedorDescriptivoGrupoAction, listarPlantillasEspacioAction } from '@/lib/data/actions/core'
 import { TIPOS_ESPACIO } from '@/lib/catalogos/tipos-espacio'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { useIsMobile } from '@/lib/hooks/useMediaQuery'
@@ -197,14 +197,14 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
     setMostrarPlantillasCatalogoModal(false)
     try {
       await guardCrearEspacio(async () => {
-        const espacioId = await materializarPlantillaAction(plantillaId, proyectoId)
+        const espacioId = await store.espacios.materializarPlantilla(plantillaId)
         // El espacio nuevo llega por polling; no hace falta hacer nada más aquí.
         return espacioId
       })
     } catch (err) {
       mostrarError(err instanceof Error ? err.message : 'No se pudo insertar la plantilla en la cotización.')
     }
-  }, [guardCrearEspacio, proyectoId, mostrarError])
+  }, [guardCrearEspacio, store, mostrarError])
 
   const crearEspacio = useCallback(() => {
     const nombreFinal = nuevoEspacioNombre.trim()
@@ -2420,7 +2420,7 @@ function VarianteContenido({
                           label: 'Clonar grupo',
                           onClick: async () => {
                             if (!confirm("¿Clonar este grupo y sus ítems?")) return
-                            const clonado = await duplicarGrupoAction(grupo.id)
+                            const clonado = await store.gruposItem.duplicar(grupo.id)
                             if (clonado) {
                               // refresh handled by store reactivity
                             }

@@ -13,6 +13,10 @@ import {
   crearProductoCatalogoAction,
   actualizarProductoCatalogoAction,
   actualizarProyectoAction,
+  duplicarGrupoAction,
+  convertirGrupoAProductoAction,
+  actualizarContenedorDescriptivoGrupoAction,
+  materializarPlantillaAction,
 } from '@/lib/data/actions/core'
 import { crearProveedorAction } from '@/lib/data/actions/f6'
 import { obtenerSnapshotCotizadorAction } from '@/lib/data/actions/lecturas-cotizador'
@@ -328,6 +332,50 @@ export function useEliminarGrupoItemMutation(proyectoId: string) {
   return useMutationOptGenerico<CotizadorSnapshot, { id: string }, boolean>(
     cotizadorKeys.detalle(proyectoId),
     ({ id }) => encolarCotizador('eliminarGrupoItemAction', proyectoId, id),
+    (snap) => snap,
+    undefined,
+    { invalidarSiempre: true },
+  )
+}
+
+// WS-G2-0: clonar grupo, convertir grupo en producto de catálogo y editar el contenedor
+// descriptivo. Las tres crean o cambian filas del snapshot del cotizador, así que invalidan
+// siempre su clave al asentar (sin reconciliación local: el resultado real lo trae el refetch).
+export function useDuplicarGrupoMutation(proyectoId: string) {
+  return useMutationOptGenerico<CotizadorSnapshot, { id: string }, Awaited<ReturnType<typeof duplicarGrupoAction>>>(
+    cotizadorKeys.detalle(proyectoId),
+    ({ id }) => encolarCotizador('duplicarGrupoAction', proyectoId, id),
+    (snap) => snap,
+    undefined,
+    { invalidarSiempre: true },
+  )
+}
+
+export function useConvertirGrupoAProductoMutation(proyectoId: string) {
+  return useMutationOptGenerico<CotizadorSnapshot, { id: string; datos: Parameters<typeof convertirGrupoAProductoAction>[1] }, Awaited<ReturnType<typeof convertirGrupoAProductoAction>>>(
+    cotizadorKeys.detalle(proyectoId),
+    ({ id, datos }) => encolarCotizador('convertirGrupoAProductoAction', proyectoId, id, datos),
+    (snap) => snap,
+    undefined,
+    { invalidarSiempre: true },
+  )
+}
+
+// WS-G2-0: materializar una plantilla crea un espacio nuevo en el cotizador (inserta filas en el snapshot).
+export function useMaterializarPlantillaMutation(proyectoId: string) {
+  return useMutationOptGenerico<CotizadorSnapshot, { plantillaEspacioId: string }, Awaited<ReturnType<typeof materializarPlantillaAction>>>(
+    cotizadorKeys.detalle(proyectoId),
+    ({ plantillaEspacioId }) => encolarCotizador('materializarPlantillaAction', proyectoId, plantillaEspacioId, proyectoId),
+    (snap) => snap,
+    undefined,
+    { invalidarSiempre: true },
+  )
+}
+
+export function useActualizarContenedorDescriptivoGrupoMutation(proyectoId: string) {
+  return useMutationOptGenerico<CotizadorSnapshot, { id: string; cambios: Parameters<typeof actualizarContenedorDescriptivoGrupoAction>[1] }, Awaited<ReturnType<typeof actualizarContenedorDescriptivoGrupoAction>>>(
+    cotizadorKeys.detalle(proyectoId),
+    ({ id, cambios }) => encolarCotizador('actualizarContenedorDescriptivoGrupoAction', proyectoId, id, cambios),
     (snap) => snap,
     undefined,
     { invalidarSiempre: true },
