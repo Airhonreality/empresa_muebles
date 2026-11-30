@@ -8,6 +8,7 @@ import { SUPERFICIES, type Superficie } from './autorizar'
 import { esTipoDeProcedencia } from './procedencia'
 import { ConfiguracionInvalida } from './errores'
 import type { Ejecutor } from './repositorio'
+import type { DepsEscrituras } from './escrituras'
 
 /** Contexto común a lecturas y escrituras: quién pide, la conexión (base o transacción) y el reloj. */
 interface ContextoBase {
@@ -22,8 +23,13 @@ interface ContextoBase {
   producir(tipo: string, valor: string): Promise<void>
 }
 
-/** Contexto de una lectura. */
-export type ContextoLectura = ContextoBase
+/**
+ * Contexto de una lectura. `ciclo` expone el ciclo de propuestas (confirmar/cancelar) SOLO a las operaciones que lo
+ * necesitan (propuestas.*): estas la usan con la sesión del llamador, y el núcleo revisa dueño y permiso.
+ */
+export interface ContextoLectura extends ContextoBase {
+  readonly ciclo: DepsEscrituras
+}
 
 /** Contexto de `proponer`: prepara y valida, NO escribe. */
 export type ContextoEscritura = ContextoBase

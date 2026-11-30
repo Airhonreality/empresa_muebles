@@ -11,6 +11,7 @@ import { catalogoEspacios, catalogoProductosBuscar } from './entidades/catalogo'
 import { cotizacionBuscar, cotizacionConsultar, cotizacionCrearCompleta } from './entidades/cotizacion'
 import { finanzasCuentas, finanzasMovimientoRegistrar } from './entidades/finanzas'
 import { ayudaProcedimiento } from './entidades/ayuda'
+import { propuestasCancelar, propuestasConfirmar, propuestasListar } from './entidades/propuestas'
 import { clientesBuscar, clientesCrear } from './entidades/clientes'
 
 /** Registro de producción (M2): operaciones portadas del asistente. Cada una pasó su equivalencia (ver evidencia M2). */
@@ -25,6 +26,9 @@ export const OPERACIONES: readonly OperacionDefinida[] = Object.freeze([
   finanzasCuentas,
   finanzasMovimientoRegistrar,
   ...ayudaProcedimiento(cargarDocumentosDe(DOCUMENTOS_CONOCIMIENTO), INDICE_CONOCIMIENTO),
+  propuestasListar,
+  propuestasConfirmar,
+  propuestasCancelar,
 ])
 
 /** Valida que no haya nombres repetidos y devuelve la lista congelada. */

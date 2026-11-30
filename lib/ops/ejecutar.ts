@@ -70,6 +70,7 @@ export async function ejecutar(
       usuario: sesion,
       ex: deps.ex,
       ahora: deps.ahora,
+      ciclo: { repo: deps.propuestas, procedencia: deps.procedencia, ex: deps.ex, transaccion: deps.transaccion, ahora: deps.ahora, operaciones: ops },
       producir: async (tipo, valor) => {
         if (!op.produce?.includes(tipo)) {
           throw new ConfiguracionInvalida(`Operación "${op.nombre}" produce "${tipo}" sin declararlo en produce`)
