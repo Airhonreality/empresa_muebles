@@ -7,6 +7,7 @@ import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
 import { sanitizarUrlIndividual, sanitizarUrlsFotos } from '@/lib/r2/sanitize'
 import { leerImagenes, sanitizarGuardadas, urlsDe } from '@/lib/imagen/persistencia'
+import { fotosInternas } from '@/lib/imagen/interno'
 
 /** Forma a guardar en la columna jsonb: prefiere `imagenes` (forma nueva) y cae a la lista vieja. */
 function fotosAGuardar(imagenes: unknown, fotosLegacy: unknown) {
@@ -921,7 +922,7 @@ export const crearArtefactoAction = protegerAccion({ permiso: "proyectos:escribi
     tipoSpecifique: data.tipoSpecifique ?? null,
     ubicacion: data.ubicacion ?? null,
     descripcion: data.descripcion ?? null,
-    fotoUrls: sanitizarUrlsFotos(data.fotoUrls) ?? [],
+    fotoUrls: fotosInternas(data.fotoUrls),
     archivosUrls: sanitizarUrlsFotos(data.archivosUrls, { permitirExternas: false }) ?? [],
     requiereVerificacion: data.requiereVerificacion ?? true,
     validadoPor: data.validadoPor ?? null,
@@ -942,7 +943,7 @@ export const actualizarArtefactoAction = protegerAccion({ permiso: "proyectos:es
   partial: Partial<Pick<EspacioArtefacto, 'dimensionesMm' | 'tipoSpecifique' | 'ubicacion' | 'descripcion' | 'fotoUrls' | 'archivosUrls'>>
 ): Promise<EspacioArtefacto | null> {
   const sanitizado = { ...partial }
-  if (sanitizado.fotoUrls !== undefined) sanitizado.fotoUrls = sanitizarUrlsFotos(sanitizado.fotoUrls) ?? []
+  if (sanitizado.fotoUrls !== undefined) sanitizado.fotoUrls = fotosInternas(sanitizado.fotoUrls)
   if (sanitizado.archivosUrls !== undefined) sanitizado.archivosUrls = sanitizarUrlsFotos(sanitizado.archivosUrls, { permitirExternas: false }) ?? []
   const [actualizado] = await db.update(s.espaciosArtefactos).set({ ...sanitizado, updatedAt: new Date().toISOString() }).where(eq(s.espaciosArtefactos.id, id)).returning()
   return (actualizado as unknown as EspacioArtefacto) ?? null
