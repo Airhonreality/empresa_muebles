@@ -1,0 +1,1 @@
+El journal de Drizzle (`_journal.json`) queda congelado en la entrada 0033 y ya no se usa para aplicar migraciones: el ejecutor es `scripts/migrar.ts` (registro en la tabla `schema_migrations`, ver `lib/db/migrador.ts`).
