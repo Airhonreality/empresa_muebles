@@ -5,7 +5,10 @@ import { useParams } from 'next/navigation'
 import { Badge } from '@/components/veta/badge'
 import { DataTable, type DataTableColumn } from '@/components/veta/data-table'
 import { Button, LinkButton } from '@/components/veta/button'
-import { ImagePicker } from '@/components/veta/image-picker'
+import { SlotImagen } from '@/components/imagen/slot-imagen'
+import { SLOT_EQUIPO_FOTO } from '@/lib/imagen/slots/internos'
+import { leerFotoEscalar } from '@/lib/imagen/persistencia'
+import type { ImagenGuardada } from '@/lib/imagen/tipos'
 import { useDataStore, type OrigenObligacion, type EstadoObligacion } from '@/lib/data'
 import { formatCurrency } from '@/lib/utils/format'
 
@@ -74,7 +77,7 @@ export default function PersonaPerfilPage() {
     documento: persona?.documento || '',
     telefono: persona?.telefono || '',
     email: persona?.email || '',
-    fotoUrl: persona?.fotoUrl ? [persona.fotoUrl] : [],
+    fotos: leerFotoEscalar(persona?.fotos),
     direccion: persona?.direccion || '',
     referencia1Nombre: persona?.referencia1Nombre || '',
     referencia1Relacion: persona?.referencia1Relacion || '',
@@ -99,6 +102,8 @@ export default function PersonaPerfilPage() {
     )
   }
 
+  const fotoPersona = leerFotoEscalar(persona.fotos)[0]
+
   const handleGuardar = async () => {
     setGuardando(true)
     setErrorGuardar(null)
@@ -108,7 +113,7 @@ export default function PersonaPerfilPage() {
         documento: formData.documento.trim() || null,
         telefono: formData.telefono.trim() || null,
         email: formData.email.trim() || null,
-        fotoUrl: formData.fotoUrl[0] || null,
+        fotos: formData.fotos,
         direccion: formData.direccion.trim() || null,
         referencia1Nombre: formData.referencia1Nombre.trim() || null,
         referencia1Relacion: formData.referencia1Relacion.trim() || null,
@@ -124,7 +129,7 @@ export default function PersonaPerfilPage() {
           documento: updated.documento || '',
           telefono: updated.telefono || '',
           email: updated.email || '',
-          fotoUrl: updated.fotoUrl ? [updated.fotoUrl] : [],
+          fotos: leerFotoEscalar(updated.fotos),
           direccion: updated.direccion || '',
           referencia1Nombre: updated.referencia1Nombre || '',
           referencia1Relacion: updated.referencia1Relacion || '',
@@ -209,7 +214,7 @@ export default function PersonaPerfilPage() {
                 documento: persona.documento || '',
                 telefono: persona.telefono || '',
                 email: persona.email || '',
-                fotoUrl: persona.fotoUrl ? [persona.fotoUrl] : [],
+                fotos: leerFotoEscalar(persona.fotos),
                 direccion: persona.direccion || '',
                 referencia1Nombre: persona.referencia1Nombre || '',
                 referencia1Relacion: persona.referencia1Relacion || '',
@@ -235,12 +240,10 @@ export default function PersonaPerfilPage() {
           {editMode ? (
             <div className="space-y-4">
               {/* Foto */}
-              <ImagePicker
-                label="Foto de perfil"
-                value={formData.fotoUrl}
-                onChange={(v) => setFormData({ ...formData, fotoUrl: v })}
-                multiple={false}
-                uploadToR2
+              <SlotImagen
+                slot={SLOT_EQUIPO_FOTO}
+                value={formData.fotos}
+                onChange={(v: ImagenGuardada[]) => setFormData({ ...formData, fotos: v })}
                 r2Prefix="equipo"
               />
 
@@ -329,12 +332,12 @@ export default function PersonaPerfilPage() {
           ) : (
             <div className="space-y-4">
               {/* Foto en vista lectura */}
-              {persona.fotoUrl && (
+              {fotoPersona && (
                 <div className="flex justify-center mb-4">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={persona.fotoUrl}
-                    alt={persona.nombre}
+                    src={fotoPersona.url}
+                    alt={fotoPersona.alt ?? persona.nombre}
                     className="h-32 w-32 rounded-full border-4 border-gold-200 object-cover"
                   />
                 </div>

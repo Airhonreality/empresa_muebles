@@ -198,12 +198,12 @@ const SIN_DATOS_LEGALES = {
 } as const
 
 export const PERSONAS: Persona[] = [
-  { id: UUID('p01'), nombre: 'Javier García', documento: 'CC-77901000', telefono: '3001112233', fotoUrl: null, email: 'javier@vetadeoro.co', ...SIN_DATOS_LEGALES },
-  { id: UUID('p02'), nombre: 'Laura Comercial', documento: 'CC-102044550', telefono: '3012345678', fotoUrl: null, email: 'laura@vetadeoro.co', ...SIN_DATOS_LEGALES },
-  { id: UUID('p03'), nombre: 'Hernán García', documento: 'CC-79990011', telefono: '3023456789', fotoUrl: null, email: 'hernan@vetadeoro.co', ...SIN_DATOS_LEGALES },
-  { id: UUID('p04'), nombre: 'Camila Desarrolladora', documento: 'CC-103055661', telefono: '3034567890', fotoUrl: null, email: 'camila@vetadeoro.co', ...SIN_DATOS_LEGALES },
-  { id: UUID('p05'), nombre: 'Andrés Compras', documento: 'CC-104066772', telefono: '3045678901', fotoUrl: null, email: 'andres@vetadeoro.co', ...SIN_DATOS_LEGALES },
-  { id: UUID('p06'), nombre: 'Sofía Taller', documento: 'CC-105077883', telefono: '3056789012', fotoUrl: null, email: 'sofia@vetadeoro.co', ...SIN_DATOS_LEGALES },
+  { id: UUID('p01'), nombre: 'Javier García', documento: 'CC-77901000', telefono: '3001112233', fotos: [], email: 'javier@vetadeoro.co', ...SIN_DATOS_LEGALES },
+  { id: UUID('p02'), nombre: 'Laura Comercial', documento: 'CC-102044550', telefono: '3012345678', fotos: [], email: 'laura@vetadeoro.co', ...SIN_DATOS_LEGALES },
+  { id: UUID('p03'), nombre: 'Hernán García', documento: 'CC-79990011', telefono: '3023456789', fotos: [], email: 'hernan@vetadeoro.co', ...SIN_DATOS_LEGALES },
+  { id: UUID('p04'), nombre: 'Camila Desarrolladora', documento: 'CC-103055661', telefono: '3034567890', fotos: [], email: 'camila@vetadeoro.co', ...SIN_DATOS_LEGALES },
+  { id: UUID('p05'), nombre: 'Andrés Compras', documento: 'CC-104066772', telefono: '3045678901', fotos: [], email: 'andres@vetadeoro.co', ...SIN_DATOS_LEGALES },
+  { id: UUID('p06'), nombre: 'Sofía Taller', documento: 'CC-105077883', telefono: '3056789012', fotos: [], email: 'sofia@vetadeoro.co', ...SIN_DATOS_LEGALES },
 ]
 
 export const PERSONAS_ROLES: PersonaRol[] = [
@@ -576,15 +576,15 @@ export const ITEMS_ORDEN_COMPRA: ItemOrdenCompra[] = [
 export const RECEPCIONES_MATERIAL: RecepcionMaterial[] = []
 
 export const HERRAMIENTAS: Herramienta[] = [
-  { id: UUID('herr01'), nombre: 'Sierra circular Makita 7 1/4"', estadoOperativo: 'operativa', valor: '850000', fotoUrl: null, proveedorId: UUID('prov02'), ordenCompraReposicionId: null, createdAt: '2026-01-15T09:00:00Z' },
-  { id: UUID('herr02'), nombre: 'Router de banco Bosch', estadoOperativo: 'reparacion', valor: '1200000', fotoUrl: null, proveedorId: UUID('prov02'), ordenCompraReposicionId: null, createdAt: '2026-01-15T09:00:00Z' },
+  { id: UUID('herr01'), nombre: 'Sierra circular Makita 7 1/4"', estadoOperativo: 'operativa', valor: '850000', fotos: [], proveedorId: UUID('prov02'), ordenCompraReposicionId: null, createdAt: '2026-01-15T09:00:00Z' },
+  { id: UUID('herr02'), nombre: 'Router de banco Bosch', estadoOperativo: 'reparacion', valor: '1200000', fotos: [], proveedorId: UUID('prov02'), ordenCompraReposicionId: null, createdAt: '2026-01-15T09:00:00Z' },
 ]
 
 // --- F7: Documentación del proyecto (P-26) ---
 
 export const DOCUMENTOS_PROYECTO: DocumentoProyecto[] = [
-  { id: UUID('doc01'), proyectoId: UUID('proj10'), etapa: 'produccion', alojador: 'r2', url: 'https://r2.mock/proyectos/proj10-avance1.jpg', nombre: 'Avance de armado — cocina', createdAt: '2026-08-06T09:00:00Z' },
-  { id: UUID('doc02'), proyectoId: UUID('proj10'), etapa: 'cotizacion', alojador: 'drive_veta_erp', url: 'https://drive.google.com/mock/proj10-diseno-skp', nombre: 'Modelo SketchUp — versión 2', createdAt: '2026-08-02T09:00:00Z' },
+  { id: UUID('doc01'), proyectoId: UUID('proj10'), etapa: 'produccion', alojador: 'r2', imagenes: [{ url: 'https://r2.mock/proyectos/proj10-avance1.jpg' }], nombre: 'Avance de armado — cocina', createdAt: '2026-08-06T09:00:00Z' },
+  { id: UUID('doc02'), proyectoId: UUID('proj10'), etapa: 'cotizacion', alojador: 'drive_veta_erp', imagenes: [{ url: 'https://drive.google.com/mock/proj10-diseno-skp' }], nombre: 'Modelo SketchUp — versión 2', createdAt: '2026-08-02T09:00:00Z' },
 ]
 
 // --- Fase 3.1: Grupos de Items y Contenedores Descriptivos (2026-10-29) ---

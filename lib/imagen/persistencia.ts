@@ -43,6 +43,14 @@ export function leerImagenes(raw: unknown): ImagenGuardada[] {
   return raw.map(normalizarUna).filter((x): x is ImagenGuardada => x !== null)
 }
 
+/**
+ * Para columnas que eran texto escalar (personas.foto_url, herramientas.foto_url): antes de la
+ * migración el valor puede ser un string suelto. Lo acepta como una sola imagen.
+ */
+export function leerFotoEscalar(raw: unknown): ImagenGuardada[] {
+  return leerImagenes(typeof raw === 'string' ? [raw] : raw)
+}
+
 /** Lista de URLs para las pantallas y la presentación que solo necesitan la imagen. */
 export function urlsDe(raw: unknown): string[] {
   return leerImagenes(raw).map((img) => img.url)

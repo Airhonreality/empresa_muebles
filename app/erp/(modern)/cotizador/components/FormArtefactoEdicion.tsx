@@ -4,7 +4,10 @@ import { useState, useMemo } from 'react'
 import { useCotizadorCompat } from '@/lib/data/queries/cotizador-compat'
 import type { EspacioArtefacto } from '@/lib/data'
 import { useAutosave } from '@/lib/hooks/autosave'
-import { ImagePicker } from '@/components/veta/image-picker'
+import { SlotImagen } from '@/components/imagen/slot-imagen'
+import { SLOT_ARTEFACTO_FOTOS } from '@/lib/imagen/slots/internos'
+import { leerImagenes } from '@/lib/imagen/persistencia'
+import type { ImagenGuardada } from '@/lib/imagen/tipos'
 import { FilePicker } from '@/components/veta/file-picker'
 import { AutosaveStatus } from '@/components/veta/autosave-status'
 
@@ -20,7 +23,7 @@ export function FormArtefactoEdicion({
   const [tipo, setTipo] = useState(artefacto.tipoSpecifique ?? '')
   const [ubicacion, setUbicacion] = useState(artefacto.ubicacion ?? '')
   const [descripcion, setDescripcion] = useState(artefacto.descripcion ?? '')
-  const [fotoUrls, setFotoUrls] = useState<string[]>(artefacto.fotoUrls ?? [])
+  const [fotoUrls, setFotoUrls] = useState<ImagenGuardada[]>(leerImagenes(artefacto.fotoUrls))
   const [archivosUrls, setArchivosUrls] = useState<string[]>(artefacto.archivosUrls ?? [])
 
   // Editar un artefacto existente es autoguardado: no hay "requeridos" que impidan guardar a
@@ -86,7 +89,7 @@ export function FormArtefactoEdicion({
           placeholder="Notas técnicas, condiciones de instalación, referencias..."
         />
       </label>
-      <ImagePicker label="Fotos (una o varias)" value={fotoUrls} onChange={setFotoUrls} uploadToR2 r2Prefix="cotizador/artefactos" />
+      <SlotImagen slot={SLOT_ARTEFACTO_FOTOS} value={fotoUrls} onChange={setFotoUrls} r2Prefix="cotizador/artefactos" />
       <FilePicker label="Fichas técnicas / archivos (PDF, planos...)" value={archivosUrls} onChange={setArchivosUrls} accept=".pdf,.dwg,.dxf,.doc,.docx,.xls,.xlsx,.zip"
         r2Prefix="cotizador/artefactos/archivos" />
       <div className="flex items-center justify-between gap-2 pt-1">

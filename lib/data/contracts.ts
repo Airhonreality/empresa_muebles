@@ -648,8 +648,9 @@ export interface Persona {
   nombre: string
   documento: string | null
   telefono: string | null
-  /** C-02 (auditoría 2026-08-10): faltaba, Equipo no podía asociar foto al integrante. */
-  fotoUrl: string | null
+  /** C-02 (auditoría 2026-08-10): faltaba, Equipo no podía asociar foto al integrante.
+   * WS-C (2026-11-30): lista de FotoRaw con alt y pie (máx. una). Leer con leerFotoEscalar(). */
+  fotos: FotoRaw[]
   /** D-08a: perfil de persona necesita un dato de contacto además del teléfono. */
   email: string | null
   /** F10 (2026-08-15): datos legales/RRHH del empleado. */
@@ -711,8 +712,9 @@ export interface EspacioArtefacto {
   ubicacion: string | null
   /** Descripción libre del artefacto (notas técnicas, aclaraciones, condiciones de instalación). */
   descripcion: string | null
-  /** Colección de imágenes del artefacto (una o varias al tiempo, orden = orden de galería). */
-  fotoUrls: string[]
+  /** Colección de imágenes del artefacto (una o varias al tiempo, orden = orden de galería).
+   * WS-C (2026-11-30): FotoRaw con alt y pie. Leer con urlsDe() o leerImagenes(). */
+  fotoUrls: FotoRaw[]
   /** Colección de archivos asociados: fichas técnicas en PDF, planos, especificaciones (subidos a R2). */
   archivosUrls: string[]
   requiereVerificacion: boolean
@@ -1087,7 +1089,8 @@ export interface Herramienta {
   nombre: string
   estadoOperativo: EstadoOperativoHerramienta
   valor: string
-  fotoUrl: string | null
+  /** WS-C (2026-11-30): FotoRaw con alt y pie (máx. una). Leer con leerFotoEscalar(). */
+  fotos: FotoRaw[]
   proveedorId: string | null
   /** Orden de compra operativa disparada por E-45 mientras está en 'necesita_reposicion'. */
   ordenCompraReposicionId: string | null
@@ -1108,7 +1111,8 @@ export interface DocumentoProyecto {
   proyectoId: string
   etapa: MacroFaseProyecto
   alojador: AlojadorDocumento
-  url: string
+  /** WS-C (2026-11-30): antes `url: string`. Imagen (r2) o enlace de Drive (un elemento). Leer con leerImagenes(). */
+  imagenes: FotoRaw[]
   nombre: string
   createdAt: string
 }
@@ -1577,9 +1581,9 @@ export interface DataStore {
   personas: {
     listar(): Persona[]
     obtenerPorId(id: string): Persona | undefined
-    crear(data: Partial<Pick<Persona, 'documento' | 'telefono' | 'fotoUrl' | 'email' | 'direccion' | 'referencia1Nombre' | 'referencia1Relacion' | 'referencia1Telefono' | 'referencia2Nombre' | 'referencia2Relacion' | 'referencia2Telefono'>> & { nombre: string }): Promise<Persona>
+    crear(data: Partial<Pick<Persona, 'documento' | 'telefono' | 'fotos' | 'email' | 'direccion' | 'referencia1Nombre' | 'referencia1Relacion' | 'referencia1Telefono' | 'referencia2Nombre' | 'referencia2Relacion' | 'referencia2Telefono'>> & { nombre: string }): Promise<Persona>
     /** D-08a: edición de datos de contacto desde el perfil (vista gerente). F10 2026-08-15: + dirección/referencias. */
-    actualizar(id: string, data: Partial<Pick<Persona, 'nombre' | 'documento' | 'telefono' | 'fotoUrl' | 'email' | 'direccion' | 'referencia1Nombre' | 'referencia1Relacion' | 'referencia1Telefono' | 'referencia2Nombre' | 'referencia2Relacion' | 'referencia2Telefono'>>): Promise<Persona | null>
+    actualizar(id: string, data: Partial<Pick<Persona, 'nombre' | 'documento' | 'telefono' | 'fotos' | 'email' | 'direccion' | 'referencia1Nombre' | 'referencia1Relacion' | 'referencia1Telefono' | 'referencia2Nombre' | 'referencia2Relacion' | 'referencia2Telefono'>>): Promise<Persona | null>
     /** F10 (2026-08-17): soft-delete — desactiva la persona y todos sus roles activos (cascada a nivel app). */
     desactivar(id: string): Promise<Persona | null>
     reactivar(id: string): Promise<Persona | null>
@@ -1738,7 +1742,7 @@ export interface DataStore {
   }
   herramientas: {
     listar(): Herramienta[]
-    crear(data: { nombre: string; valor: string; fotoUrl?: string | null; proveedorId?: string | null }): Promise<Herramienta>
+    crear(data: { nombre: string; valor: string; fotos?: FotoRaw[]; proveedorId?: string | null }): Promise<Herramienta>
     actualizarEstado(id: string, estado: EstadoOperativoHerramienta): Promise<Herramienta | null>
     /** P-15 R1/R2/E-45: crea ordenes_compra operativa (proyectoId=null). No duplica si ya hay una OC de reposición abierta. */
     reponer(id: string): Promise<{ herramienta: Herramienta; ordenCompra: OrdenCompra } | null>
@@ -1747,7 +1751,7 @@ export interface DataStore {
   // --- F7: Documentación del proyecto (P-26) ---
   documentosProyecto: {
     porProyecto(proyectoId: string): DocumentoProyecto[]
-    crear(data: { proyectoId: string; etapa: MacroFaseProyecto; alojador: AlojadorDocumento; url: string; nombre: string }): Promise<DocumentoProyecto | null>
+    crear(data: { proyectoId: string; etapa: MacroFaseProyecto; alojador: AlojadorDocumento; imagenes: FotoRaw[]; nombre: string }): Promise<DocumentoProyecto | null>
     eliminar(id: string): Promise<boolean>
   }
 

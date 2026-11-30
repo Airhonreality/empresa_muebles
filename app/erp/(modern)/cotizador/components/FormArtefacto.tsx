@@ -4,7 +4,9 @@ import { useState, useCallback } from 'react'
 import { useCotizadorCompat } from '@/lib/data/queries/cotizador-compat'
 import type { EspacioArtefacto } from '@/lib/data'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
-import { ImagePicker } from '@/components/veta/image-picker'
+import { SlotImagen } from '@/components/imagen/slot-imagen'
+import { SLOT_ARTEFACTO_FOTOS } from '@/lib/imagen/slots/internos'
+import type { ImagenGuardada } from '@/lib/imagen/tipos'
 import { FilePicker } from '@/components/veta/file-picker'
 
 export function FormArtefacto({
@@ -22,7 +24,7 @@ export function FormArtefacto({
   const [dimensiones, setDimensiones] = useState('')
   const [ubicacion, setUbicacion] = useState('')
   const [descripcion, setDescripcion] = useState('')
-  const [fotoUrls, setFotoUrls] = useState<string[]>([])
+  const [fotoUrls, setFotoUrls] = useState<ImagenGuardada[]>([])
   const [archivosUrls, setArchivosUrls] = useState<string[]>([])
   const { guard: guardCrearArtefacto, isPending: creandoArtefacto } = usePendingGuard()
 
@@ -99,7 +101,7 @@ export function FormArtefacto({
           placeholder="Notas técnicas, condiciones de instalación, referencias..."
         />
       </label>
-      <ImagePicker label="Fotos (una o varias)" value={fotoUrls} onChange={setFotoUrls} uploadToR2 r2Prefix="cotizador/artefactos" />
+      <SlotImagen slot={SLOT_ARTEFACTO_FOTOS} value={fotoUrls} onChange={setFotoUrls} r2Prefix="cotizador/artefactos" />
       <FilePicker label="Fichas técnicas / archivos (PDF, planos...)" value={archivosUrls} onChange={setArchivosUrls} accept=".pdf,.dwg,.dxf,.doc,.docx,.xls,.xlsx,.zip"
         r2Prefix="cotizador/artefactos/archivos" />
       <div className="flex items-center gap-2 pt-1">

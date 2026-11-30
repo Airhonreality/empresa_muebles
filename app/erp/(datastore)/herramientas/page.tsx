@@ -6,7 +6,10 @@ import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { InputField } from '@/components/veta/input-field'
 import { MoneyInput } from '@/components/veta/money-input'
-import { ImagePicker } from '@/components/veta/image-picker'
+import { SlotImagen } from '@/components/imagen/slot-imagen'
+import { SLOT_HERRAMIENTA_FOTO } from '@/lib/imagen/slots/internos'
+import { leerFotoEscalar } from '@/lib/imagen/persistencia'
+import type { ImagenGuardada } from '@/lib/imagen/tipos'
 import { Modal } from '@/components/veta/modal'
 import { useDataStore, type Herramienta, type EstadoOperativoHerramienta, type OrdenCompra } from '@/lib/data'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
@@ -38,7 +41,7 @@ function BadgeEstadoHerramienta({ estado }: { estado: EstadoOperativoHerramienta
 interface HerramientaForm {
   nombre: string
   valor: string
-  fotoUrl: string[]
+  fotos: ImagenGuardada[]
   proveedorId: string
   error: string | null
 }
@@ -46,7 +49,7 @@ interface HerramientaForm {
 const EMPTY_FORM: HerramientaForm = {
   nombre: '',
   valor: '',
-  fotoUrl: [],
+  fotos: [],
   proveedorId: '',
   error: null,
 }
@@ -168,7 +171,7 @@ export default function HerramientasPage() {
     const payload = {
       nombre: form.nombre.trim(),
       valor: parteEnteraDb(form.valor),
-      fotoUrl: form.fotoUrl[0] ?? null,
+      fotos: form.fotos,
       proveedorId: form.proveedorId || null,
     }
     const resultado = await store.herramientas.crear(payload)
@@ -268,9 +271,9 @@ export default function HerramientasPage() {
                     }`}
                   >
                     <span className="flex justify-center">
-                      {h.fotoUrl ? (
+                      {leerFotoEscalar(h.fotos)[0] ? (
                         <span className="relative block h-12 w-12 overflow-hidden rounded-sm border border-border-subtle">
-                          <Image src={h.fotoUrl} alt={h.nombre} fill className="object-cover" />
+                          <Image src={leerFotoEscalar(h.fotos)[0].url} alt={leerFotoEscalar(h.fotos)[0].alt ?? h.nombre} fill className="object-cover" />
                         </span>
                       ) : (
                         <div className="h-12 w-12 rounded-sm border border-border-subtle bg-bg-paper flex items-center justify-center text-xs text-text-muted">
@@ -312,12 +315,10 @@ export default function HerramientasPage() {
             onChange={(v) => handleChange('valor', v)}
             aria-label="Valor en COP"
           />
-          <ImagePicker
-            label="Foto"
-            value={form.fotoUrl}
-            onChange={(v) => handleChange('fotoUrl', v)}
-            multiple={false}
-            uploadToR2
+          <SlotImagen
+            slot={SLOT_HERRAMIENTA_FOTO}
+            value={form.fotos}
+            onChange={(v: ImagenGuardada[]) => handleChange('fotos', v)}
             r2Prefix="herramientas"
           />
           <label className="flex flex-col gap-1">

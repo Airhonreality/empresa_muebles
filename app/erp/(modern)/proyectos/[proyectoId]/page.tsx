@@ -23,6 +23,7 @@ import {
 } from '@/lib/data'
 import { useProyectoCompat } from '@/lib/data/queries/proyecto-compat'
 import { formatCurrency } from '@/lib/utils/format'
+import { urlsDe } from '@/lib/imagen/persistencia'
 
 function formatDate(iso: string): string {
   const date = new Date(iso)
@@ -514,9 +515,9 @@ function EspacioDetalle({
                 </div>
                 {a.ubicacion && <p className="text-text-heading">{a.ubicacion}</p>}
                 {a.descripcion && <p className="mt-0.5 text-xs text-text-muted">{a.descripcion}</p>}
-                {(a.fotoUrls.length > 0 || a.archivosUrls.length > 0) && (
+                {(urlsDe(a.fotoUrls).length > 0 || a.archivosUrls.length > 0) && (
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {a.fotoUrls.map((url, i) => (
+                    {urlsDe(a.fotoUrls).map((url, i) => (
                       // eslint-disable-next-line @next/next/no-img-element -- galería de URLs R2 de largo variable
                       <img
                         key={`${url}-${i}`}

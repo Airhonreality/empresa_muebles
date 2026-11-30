@@ -1276,7 +1276,7 @@ export function createMockStore(): DataStore {
       obtenerPorId(id: string): Persona | undefined {
         return personas.find(p => p.id === id)
       },
-      async crear(data: Partial<Pick<Persona, 'documento' | 'telefono' | 'fotoUrl' | 'email' | 'direccion' | 'referencia1Nombre' | 'referencia1Relacion' | 'referencia1Telefono' | 'referencia2Nombre' | 'referencia2Relacion' | 'referencia2Telefono'>> & { nombre: string }): Promise<Persona> {
+      async crear(data: Partial<Pick<Persona, 'documento' | 'telefono' | 'fotos' | 'email' | 'direccion' | 'referencia1Nombre' | 'referencia1Relacion' | 'referencia1Telefono' | 'referencia2Nombre' | 'referencia2Relacion' | 'referencia2Telefono'>> & { nombre: string }): Promise<Persona> {
         if (data.documento && personas.some(p => p.documento === data.documento)) {
           throw new Error('documento_duplicado')
         }
@@ -1285,7 +1285,7 @@ export function createMockStore(): DataStore {
           nombre: data.nombre,
           documento: data.documento ?? null,
           telefono: data.telefono ?? null,
-          fotoUrl: data.fotoUrl ?? null,
+          fotos: data.fotos ?? [],
           email: data.email ?? null,
           direccion: data.direccion ?? null,
           referencia1Nombre: data.referencia1Nombre ?? null,
@@ -1300,7 +1300,7 @@ export function createMockStore(): DataStore {
         notify()
         return nuevo
       },
-      async actualizar(id: string, data: Partial<Pick<Persona, 'nombre' | 'documento' | 'telefono' | 'fotoUrl' | 'email' | 'direccion' | 'referencia1Nombre' | 'referencia1Relacion' | 'referencia1Telefono' | 'referencia2Nombre' | 'referencia2Relacion' | 'referencia2Telefono'>>): Promise<Persona | null> {
+      async actualizar(id: string, data: Partial<Pick<Persona, 'nombre' | 'documento' | 'telefono' | 'fotos' | 'email' | 'direccion' | 'referencia1Nombre' | 'referencia1Relacion' | 'referencia1Telefono' | 'referencia2Nombre' | 'referencia2Relacion' | 'referencia2Telefono'>>): Promise<Persona | null> {
         const idx = personas.findIndex(p => p.id === id)
         if (idx === -1) return null
         if (data.documento && personas.some(p => p.documento === data.documento && p.id !== id)) {
@@ -2307,13 +2307,13 @@ export function createMockStore(): DataStore {
       listar(): Herramienta[] {
         return masRecientePrimero(herramientas)
       },
-      async crear(data: { nombre: string; valor: string; fotoUrl?: string | null; proveedorId?: string | null }): Promise<Herramienta> {
+      async crear(data: { nombre: string; valor: string; fotos?: FotoRaw[]; proveedorId?: string | null }): Promise<Herramienta> {
         const nuevo: Herramienta = {
           id: generateId('herr'),
           nombre: data.nombre,
           estadoOperativo: 'operativa',
           valor: data.valor,
-          fotoUrl: data.fotoUrl ?? null,
+          fotos: data.fotos ?? [],
           proveedorId: data.proveedorId ?? null,
           ordenCompraReposicionId: null,
           createdAt: new Date().toISOString(),
@@ -2369,14 +2369,14 @@ export function createMockStore(): DataStore {
       porProyecto(proyectoId: string): DocumentoProyecto[] {
         return documentosProyecto.filter(d => d.proyectoId === proyectoId)
       },
-      async crear(data: { proyectoId: string; etapa: MacroFaseProyecto; alojador: AlojadorDocumento; url: string; nombre: string }): Promise<DocumentoProyecto | null> {
-        if (!data.url || data.url.trim().length === 0) return null
+      async crear(data: { proyectoId: string; etapa: MacroFaseProyecto; alojador: AlojadorDocumento; imagenes: FotoRaw[]; nombre: string }): Promise<DocumentoProyecto | null> {
+        if (data.imagenes.length === 0) return null
         const nuevo: DocumentoProyecto = {
           id: generateId('doc'),
           proyectoId: data.proyectoId,
           etapa: data.etapa,
           alojador: data.alojador,
-          url: data.url,
+          imagenes: data.imagenes as DocumentoProyecto['imagenes'],
           nombre: data.nombre,
           createdAt: new Date().toISOString(),
         }

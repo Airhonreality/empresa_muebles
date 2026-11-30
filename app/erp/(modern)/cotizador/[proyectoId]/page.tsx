@@ -45,6 +45,7 @@ import { ContenedorDetalles } from '@/components/veta/contenedor-detalles'
 import { BulkActionsBar } from '@/components/cotizador/BulkActionsBar'
 import { useItemSelection } from '@/lib/hooks/useItemSelection'
 import { formatCurrency } from '@/lib/utils/format'
+import { urlsDe } from '@/lib/imagen/persistencia'
 import { montosManoObra, sumarMontosManoObra } from '@/lib/propuesta/mano-obra'
 
 /* Wrapper local para el input de "Grupo referencial": vive dentro de un `.map()`, así que el hook
@@ -1766,7 +1767,8 @@ function VarianteContenido({
 
               {artefactosList.map((artefacto) => {
                 const editando = editarArtefactoId === artefacto.id
-                const numFotos = artefacto.fotoUrls?.length ?? 0
+                const urlsFotosArtefacto = urlsDe(artefacto.fotoUrls)
+                const numFotos = urlsFotosArtefacto.length
                 const numArchivos = artefacto.archivosUrls?.length ?? 0
                 const artefactoConExtras = Boolean(artefacto.descripcion) || numFotos > 0 || numArchivos > 0
                 return (
@@ -1827,11 +1829,11 @@ function VarianteContenido({
                           )}
                           {numFotos > 0 && (
                             <div className="flex items-center gap-1">
-                              {artefacto.fotoUrls.slice(0, 8).map((url, fotoIdx) => (
+                              {urlsFotosArtefacto.slice(0, 8).map((url, fotoIdx) => (
                                 <button
                                   key={url}
                                   type="button"
-                                  onClick={() => setZoomFotosArtefacto({ urls: artefacto.fotoUrls, index: fotoIdx })}
+                                  onClick={() => setZoomFotosArtefacto({ urls: urlsFotosArtefacto, index: fotoIdx })}
                                   aria-label={`Ver foto ${fotoIdx + 1} del artefacto ampliada`}
                                   title="Clic para ampliar"
                                   className="h-10 w-10 overflow-hidden rounded-sm border border-border-subtle bg-bg-paper cursor-zoom-in transition-opacity hover:opacity-80"

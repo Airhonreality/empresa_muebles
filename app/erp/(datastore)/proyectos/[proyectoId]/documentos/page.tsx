@@ -5,7 +5,10 @@ import { useParams, useRouter } from 'next/navigation'
 import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { Modal } from '@/components/veta/modal'
-import { ImagePicker } from '@/components/veta/image-picker'
+import { SlotImagen } from '@/components/imagen/slot-imagen'
+import { SLOT_DOCUMENTO_IMAGEN } from '@/lib/imagen/slots/internos'
+import { leerImagenes } from '@/lib/imagen/persistencia'
+import type { ImagenGuardada } from '@/lib/imagen/tipos'
 import { useDataStore, type DocumentoProyecto, type MacroFaseProyecto, type AlojadorDocumento } from '@/lib/data'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 
@@ -40,7 +43,7 @@ export default function DocumentosPage() {
   const [tab, setTab] = useState<Tab>('imagen')
   const [etapa, setEtapa] = useState<MacroFaseProyecto>('pre_venta')
   const [nombre, setNombre] = useState('')
-  const [imagenes, setImagenes] = useState<string[]>([])
+  const [imagenes, setImagenes] = useState<ImagenGuardada[]>([])
   const [urlDrive, setUrlDrive] = useState('')
   const [idAEliminar, setIdAEliminar] = useState<string | null>(null)
 
@@ -66,7 +69,7 @@ export default function DocumentosPage() {
       proyectoId,
       etapa,
       alojador: 'r2',
-      url: imagenes[0],
+      imagenes: imagenes.slice(0, 1),
       nombre: nombre || `Imagen ${ETAPA_LABELS[etapa]}`,
     })
     resetForm()
@@ -79,7 +82,7 @@ export default function DocumentosPage() {
       proyectoId,
       etapa,
       alojador: 'drive_veta_erp',
-      url: urlDrive.trim(),
+      imagenes: [{ url: urlDrive.trim() }],
       nombre: nombre || `Enlace Drive ${ETAPA_LABELS[etapa]}`,
     })
     resetForm()
@@ -142,7 +145,7 @@ export default function DocumentosPage() {
                       {doc.alojador === 'r2' ? (
                         <div className="aspect-video bg-bg-paper">
                           {/* eslint-disable-next-line @next/next/no-img-element -- URL mock/blob: temporal, no asset estático optimizable */}
-                          <img src={doc.url} alt={doc.nombre} className="h-full w-full object-cover" />
+                          <img src={leerImagenes(doc.imagenes)[0]?.url ?? ''} alt={leerImagenes(doc.imagenes)[0]?.alt ?? doc.nombre} className="h-full w-full object-cover" />
                         </div>
                       ) : (
                         <div className="aspect-video flex items-center justify-center bg-bg-paper">
@@ -230,12 +233,10 @@ export default function DocumentosPage() {
 
           {tab === 'imagen' ? (
             <div className="space-y-3">
-              <ImagePicker
-                label="Subir imagen"
+              <SlotImagen
+                slot={SLOT_DOCUMENTO_IMAGEN}
                 value={imagenes}
                 onChange={setImagenes}
-                multiple={false}
-                uploadToR2
                 r2Prefix="documentos"
               />
               <div className="flex justify-end pt-2">

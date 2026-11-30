@@ -5,15 +5,20 @@ import { eq } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
 import { sanitizarUrlIndividual } from '@/lib/r2/sanitize'
+import { imagenesDocumento } from '@/lib/imagen/interno'
+import type { FotoRaw } from '@/lib/imagen/tipos'
 import type {
   DocumentoProyecto, MacroFaseProyecto, AlojadorDocumento, CuentaCobroProveedor,
   Categoria, ProductoTienda, ProductoTiendaComponente, CatalogoAcabado, CatalogoProductoAcabado, AcabadoMuestra,
 } from '../contracts'
 import { protegerAccion } from '@/lib/auth/accion'
 
-export const crearDocumentoProyectoAction = protegerAccion({ permiso: "proyectos:escribir" }, async function crearDocumentoProyectoAction(data: { proyectoId: string; etapa: MacroFaseProyecto; alojador: AlojadorDocumento; url: string; nombre: string }): Promise<DocumentoProyecto | null> {
-  if (!data.url || data.url.trim().length === 0) return null
-  const [nuevo] = await db.insert(s.documentosProyecto).values(data).returning()
+export const crearDocumentoProyectoAction = protegerAccion({ permiso: "proyectos:escribir" }, async function crearDocumentoProyectoAction(data: { proyectoId: string; etapa: MacroFaseProyecto; alojador: AlojadorDocumento; imagenes: FotoRaw[]; nombre: string }): Promise<DocumentoProyecto | null> {
+  const imagenes = imagenesDocumento(data.alojador, data.imagenes)
+  if (imagenes.length === 0) return null
+  const [nuevo] = await db.insert(s.documentosProyecto).values({
+    proyectoId: data.proyectoId, etapa: data.etapa, alojador: data.alojador, imagenes, nombre: data.nombre,
+  }).returning()
   return nuevo as unknown as DocumentoProyecto
 });
 

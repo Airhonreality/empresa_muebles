@@ -1331,10 +1331,10 @@ await test('f7 documentosProyecto: crear (R2 alojador drive_veta_erp sin subida 
   const store = createMockStore()
   const antes = store.documentosProyecto.porProyecto('mock-proj10').length
 
-  const rechazado = await store.documentosProyecto.crear({ proyectoId: 'mock-proj10', etapa: 'produccion', alojador: 'r2', url: '', nombre: 'Sin url' })
+  const rechazado = await store.documentosProyecto.crear({ proyectoId: 'mock-proj10', etapa: 'produccion', alojador: 'r2', imagenes: [], nombre: 'Sin url' })
   assert.equal(rechazado, null)
 
-  const drive = await store.documentosProyecto.crear({ proyectoId: 'mock-proj10', etapa: 'cotizacion', alojador: 'drive_veta_erp', url: 'https://drive.google.com/mock/nuevo', nombre: 'Render SDK' })
+  const drive = await store.documentosProyecto.crear({ proyectoId: 'mock-proj10', etapa: 'cotizacion', alojador: 'drive_veta_erp', imagenes: [{ url: 'https://drive.google.com/mock/nuevo' }], nombre: 'Render SDK' })
   assert.equal(drive!.alojador, 'drive_veta_erp')
   assert.equal(store.documentosProyecto.porProyecto('mock-proj10').length, antes + 1)
 
@@ -1344,13 +1344,13 @@ await test('f7 documentosProyecto: crear (R2 alojador drive_veta_erp sin subida 
 
 // --- D-08a: Perfil de Persona / Proveedor ---
 
-await test('d08a personas.obtenerPorId + actualizar: round-trip de fotoUrl/email (C-02)', async () => {
+await test('d08a personas.obtenerPorId + actualizar: round-trip de fotos/email (C-02, WS-C)', async () => {
   const store = createMockStore()
   assert.equal(store.personas.obtenerPorId('mock-p01')?.nombre, 'Javier García')
   assert.equal(store.personas.obtenerPorId('no-existe'), undefined)
 
-  const actualizada = await store.personas.actualizar('mock-p01', { fotoUrl: 'https://r2.mock/personas/p01.jpg', email: 'nuevo@vetadeoro.co' })
-  assert.equal(actualizada!.fotoUrl, 'https://r2.mock/personas/p01.jpg')
+  const actualizada = await store.personas.actualizar('mock-p01', { fotos: [{ url: 'https://r2.mock/personas/p01.jpg', alt: 'Javier' }], email: 'nuevo@vetadeoro.co' })
+  assert.deepEqual(actualizada!.fotos, [{ url: 'https://r2.mock/personas/p01.jpg', alt: 'Javier' }])
   assert.equal(actualizada!.email, 'nuevo@vetadeoro.co')
   assert.equal(await store.personas.actualizar('no-existe', { email: 'x' }), null)
 })

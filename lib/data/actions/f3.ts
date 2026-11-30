@@ -9,6 +9,7 @@ import { P18, P33, derivarDesenlace, derivarReduccionComision } from '@/lib/modu
 import { puedeEmitirVeredictoCalidad, transicionModuloValida } from '@/lib/modules/f4f5f6/gates'
 import { registrarAuditLog } from '@/lib/auth/audit'
 import { sanitizarUrlsFotos } from '@/lib/r2/sanitize'
+import { fotosInternas } from '@/lib/imagen/interno'
 import type {
   Cronograma, CronogramaEtapa, LineaCronograma, EtapaCronograma, DesfaseCronograma, CausaDesfase,
   CheckProduccion, DesenlaceCheck, NovedadCritica, EstadoNovedadCritica, ComunicacionProgreso,
@@ -260,12 +261,12 @@ function esViolacionDocumentoDuplicado(err: unknown): boolean {
   return e?.code === '23505' && e?.constraint_name === 'personas_documento_unique'
 }
 
-export const crearPersonaAction = protegerAccion({ permiso: "equipo:escribir" }, async function crearPersonaAction(data: Partial<Pick<Persona, 'documento' | 'telefono' | 'fotoUrl' | 'email' | 'direccion' | 'referencia1Nombre' | 'referencia1Relacion' | 'referencia1Telefono' | 'referencia2Nombre' | 'referencia2Relacion' | 'referencia2Telefono'>> & { nombre: string }): Promise<Persona> {
+export const crearPersonaAction = protegerAccion({ permiso: "equipo:escribir" }, async function crearPersonaAction(data: Partial<Pick<Persona, 'documento' | 'telefono' | 'fotos' | 'email' | 'direccion' | 'referencia1Nombre' | 'referencia1Relacion' | 'referencia1Telefono' | 'referencia2Nombre' | 'referencia2Relacion' | 'referencia2Telefono'>> & { nombre: string }): Promise<Persona> {
   let nuevo
   try {
     ;[nuevo] = await db.insert(s.personas).values({
       nombre: data.nombre, documento: data.documento ?? null, telefono: data.telefono ?? null,
-      fotoUrl: data.fotoUrl ?? null, email: data.email ?? null,
+      fotos: fotosInternas(data.fotos), email: data.email ?? null,
       direccion: data.direccion ?? null,
       referencia1Nombre: data.referencia1Nombre ?? null,
       referencia1Relacion: data.referencia1Relacion ?? null,
@@ -282,10 +283,11 @@ export const crearPersonaAction = protegerAccion({ permiso: "equipo:escribir" },
   return nuevo as unknown as Persona
 });
 
-export const actualizarPersonaAction = protegerAccion({ permiso: "equipo:escribir" }, async function actualizarPersonaAction(id: string, data: Partial<Pick<Persona, 'nombre' | 'documento' | 'telefono' | 'fotoUrl' | 'email' | 'direccion' | 'referencia1Nombre' | 'referencia1Relacion' | 'referencia1Telefono' | 'referencia2Nombre' | 'referencia2Relacion' | 'referencia2Telefono'>>): Promise<Persona | null> {
+export const actualizarPersonaAction = protegerAccion({ permiso: "equipo:escribir" }, async function actualizarPersonaAction(id: string, data: Partial<Pick<Persona, 'nombre' | 'documento' | 'telefono' | 'fotos' | 'email' | 'direccion' | 'referencia1Nombre' | 'referencia1Relacion' | 'referencia1Telefono' | 'referencia2Nombre' | 'referencia2Relacion' | 'referencia2Telefono'>>): Promise<Persona | null> {
   let actualizado
   try {
-    ;[actualizado] = await db.update(s.personas).set(data).where(eq(s.personas.id, id)).returning()
+    const cambios = data.fotos !== undefined ? { ...data, fotos: fotosInternas(data.fotos) } : data
+    ;[actualizado] = await db.update(s.personas).set(cambios).where(eq(s.personas.id, id)).returning()
   } catch (err) {
     if (esViolacionDocumentoDuplicado(err)) throw new Error('documento_duplicado')
     throw err
