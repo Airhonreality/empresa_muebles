@@ -5,6 +5,7 @@
  */
 
 import { generate } from '@pdfme/generator';
+import { EMISOR } from '@/lib/negocio/emisor';
 
 // Tokens D4 como constantes (ya definidos en globals.css)
 const D4_TOKENS = {
@@ -554,7 +555,7 @@ export async function generarPDFCotizacion(input: CotizacionPDFInput): Promise<B
       <div class="brand-logo">
         <h1>Veta Dorada</h1>
         <p class="brand-subtitle">Estetica y Confort</p>
-        <p class="brand-contact">302 5922101 &nbsp;&nbsp;|&nbsp;&nbsp; www.vetadorada.co &nbsp;&nbsp;|&nbsp;&nbsp; Cra 72A 71A 57</p>
+        <p class="brand-contact">${EMISOR.telefono.legal} &nbsp;&nbsp;|&nbsp;&nbsp; www.vetadorada.co &nbsp;&nbsp;|&nbsp;&nbsp; ${EMISOR.direccionPdf}</p>
       </div>
       <div class="proposal-meta">
         <h2>PROPUESTA COMERCIAL</h2>
@@ -609,14 +610,14 @@ export async function generarPDFCotizacion(input: CotizacionPDFInput): Promise<B
         </div>
         <div class="term-block">
           <h5>Medios de Pago</h5>
-          <p>Bancolombia</p>
+          <p>${EMISOR.banco}</p>
           <p>Efectivo</p>
           <p>Tarjeta de crédito <em>(incrementará 2% x cobros de comisión)</em></p>
         </div>
       </div>
 
       <div class="legal-footer">
-        Veta Dorada es una firma de diseño de Hermanos García Gonzalez SAS | NIT 901421357-9
+        Veta Dorada es una firma de diseño de ${EMISOR.razonSocialPdf} | NIT ${EMISOR.nit}
       </div>
     </section>
   </div>

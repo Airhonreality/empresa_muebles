@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { SITE_URL } from '@/lib/seo/jsonld'
 import { socialMeta } from '@/lib/seo/social'
 import { obtenerCanal } from '@/lib/contacto'
+import { EMISOR } from '@/lib/negocio/emisor'
 import { CtaConversionPisos } from '@/components/veta/cta-conversion-pisos'
 
 const canal = obtenerCanal('pisos')
@@ -472,7 +473,7 @@ export default async function PisosDeMaderaLanding() {
                 telephone: canal.telefono,
                 address: {
                   '@type': 'PostalAddress',
-                  streetAddress: 'Cra 72a #71a-57',
+                  streetAddress: EMISOR.direccionSeo,
                   addressLocality: 'Bogotá',
                   addressRegion: 'Bogotá',
                   addressCountry: 'CO',

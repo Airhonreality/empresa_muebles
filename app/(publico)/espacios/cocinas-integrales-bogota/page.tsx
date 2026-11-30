@@ -3,6 +3,7 @@ import { EspacioLanding, type EspacioLandingConfig } from '@/components/veta/esp
 import { SITE_URL } from '@/lib/seo/jsonld';
 import { socialMeta } from '@/lib/seo/social';
 import { obtenerCanal } from '@/lib/contacto';
+import { EMISOR } from '@/lib/negocio/emisor';
 import { obtenerGaleriaEspacioAction, listarTestimoniosPublicadosAction } from '@/lib/data/actions/public';
 
 const TIPO_ESPACIO_CODIGO = 'cocina';
@@ -29,7 +30,7 @@ const CONFIG: EspacioLandingConfig = {
     ctaPrincipal: 'Agendar visita sin costo',
     mostrarGuiaMedidas: true,
   },
-  direccion: 'Cra. 72a #71A 57, Bogotá',
+  direccion: EMISOR.direccionWeb,
   cobertura: 'Bogotá, Chía, Cota y Cajicá',
   ocultarPrecio3d: true,
   barraMovil: true,
@@ -94,7 +95,7 @@ const JSON_LD_COCINAS = {
       telephone: canal.telefono,
       address: {
         '@type': 'PostalAddress',
-        streetAddress: 'Cra 72a #71a-57',
+        streetAddress: EMISOR.direccionSeo,
         addressLocality: 'Bogotá',
         addressRegion: 'Bogotá',
         addressCountry: 'CO',

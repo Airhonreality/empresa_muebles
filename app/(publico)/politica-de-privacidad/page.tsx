@@ -1,9 +1,10 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
+import { EMISOR } from '@/lib/negocio/emisor';
 
 export const metadata: Metadata = {
   title: 'Política de privacidad — Veta Dorada',
-  description: 'Cómo Hermanos García González S.A.S (Veta Dorada) recolecta, usa y protege los datos personales que nos envías por nuestros formularios y canales de contacto.',
+  description: `Cómo ${EMISOR.razonSocial} (Veta Dorada) recolecta, usa y protege los datos personales que nos envías por nuestros formularios y canales de contacto.`,
   alternates: { canonical: '/politica-de-privacidad' },
 };
 
@@ -24,10 +25,10 @@ export default function PoliticaPrivacidadPage() {
           <div>
             <h2 className="text-2xl font-serif text-text-heading mb-3">1. Responsable del tratamiento</h2>
             <p>
-              Hermanos García González S.A.S, que opera la marca Veta Dorada (Bogotá, Colombia), es responsable del tratamiento de los datos personales que recibimos a través de este sitio.
+              {EMISOR.razonSocial}, que opera la marca Veta Dorada (Bogotá, Colombia), es responsable del tratamiento de los datos personales que recibimos a través de este sitio.
             </p>
             <p className="mt-3">
-              Contacto: WhatsApp y teléfono <a className="underline" href="tel:+573025922101">+57 302 592 2101</a>.
+              Contacto: WhatsApp y teléfono <a className="underline" href={`tel:${EMISOR.telefono.e164}`}>{EMISOR.telefono.internacionalEspaciado}</a>.
             </p>
           </div>
 
@@ -71,7 +72,7 @@ export default function PoliticaPrivacidadPage() {
           <div>
             <h2 className="text-2xl font-serif text-text-heading mb-3">6. Tus derechos</h2>
             <p>
-              De acuerdo con la Ley 1581 de 2012 de Colombia, puedes conocer, actualizar, rectificar y suprimir tus datos personales, y revocar la autorización para su tratamiento. Para ejercer estos derechos escríbenos por WhatsApp o llama al <a className="underline" href="tel:+573025922101">+57 302 592 2101</a>.
+              De acuerdo con la Ley 1581 de 2012 de Colombia, puedes conocer, actualizar, rectificar y suprimir tus datos personales, y revocar la autorización para su tratamiento. Para ejercer estos derechos escríbenos por WhatsApp o llama al <a className="underline" href={`tel:${EMISOR.telefono.e164}`}>{EMISOR.telefono.internacionalEspaciado}</a>.
             </p>
           </div>
 
