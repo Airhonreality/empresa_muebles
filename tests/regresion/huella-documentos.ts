@@ -104,7 +104,9 @@ const ESPERADOS: Array<[string, string]> = [
 ]
 
 // Valores locales (archivo con `const EMISOR = {...}`) o del módulo central, según exista.
-function valoresDe(archivo: string, texto: string, modulo: any): Record<string, any> | null {
+type Valores = Record<string, unknown>;
+
+function valoresDe(archivo: string, texto: string, modulo: { EMISOR: Valores } | null): Valores | null {
   const bloque = texto.match(/const EMISOR = \{([\s\S]*?)\n\}/)
   if (bloque) {
     const valores: Record<string, string> = {}
@@ -118,11 +120,14 @@ function valoresDe(archivo: string, texto: string, modulo: any): Record<string, 
   return null
 }
 
-function resolver(texto: string, valores: Record<string, any> | null): string {
+function resolver(texto: string, valores: Valores | null): string {
   if (!valores) return texto
   return texto.replace(/\$?\{EMISOR\.([\w.]+)\}|EMISOR\.([\w.]+)/g, (_, a, b) => {
     const ruta = (a ?? b) as string
-    const valor = ruta.split('.').reduce<any>((o, k) => (o == null ? undefined : o[k]), valores)
+    const valor = ruta.split('.').reduce<unknown>(
+      (o, k) => (typeof o === 'object' && o !== null ? (o as Valores)[k] : undefined),
+      valores,
+    )
     if (typeof valor !== 'string') throw new Error(`referencia no resuelta: EMISOR.${ruta}`)
     return valor
   })
