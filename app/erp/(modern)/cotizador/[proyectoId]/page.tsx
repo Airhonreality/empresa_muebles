@@ -9,7 +9,6 @@ import { EntityHeader } from '@/components/veta/entity-header'
 import { EntityActionsBar, type EntityAction } from '@/components/veta/entity-actions-bar'
 import { Package, Copy, Trash2, Check } from 'lucide-react'
 import { MoneyInput } from '@/components/veta/money-input'
-import { parteEnteraDb } from '@/lib/utils/dinero'
 import { calcularTotalesCotizacion } from '@/lib/dinero/calculo'
 import { NumberInput } from '@/components/veta/number-input'
 import { SmartSearch } from '@/components/veta/smart-search'
@@ -34,7 +33,6 @@ import { ModalPresentador } from '@/components/veta/ModalPresentador'
 import { generarSlides, type ProductoCatalogo, type ItemVariante, type EspacioVariante, type EspacioArtefacto, type GrupoItem, type ContenedorDescriptivo } from '@/lib/data'
 import { CotizadorCompatProvider, useCotizadorCompat, type CotizadorCompatStore } from '@/lib/data/queries/cotizador-compat'
 import { eliminarProyectoAction, crearNotaReunionAction, duplicarGrupoAction, actualizarGrupoItemAction, obtenerContenedorDescriptivoGrupoAction, materializarPlantillaAction, listarPlantillasEspacioAction } from '@/lib/data/actions/core'
-import { PARAMETROS_DEFAULT, type ParametrosJornadas } from '@/lib/modules/finanzas'
 import { TIPOS_ESPACIO } from '@/lib/catalogos/tipos-espacio'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { useIsMobile } from '@/lib/hooks/useMediaQuery'
@@ -43,7 +41,7 @@ import { useDebouncedInput } from '@/lib/hooks/useDebouncedInput'
 import { useEstadoPublicacionPropuesta } from '@/lib/data/queries/useCotizadorQueries'
 import { VersionesPropuestaModal } from '@/components/veta/versiones-propuesta-modal'
 import { formatRelativeDate } from '@/lib/utils/format'
-import { destinosProyectoValidos } from '@/lib/data/transiciones-proyecto'
+import { derivarTarifas, buildJornadasMap, destinosEstadoValidos, parseNum, aDigitos, type TarifasMO, type JornadasTuple } from '@/lib/cotizador/tarifas'
 import { GrupoNodo } from '@/components/cotizador/GrupoNodo'
 import { GrupoDescripcionEditor } from '@/components/cotizador/GrupoDescripcionEditor'
 import { DropdownMenu } from '@/components/veta/dropdown-menu'
@@ -74,65 +72,6 @@ function GrupoReferencialInput({ value, onChange }: { value: string; onChange: (
   )
 }
 
-// Semántica decidida por el Supervisor (2026-08-09): tarifa horaria por rol
-// (panel Finanzas, claves valor_hora_*) × jornadas por espacio (días).
-// Una jornada = HORAS_POR_JORNADA horas-hombre.
-const HORAS_POR_JORNADA = 8
-
-function parseNum(s: string | null | undefined): number {
-  if (!s) return 0
-  const n = Number(s)
-  return Number.isFinite(n) ? n : 0
-}
-
-/** Mismo helper que parametros-financieros-modal.tsx: deja solo dígitos, para alimentar
- *  MoneyInput (que espera un string de dígitos crudos, no un numeric string con decimales). */
-// t-194: antes quitaba todo lo que no fuera dígito, así que "250000.00" (numeric de Postgres)
-// se volvía "25000000" (×100). Ahora toma solo la parte entera.
-function aDigitos(s: string | null | undefined): string {
-  return parteEnteraDb(s)
-}
-
-interface TarifasMO {
-  tarifaDev: number
-  tarifaAssembly: number
-  tarifaInstall: number
-}
-
-function derivarTarifas(store: Pick<CotizadorCompatStore, 'parametros'>): TarifasMO {
-  const parametros = obtenerParametrosJornadas(store)
-  const hora = (rol: keyof ParametrosJornadas['valorHoraPorRol']) => parseNum(parametros.valorHoraPorRol[rol])
-  return {
-    tarifaDev: hora('desarrollador'),
-    tarifaAssembly: hora('carpintero'),
-    tarifaInstall: hora('auxiliar'),
-  }
-}
-
-type JornadasTuple = { dev: string; ens: string; inst: string }
-
-function buildJornadasMap(espacios: EspacioVariante[]): Record<string, JornadasTuple> {
-  const map: Record<string, JornadasTuple> = {}
-  espacios.forEach((e) => {
-    map[e.id] = { dev: e.jornadasDesarrolloTecnico, ens: e.jornadasEnsamblajeTaller, inst: e.jornadasInstalacionObra }
-  })
-  return map
-}
-
-function obtenerParametrosJornadas(store: Pick<CotizadorCompatStore, 'parametros'>): ParametrosJornadas {
-  const p = (k: string) => store.parametros.obtenerPorClave(k)?.valorTexto ?? store.parametros.obtenerPorClave(k)?.valorNumeric ?? null
-  return {
-    valorHoraPorRol: {
-      desarrollador: p('valor_hora_desarrollador') ?? PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.desarrollador,
-      carpintero: p('valor_hora_carpintero') ?? PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.carpintero,
-      auxiliar: p('valor_hora_auxiliar') ?? PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.auxiliar,
-    },
-    horasPorTarea: {},
-    arriendoTallerPorDia: p('arriendo_taller_por_dia') ?? PARAMETROS_DEFAULT.jornadas.arriendoTallerPorDia,
-    diasHabilesPorMes: parseInt(p('dias_habiles_por_mes') ?? String(PARAMETROS_DEFAULT.jornadas.diasHabilesPorMes)),
-  }
-}
-
 // Selector de estado del header (2026-10-01): mismo mapeo de labels que el Kanban comercial
 // (`app/erp/comercial/page.tsx`), duplicado a propósito -- son dos pantallas independientes y
 // el mapeo es de 10 líneas, no amerita una dependencia cruzada entre rutas.
@@ -147,14 +86,6 @@ const ESTADO_LABELS_HEADER: Record<string, string> = {
   entregado: 'Entregado',
   perdida: 'Perdida',
   cancelada: 'Cancelada',
-}
-
-/** Destinos válidos desde `estadoActual` según el parámetro `transiciones_proyecto` -- el mismo
- *  criterio que ya usa `actualizarEstadoProyectoAction` para validar server-side. Si el parámetro
- *  no existe o no trae el estado, no hay destinos (el selector no se muestra). */
-function destinosEstadoValidos(store: Pick<CotizadorCompatStore, 'parametros'>, estadoActual: string): string[] {
-  const raw = store.parametros.obtenerPorClave('transiciones_proyecto')?.valorTexto
-  return destinosProyectoValidos(estadoActual, raw)
 }
 
 export default function CotizadorPage() {
