@@ -1,8 +1,8 @@
 // lib/ops/ejecutar.ts
 // Entrada única del núcleo: ejecutar(nombre, entrada, opciones, deps). Es el orden de comprobación de
 // cualquier operación, desde cualquier superficie:
-//   1. existe, está en alcance de dominios, declarada para la superficie y disponible para la sesión (si no, NoEncontrado)
-//   2. hay sesión (NoAutenticado) y el rol tiene el permiso (NoAutorizado)
+//   1. existe, está en alcance de dominios y declarada para la superficie (si no, NoEncontrado)
+//   2. hay sesión (NoAutenticado) y el rol tiene el permiso (NoAutorizado); después, disponible para la sesión (NoEncontrado)
 //   3. la entrada cumple su esquema (EntradaInvalida) — antes de tocar nada
 //   4. lectura: ejecuta y registra la procedencia de lo que produce
 //      escritura: verifica la procedencia de lo que consume, y solo entonces propone
@@ -50,14 +50,15 @@ export async function ejecutar(
 ): Promise<ResultadoEjecutar> {
   const ops = deps.operaciones ?? OPERACIONES
   const op = buscarOperacion(nombre, ops)
-  const sesion = opciones.sesion
-  // Inexistente, fuera de alcance, no declarada para la superficie y no disponible dan el mismo mensaje.
-  const noDisponible = !!op && !!sesion && (op.disponible?.(sesion) ?? true) === false
-  if (!op || !dentroDeAlcance(op, opciones.dominiosPermitidos) || !op.superficies.includes(opciones.superficie) || noDisponible) {
+  // Inexistente, fuera de alcance y no declarada para la superficie dan el mismo mensaje.
+  if (!op || !dentroDeAlcance(op, opciones.dominiosPermitidos) || !op.superficies.includes(opciones.superficie)) {
     throw new NoEncontrado(`Operación no disponible: ${nombre}`)
   }
+  const sesion = opciones.sesion
   if (!sesion) throw new NoAutenticado()
   if (!tienePermiso(sesion, op.permiso)) throw new NoAutorizado(op.permiso)
+  // Disponible para la sesión (p. ej. hay temas visibles): si no, responde como inexistente.
+  if (op.disponible && !op.disponible(sesion)) throw new NoEncontrado(`Operación no disponible: ${nombre}`)
 
   const esquema = op.entradaPara?.(sesion) ?? op.entrada
   const entrada = esquema.safeParse(entradaCruda)

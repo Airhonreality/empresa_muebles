@@ -10,7 +10,7 @@ import { definir } from '../definir'
 import type { Ejecutor } from '../repositorio'
 import { buscarEnLista } from '../busqueda'
 import { esquemaLimite, limiteDe } from '../limites'
-import { aNumero, calcularTotalesCotizacion, type TotalesCotizacion } from '../dinero'
+import { aNumero, calcularTotalesCotizacion } from '../dinero'
 import { ETIQUETA_SUBTOTAL_MATERIALES } from '../../asistente/etiquetas'
 import { ErrorRevalidacion } from '../errores'
 import {
@@ -339,7 +339,7 @@ export const cotizacionCrearCompleta = definir({
     clienteId: z.string(),
     espacioIds: z.array(z.string()),
     totalItems: z.number(),
-    totales: z.custom<TotalesCotizacion>(() => true),
+    totales: z.object({ subtotal: z.number(), iva: z.number(), total: z.number() }),
   }),
   proponer: async (entrada, ctx) => {
     // El precio sale del catálogo de la base; cualquier precio que envíe el modelo no está en el esquema.

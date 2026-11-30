@@ -31,7 +31,8 @@ function conEspia(op: OperacionDefinida) {
   return { op: espiada as OperacionDefinida, llamadas: () => llamadas }
 }
 
-const espiadas = configurarPrueba().map(conEspia)
+// Pruebas generadas sobre las dos operaciones de prueba Y sobre TODAS las operaciones reales del registro de producción.
+const espiadas = [...configurarPrueba(), ...OPERACIONES].map(conEspia)
 const registro = crearRegistro(espiadas.map((e) => e.op))
 
 function generarCasos(): Array<[string, () => Promise<void>]> {
@@ -108,7 +109,7 @@ async function principal(): Promise<void> {
       console.log(`FALLA - ${nombre}\n${(err as Error).message}`)
     }
   }
-  console.log(`${casos.length} casos generados sobre ${espiadas.length} operaciones de prueba`)
+  console.log(`${casos.length} casos generados sobre ${espiadas.length} operaciones (de prueba y de producción)`)
   if (fallos > 0) {
     console.log(`${fallos} caso(s) fallaron`)
     process.exit(1)
