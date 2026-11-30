@@ -71,7 +71,7 @@ casos.push(['fuera de alcance: una operación de otro dominio no se ejecuta', as
   const modelo = new MockLanguageModelV4({
     doGenerate: [respuestaHerramienta('ejecutar', { dominio: 'finanzas', operacion: 'cuentas', argumentos: {} }), respuestaTexto('No tengo acceso a finanzas.')],
   })
-  const ctxSinFinanzas = { sesion, nucleo: nucleo(), conversacion: async () => 'c-1', dominios: ['clientes'] }
+  const ctxSinFinanzas = { sesion, nucleo: nucleo(), conversacion: async () => 'c-1', habilitadas: ['clientes.buscar'] }
   await bucleChat({ modelo, system: 'x', mensajes: [{ role: 'user', content: 'saldo' }], pasosMaximos: 4, ctx: ctxSinFinanzas })
   assert.match(resultadosDeHerramienta(modelo), /no disponible/i)
 }])

@@ -15,6 +15,7 @@ export const CONTADORES_PRUEBA = { proponer: 0, aplicar: 0 }
 export const lecturaPrueba = definir({
   nombre: 'prueba.buscar',
   dominio: 'prueba',
+  descripcion: 'Operación de prueba.',
   tipo: 'lectura',
   permiso: 'clientes:leer',
   superficies: ['ui', 'chat'],
@@ -36,6 +37,7 @@ export const lecturaPrueba = definir({
 export const escrituraPrueba = definir({
   nombre: 'prueba.nota',
   dominio: 'prueba',
+  descripcion: 'Operación de prueba.',
   tipo: 'escritura',
   permiso: 'clientes:escribir',
   superficies: ['chat', 'mcp'],

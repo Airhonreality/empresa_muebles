@@ -5,7 +5,8 @@
 // devuelve, aunque lo pida por nombre.
 import type { SesionEmpleado } from '../auth/session'
 import { PERMISOS, type Permiso } from '../auth/permisos'
-import { tienePermisoRol, truncarResultado } from './herramientas'
+import { tienePermiso } from '../ops/autorizar'
+import { truncarResultado } from '../ops/limites'
 
 /** Tamaño máximo de un procedimiento devuelto al modelo (plan t-199 §3.3). */
 export const MAX_CARACTERES_PROCEDIMIENTO = 12000
@@ -59,7 +60,7 @@ export function cargarDocumentosDe(entradas: ReadonlyArray<{ readonly ruta: stri
 
 /** Documentos que el rol de la sesión puede leer. */
 export function documentosPermitidos(docs: readonly Documento[], usuario: SesionEmpleado): Documento[] {
-  return docs.filter((d) => tienePermisoRol(usuario.rol, d.permiso))
+  return docs.filter((d) => tienePermiso({ rol: usuario.rol }, d.permiso))
 }
 
 function diasDesde(fechaIso: string, ahora: Date): number {

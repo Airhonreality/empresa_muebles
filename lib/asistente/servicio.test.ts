@@ -5,8 +5,7 @@ import type { Mensaje, ConfiguracionTurno, DepsTurno } from './bucle'
 import { ErrorTopesNoConfigurados } from './bucle'
 import type { ClaveRegistro, RepositorioClaves } from './claves'
 import { atenderMensaje, ErrorConversacionNoEncontrada, tituloDe, type RepositorioConversaciones } from './servicio'
-import type { DefinicionAsistente } from './herramientas'
-import { z } from 'zod'
+import { depsMemoria } from '../ops/__pruebas__/memoria'
 
 const CONFIG: ConfiguracionTurno = {
   modelo: { proveedor: 'openrouter', modelo: 'modelo-prueba' },
@@ -73,8 +72,7 @@ function turnoFalso(modelo: MockLanguageModelV4): DepsTurno {
     uso: { gastoDelDia: async () => 0, registrarLlamada: async () => {} },
     descifrar: () => 'clave-prueba',
     construirModelo: () => modelo,
-    herramientas: [],
-    propuestas: { insertar: async () => 'p-x', obtener: async () => null, cambiarEstado: async () => false, reabrir: async () => false, listarDeUsuario: async () => [] },
+    nucleo: depsMemoria().deps as never,
     ahora: () => new Date('2026-11-25T15:00:00.000Z'),
     esperar: async () => {},
   }
@@ -128,7 +126,7 @@ const casos: Array<[string, () => Promise<void>]> = [
     const modelo = new MockLanguageModelV4({
       doGenerate: [
         {
-          content: [{ type: 'tool-call' as const, toolCallId: 'c1', toolName: 'ejecutar', input: JSON.stringify({ dominio: 'finanzas', operacion: 'registrar', argumentos: { monto: 5 } }) }],
+          content: [{ type: 'tool-call' as const, toolCallId: 'c1', toolName: 'ejecutar', input: JSON.stringify({ dominio: 'clientes', operacion: 'crear', argumentos: { nombre: 'Ana' } }) }],
           finishReason: { unified: 'tool-calls' as const, raw: undefined },
           usage: { inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined }, outputTokens: { total: 1, text: 1, reasoning: undefined } },
           warnings: [],
@@ -137,29 +135,14 @@ const casos: Array<[string, () => Promise<void>]> = [
       ],
     })
     const { repo, porId } = repoEnMemoria()
-    const filas = new Map<string, { conversacionId: string }>()
-    const escritura: DefinicionAsistente = {
-      nombre: 'finanzas.registrar', dominio: 'finanzas', operacion: 'registrar', descripcion: 'registra (prueba)',
-      permiso: 'finanzas:escribir', canales: ['chat'], esEscritura: true, esquema: z.object({ monto: z.number() }),
-      preparar: async () => ({ resumen: 'registra (prueba)', datos: {} }),
-      confirmar: async () => { throw new Error('no debe ejecutarse') },
-    }
+    const memoria = depsMemoria()
     const base = turnoFalso(modelo)
-    const turno: DepsTurno = {
-      ...base,
-      herramientas: [escritura],
-      propuestas: {
-        insertar: async (p) => { filas.set('p-1', { conversacionId: p.conversacionId }); return 'p-1' },
-        obtener: async () => null,
-        cambiarEstado: async () => false,
-        reabrir: async () => false,
-        listarDeUsuario: async () => [],
-      },
-    }
-    const r = await atenderMensaje({ usuario: { ...sesionDe('u-1'), rol: 'finanzas' }, mensaje: 'registra' }, { conversaciones: repo, cargarConfiguracion: async () => ({ ...CONFIG, herramientasHabilitadas: ['finanzas.registrar'] }), turno })
+    const turno: DepsTurno = { ...base, nucleo: memoria.deps as never }
+    const r = await atenderMensaje({ usuario: { ...sesionDe('u-1'), rol: 'admin' }, mensaje: 'crea a Ana' }, { conversaciones: repo, cargarConfiguracion: async () => ({ ...CONFIG, herramientasHabilitadas: ['clientes.crear'] }), turno })
     assert.equal(porId.size, 1)
     assert.equal(r.propuestas?.length, 1)
-    assert.equal(filas.get('p-1')?.conversacionId, r.conversacionId)
+    assert.equal(memoria.propuestas.filas[0]?.conversacionId, r.conversacionId)
+    assert.equal(memoria.propuestas.filas[0]?.estado, 'pendiente')
   }],
   ['tituloDe toma las primeras palabras y recorta a 60 caracteres', async () => {
     assert.equal(tituloDe('  cotización   de Juan Pérez para la cocina del apartamento nuevo  '), 'cotización de Juan Pérez para la cocina del')

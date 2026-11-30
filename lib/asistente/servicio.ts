@@ -4,7 +4,7 @@
 // bucle por DepsTurno (repositorio.ts es la implementación real).
 import type { SesionEmpleado } from '../auth/session'
 import { ejecutarTurno, type ConfiguracionTurno, type DepsTurno, type Mensaje } from './bucle'
-import type { PropuestaCreada } from './operaciones'
+import type { PropuestaCreada } from './bucle'
 
 export class ErrorConversacionNoEncontrada extends Error {
   constructor() {

@@ -43,6 +43,8 @@ export interface ContextoAplicar {
 interface Base<E extends z.ZodType, S extends z.ZodType> {
   readonly nombre: string
   readonly dominio: string
+  /** Texto para el modelo y para la configuración del asistente. Obligatorio: sin descripción no hay operación. */
+  readonly descripcion: string
   readonly permiso: Permiso
   readonly superficies: readonly Superficie[]
   readonly entrada: E
@@ -99,6 +101,7 @@ function validar(def: Operacion<z.ZodType, z.ZodType>): void {
   const operacion = def.nombre.slice(def.dominio.length + 1)
   if (!IDENTIFICADOR.test(operacion)) fallo(nombre, 'el nombre de la operación debe estar en minúsculas, con guion bajo')
   if (!(PERMISOS as readonly string[]).includes(def.permiso)) fallo(nombre, `el permiso "${def.permiso}" no existe en lib/auth/permisos.ts`)
+  if (typeof def.descripcion !== 'string' || def.descripcion.trim() === '') fallo(nombre, 'debe tener una descripción no vacía')
   if (!Array.isArray(def.superficies) || def.superficies.length === 0) fallo(nombre, 'debe declarar al menos una superficie')
   if (!def.superficies.every((s) => (SUPERFICIES as readonly string[]).includes(s)) || !sinRepetidos(def.superficies)) {
     fallo(nombre, 'superficies inválidas o repetidas (usa ui, chat o mcp)')

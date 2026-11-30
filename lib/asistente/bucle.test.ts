@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { SesionEmpleado } from '../auth/session'
 import type { ClaveRegistro, RepositorioClaves } from './claves'
-import type { Propuesta, RepositorioPropuestas } from './propuestas'
 import { ErrorSinClavesDisponibles } from './claves'
 import {
   ejecutarTurno,
@@ -12,8 +11,7 @@ import {
   type DepsTurno,
   type LlamadaRegistro,
 } from './bucle'
-import { mundoFalso, registroFalso } from './__pruebas__/prueba-registro'
-const CLIENTE_REAL = '22222222-2222-4222-8222-222222222222'
+import { depsMemoria } from '../ops/__pruebas__/memoria'
 import { conPermisosRestringidos } from './__pruebas__/prueba-permisos'
 
 const PASOS_MAXIMOS = 8
@@ -64,34 +62,10 @@ function claveFalsa(id: string, orden: number, extra: Partial<ClaveRegistro> = {
   return { id, proveedor: 'openrouter', etiqueta: id, claveCifrada: `c-${id}`, orden, estado: 'activa', enfriadaHasta: null, ...extra }
 }
 
-/** Almacén de propuestas en memoria para los tests del bucle. */
-function propuestasMemoria(): RepositorioPropuestas & { filas: Map<string, Propuesta> } {
-  const filas = new Map<string, Propuesta>()
-  let n = 0
-  return {
-    filas,
-    insertar: async (p) => {
-      const id = `prop-${++n}`
-      filas.set(id, { ...p, id, estado: 'pendiente' })
-      return id
-    },
-    obtener: async (id) => (filas.has(id) ? { ...filas.get(id)! } : null),
-    reabrir: async () => false,
-    listarDeUsuario: async () => [],
-    cambiarEstado: async (id, desde, nuevo) => {
-      const f = filas.get(id)
-      if (!f || f.estado !== desde) return false
-      f.estado = nuevo
-      return true
-    },
-  }
-}
-
 function entorno(opts: {
   claves?: ClaveRegistro[]
   modelos: Record<string, MockLanguageModelV4>
   gasto?: { usuario: number; global: number }
-  herramientas?: DepsTurno['herramientas']
 }) {
   const enfriadas: Array<[string, Date]> = []
   const invalidadas: string[] = []
@@ -103,7 +77,7 @@ function entorno(opts: {
     invalidar: async (id) => { invalidadas.push(id) },
     registrarRotacion: async (ev) => { rotaciones.push(ev) },
   }
-  const propuestas = propuestasMemoria()
+  const mem = depsMemoria()
   const deps: DepsTurno = {
     claves,
     uso: {
@@ -117,13 +91,12 @@ function entorno(opts: {
       if (!modelo) throw new Error(`sin modelo para ${id}`)
       return modelo
     },
-    herramientas: opts.herramientas ?? registroFalso(),
-    propuestas: propuestas,
+    nucleo: mem.deps as never,
     asegurarConversacion: async () => 'conv-test',
     ahora: () => AHORA,
     esperar: async () => {},
   }
-  return { deps, enfriadas, invalidadas, rotaciones, llamadas, propuestas }
+  return { deps, enfriadas, invalidadas, rotaciones, llamadas, propuestas: mem.propuestas }
 }
 
 const casos: Array<[string, () => Promise<void>]> = [
@@ -237,45 +210,6 @@ const casos: Array<[string, () => Promise<void>]> = [
     )
     assert.equal(modelo.doGenerateCalls.length, 0)
   }],
-  ['cotización por el asistente: queda como propuesta pendiente y ninguna escritura real', async () => {
-    const CLIENTE = '22222222-2222-4222-8222-222222222222'
-    const PRODUCTO = '33333333-3333-4333-8333-333333333333'
-    const mundo = mundoFalso({
-      clientes: [{ id: CLIENTE, nombre: 'Juan Pérez', documento: null, telefono: null }],
-      productos: [{ id: PRODUCTO, descripcion: 'Gabinete', sku: 'G-1', categoria: null, precioPublico: '100000.00', unidad: 'ud' }],
-    })
-    const herramientas = registroFalso(mundo)
-    const modelo = new MockLanguageModelV4({
-      doGenerate: [
-        respuestaHerramienta('ejecutar', { dominio: 'clientes', operacion: 'buscar', argumentos: { texto: 'Juan' } }, 'call-b'),
-        respuestaHerramienta('ejecutar', { dominio: 'catalogo', operacion: 'productos_buscar', argumentos: { texto: 'gabinete' } }, 'call-c'),
-        respuestaHerramienta('ejecutar', {
-          dominio: 'cotizacion',
-          operacion: 'crear_completa',
-          argumentos: {
-            clienteId: CLIENTE,
-            nombreProyecto: 'Cocina',
-            espacios: [{ tipoEspacio: 'cocina', nombre: 'Cocina', items: [{ productoId: PRODUCTO, cantidad: '2' }] }],
-          },
-        }, 'call-d'),
-        respuestaTexto('Preparé la cotización; revísala y confírmala.'),
-      ],
-    })
-    const { deps, propuestas, llamadas } = entorno({ modelos: { a: modelo }, herramientas })
-    const r = await ejecutarTurno({ usuario: sesionCon('comercial'), historial: [], mensaje: 'cotiza a Juan', configuracion: CONFIG }, deps)
-    assert.equal(mundo.escrituras.length, 0)
-    assert.ok(r.propuestas && r.propuestas.length === 1)
-    const id = r.propuestas[0].id
-    assert.equal(propuestas.filas.get(id)?.estado, 'pendiente')
-    assert.equal(propuestas.filas.get(id)?.herramienta, 'cotizacion.crear_completa')
-    assert.equal(propuestas.filas.get(id)?.conversacionId, 'conv-test')
-    assert.match(r.propuestas[0].resumen, /Juan Pérez/)
-    // El modelo recibe el texto de propuesta pendiente, no un éxito.
-    const resultadoDelModelo = JSON.stringify(modelo.doGenerateCalls[3].prompt)
-    assert.ok(resultadoDelModelo.includes('pendiente de confirmación'))
-    assert.ok(llamadas.some((l) => l.herramienta === 'cotizacion.crear_completa'))
-    assert.ok(llamadas.some((l) => l.herramienta === 'clientes.buscar'))
-  }],
   ['procedimientos: el índice va al prompt; el modelo sigue viendo solo tres herramientas', async () => {
     const modelo = new MockLanguageModelV4({ doGenerate: [respuestaTexto('ok'), respuestaTexto('ok')] })
     const { deps } = entorno({ modelos: { a: modelo } })
@@ -304,32 +238,6 @@ const casos: Array<[string, () => Promise<void>]> = [
     const sistema = JSON.stringify(modelo.doGenerateCalls[0].prompt.find((m) => m.role === 'system'))
     assert.ok(sistema.includes('No inventes identificadores. Busca primero'))
     assert.ok(sistema.includes('- clientes (Clientes)'))
-  }],
-  ['el modelo que escribe un id no buscado recibe rechazo y no se escribe nada', async () => {
-    const CLIENTE_INVENTADO = '99999999-9999-4999-8999-999999999999'
-    const PRODUCTO_INVENTADO = '88888888-8888-4888-8888-888888888888'
-    const mundo = mundoFalso({ clientes: [{ id: CLIENTE_REAL, nombre: 'Juan Pérez', documento: null, telefono: null }] })
-    const modelo = new MockLanguageModelV4({
-      doGenerate: [
-        respuestaHerramienta('ejecutar', {
-          dominio: 'cotizacion',
-          operacion: 'crear_completa',
-          argumentos: {
-            clienteId: CLIENTE_INVENTADO,
-            nombreProyecto: 'Cocina',
-            espacios: [{ tipoEspacio: 'cocina', nombre: 'Cocina', items: [{ productoId: PRODUCTO_INVENTADO, cantidad: '1' }] }],
-          },
-        }),
-        respuestaTexto('No encontré ese cliente; ¿quieres que lo busque por nombre?'),
-      ],
-    })
-    const { deps, propuestas } = entorno({ modelos: { a: modelo }, herramientas: registroFalso(mundo) })
-    const r = await ejecutarTurno({ usuario: sesionCon('comercial'), historial: [], mensaje: 'cotiza', configuracion: CONFIG }, deps)
-    const resultado = JSON.stringify(modelo.doGenerateCalls[1].prompt)
-    assert.ok(resultado.includes('no se obtuvo de una búsqueda'), 'el modelo debe recibir el rechazo')
-    assert.equal(r.propuestas, undefined, 'no hay propuesta')
-    assert.equal(propuestas.filas.size, 0)
-    assert.equal(mundo.escrituras.length, 0)
   }],
 ]
 

@@ -6,14 +6,13 @@ import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
 import { z } from 'zod'
 import { descifrar } from './cifrado'
-import { codigoPg } from './errores'
+import { codigoPg } from '../ops/errores'
 import { ErrorConfiguracionInvalida, validarConfiguracionGuardada } from './configuracion-guardada'
 import type { ClaveRegistro, EventoRotacion, RepositorioClaves } from './claves'
 import { modeloPorDefecto, obtenerModelo, type ProveedorAsistente } from './modelo'
 import { ErrorConfiguracionIncompleta, type ConfiguracionTurno, type DepsTurno, type LlamadaRegistro, type Mensaje, type RepositorioUso } from './bucle'
-import type { EstadoPropuesta, Propuesta, RepositorioPropuestas } from './propuestas'
-import { VENTANA_PROCEDENCIA_MS, type FilaProcedencia, type RepositorioProcedencia } from './procedencia'
 import { tituloDe, type RepositorioConversaciones, type ResumenConversacion } from './servicio'
+import { depsOpsProduccion } from '../ops/produccion'
 
 const claves: RepositorioClaves = {
   async listarClaves(): Promise<ClaveRegistro[]> {
@@ -103,112 +102,15 @@ export async function cargarConfiguracion(): Promise<ConfiguracionTurno> {
   return { ...validada, precios: precios.data }
 }
 
-export const propuestas: RepositorioPropuestas = {
-  async insertar(p): Promise<string> {
-    const [fila] = await db
-      .insert(s.propuestasAsistente)
-      .values({
-        conversacionId: p.conversacionId,
-        usuarioId: p.usuarioId,
-        herramienta: p.herramienta,
-        entrada: p.entrada as object,
-        resumen: p.resumen,
-        venceEn: p.venceEn.toISOString(),
-      })
-      .returning({ id: s.propuestasAsistente.id })
-    return fila.id
-  },
-  async obtener(id: string): Promise<Propuesta | null> {
-    const [f] = await db.select().from(s.propuestasAsistente).where(eq(s.propuestasAsistente.id, id))
-    if (!f) return null
-    return {
-      id: f.id,
-      conversacionId: f.conversacionId,
-      usuarioId: f.usuarioId,
-      herramienta: f.herramienta,
-      entrada: f.entrada,
-      resumen: f.resumen,
-      estado: f.estado as EstadoPropuesta,
-      venceEn: new Date(f.venceEn),
-    }
-  },
-  async cambiarEstado(id: string, desde: EstadoPropuesta, nuevo: EstadoPropuesta, resueltaEn: Date): Promise<boolean> {
-    // Condición sobre el estado actual: dos confirmaciones simultáneas no pueden ganar las dos.
-    const filas = await db
-      .update(s.propuestasAsistente)
-      .set({ estado: nuevo, resueltaEn: resueltaEn.toISOString() })
-      .where(and(eq(s.propuestasAsistente.id, id), eq(s.propuestasAsistente.estado, desde)))
-      .returning({ id: s.propuestasAsistente.id })
-    return filas.length > 0
-  },
-  async reabrir(id: string, datos: unknown, resumen: string): Promise<boolean> {
-    const filas = await db
-      .update(s.propuestasAsistente)
-      .set({ estado: 'pendiente', entrada: datos as object, resumen, resueltaEn: null })
-      .where(and(eq(s.propuestasAsistente.id, id), eq(s.propuestasAsistente.estado, 'ejecutada')))
-      .returning({ id: s.propuestasAsistente.id })
-    return filas.length > 0
-  },
-  async listarDeUsuario(usuarioId: string, estados: readonly EstadoPropuesta[], limite: number): Promise<Propuesta[]> {
-    const filas = await db
-      .select()
-      .from(s.propuestasAsistente)
-      .where(and(eq(s.propuestasAsistente.usuarioId, usuarioId), inArray(s.propuestasAsistente.estado, [...estados])))
-      .orderBy(desc(s.propuestasAsistente.creadaEn))
-      .limit(limite)
-    return filas.map((f) => ({
-      id: f.id,
-      conversacionId: f.conversacionId,
-      usuarioId: f.usuarioId,
-      herramienta: f.herramienta,
-      entrada: f.entrada,
-      resumen: f.resumen,
-      estado: f.estado as EstadoPropuesta,
-      venceEn: new Date(f.venceEn),
-    }))
-  },
-}
-
-/**
- * Procedencia persistente de búsquedas: tabla propia procedencia_asistente (migración 0041, D-H).
- * `tipo` guarda el nombre de la operación que devolvió el id; `valor` es el id. Vence a los 60 minutos.
- * Las filas antiguas de llamadas_herramienta_asistente no se borran ni se leen desde aquí.
- */
-export const procedenciaPersistente: RepositorioProcedencia = {
-  async registrar(usuarioId: string, filas: readonly FilaProcedencia[], creadaEn: Date): Promise<void> {
-    if (filas.length === 0) return
-    const venceEn = new Date(creadaEn.getTime() + VENTANA_PROCEDENCIA_MS)
-    await db.insert(s.procedenciaAsistente).values(
-      filas.map((f) => ({
-        usuarioId,
-        tipo: f.herramienta,
-        valor: f.id,
-        creadoEn: creadaEn.toISOString(),
-        venceEn: venceEn.toISOString(),
-      })),
-    )
-  },
-  async vigentes(usuarioId: string, desde: Date): Promise<FilaProcedencia[]> {
-    const t = s.procedenciaAsistente
-    const filas = await db
-      .select({ herramienta: t.tipo, id: t.valor })
-      .from(t)
-      .where(and(eq(t.usuarioId, usuarioId), gte(t.creadoEn, desde.toISOString())))
-    return filas.map((f) => ({ herramienta: f.herramienta, id: f.id }))
-  },
-}
-
 /** Dependencias reales para ejecutarTurno. La ruta HTTP (bloque E) las usa. */
-export function depsProduccion(registro: DepsTurno['herramientas'], documentos: DepsTurno['documentos']): DepsTurno {
+export function depsProduccion(documentos: DepsTurno['documentos']): DepsTurno {
   return {
     claves,
     uso,
     descifrar,
     construirModelo: obtenerModelo,
-    herramientas: registro,
-    propuestas,
+    nucleo: depsOpsProduccion,
     documentos,
-    procedenciaPersistente,
     ahora: () => new Date(),
     esperar: (ms) => new Promise((resolver) => setTimeout(resolver, ms)),
   }

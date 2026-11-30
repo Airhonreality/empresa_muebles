@@ -5,6 +5,7 @@ import { definir } from '../definir'
 import { ConfiguracionInvalida } from '../errores'
 
 const base = {
+  descripcion: 'Operación de prueba.',
   nombre: 'clientes.buscar',
   dominio: 'clientes',
   permiso: 'clientes:leer' as const,

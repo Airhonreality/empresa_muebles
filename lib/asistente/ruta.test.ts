@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { resolverPropuestaHttp } from './ruta'
 import type { SesionEmpleado } from '../auth/session'
 import { ErrorTopesNoConfigurados, MENSAJE_TOPES_NO_CONFIGURADOS } from './bucle'
 import { ErrorSinClavesDisponibles } from './claves'
@@ -113,7 +112,7 @@ const casos: Array<[string, () => Promise<void>]> = [
   }],
   ['configuración: no admin -> 403 y no lee ni guarda', async () => {
     let tocado = false
-    const deps = { leer: async () => { tocado = true; return {} }, guardar: async () => { tocado = true }, modelos: async () => { tocado = true; return [] }, registro: [] }
+    const deps = { leer: async () => { tocado = true; return {} }, guardar: async () => { tocado = true }, modelos: async () => { tocado = true; return [] }, herramientas: () => [] }
     assert.equal((await leerConfiguracionHttp(COMERCIAL, deps)).status, 403)
     assert.equal((await guardarConfiguracionHttp(COMERCIAL, { topes: { usuarioDiaUsd: 1, globalDiaUsd: 2, alertaFraccion: 0.8 } }, deps)).status, 403)
     assert.equal(tocado, false)
@@ -124,7 +123,7 @@ const casos: Array<[string, () => Promise<void>]> = [
       leer: async () => ({}),
       guardar: async (clave: string) => { guardados.push(clave) },
       modelos: async () => [{ id: 'modelo/prueba', nombre: 'P', gratis: true, precioPor1MEntradaUsd: 0, precioPor1MSalidaUsd: 0, contexto: 1 }],
-      registro: [],
+      herramientas: () => [],
     }
     const r = await guardarConfiguracionHttp(ADMIN, CONFIG_VALIDA, deps)
     assert.equal(r.status, 200)
@@ -148,17 +147,9 @@ const casos: Array<[string, () => Promise<void>]> = [
     assert.equal((await agregarClaveHttp(ADMIN, { proveedor: 'openrouter', etiqueta: 'e'.repeat(41), clave: SECRETO }, DEPS_CLAVES)).status, 400)
   }],
   ['lectura de configuración de admin pasa el resultado sin claves en claro', async () => {
-    const r = await leerConfiguracionHttp(ADMIN, { leer: async () => ({ claves: [{ ultimos4: '1234' }] }), guardar: async () => {}, modelos: async () => [], registro: [] })
+    const r = await leerConfiguracionHttp(ADMIN, { leer: async () => ({ claves: [{ ultimos4: '1234' }] }), guardar: async () => {}, modelos: async () => [], herramientas: () => [] })
     assert.equal(r.status, 200)
     assert.ok(!JSON.stringify(r.body).includes(SECRETO))
-  }],
-  ['confirmar propuesta devuelve el resultado (ids creados) solo a quien la confirma', async () => {
-    const sesion = { usuarioId: 'u-1', personaId: null, nombre: 'Prueba', email: 'p@prueba.test', rol: 'comercial' as const }
-    const r = await resolverPropuestaHttp(sesion, '11111111-1111-4111-8111-111111111111', 'confirmar', async () => ({
-      estado: 'ejecutada', sinCambios: false, resultado: { proyectoId: 'proy-1', codigo: 'COT-2026-11-25-001' },
-    }))
-    assert.equal(r.status, 200)
-    assert.deepEqual(r.body.resultado, { proyectoId: 'proy-1', codigo: 'COT-2026-11-25-001' })
   }],
 ]
 

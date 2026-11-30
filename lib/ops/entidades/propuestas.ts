@@ -17,6 +17,7 @@ const LIMITE_LISTA = 20
 
 export const propuestasListar = definir({
   nombre: 'propuestas.listar',
+  descripcion: `Lista tus propuestas por estado (por defecto, las pendientes de confirmar). Solo muestra las tuyas.`,
   dominio: 'propuestas',
   tipo: 'lectura',
   permiso: 'erp:acceso',
@@ -56,6 +57,7 @@ async function estadoActual(ctx: { ex: Ejecutor }, id: string): Promise<string> 
 
 export const propuestasConfirmar = definir({
   nombre: 'propuestas.confirmar',
+  descripcion: `Confirma una propuesta tuya y ejecuta la escritura (revalida antes). Idempotente: confirmar dos veces no escribe dos veces.`,
   dominio: 'propuestas',
   tipo: 'lectura',
   permiso: 'erp:acceso',
@@ -76,6 +78,7 @@ export const propuestasConfirmar = definir({
 
 export const propuestasCancelar = definir({
   nombre: 'propuestas.cancelar',
+  descripcion: `Cancela una propuesta tuya pendiente. Idempotente.`,
   dominio: 'propuestas',
   tipo: 'lectura',
   permiso: 'erp:acceso',

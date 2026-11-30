@@ -14,7 +14,7 @@
 // Fuera de esta versión: proyecto, proveedor, cuentas múltiples en un lote y subida de archivos.
 import { z } from 'zod'
 import { movimientoManualSchema } from '../../../validacion/finanzas'
-import { formatoPesos } from '../../../asistente/operaciones/cotizacion-completa'
+import { formatoPesos } from '../../entidades/cotizacion-logica'
 
 export const MAX_FILAS_LOTE = 200
 export const VARIABLE_TOPE_LOTE = 'ASISTENTE_TOPE_LOTE_PESOS'

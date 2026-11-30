@@ -47,3 +47,10 @@ export function acotarElementos(texto: string, max: number = MAX_ELEMENTOS_RESUL
   }
   return recortado ? JSON.stringify(valor) : texto
 }
+
+/** Recorta un texto a `max` caracteres y avisa al modelo cuando se corta. Lo usa la base de conocimiento. */
+export function truncarResultado(texto: string, max: number = MAX_CARACTERES_RESULTADO): string {
+  if (texto.length <= max) return texto
+  const aviso = `\n[RESULTADO TRUNCADO: se muestran ${max} de ${texto.length} caracteres. Pide un filtro más preciso.]`
+  return texto.slice(0, max - aviso.length) + aviso
+}

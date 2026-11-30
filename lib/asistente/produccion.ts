@@ -3,15 +3,9 @@
 // los manejadores de ruta.ts con Drizzle (repositorio.ts) y con el cifrado.
 import { cifrar } from './cifrado'
 import { crearCatalogo, obtenerCatalogoOpenRouter, type CatalogoModelos, type ProveedorConCatalogo } from './catalogo-modelos'
-import { crearOperaciones } from './registro'
-import { clientesDb } from './operaciones/clientes-produccion'
-import { catalogoDb } from './operaciones/catalogo-produccion'
-import { cotizacionesDb } from './operaciones/cotizaciones-produccion'
-import { finanzasDb } from './operaciones/finanzas-produccion'
-import { propuestas as repoPropuestas } from './repositorio'
-import { lecturaCotizacionDb, transaccionCotizacionDb } from './operaciones/cotizacion-produccion'
+import { herramientasHabilitables } from '../ops/adaptadores/comun'
 import { cargarDocumentosDe, type Documento } from './conocimiento'
-import { DOCUMENTOS_CONOCIMIENTO, INDICE_CONOCIMIENTO } from './conocimiento-generado'
+import { DOCUMENTOS_CONOCIMIENTO } from './conocimiento-generado'
 import {
   agregarClaveProveedor,
   cargarConfiguracion,
@@ -31,26 +25,8 @@ const TAMANO_DETALLE = 200
 /** Base de conocimiento: módulo generado desde conocimiento/asistente (scripts/generar-conocimiento.ts). Sin lectura de disco. */
 const DOCUMENTOS: Documento[] = cargarDocumentosDe(DOCUMENTOS_CONOCIMIENTO)
 
-/** Texto del índice de procedimientos (fuente del enum de ayuda.procedimiento). */
-function indiceProcedimientosTexto(): string {
-  return INDICE_CONOCIMIENTO
-}
-
-/** Registro real de operaciones. */
-export const REGISTRO_OPERACIONES = crearOperaciones({
-  clientes: clientesDb,
-  catalogo: catalogoDb,
-  cotizaciones: cotizacionesDb,
-  finanzas: finanzasDb,
-  cotizacion: { lectura: lecturaCotizacionDb, transaccion: transaccionCotizacionDb, ahora: () => new Date() },
-  documentos: DOCUMENTOS,
-  indice: indiceProcedimientosTexto(),
-  propuestas: repoPropuestas,
-  ahora: () => new Date(),
-})
-
 export const atender = (p: { usuario: SesionEmpleado; conversacionId?: string; mensaje: string }) =>
-  atenderMensaje(p, { conversaciones, cargarConfiguracion, turno: depsProduccion(REGISTRO_OPERACIONES, DOCUMENTOS) })
+  atenderMensaje(p, { conversaciones, cargarConfiguracion, turno: depsProduccion(DOCUMENTOS) })
 
 export const listar = (usuarioId: string) => conversaciones.listar(usuarioId)
 
@@ -70,7 +46,7 @@ export const depsConfiguracion: DepsConfiguracion = {
   leer: () => leerConfiguracionAdmin(),
   guardar: (clave, valor, usuarioId) => guardarValorConfiguracion(clave, valor, usuarioId),
   modelos: (proveedor) => CATALOGOS[proveedor].listar(),
-  registro: REGISTRO_OPERACIONES,
+  herramientas: herramientasHabilitables,
 }
 
 export const depsClaves: DepsClaves = {

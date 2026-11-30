@@ -145,13 +145,13 @@ casos.push(['dominios: solo devuelve los dominios permitidos al token', async ()
   const e = entorno({ dominios: ['clientes'] })
   const r = await llamar(e.deps, e.token, 'dominios', {})
   assert.ok(!r.isError)
-  assert.deepEqual(JSON.parse(r.content[0].text), ['clientes'])
+  assert.deepEqual(JSON.parse(r.content[0].text).map((d: { dominio: string }) => d.dominio), ['clientes'])
 }])
 
 casos.push(['dominios sin restricción: solo los que el rol puede usar desde MCP', async () => {
   const e = entorno()
   const r = await llamar(e.deps, e.token, 'dominios', {})
-  const dominios = JSON.parse(r.content[0].text) as string[]
+  const dominios = (JSON.parse(r.content[0].text) as Array<{ dominio: string }>).map((d) => d.dominio)
   assert.ok(dominios.includes('clientes'))
   assert.ok(dominios.every((d) => ['clientes', 'catalogo', 'cotizacion', 'finanzas', 'ayuda', 'propuestas'].includes(d)))
 }])

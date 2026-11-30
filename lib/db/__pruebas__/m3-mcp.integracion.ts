@@ -71,7 +71,7 @@ async function main() {
     const herramientas = await cliente.listTools()
     assert.deepEqual(herramientas.tools.map((t) => t.name).sort(), ['dominios', 'ejecutar', 'operaciones'])
     const dom = await llamar('dominios', {})
-    assert.ok(dom.ok && (dom.json as string[]).includes('cotizacion'), 'el token ve el dominio cotizacion')
+    assert.ok(dom.ok && (dom.json as Array<{ dominio: string }>).some((d) => d.dominio === 'cotizacion'), 'el token ve el dominio cotizacion')
     console.log('ok   tres herramientas fijas por el SDK real y dominios del token')
 
     // 1) Buscar cliente existente.

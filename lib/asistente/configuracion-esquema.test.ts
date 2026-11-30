@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { esquemaConfiguracion } from './configuracion-esquema'
 import { guardarConfiguracionHttp, leerConfiguracionHttp } from './ruta'
 import { ErrorCatalogoNoDisponible, type ModeloCatalogo } from './catalogo-modelos'
-import { registroFalso } from './__pruebas__/prueba-registro'
 import type { SesionEmpleado } from '../auth/session'
 
 const ADMIN: SesionEmpleado = { usuarioId: 'u-1', personaId: null, nombre: 'A', email: 'a@prueba.test', rol: 'admin' }
@@ -30,7 +29,9 @@ function rechaza(cuerpo: unknown): boolean {
 const MODELO_CATALOGO: ModeloCatalogo = {
   id: 'modelo/prueba', nombre: 'Prueba', gratis: false, precioPor1MEntradaUsd: 0.5, precioPor1MSalidaUsd: 1.5, contexto: 8000,
 }
-const REGISTRO = registroFalso()
+const REGISTRO = [
+  { nombre: 'cotizacion.buscar', dominio: 'cotizacion', operacion: 'buscar', descripcion: 'Busca cotizaciones', esEscritura: false },
+]
 
 /** Dependencias de guardado con un catálogo que contiene solo MODELO_CATALOGO. Registra cada escritura. */
 function depsGuardado(extra: Partial<{ modelos: () => Promise<ModeloCatalogo[]> }> = {}) {
@@ -41,7 +42,7 @@ function depsGuardado(extra: Partial<{ modelos: () => Promise<ModeloCatalogo[]> 
       leer: async () => ({}),
       guardar: async (clave: string, valor: unknown) => { escritos.push([clave, valor]) },
       modelos: extra.modelos ?? (async () => [MODELO_CATALOGO]),
-      registro: REGISTRO,
+      herramientas: () => REGISTRO,
     },
   }
 }
@@ -141,10 +142,10 @@ const casos: Array<[string, () => Promise<void>]> = [
     assert.deepEqual(escritos.find(([c]) => c === 'herramientasHabilitadas')?.[1], ['cotizacion.buscar'])
   }],
   ['S4: GET devuelve solo las herramientas que el admin puede habilitar, con nombre y dominio', async () => {
-    const r = await leerConfiguracionHttp(ADMIN, { leer: async () => ({ modelo: null }), guardar: async () => {}, modelos: async () => [], registro: REGISTRO })
+    const r = await leerConfiguracionHttp(ADMIN, { leer: async () => ({ modelo: null }), guardar: async () => {}, modelos: async () => [], herramientas: () => REGISTRO })
     assert.equal(r.status, 200)
     const disponibles = (r.body.configuracion as { herramientasDisponibles: Array<{ nombre: string; dominio: string }> }).herramientasDisponibles
-    assert.deepEqual(disponibles.map((h) => h.nombre).sort(), REGISTRO.filter((h) => h.canales.includes('chat')).map((h) => h.nombre).sort())
+    assert.deepEqual(disponibles.map((h) => h.nombre).sort(), REGISTRO.map((h) => h.nombre).sort())
     assert.ok(disponibles.every((h) => typeof h.dominio === 'string' && h.dominio.length > 0))
   }],
 ]

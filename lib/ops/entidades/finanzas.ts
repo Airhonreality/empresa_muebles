@@ -53,6 +53,7 @@ function verificarTope(monto: string): void {
 
 export const finanzasCuentas = definir({
   nombre: 'finanzas.cuentas',
+  descripcion: `Lista las cuentas financieras (caja, banco, etc.) con su id, nombre, tipo y saldo actual. Usa el id como cuentaId.`,
   dominio: 'finanzas',
   tipo: 'lectura',
   permiso: 'finanzas:leer',
@@ -85,6 +86,7 @@ async function buscarCuenta(ex: Ejecutor, id: string) {
 
 export const finanzasMovimientoRegistrar = definir({
   nombre: 'finanzas.movimiento_registrar',
+  descripcion: `Registra una entrada o salida de dinero en una cuenta (cuentaId de finanzas.cuentas). Monto en pesos enteros como texto. Requiere confirmación del empleado.`,
   dominio: 'finanzas',
   tipo: 'escritura',
   permiso: 'finanzas:escribir',

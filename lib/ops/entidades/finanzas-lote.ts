@@ -267,6 +267,7 @@ async function existeCuenta(ex: Ejecutor, id: string, nombre: boolean): Promise<
 
 export const finanzasLoteMovimientos = definir({
   nombre: 'finanzas.lote_movimientos',
+  descripcion: `Registra un lote de 1 a 200 movimientos (entradas y salidas) en UNA cuenta (cuentaId de finanzas.cuentas). Cada fila es un objeto con: fecha (AAAA-MM-DD, no futura más de 1 día), tipo ("entrada" o "salida"), descripcion (1-200 caracteres), monto (texto con punto decimal, pesos enteros, p. ej. "1250000"; sin comas, separadores de miles ni signo) y referencia opcional (1-60 caracteres, p. ej. número de comprobante). Si una fila tiene un error, no se prepara ninguno. Requiere confirmación del empleado.`,
   dominio: 'finanzas',
   tipo: 'escritura',
   permiso: 'finanzas:escribir',

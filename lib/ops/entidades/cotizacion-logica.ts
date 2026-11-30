@@ -16,7 +16,6 @@ import { z } from 'zod'
 import { calcularTotalLinea, calcularTotalesCotizacion, type TotalesCotizacion } from '../dinero'
 import { generarCodigoCotizacion, prefijoCodigoFecha } from '../../data/codigos-cotizacion'
 import { TIPOS_ESPACIO } from '../../catalogos/tipos-espacio'
-import { ETIQUETA_SUBTOTAL_MATERIALES } from '../../asistente/etiquetas'
 
 /** Mismo default que la columna proyectos.porcentaje_iva. */
 export const PORCENTAJE_IVA = 19
@@ -123,6 +122,9 @@ export interface PlanCotizacion {
   totales: TotalesCotizacion
   resumen: string
 }
+
+/** Etiqueta del subtotal de materiales en el resumen y en las respuestas del asistente. */
+export const ETIQUETA_SUBTOTAL_MATERIALES = 'Subtotal materiales (sin mano de obra)'
 
 export function formatoPesos(n: number): string {
   return `$ ${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`

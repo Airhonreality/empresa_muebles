@@ -8,12 +8,11 @@ import type { SesionEmpleado } from '../auth/session'
 import { ErrorConfiguracionIncompleta, ErrorTopesNoConfigurados } from './bucle'
 import { ErrorConfiguracionInvalida } from './configuracion-guardada'
 import { ErrorSinClavesDisponibles } from './claves'
-import { codigoPg } from './errores'
+import { codigoPg } from '../ops/errores'
 import { ErrorConversacionNoEncontrada, type ResultadoAtencion } from './servicio'
-import { ErrorPropuesta, type ResultadoConfirmacion } from './propuestas'
 import type { ProveedorAsistente } from './modelo'
 import { ErrorCatalogoNoDisponible, PROVEEDORES_CON_CATALOGO, type CatalogoModelos, type ModeloCatalogo, type ProveedorConCatalogo } from './catalogo-modelos'
-import { herramientasPermitidas, type DefinicionAsistente } from './herramientas'
+import { herramientasHabilitables as herramientasDelRegistro } from '../ops/adaptadores/comun'
 import { esquemaConfiguracion, type ConfiguracionAsistenteCuerpo } from './configuracion-esquema'
 import { CLAVE_MIN_CARACTERES, ETIQUETA_MAX_CARACTERES } from './opciones-configuracion'
 
@@ -40,7 +39,6 @@ export function respuestaDeError(err: unknown, registrar: (texto: string) => voi
   if (err instanceof ErrorConfiguracionIncompleta) return { status: 409, body: { error: err.message } }
   if (err instanceof ErrorConfiguracionInvalida) return { status: 409, body: { error: err.message } }
   if (err instanceof ErrorSinClavesDisponibles) return { status: 503, body: { error: err.message } }
-  if (err instanceof ErrorPropuesta) return { status: err.status, body: { error: err.message } }
   if (codigoPg(err) === '42P01') return { status: 503, body: { error: MENSAJE_SIN_BASE } }
   const nombre = err instanceof Error ? err.name : 'desconocido'
   const codigo = codigoPg(err) ?? 'sin_codigo'
@@ -115,27 +113,6 @@ export async function detalleConversacionHttp(
 
 // ── Propuestas ──────────────────────────────────────────────────────
 
-export async function resolverPropuestaHttp(
-  sesion: SesionEmpleado | null,
-  propuestaId: string,
-  accion: unknown,
-  resolver: (accion: 'confirmar' | 'cancelar', id: string, usuario: SesionEmpleado) => Promise<ResultadoConfirmacion>,
-): Promise<Respuesta> {
-  if (!sesion) return { status: 401, body: { error: MENSAJE_SIN_SESION } }
-  if (!z.string().uuid().safeParse(propuestaId).success) return { status: 400, body: { error: 'propuestaId inválido' } }
-  if (accion !== 'confirmar' && accion !== 'cancelar') return { status: 400, body: { error: 'Acción inválida' } }
-  try {
-    const r = await resolver(accion, propuestaId, sesion)
-    // `resultado` solo existe al ejecutar; para el empleado que confirmó (ids creados, totales).
-    return {
-      status: 200,
-      body: { estado: r.estado, sinCambios: r.sinCambios, ...(r.resultado !== undefined ? { resultado: r.resultado } : {}) },
-    }
-  } catch (err) {
-    return respuestaDeError(err)
-  }
-}
-
 // ── Configuración (solo admin, verificado aquí y no solo en la UI) ──
 
 /** Claves de configuracion_asistente que escribe el panel. `precios` lo deriva el servidor del catálogo. */
@@ -153,19 +130,12 @@ export interface DepsConfiguracion {
   guardar: (clave: ClaveConfiguracion, valor: unknown, usuarioId: string) => Promise<void>
   /** Modelos vigentes del proveedor (S2). Lanza ErrorCatalogoNoDisponible si no se pueden consultar. */
   modelos: (proveedor: ProveedorConCatalogo) => Promise<ModeloCatalogo[]>
-  /** Registro completo de operaciones (S4). Se filtra por permiso de la sesión antes de usarlo. */
-  registro: readonly DefinicionAsistente[]
+  /** Operaciones que la sesión puede habilitar (S4), desde el registro de lib/ops. Ya filtradas por permiso. */
+  herramientas: (sesion: SesionEmpleado) => ReturnType<typeof herramientasDelRegistro>
 }
 
-/** Operaciones que la sesión puede habilitar en la configuración (nombre, dominio, descripción). */
-function herramientasHabilitables(sesion: SesionEmpleado, registro: readonly DefinicionAsistente[]) {
-  return herramientasPermitidas(sesion, undefined, registro).map((h) => ({
-    nombre: h.nombre,
-    dominio: h.dominio,
-    operacion: h.operacion,
-    descripcion: h.descripcion,
-    esEscritura: h.esEscritura,
-  }))
+function herramientasHabilitables(sesion: SesionEmpleado, deps: DepsConfiguracion) {
+  return deps.herramientas(sesion)
 }
 
 export async function leerConfiguracionHttp(sesion: SesionEmpleado | null, deps: DepsConfiguracion): Promise<Respuesta> {
@@ -175,7 +145,7 @@ export async function leerConfiguracionHttp(sesion: SesionEmpleado | null, deps:
     const base = (await deps.leer()) as Record<string, unknown>
     return {
       status: 200,
-      body: { configuracion: { ...base, herramientasDisponibles: herramientasHabilitables(sesion, deps.registro) } },
+      body: { configuracion: { ...base, herramientasDisponibles: herramientasHabilitables(sesion, deps) } },
     }
   } catch (err) {
     return respuestaDeError(err)
@@ -219,7 +189,7 @@ export async function guardarConfiguracionHttp(
     if (!modelo) return { status: 400, body: { error: 'Modelo no disponible para este proveedor' } }
 
     // S4: cada herramienta debe existir en el registro y estar permitida para quien configura.
-    const permitidas = new Set(herramientasHabilitables(sesion, deps.registro).map((h) => h.nombre))
+    const permitidas = new Set(herramientasHabilitables(sesion, deps).map((h) => h.nombre))
     const noValida = v.herramientasHabilitadas.find((id) => !permitidas.has(id))
     if (noValida !== undefined) return { status: 400, body: { error: `Herramienta no disponible: ${noValida}` } }
 

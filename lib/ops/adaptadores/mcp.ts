@@ -53,7 +53,7 @@ function construirServidor(sesion: SesionEmpleado, dominios: readonly string[] |
   servidor.registerTool(
     'dominios',
     { description: 'Lista los dominios del ERP a los que tienes acceso. Empieza por aquí.' },
-    async () => texto(ok(JSON.stringify(dominiosVisibles(sesion, 'mcp', dominios)))),
+    async () => texto(ok(JSON.stringify(dominiosVisibles(sesion, 'mcp', { dominios })))),
   )
   servidor.registerTool(
     'operaciones',
@@ -61,7 +61,7 @@ function construirServidor(sesion: SesionEmpleado, dominios: readonly string[] |
       description: 'Lista las operaciones de un dominio, con su tipo y el JSON Schema de sus argumentos.',
       inputSchema: { dominio: DOMINIO.describe('Nombre del dominio devuelto por dominios.') },
     },
-    async ({ dominio }) => texto(ok(JSON.stringify(operacionesVisibles(dominio, sesion, 'mcp', dominios)))),
+    async ({ dominio }) => texto(ok(JSON.stringify(operacionesVisibles(dominio, sesion, 'mcp', { dominios })))),
   )
   servidor.registerTool(
     'ejecutar',
@@ -81,7 +81,7 @@ function construirServidor(sesion: SesionEmpleado, dominios: readonly string[] |
           argumentos,
           sesion,
           superficie: 'mcp',
-          dominios,
+          alcance: { dominios },
           nucleo: deps.nucleo,
           conversacion: conversacionDeLaPeticion,
         }),

@@ -27,6 +27,7 @@ export function ayudaProcedimiento(documentos: readonly Documento[], indice: str
   return [
     definir({
       nombre: 'ayuda.procedimiento',
+      descripcion: 'Lee un procedimiento de la empresa (cómo se hace algo) completo. El tema es la ruta del índice de procedimientos del prompt.',
       dominio: 'ayuda',
       tipo: 'lectura',
       permiso: 'erp:acceso',

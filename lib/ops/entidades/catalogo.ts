@@ -11,6 +11,7 @@ import { esquemaLimite, limiteDe } from '../limites'
 
 export const catalogoEspacios = definir({
   nombre: 'catalogo.espacios',
+  descripcion: `Lista los tipos de espacio válidos (valor y nombre). Usa el valor en tipoEspacio al crear una cotización.`,
   dominio: 'catalogo',
   tipo: 'lectura',
   permiso: 'catalogo:leer',
@@ -22,6 +23,7 @@ export const catalogoEspacios = definir({
 
 export const catalogoProductosBuscar = definir({
   nombre: 'catalogo.productos_buscar',
+  descripcion: `Busca productos del catálogo por nombre, referencia o categoría. Devuelve id, nombre, categoría, precio público y unidad. Usa el id como productoId; el precio lo pone el sistema.`,
   dominio: 'catalogo',
   tipo: 'lectura',
   permiso: 'catalogo:leer',

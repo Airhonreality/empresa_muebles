@@ -11,7 +11,6 @@ import type { Ejecutor } from '../repositorio'
 import { buscarEnLista } from '../busqueda'
 import { esquemaLimite, limiteDe } from '../limites'
 import { aNumero, calcularTotalesCotizacion } from '../dinero'
-import { ETIQUETA_SUBTOTAL_MATERIALES } from '../../asistente/etiquetas'
 import { ErrorRevalidacion } from '../errores'
 import {
   esquemaCotizacionCompleta,
@@ -19,6 +18,7 @@ import {
   persistirCotizacion,
   planificarCotizacion,
   type EscrituraCotizacion,
+  ETIQUETA_SUBTOTAL_MATERIALES,
 } from './cotizacion-logica'
 
 /** Estados de proyectos.estado (enum estado_proyecto en lib/db/schema.ts). */
@@ -92,6 +92,7 @@ async function materialesPorProyecto(ex: Ejecutor): Promise<Map<string, number>>
 
 export const cotizacionBuscar = definir({
   nombre: 'cotizacion.buscar',
+  descripcion: `Busca cotizaciones por código (COT-…), nombre del proyecto o cliente, y opcionalmente por estado. Devuelve id, código, cliente y Subtotal materiales (sin mano de obra).`,
   dominio: 'cotizacion',
   tipo: 'lectura',
   permiso: 'cotizador:leer',
@@ -218,6 +219,7 @@ async function detalleProyecto(ex: Ejecutor, proyectoId: string): Promise<Detall
 
 export const cotizacionConsultar = definir({
   nombre: 'cotizacion.consultar',
+  descripcion: `Consulta una cotización por su id (obtenido con cotizacion.buscar): cliente, espacios activos con sus ítems (productoId de catálogo) y Subtotal materiales (sin mano de obra).`,
   dominio: 'cotizacion',
   tipo: 'lectura',
   permiso: 'cotizador:leer',
@@ -326,6 +328,7 @@ function puertoCotizacion(ex: Ejecutor): EscrituraCotizacion {
 
 export const cotizacionCrearCompleta = definir({
   nombre: 'cotizacion.crear_completa',
+  descripcion: `Crea una cotización para un cliente existente (clienteId de clientes.buscar) con espacios e ítems de catálogo (productoId de catalogo.productos_buscar). Requiere confirmación del empleado. No envíes precios ni totales: los pone el sistema.`,
   dominio: 'cotizacion',
   tipo: 'escritura',
   permiso: 'cotizador:escribir',

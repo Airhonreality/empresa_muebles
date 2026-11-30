@@ -1,3 +1,4 @@
+import { depsMemoria } from '../ops/__pruebas__/memoria'
 // Pruebas de la configuración leída de la base (F3, decisión D-J): valores inválidos no llegan al modelo.
 import assert from 'node:assert/strict'
 import { MockLanguageModelV4 } from 'ai/test'
@@ -63,8 +64,7 @@ function turnoCon(modelo: MockLanguageModelV4): DepsTurno {
     uso: { gastoDelDia: async () => 0, registrarLlamada: async () => {} },
     descifrar: () => 'clave-prueba',
     construirModelo: () => modelo,
-    herramientas: [],
-    propuestas: { insertar: async () => 'p-x', obtener: async () => null, cambiarEstado: async () => false, reabrir: async () => false, listarDeUsuario: async () => [] },
+    nucleo: depsMemoria().deps as never,
     ahora: () => new Date('2026-11-29T15:00:00.000Z'),
     esperar: async () => {},
   }

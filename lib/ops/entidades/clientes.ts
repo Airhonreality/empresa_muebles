@@ -31,6 +31,7 @@ const MENSAJE_DUPLICADO = (id: string) =>
 
 export const clientesBuscar = definir({
   nombre: 'clientes.buscar',
+  descripcion: `Busca clientes por nombre o documento. Devuelve id y etiqueta. Usa el id en cotizacion.crear_completa; no lo inventes.`,
   dominio: 'clientes',
   tipo: 'lectura',
   permiso: 'clientes:leer',
@@ -64,6 +65,7 @@ export const clientesBuscar = definir({
 
 export const clientesCrear = definir({
   nombre: 'clientes.crear',
+  descripcion: `Crea un cliente nuevo (nombre y, si hay, documento, teléfono, correo y domicilio). Requiere confirmación. Antes de crear, busca con clientes.buscar: si el cliente ya existe, úsalo.`,
   dominio: 'clientes',
   tipo: 'escritura',
   permiso: 'clientes:escribir',
