@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { AsesoriaModal } from './asesoria-modal';
 import { AsesoriaModalPisos } from './asesoria-modal-pisos';
+import { EMISOR } from '@/lib/negocio/emisor';
 
 /* F-00 shell global (§3.2, contenido_F00_shell.md): botón flotante transversal, visible en toda
    página pública. Rediseñado a la mitad de tamaño con estética de marca Veta Dorada (Oro & Carbón).
@@ -37,7 +38,7 @@ export function WhatsappFloat({ precio3dFormatted }: { precio3dFormatted: string
           ) : (
             <>
               <div className="text-[11px] font-medium text-gold-200 leading-tight">Hablar con Veta de Oro</div>
-              <div className="text-[9.5px] font-light text-gold-200/60 leading-tight tracking-widest mt-0.5">+57 302 5922101</div>
+              <div className="text-[9.5px] font-light text-gold-200/60 leading-tight tracking-widest mt-0.5">{EMISOR.telefono.internacional}</div>
             </>
           )}
         </span>

@@ -19,6 +19,8 @@
 // Supervisor: nombre de marca "Veta Dorada" (plan_demanda.md línea 27, renombre del Perfil de
 // Empresa deliberadamente diferido a "después del corte") y eslogan "Diseña tu espacio. Habita
 // el bienestar." (plan_demanda.md línea 42, D1 RESUELTA 2026-08-09).
+import { EMISOR } from '@/lib/negocio/emisor'
+
 export const SITE_URL = 'https://www.vetadorada.co'
 
 // Redes sociales reales (2026-08-16, pasadas por Javier). Facebook incluido acá (identidad de
@@ -51,12 +53,12 @@ export function getHomeJsonLd(testimonios: TestimonioJsonLd[]) {
         description:
           'Estudio de carpintería arquitectónica en Bogotá. Diseñamos, fabricamos e instalamos cocinas, closets, centros de entretenimiento y espacios integrales en madera a la medida.',
         url: SITE_URL,
-        telephone: '+57 302 592 2101',
+        telephone: EMISOR.telefono.internacionalEspaciado,
         // NAP en la entidad LocalBusiness (Google la lee de acá, no solo de Organization).
         // streetAddress: dato real de Javier (2026-08-16). postalCode: I-019, plan_seo_2026.md:41.
         address: {
           '@type': 'PostalAddress',
-          streetAddress: 'Cra 72a #71a-57',
+          streetAddress: EMISOR.direccionSeo,
           postalCode: '111061',
           addressCountry: 'CO',
           addressRegion: 'Bogotá',
@@ -93,8 +95,8 @@ export function getHomeJsonLd(testimonios: TestimonioJsonLd[]) {
         // veta dorada.txt`) — schema.org distingue `name` (marca comercial) de `legalName`
         // (razón social), consistente con la fórmula ya aprobada del footer ("Veta Dorada es una
         // marca comercial registrada... operados por HERMANOS GARCIA GONZALEZ SAS").
-        legalName: 'Hermanos Garcia Gonzalez SAS',
-        taxID: '901421357-9',
+        legalName: EMISOR.razonSocialSeo,
+        taxID: EMISOR.nit,
         url: SITE_URL,
         sameAs: SAME_AS,
         logo: `${SITE_URL}/logo-veta-positive.svg`,
@@ -105,13 +107,13 @@ export function getHomeJsonLd(testimonios: TestimonioJsonLd[]) {
           // streetAddress: dato real de Javier (DIRECCIÓN_EMPRESA, mismo archivo 2026-08-16).
           // postalCode ya estaba confirmado por el Supervisor (I-019, plan_seo_2026.md línea 41),
           // no es dato nuevo de esta sesión.
-          streetAddress: 'Cra 72a #71a-57',
+          streetAddress: EMISOR.direccionSeo,
           postalCode: '111061',
           addressCountry: 'CO',
           addressRegion: 'Bogotá',
           addressLocality: 'Bogotá',
         },
-        telephone: '+57 302 592 2101',
+        telephone: EMISOR.telefono.internacionalEspaciado,
         // 2014: constitución legal de HERMANOS GARCIA GONZALEZ S.A.S. (entidad verificable).
         // 1995 es la narrativa de marca (tradición familiar) — vive en la descripción, no acá.
         foundingDate: '2014',

@@ -10,6 +10,7 @@ import { Button } from '@/components/veta/button';
 import { MetaItem } from '@/components/veta/meta-item';
 import { WhatsappFloat } from '@/components/veta/whatsapp-float';
 import { AsesoriaBoton } from '@/components/veta/asesoria-boton';
+import { EMISOR } from '@/lib/negocio/emisor';
 
 // Lanzamiento web (2026-08-25): se publica solo "Cocinas Integrales" como landing de espacio.
 // El tab "Espacios" (con su desplegable de 7 categorías) se reemplaza por un tab directo a cocinas.
@@ -237,12 +238,12 @@ export function AppShell({ children, precio3dFormatted }: { children: React.Reac
           <div>
             <p className="text-xs font-mono font-semibold uppercase tracking-widest text-gold-600 mb-3">Contacto & Legal</p>
             <div className="flex flex-col gap-2.5">
-              <MetaItem icon={MapPin}>Cra. 72a #71A 57, Bogotá</MetaItem>
-              <MetaItem icon={Phone}>+57 302 5922101</MetaItem>
+              <MetaItem icon={MapPin}>{EMISOR.direccionWeb}</MetaItem>
+              <MetaItem icon={Phone}>{EMISOR.telefono.internacional}</MetaItem>
               <MetaItem icon={Clock}>Lun–Sáb 08:00–18:00</MetaItem>
             </div>
             <p className="mt-4 text-[11px] text-text-muted leading-relaxed border-t border-border-subtle pt-3 font-light">
-              Veta Dorada® es marca comercial registrada. Operación y facturación por HERMANOS GARCIA GONZALEZ SAS, NIT 901421357-9.
+              Veta Dorada® es marca comercial registrada. Operación y facturación por {EMISOR.razonSocialMayusculas}, NIT {EMISOR.nit}.
             </p>
           </div>
         </div>

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { AsesoriaBoton } from '@/components/veta/asesoria-boton';
 import { obtenerPrecioAsesoria3dAction } from '@/lib/data/actions/public';
 import { formatearPrecioAsesoria3d } from '@/lib/utils/format'
+import { EMISOR } from '@/lib/negocio/emisor'
 
 export const metadata: Metadata = {
   title: 'Conócenos — Veta Dorada, carpintería arquitectónica en Bogotá',
@@ -34,7 +35,7 @@ export default async function ConocenosPage() {
               }
             ],
             "foundingDate": "2019",
-            "legalName": "HERMANOS GARCIA GONZALEZ SAS"
+            "legalName": EMISOR.razonSocialMayusculas
           })
         }}
       />
@@ -68,11 +69,11 @@ export default async function ConocenosPage() {
               Hugo y sus hermanos se dedicaron a la construcción y la remodelación de casas y espacios. De esas décadas en obra nace el oficio que hoy sostiene el taller.
             </p>
             <p>
-              En 2014 se constituye formalmente la sociedad HERMANOS GARCIA GONZALEZ S.A.S. En 2019 nace Veta Dorada: un estudio que integra diseño, manufactura e instalación en un solo servicio, sin intermediarios y con la obra y el diseño en la misma mesa.
+              En 2014 se constituye formalmente la sociedad {EMISOR.razonSocialMayusculasPuntos}. En 2019 nace Veta Dorada: un estudio que integra diseño, manufactura e instalación en un solo servicio, sin intermediarios y con la obra y el diseño en la misma mesa.
             </p>
           </div>
           <div className="mt-12 p-4 bg-bg-surface rounded-md border border-border-subtle text-sm text-text-muted">
-            Veta Dorada es marca comercial registrada; la operación legal la representa HERMANOS GARCIA GONZALEZ SAS, NIT 901421357-9.
+            Veta Dorada es marca comercial registrada; la operación legal la representa {EMISOR.razonSocialMayusculas}, NIT {EMISOR.nit}.
           </div>
         </div>
       </section>
