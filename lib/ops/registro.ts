@@ -6,11 +6,11 @@ import { puedeEjecutar, type Superficie } from './autorizar'
 import { ConfiguracionInvalida } from './errores'
 import type { OperacionDefinida } from './definir'
 import { catalogoEspacios, catalogoProductosBuscar } from './entidades/catalogo'
-import { cotizacionBuscar } from './entidades/cotizacion'
+import { cotizacionBuscar, cotizacionConsultar } from './entidades/cotizacion'
 import { clientesBuscar, clientesCrear } from './entidades/clientes'
 
 /** Registro de producción (M2): operaciones portadas del asistente. Cada una pasó su equivalencia (ver evidencia M2). */
-export const OPERACIONES: readonly OperacionDefinida[] = Object.freeze([clientesBuscar, clientesCrear, catalogoEspacios, catalogoProductosBuscar, cotizacionBuscar])
+export const OPERACIONES: readonly OperacionDefinida[] = Object.freeze([clientesBuscar, clientesCrear, catalogoEspacios, catalogoProductosBuscar, cotizacionBuscar, cotizacionConsultar])
 
 /** Valida que no haya nombres repetidos y devuelve la lista congelada. */
 export function crearRegistro(ops: readonly OperacionDefinida[]): readonly OperacionDefinida[] {

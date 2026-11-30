@@ -122,3 +122,124 @@ export const cotizacionBuscar = definir({
     }
   },
 })
+interface ItemDetalle {
+  productoId: string | null
+  nombre: string | null
+  cantidad: string
+  precioUnitario: string
+  totalLinea: string | null
+}
+
+interface DetalleProyecto {
+  id: string
+  codigo: string
+  nombreProyecto: string
+  estado: string
+  direccionObra: string | null
+  aplicaIva: boolean | null
+  porcentajeIva: string | null
+  cliente: { id: string; nombre: string } | null
+  espacios: Array<{ id: string; nombre: string; tipoEspacio: string | null; items: ItemDetalle[] }>
+}
+
+/** Detalle de una cotización: cliente, espacios activos y sus ítems vigentes (no anulados ni referenciales). */
+async function detalleProyecto(ex: Ejecutor, proyectoId: string): Promise<DetalleProyecto | null> {
+  const [p] = await ex
+    .select({
+      id: s.proyectos.id,
+      codigo: s.proyectos.codigo,
+      nombreProyecto: s.proyectos.nombreProyecto,
+      estado: s.proyectos.estado,
+      direccionObra: s.proyectos.direccionObra,
+      aplicaIva: s.proyectos.aplicaIva,
+      porcentajeIva: s.proyectos.porcentajeIva,
+      clienteId: s.proyectos.clienteId,
+      clienteNombre: s.clientes.nombre,
+    })
+    .from(s.proyectos)
+    .leftJoin(s.clientes, eq(s.proyectos.clienteId, s.clientes.id))
+    .where(eq(s.proyectos.id, proyectoId))
+  if (!p) return null
+
+  const espacios = await ex
+    .select({ id: s.espacioVariantes.id, nombre: s.espacioVariantes.nombreEspacio, tipoEspacio: s.espacioVariantes.tipoEspacio })
+    .from(s.espacioVariantes)
+    .where(and(eq(s.espacioVariantes.proyectoId, proyectoId), eq(s.espacioVariantes.activa, true)))
+    .orderBy(s.espacioVariantes.orden)
+
+  const ids = espacios.map((e) => e.id)
+  const items = ids.length === 0
+    ? []
+    : await ex
+        .select({
+          varianteId: s.itemsVariante.varianteId,
+          productoId: s.itemsVariante.catalogoId,
+          nombre: s.itemsVariante.nombrePersonalizado,
+          cantidad: s.itemsVariante.cantidad,
+          precioUnitario: s.itemsVariante.precioUnitario,
+          totalLinea: s.itemsVariante.totalLinea,
+        })
+        .from(s.itemsVariante)
+        .where(and(inArray(s.itemsVariante.varianteId, ids), eq(s.itemsVariante.anulado, false), eq(s.itemsVariante.esReferencial, false)))
+
+  return {
+    id: p.id,
+    codigo: p.codigo,
+    nombreProyecto: p.nombreProyecto,
+    estado: p.estado,
+    direccionObra: p.direccionObra,
+    aplicaIva: p.aplicaIva,
+    porcentajeIva: p.porcentajeIva,
+    cliente: p.clienteId && p.clienteNombre ? { id: p.clienteId, nombre: p.clienteNombre } : null,
+    espacios: espacios.map((e) => ({
+      id: e.id,
+      nombre: e.nombre,
+      tipoEspacio: e.tipoEspacio,
+      items: items
+        .filter((i) => i.varianteId === e.id)
+        .map((i) => ({
+          productoId: i.productoId,
+          nombre: i.nombre,
+          cantidad: i.cantidad,
+          precioUnitario: i.precioUnitario,
+          totalLinea: i.totalLinea,
+        })),
+    })),
+  }
+}
+
+export const cotizacionConsultar = definir({
+  nombre: 'cotizacion.consultar',
+  dominio: 'cotizacion',
+  tipo: 'lectura',
+  permiso: 'cotizador:leer',
+  superficies: ['chat', 'mcp'],
+  produce: ['cotizaciones', 'clientes', 'productos'],
+  entrada: z.strictObject({ id: z.uuid('id debe ser un identificador válido') }),
+  salida: z.object({ encontrado: z.boolean() }).passthrough(),
+  ejecutar: async ({ id }, ctx) => {
+    const detalle = await detalleProyecto(ctx.ex, id)
+    if (!detalle) return { encontrado: false }
+    await ctx.producir('cotizaciones', detalle.id)
+    if (detalle.cliente) await ctx.producir('clientes', detalle.cliente.id)
+    const productoIds = detalle.espacios.flatMap((e) => e.items.map((i) => i.productoId)).filter((x): x is string => x !== null)
+    for (const pid of productoIds) await ctx.producir('productos', pid)
+    const subtotal = subtotalMateriales(detalle.espacios.flatMap((e) => e.items.map((i) => i.totalLinea)))
+    return {
+      encontrado: true,
+      nota: NOTA_MATERIALES,
+      proyecto: {
+        id: detalle.id,
+        codigo: detalle.codigo,
+        nombreProyecto: detalle.nombreProyecto,
+        estado: detalle.estado,
+        direccionObra: detalle.direccionObra,
+        aplicaIva: detalle.aplicaIva,
+        porcentajeIva: detalle.porcentajeIva,
+        cliente: detalle.cliente,
+      },
+      espacios: detalle.espacios,
+      [ETIQUETA_SUBTOTAL_MATERIALES]: String(subtotal),
+    }
+  },
+})
