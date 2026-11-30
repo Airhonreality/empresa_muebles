@@ -6,6 +6,7 @@
 import { z } from 'zod'
 import type { SesionEmpleado } from '../auth/session'
 import { ErrorConfiguracionIncompleta, ErrorTopesNoConfigurados } from './bucle'
+import { ErrorConfiguracionInvalida } from './configuracion-guardada'
 import { ErrorSinClavesDisponibles } from './claves'
 import { codigoPg } from './errores'
 import { ErrorConversacionNoEncontrada, type ResultadoAtencion } from './servicio'
@@ -37,6 +38,7 @@ export function respuestaDeError(err: unknown, registrar: (texto: string) => voi
   if (err instanceof ErrorConversacionNoEncontrada) return { status: 404, body: { error: err.message } }
   if (err instanceof ErrorTopesNoConfigurados) return { status: 409, body: { error: err.message } }
   if (err instanceof ErrorConfiguracionIncompleta) return { status: 409, body: { error: err.message } }
+  if (err instanceof ErrorConfiguracionInvalida) return { status: 409, body: { error: err.message } }
   if (err instanceof ErrorSinClavesDisponibles) return { status: 503, body: { error: err.message } }
   if (err instanceof ErrorPropuesta) return { status: err.status, body: { error: err.message } }
   if (codigoPg(err) === '42P01') return { status: 503, body: { error: MENSAJE_SIN_BASE } }

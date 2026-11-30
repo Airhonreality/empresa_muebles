@@ -7,6 +7,7 @@ import * as s from '@/lib/db/schema'
 import { z } from 'zod'
 import { descifrar } from './cifrado'
 import { codigoPg } from './errores'
+import { ErrorConfiguracionInvalida, validarConfiguracionGuardada } from './configuracion-guardada'
 import type { ClaveRegistro, EventoRotacion, RepositorioClaves } from './claves'
 import { modeloPorDefecto, obtenerModelo, type ProveedorAsistente } from './modelo'
 import { ErrorConfiguracionIncompleta, type ConfiguracionTurno, type DepsTurno, type LlamadaRegistro, type Mensaje, type RepositorioUso } from './bucle'
@@ -79,23 +80,14 @@ const uso: RepositorioUso = {
 
 const CLAVES_REQUERIDAS = ['temperatura', 'maxTokensRespuesta', 'pasosMaximos', 'herramientasHabilitadas'] as const
 
-const esquemaConfiguracion = z.object({
-  modelo: z.object({ proveedor: z.enum(['openrouter', 'anthropic', 'google']), modelo: z.string().min(1) }).optional(),
-  temperatura: z.number().min(0).max(1),
-  maxTokensRespuesta: z.number().int().positive(),
-  pasosMaximos: z.number().int().positive(),
-  herramientasHabilitadas: z.array(z.string()),
-  topes: z
-    .object({ usuarioDiaUsd: z.number().nonnegative(), globalDiaUsd: z.number().nonnegative(), alertaFraccion: z.number().min(0).max(1) })
-    .optional(),
-  precios: z.object({ entradaPorMillon: z.number().nonnegative(), salidaPorMillon: z.number().nonnegative() }).optional(),
-})
+const esquemaPrecios = z.object({ entradaPorMillon: z.number().nonnegative(), salidaPorMillon: z.number().nonnegative() })
 
 /**
- * Lee configuracion_asistente (una fila por clave). Sin valores por defecto ocultos: si falta algún
- * parámetro del panel (temperatura, tokens, pasos, herramientas) el turno falla con un mensaje que nombra
- * lo que falta; precios y topes también son obligatorios. Si falta `modelo`, se usa ASISTENTE_MODELO_DEFECTO
- * (que falla explícitamente si no existe).
+ * Lee configuracion_asistente (una fila por clave) y la VALIDA con el esquema cerrado del panel
+ * (configuracion-guardada.ts, decisión D-J). Si un valor guardado es inválido, lanza
+ * "configuración inválida: <campo>" antes de cualquier llamada al modelo. Sin valores por defecto ocultos:
+ * si falta algún parámetro del panel el turno falla nombrando lo que falta; precios y topes son obligatorios.
+ * Si falta `modelo`, se usa ASISTENTE_MODELO_DEFECTO (que falla explícitamente si no existe).
  */
 export async function cargarConfiguracion(): Promise<ConfiguracionTurno> {
   const filas = await db.select().from(s.configuracionAsistente)
@@ -104,17 +96,11 @@ export async function cargarConfiguracion(): Promise<ConfiguracionTurno> {
   if (faltan.length > 0) {
     throw new ErrorConfiguracionIncompleta(`Completa la configuración del asistente en Configuración del asistente (${faltan.join(', ')})`)
   }
-  const validada = esquemaConfiguracion.safeParse(crudo)
-  if (!validada.success) {
-    throw new Error(`Configuración del asistente incompleta o inválida: ${validada.error.issues.map((i) => i.path.join('.')).join(', ')}`)
-  }
-  const cfg = validada.data
-  if (!cfg.precios) throw new ErrorConfiguracionIncompleta('Configura el modelo para que el asistente conozca sus precios')
-  return {
-    ...cfg,
-    precios: cfg.precios,
-    modelo: cfg.modelo ?? modeloPorDefecto(),
-  }
+  const validada = validarConfiguracionGuardada(crudo, modeloPorDefecto)
+  if (crudo.precios === undefined) throw new ErrorConfiguracionIncompleta('Configura el modelo para que el asistente conozca sus precios')
+  const precios = esquemaPrecios.safeParse(crudo.precios)
+  if (!precios.success) throw new ErrorConfiguracionInvalida('precios')
+  return { ...validada, precios: precios.data }
 }
 
 export const propuestas: RepositorioPropuestas = {
