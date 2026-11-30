@@ -100,7 +100,13 @@ async function materializarEnProyecto(page: Page, nombrePlantilla: string) {
   await expect(selector).toBeVisible()
   await selector.locator('.grid > div').filter({ hasText: nombrePlantilla }).getByRole('button', { name: 'Materializar', exact: true }).click()
   await expect(selector).toHaveCount(0)
-  await expect(page.getByText(nombrePlantilla, { exact: true }).first()).toBeVisible({ timeout: 20_000 })
+  // El grupo materializado queda expandido en escritorio: se espera su encabezado ya expandido.
+  await expect(encabezadoGrupo(page, nombrePlantilla)).toHaveAttribute('aria-expanded', 'true', { timeout: 20_000 })
+}
+
+/** Encabezado del grupo de espacio (role=button con aria-expanded, ver page.tsx: el nombre es su texto). */
+function encabezadoGrupo(page: Page, nombreGrupo: string): Locator {
+  return page.locator('[role="button"][aria-expanded]').filter({ hasText: nombreGrupo }).first()
 }
 
 test.describe('plantillas de espacio', () => {
@@ -184,8 +190,14 @@ test.describe('plantillas de espacio', () => {
 
     await materializarEnProyecto(page, nombre)
 
-    // El espacio nuevo trae el mismo ítem de catálogo que la plantilla.
-    await expect(page.getByLabel(`Precio ${PRODUCTO}`).nth(1)).toBeVisible({ timeout: 20_000 })
+    // El espacio nuevo trae el mismo ítem de catálogo que la plantilla. La aserción se acota a la tarjeta
+    // de ese grupo (no a todo el proyecto, que acumula espacios de corridas anteriores).
+    const encabezado = encabezadoGrupo(page, nombre)
+    await expect(encabezado).toBeVisible({ timeout: 20_000 })
+    if ((await encabezado.getAttribute('aria-expanded')) === 'false') await encabezado.click()
+    await expect(encabezado).toHaveAttribute('aria-expanded', 'true')
+    // La tarjeta es el padre directo del encabezado; contiene el cuerpo del grupo (ítems).
+    await expect(encabezado.locator('xpath=..').getByLabel(`Precio ${PRODUCTO}`)).toHaveCount(1)
 
     // La plantilla conserva su grupo e ítem.
     await irAPlantillasCatalogo(page)
