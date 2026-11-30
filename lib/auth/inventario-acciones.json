@@ -1484,10 +1484,20 @@
     "escribe": false,
     "requiere_sesion_hoy": false,
     "clasificacion": "publica",
-    "motivo": "Rehidrata datos ya recibidos del caller para la propuesta pública; lee acabados del store. Revisar si debe ser solo interna.",
+    "motivo": "Propuesta pública: hidrata cliente, acabados y contenedores por proyectoId (UUID, entrada estricta Zod, sin snapshot de entrada).",
     "ambigua": true,
-    "nota": "Clasificación de publica tomada por uso en página pública; confirmar.",
-    "revision_datos": "HALLAZGO H-4 (sin corregir): no consulta por id; recibe un payload del caller, lo rehidrata y lo devuelve filtrado con filtrarSnapshotPublico. Sin datos de otros proyectos, pero es una superficie pública que procesa entrada arbitraria. Confirmar si debe ser interna."
+    "nota": "H-4 (opción 1 del director): la entrada es solo { proyectoId }; la unión con el snapshot la hace componerPropuestaPublica.",
+    "revision_datos": "H-4 CERRADO (DEUDA-R): antes recibía un payload arbitrario del llamador. Ahora solo lee por id; el cliente sale de la base (G2). Devuelve la hidratación, no la propuesta completa."
+  },
+  {
+    "archivo": "lib/data/actions/public.ts",
+    "nombre": "leerVersionPublica",
+    "escribe": false,
+    "requiere_sesion_hoy": false,
+    "clasificacion": "publica",
+    "motivo": "Propuesta pública: lectura del snapshot publicado o versión por número (?version=N), filtrado G2. No hidrata.",
+    "ambigua": false,
+    "revision_datos": "Devuelve el snapshot con quitarCamposInternos (G2). Sin datos de otros proyectos: el UUID del proyecto es el secreto compartido, igual que obtenerPropuestaPublicaAction."
   },
   {
     "archivo": "lib/data/actions/public.ts",

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import postgres from 'postgres'
 import { crearBaseEfimera, verificarUrlSegura } from './base-efimera'
 import { SEMBRADO, sembrar } from './m2-datos'
+import { componerPropuestaPublica } from '../../propuesta/componer-propuesta-publica'
 
 const SESION = { usuarioId: SEMBRADO.usuario, personaId: null, nombre: 'Prueba N1', email: 'm2-admin@prueba.test', rol: 'admin' }
 
@@ -49,7 +50,7 @@ async function main() {
 
     const snapshot = await previsualizarPropuestaPublicaAction(SEMBRADO.proyecto)
     assert.ok(snapshot, 'el snapshot del proyecto existe')
-    const respuesta = (await hidratarClientePropuesta(snapshot)) as unknown as Record<string, Record<string, unknown>> & {
+    const respuesta = (componerPropuestaPublica(snapshot, await hidratarClientePropuesta({ proyectoId: snapshot.proyecto.id }))) as unknown as Record<string, Record<string, unknown>> & {
       espacios: Record<string, unknown>[]
       contrato: Record<string, unknown>
     }

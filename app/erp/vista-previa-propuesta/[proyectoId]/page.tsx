@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { previsualizarPropuestaPublicaAction, hidratarClientePropuesta } from '@/lib/data/actions/public'
+import { componerPropuestaPublica } from '@/lib/propuesta/componer-propuesta-publica'
 import { PropuestaPublicaClient } from '@/app/(publico)/propuesta/[proyectoId]/PropuestaPublicaClient'
 
 // Vista previa de la propuesta sin publicar. Vive SOLO dentro del ERP (bajo /erp, con el gate de
@@ -20,7 +21,8 @@ interface PageProps {
 
 export default async function VistaPreviaPropuestaPage({ params }: PageProps) {
   const { proyectoId } = await params
-  const data = await hidratarClientePropuesta(await previsualizarPropuestaPublicaAction(proyectoId))
+  const snapshot = await previsualizarPropuestaPublicaAction(proyectoId)
+  const data = componerPropuestaPublica(snapshot, await hidratarClientePropuesta({ proyectoId }))
   if (!data) notFound()
 
   const banner = (

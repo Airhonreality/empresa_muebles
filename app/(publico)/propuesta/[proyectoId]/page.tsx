@@ -1,10 +1,9 @@
 import type { Metadata } from 'next'
 import {
-  obtenerPropuestaPublicaAction,
-  obtenerVersionPropuestaPorNumeroAction,
+  leerVersionPublica,
   hidratarClientePropuesta,
-  type PropuestaPublicaData,
 } from '@/lib/data/actions/public'
+import { componerPropuestaPublica } from '@/lib/propuesta/componer-propuesta-publica'
 import { PropuestaPublicaClient } from './PropuestaPublicaClient'
 
 // Server Component (auditoría 2026-08-15, A4): antes 'use client' con useDataStore() (leía el
@@ -38,20 +37,20 @@ export default async function PropuestaPublicaPage({ params, searchParams }: Pag
   // "la última publicada", que no alcanza para el flujo de control de calidad pedido.
   // La vista previa sin publicar NO vive aquí: el parámetro ?preview ya no se atiende en la ruta pública
   // (cambio de comportamiento, 2026-11-25). Ahora es /erp/vista-previa-propuesta/[proyectoId], con sesión.
-  let data: PropuestaPublicaData | null
+  // H-4 (opción 1 del director): primero se lee la versión (solo lectura), después se hidrata por id
+  // y se compone. El cliente nunca sale del snapshot: se lee del proyecto en base (t-167 / G2).
+  let snapshot: Awaited<ReturnType<typeof leerVersionPublica>>
 
   if (sp.version) {
     const version = Number(sp.version)
-    const fila = Number.isFinite(version) ? await obtenerVersionPropuestaPorNumeroAction(proyectoId, version) : null
-    data = fila ? (fila.snapshotJson as PropuestaPublicaData) : null
+    snapshot = Number.isFinite(version) ? await leerVersionPublica(proyectoId, version) : null
   } else {
-    data = await obtenerPropuestaPublicaAction(proyectoId)
+    snapshot = await leerVersionPublica(proyectoId)
   }
 
-  // t-167: el contratante se hidrata acá, después de elegir la versión, para que cubra los tres
-  // caminos (publicada / preview / versión puntual) con una sola llamada. Ver la nota de
-  // `hidratarClientePropuesta`: no se congela en el snapshot a propósito.
-  data = await hidratarClientePropuesta(data)
+  const data = snapshot
+    ? componerPropuestaPublica(snapshot, await hidratarClientePropuesta({ proyectoId }))
+    : null
 
   if (!data) {
     return (

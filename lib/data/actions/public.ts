@@ -20,6 +20,9 @@ import type {
   Instalacion, ActaEntrega, CasoGarantia, Modulo, Cliente,
   Testimonio, AtributoTecnico, PropuestaVersion, GrupoItem,
 } from '../contracts'
+import { z } from 'zod'
+import type { ContenedorDescriptivo } from '../contracts'
+import type { HidratacionPropuesta } from '@/lib/propuesta/componer-propuesta-publica'
 import { protegerAccion } from '@/lib/auth/accion'
 
 export interface FotoGaleriaEspacio {
@@ -376,59 +379,14 @@ async function clienteIdDelProyectoEnBase(proyectoId: string): Promise<string | 
   return getDataStore().proyectos.obtenerPorId(proyectoId)?.clienteId ?? null
 }
 
-async function hidratarClienteSinFiltrar(
-  data: PropuestaPublicaData | null,
-): Promise<PropuestaPublicaData | null> {
-  if (!data) return null
+// H-4 (decisión del director, opción 1): la hidratación recibe ÚNICAMENTE { proyectoId }. Lee de la
+// base lo que el snapshot no debe congelar (cliente, acabados, contenedores descriptivos) y devuelve
+// esos datos. La unión con el snapshot (incluido ?version=N) la hace componerPropuestaPublica.
+const ENTRADA_HIDRATACION = z.object({ proyectoId: z.string().uuid() }).strict()
 
-  const espacioIds = data.espacios.map((e) => e.id)
-  const gruposItem = data.gruposItem ?? []
-  const grupoIds = gruposItem.map((g) => g.id)
-
-  // 2026-10-29: reparar descripción/fotos de snapshots ya publicados. Al mover esos campos a
-  // contenedores_descriptivos, las versiones congeladas quedaron con `espacios` sin descripción
-  // ni fotos, y la propuesta salía vacía aunque el cotizador sí las mostrara. Igual que `cliente`
-  // y `acabados`, se rehidrata al leer para cubrir publicada / preview / ?version=N sin obligar
-  // a republicar. Los grupos usan la misma tabla, indexados por `grupoItemId`.
-  let base: PropuestaPublicaData = { ...data, gruposItem }
-  if (DATA_IMPL() === 'drizzle') {
-    const [contenedoresEspacios, contenedoresGrupos] = await Promise.all([
-      espacioIds.length
-        ? db.select().from(s.contenedoresDescriptivos).where(inArray(s.contenedoresDescriptivos.espacioVarianteId, espacioIds))
-        : Promise.resolve([]),
-      grupoIds.length
-        ? db.select().from(s.contenedoresDescriptivos).where(inArray(s.contenedoresDescriptivos.grupoItemId, grupoIds))
-        : Promise.resolve([]),
-    ])
-    base = {
-      ...base,
-      espacios: aplicarContenedoresAEspacios(base.espacios, contenedoresEspacios) as unknown as EspacioVariante[],
-      gruposItem: aplicarContenedoresAGrupos(base.gruposItem, contenedoresGrupos),
-    }
-  }
-
-  // Snapshot congelados anteriores a t-172 no traen acabadosPorEspacio: solo el builder nuevo la
-  // escribe, así que una propuesta publicada antes de la migración no pintaría ningún acabado
-  // (45 versiones publicadas en producción estaban en ese caso). Misma razón que `cliente`, que
-  // tampoco se congela en el snapshot: se repara en el leer, cubriendo publicada / preview /
-  // ?version=N de una sola vez.
-  if (!base.acabadosPorEspacio) {
-    base = { ...base, acabadosPorEspacio: await cargarAcabadosPorEspacio(espacioIds) }
-  }
-
-  // Markdown: se conserva una línea en blanco (separación de bloques) y se colapsan 3+.
-  // Se normaliza SOLO para la propuesta (pantalla y PDF); el dato y el editor no se tocan.
-  base = {
-    ...base,
-    espacios: base.espacios.map((e) => ({ ...e, descripcion: normalizarDescripcion(e.descripcion) })),
-    gruposItem: base.gruposItem.map((g) => ({ ...g, descripcion: normalizarDescripcion(g.descripcion) })),
-  }
-
-  // G2 (decisión vinculante del director): el cliente se lee SIEMPRE del proyecto en base de datos.
-  // Lo que traiga el llamador (`data.cliente` o `data.proyecto.clienteId`) se ignora: esta función
-  // es pública y no puede dejar que el caller elija de qué cliente se leen datos.
-  const clienteId = await clienteIdDelProyectoEnBase(base.proyecto.id)
-  if (!clienteId) return { ...base, cliente: null }
+async function clienteDelProyectoEnBase(proyectoId: string): Promise<ClientePropuestaPublica | null> {
+  const clienteId = await clienteIdDelProyectoEnBase(proyectoId)
+  if (!clienteId) return null
 
   if (DATA_IMPL() === 'drizzle') {
     const [fila] = await db
@@ -442,23 +400,75 @@ async function hidratarClienteSinFiltrar(
       .from(s.clientes)
       .where(eq(s.clientes.id, clienteId))
       .limit(1)
-    return { ...base, cliente: fila ? { ...fila, documento: fila.documento ?? null, telefono: fila.telefono ?? null, email: fila.email ?? null, domicilio: fila.domicilio ?? null } : null }
+    return fila ? { ...fila, documento: fila.documento ?? null, telefono: fila.telefono ?? null, email: fila.email ?? null, domicilio: fila.domicilio ?? null } : null
   }
 
   const { getDataStore } = await import('@/lib/data/store')
   const c = getDataStore().clientes.obtenerPorId(clienteId)
+  return c ? { nombre: c.nombre, documento: c.documento ?? null, telefono: c.telefono ?? null, email: c.email ?? null, domicilio: c.domicilio ?? null } : null
+}
+
+async function hidratarPorProyecto(proyectoId: string): Promise<HidratacionPropuesta> {
+  const cliente = await clienteDelProyectoEnBase(proyectoId)
+
+  if (DATA_IMPL() === 'drizzle') {
+    const espacioRows = await db
+      .select({ id: s.espacioVariantes.id })
+      .from(s.espacioVariantes)
+      .where(eq(s.espacioVariantes.proyectoId, proyectoId))
+    const espacioIds = espacioRows.map((e) => e.id)
+    const grupoRows = espacioIds.length
+      ? await db.select({ id: s.gruposItem.id }).from(s.gruposItem).where(inArray(s.gruposItem.espacioVarianteId, espacioIds))
+      : []
+    const grupoIds = grupoRows.map((g) => g.id)
+    const [contenedoresEspacios, contenedoresGrupos, acabadosPorEspacio] = await Promise.all([
+      espacioIds.length
+        ? db.select().from(s.contenedoresDescriptivos).where(inArray(s.contenedoresDescriptivos.espacioVarianteId, espacioIds))
+        : Promise.resolve([]),
+      grupoIds.length
+        ? db.select().from(s.contenedoresDescriptivos).where(inArray(s.contenedoresDescriptivos.grupoItemId, grupoIds))
+        : Promise.resolve([]),
+      cargarAcabadosPorEspacio(espacioIds),
+    ])
+    return {
+      cliente,
+      acabadosPorEspacio,
+      contenedoresEspacios: contenedoresEspacios as unknown as ContenedorDescriptivo[],
+      contenedoresGrupos: contenedoresGrupos as unknown as ContenedorDescriptivo[],
+    }
+  }
+
+  const { getDataStore } = await import('@/lib/data/store')
+  const espacioIds = getDataStore().espacios.porProyecto(proyectoId).map((e) => e.id)
   return {
-    ...base,
-    cliente: c
-      ? { nombre: c.nombre, documento: c.documento ?? null, telefono: c.telefono ?? null, email: c.email ?? null, domicilio: c.domicilio ?? null }
-      : null,
+    cliente,
+    acabadosPorEspacio: await cargarAcabadosPorEspacio(espacioIds),
+    contenedoresEspacios: null,
+    contenedoresGrupos: null,
   }
 }
 
-export const hidratarClientePropuesta = protegerAccion({ publica: true, motivo: "Rehidrata datos ya recibidos del caller para la propuesta pública; lee acabados del store. Revisar si debe ser solo interna." }, async function hidratarClientePropuesta(
-  data: PropuestaPublicaData | null,
+export const hidratarClientePropuesta = protegerAccion({ publica: true, motivo: "Propuesta pública: hidrata cliente, acabados y contenedores por proyectoId (UUID, sin snapshot de entrada). Revisión H-4 cerrada: entrada estricta." }, async function hidratarClientePropuesta(
+  entrada: { proyectoId: string },
+): Promise<HidratacionPropuesta> {
+  const { proyectoId } = ENTRADA_HIDRATACION.parse(entrada)
+  return hidratarPorProyecto(proyectoId)
+});
+
+// Lectura de la versión publicada (o en vivo si no hay versiones), por id y número opcional. Sigue
+// el filtro G2 (sin campos internos) porque es una acción pública; no hidrata nada: eso lo hace
+// hidratarClientePropuesta y la unión la hace componerPropuestaPublica.
+export const leerVersionPublica = protegerAccion({ publica: true, motivo: "Propuesta pública: lectura de snapshot publicado o versión por número (?version=N), filtrado G2." }, async function leerVersionPublica(
+  proyectoId: string,
+  version?: number,
 ): Promise<PropuestaPublicaData | null> {
-  return quitarCamposInternos(await hidratarClienteSinFiltrar(data))
+  if (version !== undefined) {
+    const fila = (await leerVersionesPropuesta(proyectoId)).find((v) => v.version === version) ?? null
+    return fila ? quitarCamposInternos(fila.snapshotJson as PropuestaPublicaData) : null
+  }
+  const ultima = await obtenerUltimaVersionPropuesta(proyectoId)
+  if (ultima) return quitarCamposInternos(ultima.snapshotJson as PropuestaPublicaData)
+  return quitarCamposInternos(await construirSnapshotPropuestaPublica(proyectoId))
 });
 
 

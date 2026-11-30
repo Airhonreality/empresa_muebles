@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import postgres from 'postgres'
 import { crearBaseEfimera, verificarUrlSegura } from './base-efimera'
 import { SEMBRADO, sembrar } from './m2-datos'
+import { componerPropuestaPublica } from '../../propuesta/componer-propuesta-publica'
 import { aplicarRegeneracion, hallazgosInternos, leerVersiones, planificarRegeneracion } from '../../propuesta/regeneracion-dt02'
 
 const TARIFAS = { tarifaDev: 100003, tarifaAssembly: 77771, tarifaInstall: 55557 }
@@ -49,7 +50,7 @@ async function main() {
     // Sin tarifas ni montos y con campos internos: el filtro no puede reconstruir la presentación -> se bloquea.
     const sinMontoNiTarifa = { proyecto: { id: SEMBRADO.proyecto, clienteId: SEMBRADO.clienteGarcia }, espacios: [], items: [], contrato: null }
     // Ya limpia (regenerada con anterioridad): no debe aparecer como cambio.
-    const limpia = await acciones.hidratarClientePropuesta(base0)
+    const limpia = componerPropuestaPublica(base0, await acciones.hidratarClientePropuesta({ proyectoId: base0.proyecto.id }))
 
     const insertar = (version: number, snap: unknown) => raw`INSERT INTO propuestas_versiones (proyecto_id, version, nombre, snapshot_json)
       VALUES (${SEMBRADO.proyecto}, ${version}, ${`dt02-${version}`}, ${raw.json(snap as unknown as postgres.JSONValue)}) RETURNING id`
