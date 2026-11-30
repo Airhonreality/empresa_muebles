@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireSesionEmpleado } from '@/lib/auth/session'
 import { agregarClaveHttp, eliminarClaveHttp } from '@/lib/asistente/ruta'
-import { depsClaves } from '@/lib/asistente/produccion'
+import { depsClaves } from '@/lib/asistente/composicion'
 
 export const dynamic = 'force-dynamic'
 

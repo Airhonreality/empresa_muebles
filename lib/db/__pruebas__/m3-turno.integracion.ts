@@ -71,7 +71,7 @@ async function main() {
     const { atenderMensaje } = await import('../../asistente/servicio')
     const { depsProduccion } = await import('../../asistente/repositorio')
     const { resolverPropuestaUi } = await import('../../ops/adaptadores/ui')
-    const { depsOpsProduccion } = await import('../../ops/produccion')
+    const { depsOpsProduccion } = await import('../../ops/composicion')
 
     const modelo = modeloSimulado()
     const usos: unknown[] = []

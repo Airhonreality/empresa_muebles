@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireSesionEmpleado } from '@/lib/auth/session'
 import { detalleConversacionHttp } from '@/lib/asistente/ruta'
-import { detalle } from '@/lib/asistente/produccion'
+import { detalle } from '@/lib/asistente/composicion'
 
 export const dynamic = 'force-dynamic'
 

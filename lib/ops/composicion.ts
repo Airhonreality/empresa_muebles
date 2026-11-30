@@ -1,4 +1,4 @@
-// lib/ops/produccion.ts
+// lib/ops/composicion.ts
 // Cableado real del núcleo lib/ops para las rutas de app/api/** (solo producción). Une el registro con la base
 // (Drizzle), las transacciones, el repositorio de tokens MCP y el contador de límite. Los tests usan los
 // repositorios en memoria o la base efímera, nunca este archivo.

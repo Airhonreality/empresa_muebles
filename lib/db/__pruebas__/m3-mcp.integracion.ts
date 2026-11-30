@@ -3,7 +3,7 @@
 // Recorrido: clientes.buscar -> catalogo.productos_buscar -> cotizacion.crear_completa (propuesta) ->
 // propuestas.confirmar -> filas por id en base. Además: segunda confirmación no escribe; token revocado -> 401;
 // token con alcance de dominios no ejecuta fuera de su dominio.
-// La app (lib/ops/produccion.ts) lee DATABASE_URL al cargarse, así que la base efímera se fija ANTES de importarla.
+// La app (lib/ops/composicion.ts) lee DATABASE_URL al cargarse, así que la base efímera se fija ANTES de importarla.
 // Correr: npm run test:integracion (lo orquesta scripts/test-integracion.ts).
 import assert from 'node:assert/strict'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
@@ -45,7 +45,7 @@ async function main() {
   try {
     await sembrar(raw)
     const { manejarMcpOps } = await import('../../ops/adaptadores/mcp')
-    const { depsMcpOpsProduccion } = await import('../../ops/produccion')
+    const { depsMcpOpsProduccion } = await import('../../ops/composicion')
     const { crearTokenMcp, revocarTokenMcp } = await import('../../mcp/tokens')
     const { repositorioTokensMcp } = await import('../../mcp/repositorio-tokens')
     const depsTokens = { repo: repositorioTokensMcp, ahora: () => new Date() }

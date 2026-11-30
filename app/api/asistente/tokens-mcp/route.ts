@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireSesionEmpleado } from '@/lib/auth/session'
 import { crearTokenHttp, listarTokensHttp, revocarTokenHttp } from '@/lib/mcp/gestion'
-import { depsTokensMcp } from '@/lib/mcp/produccion'
+import { depsTokensMcp } from '@/lib/mcp/composicion'
 
 // Tokens MCP del usuario de la sesión. Nunca devuelve tokens de otros usuarios: el dueño sale de la
 // sesión, no de la petición. El token en claro solo aparece en la respuesta del POST.

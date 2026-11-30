@@ -1,4 +1,4 @@
-// lib/asistente/produccion.ts
+// lib/asistente/composicion.ts
 // Cableado real del asistente para las rutas de app/api/asistente/**. Es el único punto que une
 // los manejadores de ruta.ts con Drizzle (repositorio.ts) y con el cifrado.
 import { cifrar } from './cifrado'

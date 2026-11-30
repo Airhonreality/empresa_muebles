@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireSesionEmpleado } from '@/lib/auth/session'
 import { resolverPropuestaUi } from '@/lib/ops/adaptadores/ui'
-import { depsOpsProduccion } from '@/lib/ops/produccion'
+import { depsOpsProduccion } from '@/lib/ops/composicion'
 import { ErrorOperacion } from '@/lib/ops/errores'
 
 export const dynamic = 'force-dynamic'

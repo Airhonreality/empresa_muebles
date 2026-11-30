@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireSesionEmpleado } from '@/lib/auth/session'
 import { turnoHttp } from '@/lib/asistente/ruta'
-import { atender } from '@/lib/asistente/produccion'
+import { atender } from '@/lib/asistente/composicion'
 
 // Un turno puede encadenar varias llamadas al modelo y herramientas.
 export const maxDuration = 60

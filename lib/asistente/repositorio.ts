@@ -12,7 +12,7 @@ import type { ClaveRegistro, EventoRotacion, RepositorioClaves } from './claves'
 import { modeloPorDefecto, obtenerModelo, type ProveedorAsistente } from './modelo'
 import { ErrorConfiguracionIncompleta, type ConfiguracionTurno, type DepsTurno, type LlamadaRegistro, type Mensaje, type RepositorioUso } from './bucle'
 import { tituloDe, type RepositorioConversaciones, type ResumenConversacion } from './servicio'
-import { depsOpsProduccion } from '../ops/produccion'
+import { depsOpsProduccion } from '../ops/composicion'
 
 const claves: RepositorioClaves = {
   async listarClaves(): Promise<ClaveRegistro[]> {

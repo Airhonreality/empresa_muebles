@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireSesionEmpleado } from '@/lib/auth/session'
 import { guardarConfiguracionHttp, leerConfiguracionHttp } from '@/lib/asistente/ruta'
-import { depsConfiguracion } from '@/lib/asistente/produccion'
+import { depsConfiguracion } from '@/lib/asistente/composicion'
 
 export const dynamic = 'force-dynamic'
 
