@@ -10,6 +10,8 @@ import { useDataStore, type Portafolio } from '@/lib/data'
 import { TIPOS_ESPACIO, labelTipoEspacio, nombreBaseTituloTipoEspacio } from '@/lib/catalogos/tipos-espacio'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { slugify } from '@/lib/utils/slug'
+import { urlsDe } from '@/lib/imagen/persistencia'
+import { conservarAtributos } from '@/lib/imagen/galerias'
 import { TIPOS_PROYECTO } from '@/lib/catalogos/tipos-proyecto'
 
 // --- Helpers de nomenclatura (ley de nomenclatura pública High-Ticket):
@@ -63,7 +65,7 @@ function FormularioEntradaPortafolio({ proyectoId, nombreProyectoDefault, entrad
     barrio: entrada?.barrio ?? '',
     tipoProyecto: entrada?.tipoProyecto ?? '',
     imagenPortafolioUrl: entrada?.imagenPortafolioUrl ?? '',
-    galeriaPortafolioUrl: entrada?.galeriaPortafolioUrl ?? [],
+    galeriaPortafolioUrl: urlsDe(entrada?.galeriaPortafolioUrl),
     publicado: entrada?.publicado ?? false,
     destacado: entrada?.destacado ?? false,
     orden: entrada?.orden ?? 0,
@@ -118,7 +120,7 @@ function FormularioEntradaPortafolio({ proyectoId, nombreProyectoDefault, entrad
         materialesDestacados: materiales,
         precioReferencial: form.precioReferencial || null,
         imagenPortafolioUrl: form.imagenPortafolioUrl || null,
-        galeriaPortafolioUrl: form.galeriaPortafolioUrl,
+        galeriaPortafolioUrl: conservarAtributos(form.galeriaPortafolioUrl, entrada?.galeriaPortafolioUrl),
         barrio: form.barrio || null,
         tipoProyecto: form.tipoProyecto || null,
         publicado: form.publicado,
@@ -522,7 +524,7 @@ export default function ProyectoPortafolioPage() {
           </div>
         )}
         {entradasProyecto.map((entrada) => {
-          const imagenUrl = entrada.imagenPortafolioUrl || entrada.galeriaPortafolioUrl[0]
+          const imagenUrl = entrada.imagenPortafolioUrl || urlsDe(entrada.galeriaPortafolioUrl)[0]
           return (
             <div key={entrada.id} className="flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-bg-raised shadow-sm transition-shadow hover:shadow-md">
               <div className="relative h-48 w-full bg-bg-paper">

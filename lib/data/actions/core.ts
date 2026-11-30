@@ -8,6 +8,8 @@ import * as s from '@/lib/db/schema'
 import { sanitizarUrlIndividual, sanitizarUrlsFotos } from '@/lib/r2/sanitize'
 import { leerImagenes, sanitizarGuardadas, urlsDe } from '@/lib/imagen/persistencia'
 import { fotosInternas } from '@/lib/imagen/interno'
+import { galeriaAGuardar } from '@/lib/imagen/galerias'
+import type { FotoRaw } from '@/lib/imagen/tipos'
 
 /** Forma a guardar en la columna jsonb: prefiere `imagenes` (forma nueva) y cae a la lista vieja. */
 function fotosAGuardar(imagenes: unknown, fotosLegacy: unknown) {
@@ -715,7 +717,7 @@ export const convertirGrupoAProductoAction = protegerAccion({ permiso: "proyecto
     nombreProducto: string
     descripcion?: string
     imagenUrl?: string
-    galeriaImagenesUrl?: string[]
+    galeriaImagenesUrl?: FotoRaw[]
     precioPublico: string
     categoria?: string
   }
@@ -731,7 +733,7 @@ export const convertirGrupoAProductoAction = protegerAccion({ permiso: "proyecto
       descripcion: datosProducto.nombreProducto,
       tipo: 'compuesto', // Tipo especial para productos multi-item
       imagenUrl: datosProducto.imagenUrl ?? null,
-      galeriaImagenesUrl: datosProducto.galeriaImagenesUrl ?? [],
+      galeriaImagenesUrl: galeriaAGuardar(datosProducto.galeriaImagenesUrl),
       precioPublico: datosProducto.precioPublico,
       categoriaComercial: datosProducto.categoria ?? null,
       publicadoWeb: false,
@@ -964,7 +966,7 @@ export const crearProductoCatalogoAction = protegerAccion({ permiso: "catalogo:e
     if (stockActual < 0) return null
     const publicadoWeb = data.publicadoWeb ?? false
     const imagenUrl = sanitizarUrlIndividual(data.imagenUrl)
-    const galeriaImagenesUrl = sanitizarUrlsFotos(data.galeriaImagenesUrl) ?? []
+    const galeriaImagenesUrl = galeriaAGuardar(data.galeriaImagenesUrl)
     const camposPersonalizados = sanitizarCamposPersonalizados(data.camposPersonalizados)
     // Ficha técnica: solo URLs de R2 (ley R2) — las sube el FilePicker al bucket.
     const fichaTecnicaUrls = sanitizarUrlsFotos(data.fichaTecnicaUrls, { permitirExternas: false }) ?? []
@@ -995,7 +997,7 @@ export const actualizarProductoCatalogoAction = protegerAccion({ permiso: "catal
       actualizado.imagenUrl = setData.imagenUrl
     }
     if (partial.galeriaImagenesUrl !== undefined) {
-      setData.galeriaImagenesUrl = sanitizarUrlsFotos(partial.galeriaImagenesUrl) ?? []
+      setData.galeriaImagenesUrl = galeriaAGuardar(partial.galeriaImagenesUrl)
       actualizado.galeriaImagenesUrl = setData.galeriaImagenesUrl
     }
     if (partial.camposPersonalizados !== undefined) {

@@ -17,6 +17,8 @@ import {
 } from '@/lib/data'
 import { generarSkuUnico } from '@/lib/data/skus'
 import { formatRelativeDate } from '@/lib/utils/format'
+import { urlsDe } from '@/lib/imagen/persistencia'
+import { conservarAtributos } from '@/lib/imagen/galerias'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 
 // Vocabulario H07 (glosario_h07.md): "Producto fijo"; el resto de tipos del catálogo
@@ -95,7 +97,7 @@ function formFromProducto(p: ProductoCatalogo): ProductoForm {
     precioDirecto: p.precioDirecto ?? '',
     precioPublico: p.precioPublico ?? '',
     stockActual: String(p.stockActual),
-    imagenes: [p.imagenUrl, ...(p.galeriaImagenesUrl ?? [])].filter(Boolean) as string[],
+    imagenes: [p.imagenUrl, ...urlsDe(p.galeriaImagenesUrl)].filter(Boolean) as string[],
     fichaTecnicaUrls: p.fichaTecnicaUrls ?? [],
     camposPersonalizados: p.camposPersonalizados ?? [],
     categoriaComercial: p.categoriaComercial ?? '',
@@ -243,7 +245,7 @@ export function ProductoFormModal({
       stockActual: parseNum(form.stockActual),
       proveedorId: form.proveedorId || null,
       imagenUrl: form.imagenes[0] ?? null,
-      galeriaImagenesUrl: form.imagenes.slice(1),
+      galeriaImagenesUrl: conservarAtributos(form.imagenes.slice(1), producto?.galeriaImagenesUrl),
       fichaTecnicaUrls: form.fichaTecnicaUrls,
       camposPersonalizados: form.camposPersonalizados,
       categoriaComercial: form.categoriaComercial.trim() || null,

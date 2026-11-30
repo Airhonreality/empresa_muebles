@@ -11,6 +11,8 @@ import { Badge } from '@/components/veta/badge'
 import { ImagePicker } from '@/components/veta/image-picker'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { slugify } from '@/lib/utils/slug'
+import { urlsDe } from '@/lib/imagen/persistencia'
+import { conservarAtributos } from '@/lib/imagen/galerias'
 import { TIPOS_ESPACIO, nombreBaseTituloTipoEspacio } from '@/lib/catalogos/tipos-espacio'
 import { TIPOS_PROYECTO } from '@/lib/catalogos/tipos-proyecto'
 
@@ -64,7 +66,7 @@ export default function NuevaEntradaPortafolioPage() {
     barrio: entradaEditando?.barrio ?? '',
     tipoProyecto: entradaEditando?.tipoProyecto ?? '',
     imagenPortafolioUrl: entradaEditando?.imagenPortafolioUrl ?? '',
-    galeriaPortafolioUrl: entradaEditando?.galeriaPortafolioUrl ?? [],
+    galeriaPortafolioUrl: urlsDe(entradaEditando?.galeriaPortafolioUrl),
     publicado: entradaEditando?.publicado ?? false,
     destacado: entradaEditando?.destacado ?? false,
     orden: entradaEditando?.orden ?? 0,
@@ -118,7 +120,7 @@ export default function NuevaEntradaPortafolioPage() {
         materialesDestacados: materiales,
         precioReferencial: form.precioReferencial || null,
         imagenPortafolioUrl: form.imagenPortafolioUrl || null,
-        galeriaPortafolioUrl: form.galeriaPortafolioUrl,
+        galeriaPortafolioUrl: conservarAtributos(form.galeriaPortafolioUrl, entradaEditando?.galeriaPortafolioUrl),
         barrio: form.barrio || null,
         tipoProyecto: form.tipoProyecto || null,
         publicado: publicar,

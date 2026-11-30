@@ -10,6 +10,7 @@ import { Badge } from '@/components/veta/badge'
 import { Button, LinkButton } from '@/components/veta/button'
 import { Busqueda } from '@/components/veta/busqueda'
 import { useDataStore, type Portafolio } from '@/lib/data'
+import { urlsDe } from '@/lib/imagen/persistencia'
 import { TIPOS_ESPACIO, labelTipoEspacio } from '@/lib/catalogos/tipos-espacio'
 import { useSmartSearch } from '@/lib/hooks/useSmartSearch'
 
@@ -38,7 +39,7 @@ function TarjetaEspacioAdmin({
   onEliminar: () => void
 }) {
   const [ordenInput, setOrdenInput] = useState(String(entrada.orden))
-  const imagenUrl = entrada.imagenPortafolioUrl || entrada.galeriaPortafolioUrl[0]
+  const imagenUrl = entrada.imagenPortafolioUrl || urlsDe(entrada.galeriaPortafolioUrl)[0]
   const [confirmandoEliminar, setConfirmandoEliminar] = useState(false)
 
   const commitOrden = () => {

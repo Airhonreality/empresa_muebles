@@ -8,7 +8,8 @@ import type {
   Portafolio, Testimonio, ModuloArtefacto, TipoModuloArtefacto, FuenteModuloArtefacto, BitacoraArticulo,
 } from '../contracts'
 import { generarSlugPortafolioBase } from '@/lib/utils/portafolio-slug'
-import { sanitizarUrlIndividual, sanitizarUrlsFotos } from '@/lib/r2/sanitize'
+import { sanitizarUrlIndividual } from '@/lib/r2/sanitize'
+import { galeriaAGuardar } from '@/lib/imagen/galerias'
 import { protegerAccion } from '@/lib/auth/accion'
 
 // Lectura server-side para páginas públicas (SSR/generateMetadata) que corren fuera de
@@ -50,7 +51,7 @@ export const crearPortafolioAction = protegerAccion({ permiso: "marketing:escrib
       proyectoId: data.proyectoId, titulo: data.titulo, descripcionComercial: data.descripcionComercial ?? null,
       categoriaEspacio: data.categoriaEspacio, espacioVarianteId: data.espacioVarianteId ?? null, materialesDestacados: data.materialesDestacados ?? [],
       precioReferencial: data.precioReferencial ?? null, imagenPortafolioUrl: data.imagenPortafolioUrl ? sanitizarUrlIndividual(data.imagenPortafolioUrl) : null,
-      galeriaPortafolioUrl: sanitizarUrlsFotos(data.galeriaPortafolioUrl) ?? [], barrio: data.barrio ?? null, tipoProyecto: data.tipoProyecto ?? null,
+      galeriaPortafolioUrl: galeriaAGuardar(data.galeriaPortafolioUrl), barrio: data.barrio ?? null, tipoProyecto: data.tipoProyecto ?? null,
       publicado: data.publicado ?? false, destacado: data.destacado ?? false, orden, slug,
     }).returning()
     return nuevo as unknown as Portafolio
@@ -66,7 +67,7 @@ export const actualizarPortafolioAction = protegerAccion({ permiso: "marketing:e
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { slug: _slugIgnorado, ...seguro } = partial as typeof partial & { slug?: string }
   if (seguro.imagenPortafolioUrl !== undefined) seguro.imagenPortafolioUrl = sanitizarUrlIndividual(seguro.imagenPortafolioUrl)
-  if (seguro.galeriaPortafolioUrl !== undefined) seguro.galeriaPortafolioUrl = sanitizarUrlsFotos(seguro.galeriaPortafolioUrl) ?? []
+  if (seguro.galeriaPortafolioUrl !== undefined) seguro.galeriaPortafolioUrl = galeriaAGuardar(seguro.galeriaPortafolioUrl)
   const [actualizado] = await db.update(s.portafolio).set({ ...seguro, updatedAt: new Date().toISOString() }).where(eq(s.portafolio.id, id)).returning()
   return (actualizado as unknown as Portafolio) ?? null
 });
