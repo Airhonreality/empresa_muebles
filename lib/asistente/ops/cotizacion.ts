@@ -8,10 +8,30 @@
 import { z } from 'zod'
 import type { DefinicionAsistente } from '../herramientas'
 import { ETIQUETA_SUBTOTAL_MATERIALES } from '../etiquetas'
+import { aNumero, calcularTotalesCotizacion } from '../../dinero/calculo'
 import { buscarEnLista } from './busqueda'
 import { esquemaLimite, limiteDe } from './limites'
 
 /** Estados de proyectos.estado (enum estado_proyecto en lib/db/schema.ts). Verificado por ops/cotizacion.test.ts. */
+/**
+ * Subtotal de materiales con la MISMA función que usa el cotizador (lib/dinero/calculo): suma de totales de
+ * línea, redondeo a pesos una sola vez. Sin mano de obra, costos, imprevistos, descuento ni IVA (la etiqueta
+ * "Subtotal materiales (sin mano de obra)" lo dice). Decisión del plan maestro, punto 9 (F5).
+ */
+export function subtotalMateriales(totalesLinea: ReadonlyArray<string | number | null | undefined>): number {
+  const materiales = totalesLinea.reduce<number>((suma, t) => suma + aNumero(t), 0)
+  return calcularTotalesCotizacion({
+    materiales,
+    manoObra: 0,
+    costosOperativos: 0,
+    imprevistos: 0,
+    descuento: 0,
+    ajuste: 0,
+    aplicaIva: false,
+    porcentajeIva: 0,
+  }).subtotal
+}
+
 export const ESTADOS_PROYECTO = [
   'borrador', 'en_revision', 'cotizado', 'negociacion', 'en_contrato',
   'desarrollo', 'aprobado_compras', 'armado', 'verificado', 'en_instalacion', 'instalado',
@@ -102,7 +122,7 @@ export function operacionesCotizacion(puerto: PuertoCotizaciones): DefinicionAsi
             nombreProyecto: p.nombreProyecto,
             cliente: p.clienteNombre,
             estado: p.estado,
-            [ETIQUETA_SUBTOTAL_MATERIALES]: String(materiales.get(p.id) ?? 0),
+            [ETIQUETA_SUBTOTAL_MATERIALES]: String(subtotalMateriales([materiales.get(p.id) ?? 0])),
           })),
         }
       },
@@ -124,10 +144,7 @@ export function operacionesCotizacion(puerto: PuertoCotizaciones): DefinicionAsi
         if (detalle.cliente) ctx.procedencia.registrar('cliente', [detalle.cliente.id])
         const productoIds = detalle.espacios.flatMap((e) => e.items.map((i) => i.productoId)).filter((x): x is string => x !== null)
         ctx.procedencia.registrar('producto', productoIds)
-        const subtotal = detalle.espacios.reduce(
-          (suma, e) => suma + e.items.reduce((s2, i) => s2 + Number(i.totalLinea ?? 0), 0),
-          0,
-        )
+        const subtotal = subtotalMateriales(detalle.espacios.flatMap((e) => e.items.map((i) => i.totalLinea)))
         return {
           encontrado: true,
           nota: NOTA_MATERIALES,
