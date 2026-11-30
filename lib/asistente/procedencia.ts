@@ -3,10 +3,10 @@
 // una escritura si una búsqueda del MISMO usuario lo devolvió en los últimos 60 minutos. La memoria
 // del turno (Procedencia en herramientas.ts) no basta para MCP: cada petición es independiente.
 //
-// Se guarda en la tabla existente llamadas_herramienta_asistente, sin columnas nuevas:
-//   usuario_id = usuario de la sesión · tipo = 'herramienta' · herramienta = nombre de la operación ·
-//   entrada_resumen = 'procedencia' · resultado_resumen = el id (uuid sin etiquetas) · creada_en = ahora.
-// Una fila por id devuelto. Una búsqueda sin resultados no escribe nada.
+// Se guarda en la tabla propia procedencia_asistente (migración 0041, D-H), separada de la auditoría:
+//   usuario_id = usuario de la sesión · tipo = nombre de la operación · valor = el id · creado_en = ahora ·
+//   vence_en = ahora + 60 min. Una fila por id devuelto. Una búsqueda sin resultados no escribe nada.
+// La tabla llamadas_herramienta_asistente ya no recibe procedencia; sus filas antiguas se conservan.
 import type { TipoId } from './herramientas'
 
 export const VENTANA_PROCEDENCIA_MS = 60 * 60 * 1000

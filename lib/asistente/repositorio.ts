@@ -12,7 +12,7 @@ import type { ClaveRegistro, EventoRotacion, RepositorioClaves } from './claves'
 import { modeloPorDefecto, obtenerModelo, type ProveedorAsistente } from './modelo'
 import { ErrorConfiguracionIncompleta, type ConfiguracionTurno, type DepsTurno, type LlamadaRegistro, type Mensaje, type RepositorioUso } from './bucle'
 import type { DepsPropuestas, EstadoPropuesta, Propuesta, RepositorioPropuestas } from './propuestas'
-import { ENTRADA_PROCEDENCIA, type FilaProcedencia, type RepositorioProcedencia } from './procedencia'
+import { VENTANA_PROCEDENCIA_MS, type FilaProcedencia, type RepositorioProcedencia } from './procedencia'
 import { tituloDe, type RepositorioConversaciones, type ResumenConversacion } from './servicio'
 
 const claves: RepositorioClaves = {
@@ -169,28 +169,32 @@ export const propuestas: RepositorioPropuestas = {
   },
 }
 
-/** Procedencia persistente de búsquedas: filas en llamadas_herramienta_asistente (ver procedencia.ts). */
+/**
+ * Procedencia persistente de búsquedas: tabla propia procedencia_asistente (migración 0041, D-H).
+ * `tipo` guarda el nombre de la operación que devolvió el id; `valor` es el id. Vence a los 60 minutos.
+ * Las filas antiguas de llamadas_herramienta_asistente no se borran ni se leen desde aquí.
+ */
 export const procedenciaPersistente: RepositorioProcedencia = {
   async registrar(usuarioId: string, filas: readonly FilaProcedencia[], creadaEn: Date): Promise<void> {
     if (filas.length === 0) return
-    await db.insert(s.llamadasHerramientaAsistente).values(
+    const venceEn = new Date(creadaEn.getTime() + VENTANA_PROCEDENCIA_MS)
+    await db.insert(s.procedenciaAsistente).values(
       filas.map((f) => ({
         usuarioId,
-        tipo: 'herramienta' as const,
-        herramienta: f.herramienta,
-        entradaResumen: ENTRADA_PROCEDENCIA,
-        resultadoResumen: f.id,
-        creadaEn: creadaEn.toISOString(),
+        tipo: f.herramienta,
+        valor: f.id,
+        creadoEn: creadaEn.toISOString(),
+        venceEn: venceEn.toISOString(),
       })),
     )
   },
   async vigentes(usuarioId: string, desde: Date): Promise<FilaProcedencia[]> {
-    const t = s.llamadasHerramientaAsistente
+    const t = s.procedenciaAsistente
     const filas = await db
-      .select({ herramienta: t.herramienta, id: t.resultadoResumen })
+      .select({ herramienta: t.tipo, id: t.valor })
       .from(t)
-      .where(and(eq(t.usuarioId, usuarioId), eq(t.entradaResumen, ENTRADA_PROCEDENCIA), gte(t.creadaEn, desde.toISOString())))
-    return filas.flatMap((f) => (f.herramienta && f.id ? [{ herramienta: f.herramienta, id: f.id }] : []))
+      .where(and(eq(t.usuarioId, usuarioId), gte(t.creadoEn, desde.toISOString())))
+    return filas.map((f) => ({ herramienta: f.herramienta, id: f.id }))
   },
 }
 

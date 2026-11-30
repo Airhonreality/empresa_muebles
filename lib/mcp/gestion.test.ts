@@ -17,7 +17,7 @@ function entorno() {
   const filas: FilaTokenMcp[] = []
   const repo: RepositorioTokensMcp = {
     insertar: async (f) => {
-      const fila: FilaTokenMcp = { ...f, id: randomUUID(), ultimoUsoEn: null, revocadoEn: null }
+      const fila: FilaTokenMcp = { ...f, id: randomUUID(), ultimoUsoEn: null, revocadoEn: null, dominios: null }
       filas.push(fila)
       return { ...fila }
     },

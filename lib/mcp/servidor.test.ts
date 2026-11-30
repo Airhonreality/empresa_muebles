@@ -8,6 +8,7 @@ import type { FilaTokenMcp, RepositorioTokensMcp } from './tokens'
 import { crearTokenMcp, generarToken, revocarTokenMcp } from './tokens'
 import { manejarMcp, tituloSolicitudMcp, type DepsMcp } from './servidor'
 import { acotarElementos, MAX_LLAMADAS_POR_PETICION } from './limites'
+import { conPermisosRestringidos } from '../asistente/__pruebas__/prueba-permisos'
 import type { Propuesta, RepositorioPropuestas, EstadoPropuesta } from '../asistente/propuestas'
 import type { FilaProcedencia, RepositorioProcedencia } from '../asistente/procedencia'
 
@@ -26,7 +27,7 @@ function entorno() {
   let nTok = 0
   const tokens: RepositorioTokensMcp = {
     insertar: async (f) => {
-      const fila: FilaTokenMcp = { ...f, id: `tok-${++nTok}`, ultimoUsoEn: null, revocadoEn: null }
+      const fila: FilaTokenMcp = { ...f, id: `tok-${++nTok}`, ultimoUsoEn: null, revocadoEn: null, dominios: null }
       filasTokens.push(fila)
       return { ...fila }
     },
@@ -119,6 +120,7 @@ function entorno() {
     registro,
     propuestas,
     procedenciaPersistente,
+    limite: { incrementar: async () => 1 },
     crearConversacion: async (_usuarioId, titulo) => {
       titulos.push(titulo)
       return 'conv-prueba'
@@ -149,6 +151,48 @@ async function llamar(token: string | null, nombre: string, args: Record<string,
 const textoDe = (r: { cuerpo: { result?: { content: Array<{ text: string }> } } }) => r.cuerpo.result?.content[0]?.text ?? ''
 
 const casos: Array<[string, () => Promise<void>]> = [
+  ['F2 límite: la petición 61 del mismo minuto responde 429 con Retry-After', async () => {
+    const { deps } = entorno()
+    const cuentas = new Map<string, number>()
+    const limitado: DepsMcp = {
+      ...deps,
+      limite: {
+        incrementar: async (tokenId, ventana) => {
+          const clave = `${tokenId}|${ventana.toISOString()}`
+          const n = (cuentas.get(clave) ?? 0) + 1
+          cuentas.set(clave, n)
+          return n
+        },
+      },
+    }
+    const { token } = await crearTokenMcp(COMERCIAL, 'Prueba', deps.tokens)
+    for (let i = 1; i <= 60; i++) {
+      const r = await llamar(token, 'dominios', {}, limitado, i)
+      assert.equal(r.status, 200, `la petición ${i} debe pasar`)
+    }
+    const r61 = await manejarMcp(peticion(token, { jsonrpc: '2.0', id: 61, method: 'tools/list' }), limitado)
+    assert.equal(r61.status, 429)
+    assert.ok(Number(r61.headers.get('Retry-After')) >= 1, 'Retry-After debe ser al menos 1 segundo')
+  }],
+  ['F2 alcance: token con dominios solo expone y ejecuta esos dominios', async () => {
+    const { deps, contadores } = entorno()
+    const { token } = await crearTokenMcp(COMERCIAL, 'Prueba', deps.tokens)
+    const repoAcotado: RepositorioTokensMcp = {
+      ...deps.tokens.repo,
+      buscarPorHash: async (h) => {
+        const f = await deps.tokens.repo.buscarPorHash(h)
+        return f ? { ...f, dominios: ['clientes'] } : null
+      },
+    }
+    const acotado: DepsMcp = { ...deps, tokens: { ...deps.tokens, repo: repoAcotado } }
+    const lista = textoDe(await llamar(token, 'dominios', {}, acotado))
+    assert.ok(lista.includes('clientes'))
+    assert.equal(lista.includes('finanzas'), false, 'finanzas no está en el alcance del token')
+    const r = await llamar(token, 'ejecutar', { dominio: 'finanzas', operacion: 'movimiento_registrar', argumentos: { monto: 10 } }, acotado)
+    assert.equal(r.cuerpo.result?.isError, true)
+    assert.match(textoDe(r), /no está disponible/)
+    assert.equal(contadores.lecturas, 0)
+  }],
   ['401 sin cabecera Authorization, sin ejecutar ninguna operación', async () => {
     const { deps, contadores } = entorno()
     const r = await manejarMcp(peticion(null, { jsonrpc: '2.0', id: 1, method: 'tools/list' }), deps)
@@ -183,19 +227,23 @@ const casos: Array<[string, () => Promise<void>]> = [
     const cuerpo = (await r.json()) as { result: { tools: Array<{ name: string }> } }
     assert.deepEqual(cuerpo.result.tools.map((t) => t.name).sort(), ['dominios', 'ejecutar', 'operaciones'])
   }],
-  ['dominios devuelve solo los dominios permitidos al rol', async () => {
+  ['dominios devuelve solo los dominios permitidos al rol (matriz única)', async () => {
     const { deps } = entorno()
     const { token } = await crearTokenMcp(COMERCIAL, 'Prueba', deps.tokens)
-    const texto = textoDe(await llamar(token, 'dominios', {}, deps))
-    assert.ok(texto.includes('clientes'))
-    assert.equal(texto.includes('finanzas'), false)
+    await conPermisosRestringidos('comercial', ['erp:acceso', 'clientes:leer', 'clientes:escribir'], async () => {
+      const texto = textoDe(await llamar(token, 'dominios', {}, deps))
+      assert.ok(texto.includes('clientes'))
+      assert.equal(texto.includes('finanzas'), false)
+    })
   }],
   ['llamada fuera de permiso → error, sin ejecutar', async () => {
     const { deps, contadores } = entorno()
     const { token } = await crearTokenMcp(COMERCIAL, 'Prueba', deps.tokens)
-    const r = await llamar(token, 'ejecutar', { dominio: 'finanzas', operacion: 'movimiento_registrar', argumentos: { monto: 10 } }, deps)
-    assert.equal(r.cuerpo.result?.isError, true)
-    assert.match(textoDe(r), /no está disponible/)
+    await conPermisosRestringidos('comercial', ['erp:acceso', 'clientes:leer', 'clientes:escribir'], async () => {
+      const r = await llamar(token, 'ejecutar', { dominio: 'finanzas', operacion: 'movimiento_registrar', argumentos: { monto: 10 } }, deps)
+      assert.equal(r.cuerpo.result?.isError, true)
+      assert.match(textoDe(r), /no está disponible/)
+    })
     assert.equal(contadores.lecturas, 0)
   }],
   ['escritura sin confirmación → solo propuesta, nada se escribe', async () => {

@@ -25,7 +25,7 @@ function repoMemoria() {
   let n = 0
   const repo: RepositorioTokensMcp = {
     insertar: async (f) => {
-      const fila: FilaTokenMcp = { ...f, id: `tok-${++n}`, ultimoUsoEn: null, revocadoEn: null }
+      const fila: FilaTokenMcp = { ...f, id: `tok-${++n}`, ultimoUsoEn: null, revocadoEn: null, dominios: null }
       filas.push(fila)
       return { ...fila }
     },
@@ -93,9 +93,20 @@ const casos: Array<[string, () => Promise<void>]> = [
   ['verificar: token válido resuelve la sesión del usuario y marca el último uso', async () => {
     const { deps, filas } = entorno()
     const { token } = await crearTokenMcp(USUARIO, 'Prueba', deps)
-    const sesion = await verificarTokenMcp(token, deps)
-    assert.equal(sesion?.usuarioId, USUARIO)
+    const alcance = await verificarTokenMcp(token, deps)
+    assert.equal(alcance?.sesion.usuarioId, USUARIO)
     assert.equal(filas[0].ultimoUsoEn?.toISOString(), AHORA.toISOString())
+  }],
+  ['F2 vencimiento: un token nuevo vence a los 90 días', async () => {
+    const { deps, filas } = entorno()
+    await crearTokenMcp(USUARIO, 'Prueba', deps)
+    assert.equal(filas[0].expiraEn.getTime() - AHORA.getTime(), 90 * 24 * 3600_000)
+  }],
+  ['F2 vencimiento: token vencido → 401 (verificar devuelve null)', async () => {
+    const { deps, filas } = entorno()
+    const { token } = await crearTokenMcp(USUARIO, 'Prueba', deps)
+    filas[0].expiraEn = new Date(AHORA.getTime() - 1)
+    assert.equal(await verificarTokenMcp(token, deps), null)
   }],
   ['verificar: token revocado se rechaza en la siguiente llamada', async () => {
     const { deps } = entorno()

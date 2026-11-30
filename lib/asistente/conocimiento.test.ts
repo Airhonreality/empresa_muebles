@@ -96,7 +96,10 @@ const casos: Array<[string, () => Promise<void>]> = [
     assert.equal(descuentos.permiso, 'cotizador:escribir')
     assert.ok(documentosPermitidos(docs, sesionCon('comercial')).some((d) => d.ruta === 'cotizaciones/descuentos.md'))
     assert.ok(documentosPermitidos(docs, sesionCon('admin')).some((d) => d.ruta === 'cotizaciones/descuentos.md'))
-    assert.ok(!documentosPermitidos(docs, sesionCon('taller')).some((d) => d.ruta === 'cotizaciones/descuentos.md'))
+    // Visibilidad = matriz única: si el rol pierde cotizador:escribir, el documento deja de cargarse para él.
+    await conPermisosRestringidos('taller', ['erp:acceso'], () => {
+      assert.ok(!documentosPermitidos(docs, sesionCon('taller')).some((d) => d.ruta === 'cotizaciones/descuentos.md'))
+    })
     assert.match(descuentos.cuerpo, /rol admin/)
   }],
   ['ningún documento de conocimiento contiene patrones de claves de API', async () => {

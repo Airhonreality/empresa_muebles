@@ -6,6 +6,8 @@ import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
 import type { SesionEmpleado } from '../auth/session'
 import type { FilaTokenMcp, RepositorioTokensMcp } from './tokens'
+import type { RepositorioLimiteMcp } from './limites'
+import { crearRepositorioLimiteMcp } from './repositorio-limite'
 
 function aFila(f: typeof s.tokensMcp.$inferSelect): FilaTokenMcp {
   return {
@@ -16,6 +18,8 @@ function aFila(f: typeof s.tokensMcp.$inferSelect): FilaTokenMcp {
     creadoEn: new Date(f.creadoEn),
     ultimoUsoEn: f.ultimoUsoEn ? new Date(f.ultimoUsoEn) : null,
     revocadoEn: f.revocadoEn ? new Date(f.revocadoEn) : null,
+    expiraEn: new Date(f.expiraEn),
+    dominios: f.dominios ?? null,
   }
 }
 
@@ -28,6 +32,7 @@ export const repositorioTokensMcp: RepositorioTokensMcp = {
         etiqueta: fila.etiqueta,
         hash: fila.hash,
         creadoEn: fila.creadoEn.toISOString(),
+        expiraEn: fila.expiraEn.toISOString(),
       })
       .returning()
     return aFila(f)
@@ -83,3 +88,6 @@ export async function cargarUsuarioEmpleado(usuarioId: string): Promise<SesionEm
     rol: u.rolEmpleado,
   }
 }
+
+/** Contador de peticiones por token y minuto, sobre la base de producción. */
+export const repositorioLimiteMcp: RepositorioLimiteMcp = crearRepositorioLimiteMcp(db)

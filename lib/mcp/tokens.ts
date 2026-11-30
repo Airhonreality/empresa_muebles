@@ -21,10 +21,17 @@ export interface FilaTokenMcp {
   creadoEn: Date
   ultimoUsoEn: Date | null
   revocadoEn: Date | null
+  /** Vencimiento (D-G): 90 días desde la creación. Pasado este instante el token se rechaza (401). */
+  expiraEn: Date
+  /** Alcance por dominio (D-G). null = todos los dominios que el usuario ya tiene permitidos. */
+  dominios: readonly string[] | null
 }
 
+/** Vida de un token MCP nuevo, en días (D-G). */
+export const VIDA_TOKEN_DIAS = 90
+
 export interface RepositorioTokensMcp {
-  insertar(fila: Pick<FilaTokenMcp, 'usuarioId' | 'etiqueta' | 'hash' | 'creadoEn'>): Promise<FilaTokenMcp>
+  insertar(fila: Pick<FilaTokenMcp, 'usuarioId' | 'etiqueta' | 'hash' | 'creadoEn' | 'expiraEn'>): Promise<FilaTokenMcp>
   buscarPorHash(hash: string): Promise<FilaTokenMcp | null>
   marcarUso(id: string, cuando: Date): Promise<void>
   /** Revoca solo si la fila es del usuario y no estaba revocada. Devuelve true si cambió algo. */
@@ -51,6 +58,7 @@ export interface TokenMcpVista {
   creadoEn: string
   ultimoUsoEn: string | null
   estado: 'activo' | 'revocado'
+  expiraEn: string
 }
 
 export class ErrorEtiquetaToken extends Error {
@@ -95,22 +103,33 @@ export interface TokenCreado {
 export async function crearTokenMcp(usuarioId: string, etiqueta: string, deps: DepsTokensMcp): Promise<TokenCreado> {
   const etiquetaLimpia = validarEtiqueta(etiqueta)
   const { token, hash } = generarToken()
-  const fila = await deps.repo.insertar({ usuarioId, etiqueta: etiquetaLimpia, hash, creadoEn: deps.ahora() })
+  const creadoEn = deps.ahora()
+  const expiraEn = new Date(creadoEn.getTime() + VIDA_TOKEN_DIAS * 24 * 3600_000)
+  const fila = await deps.repo.insertar({ usuarioId, etiqueta: etiquetaLimpia, hash, creadoEn, expiraEn })
   return { token, vista: vistaDeToken(fila) }
+}
+
+/** Resultado de verificar un token: sesión del usuario, id del token y alcance por dominio. */
+export interface AlcanceTokenMcp {
+  sesion: SesionEmpleado
+  tokenId: string
+  /** null = sin restricción adicional; lista = solo esos dominios se exponen y se ejecutan. */
+  dominios: readonly string[] | null
 }
 
 /**
  * Resuelve el usuario de un token válido. null para: formato inválido, token inexistente, revocado,
- * usuario inexistente/inactivo o sin rol de empleado. Nunca lanza por datos del token.
+ * vencido, usuario inexistente/inactivo o sin rol de empleado. Nunca lanza por datos del token.
  */
-export async function verificarTokenMcp(token: string, deps: DepsVerificacionMcp): Promise<SesionEmpleado | null> {
+export async function verificarTokenMcp(token: string, deps: DepsVerificacionMcp): Promise<AlcanceTokenMcp | null> {
   if (!tieneFormatoToken(token)) return null
   const fila = await deps.repo.buscarPorHash(hashToken(token))
   if (!fila || fila.revocadoEn !== null) return null
+  if (fila.expiraEn.getTime() <= deps.ahora().getTime()) return null
   const sesion = await deps.cargarUsuario(fila.usuarioId)
   if (!sesion) return null
   await deps.repo.marcarUso(fila.id, deps.ahora())
-  return sesion
+  return { sesion, tokenId: fila.id, dominios: fila.dominios ?? null }
 }
 
 export async function revocarTokenMcp(usuarioId: string, id: string, deps: DepsTokensMcp): Promise<boolean> {
@@ -129,5 +148,6 @@ export function vistaDeToken(f: FilaTokenMcp): TokenMcpVista {
     creadoEn: new Date(f.creadoEn).toISOString(),
     ultimoUsoEn: f.ultimoUsoEn ? new Date(f.ultimoUsoEn).toISOString() : null,
     estado: f.revocadoEn ? 'revocado' : 'activo',
+    expiraEn: new Date(f.expiraEn).toISOString(),
   }
 }

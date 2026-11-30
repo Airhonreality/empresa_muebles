@@ -5,7 +5,7 @@ import { REGISTRO_OPERACIONES } from '../asistente/produccion'
 import { propuestas as repoPropuestas, conversaciones, procedenciaPersistente } from '../asistente/repositorio'
 import type { DepsMcp } from './servidor'
 import type { DepsTokensMcp } from './tokens'
-import { cargarUsuarioEmpleado, repositorioTokensMcp } from './repositorio-tokens'
+import { cargarUsuarioEmpleado, repositorioLimiteMcp, repositorioTokensMcp } from './repositorio-tokens'
 
 const ahora = () => new Date()
 
@@ -16,6 +16,7 @@ export const depsMcpProduccion: DepsMcp = {
   registro: REGISTRO_OPERACIONES,
   propuestas: repoPropuestas,
   procedenciaPersistente,
+  limite: repositorioLimiteMcp,
   crearConversacion: (usuarioId, titulo) => conversaciones.crear(usuarioId, titulo),
   ahora,
 }

@@ -30,7 +30,7 @@ const casos: Array<[string, () => Promise<void>]> = [
   ['el enum de temas sale del índice y solo incluye documentos cargables', async () => {
     const temas = temasDeIndice(INDICE, DOCS)
     assert.deepEqual(temas.sort(), DOCS.map((d) => d.ruta).sort().filter((r) => rutasDeIndice(INDICE).includes(r)))
-    // descuentos.md carga: su permiso (cotizador:escribir) existe en la matriz del chat.
+    // descuentos.md carga: su permiso (cotizador:escribir) existe en la matriz única de permisos.
     assert.ok(temas.includes('cotizaciones/descuentos.md'))
   }],
   ['tema fuera del enum se rechaza sin ejecutar el procedimiento', async () => {

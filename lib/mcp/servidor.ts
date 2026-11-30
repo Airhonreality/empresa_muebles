@@ -22,7 +22,15 @@ import { dominioOperaciones, ejecutarOperacion } from '../asistente/operaciones'
 import { ErrorPropuesta, type DepsPropuestas, type RepositorioPropuestas } from '../asistente/propuestas'
 import type { RepositorioProcedencia } from '../asistente/procedencia'
 import { verificarTokenMcp, type DepsVerificacionMcp } from './tokens'
-import { acotarElementos, MAX_CARACTERES_RESULTADO, MAX_LLAMADAS_POR_PETICION } from './limites'
+import {
+  acotarElementos,
+  LIMITE_PETICIONES_POR_MINUTO,
+  MAX_CARACTERES_RESULTADO,
+  MAX_LLAMADAS_POR_PETICION,
+  segundosHastaSiguienteVentana,
+  ventanaDeMinuto,
+  type RepositorioLimiteMcp,
+} from './limites'
 
 export interface DepsMcp {
   /** Repositorio de tokens, reloj y cargador de usuario (ver tokens.ts). */
@@ -32,6 +40,8 @@ export interface DepsMcp {
   propuestas: RepositorioPropuestas
   /** Procedencia persistente: un id buscado en otra petición del mismo usuario sirve para escribir (60 min). */
   procedenciaPersistente: RepositorioProcedencia
+  /** Contador de peticiones por token y minuto (límite de 60, D-G). */
+  limite: RepositorioLimiteMcp
   /** Crea una conversación para guardar las propuestas de una petición MCP. */
   crearConversacion: (usuarioId: string, titulo: string) => Promise<string>
   ahora: () => Date
@@ -105,21 +115,23 @@ export async function ejecutarHerramientaMcp(
   argumentos: unknown,
   sesion: SesionEmpleado,
   deps: DepsMcp,
-  alcance: { conversacionId: () => Promise<string>; procedencia: Procedencia },
+  alcance: { conversacionId: () => Promise<string>; procedencia: Procedencia; registro: readonly DefinicionAsistente[] },
 ): Promise<ResultadoHerramienta> {
   try {
+    // El registro ya viene filtrado por el alcance de dominios del token (D-G): lo que no está aquí no existe.
+    const registro = alcance.registro
     if (nombre === 'dominios') {
-      return { texto: JSON.stringify(catalogoDominios(sesion, deps.registro, 'mcp')), esError: false }
+      return { texto: JSON.stringify(catalogoDominios(sesion, registro, 'mcp')), esError: false }
     }
     if (nombre === 'operaciones') {
       const { dominio } = esquemaDominio.parse(argumentos ?? {})
-      return { texto: JSON.stringify(dominioOperaciones(dominio, sesion, deps.registro, 'mcp')), esError: false }
+      return { texto: JSON.stringify(dominioOperaciones(dominio, sesion, registro, 'mcp')), esError: false }
     }
     if (nombre === 'ejecutar') {
       const entrada = esquemaEjecutar.parse(argumentos ?? {})
-      const depsPropuestas: DepsPropuestas = { repo: deps.propuestas, ahora: deps.ahora, registro: deps.registro }
+      const depsPropuestas: DepsPropuestas = { repo: deps.propuestas, ahora: deps.ahora, registro }
       const r = await ejecutarOperacion(entrada, sesion, {
-        registro: deps.registro,
+        registro,
         propuestas: depsPropuestas,
         conversacionId: alcance.conversacionId,
         procedencia: alcance.procedencia,
@@ -161,12 +173,30 @@ function respuesta401(): Response {
   })
 }
 
-/** Atiende una petición MCP. Sin token válido responde 401 sin tocar el registro ni la base de operaciones. */
+function respuesta429(segundos: number): Response {
+  return new Response(JSON.stringify({ error: 'Demasiadas peticiones para este token. Espera un minuto.' }), {
+    status: 429,
+    headers: { 'Content-Type': 'application/json', 'Retry-After': String(segundos), 'Cache-Control': 'no-store' },
+  })
+}
+
+/**
+ * Atiende una petición MCP. Orden: token (401 si falta, está revocado, vencido o inválido), límite por
+ * minuto (429 con Retry-After), y después el registro filtrado por el alcance de dominios del token.
+ */
 export async function manejarMcp(request: Request, deps: DepsMcp): Promise<Response> {
   const token = tokenDeCabecera(request)
   if (!token) return respuesta401()
-  const sesion = await verificarTokenMcp(token, deps.tokens)
-  if (!sesion) return respuesta401()
+  const alcance = await verificarTokenMcp(token, deps.tokens)
+  if (!alcance) return respuesta401()
+  const sesion = alcance.sesion
+
+  const peticionesEnVentana = await deps.limite.incrementar(alcance.tokenId, ventanaDeMinuto(deps.ahora()))
+  if (peticionesEnVentana > LIMITE_PETICIONES_POR_MINUTO) {
+    return respuesta429(segundosHastaSiguienteVentana(deps.ahora()))
+  }
+  const dominios = alcance.dominios
+  const registro = dominios === null ? deps.registro : deps.registro.filter((d) => dominios.includes(d.dominio))
 
   const procedencia = new Procedencia()
   let conversacion: Promise<string> | null = null
@@ -186,7 +216,7 @@ export async function manejarMcp(request: Request, deps: DepsMcp): Promise<Respo
         content: [{ type: 'text', text: `Límite de ${MAX_LLAMADAS_POR_PETICION} llamadas por petición alcanzado.` }],
       }
     }
-    const r = await ejecutarHerramientaMcp(req.params.name, req.params.arguments, sesion, deps, { conversacionId, procedencia })
+    const r = await ejecutarHerramientaMcp(req.params.name, req.params.arguments, sesion, deps, { conversacionId, procedencia, registro })
     return { isError: r.esError, content: [{ type: 'text', text: r.texto }] }
   })
 
