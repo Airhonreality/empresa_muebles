@@ -26,7 +26,10 @@ export function NumberInput({
   ...props
 }: NumberInputProps) {
   const id = useId();
-  const { local, onChangeLocal, onBlurLocal } = useDebouncedInput(value, onChange);
+  // WS-L: el commit (pausa de 500 ms o blur) siempre envía el valor normalizado. Antes se enviaba
+  // el texto crudo ("2,5"), que los llamadores leen como 0. Normalizar en el commit, y no solo en
+  // el blur, evita que quede crudo en el store mientras se edita.
+  const { local, onChangeLocal, onBlurLocal } = useDebouncedInput(value, (v) => onChange(normalizarNumeroTexto(v)));
   // t-177: igual que MoneyInput -- filtrar cada tecla con una regex desincroniza el undo nativo
   // del navegador, así que se reemplaza por un historial manual.
   const historial = useUndoHistorial(local);
