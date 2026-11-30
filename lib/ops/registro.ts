@@ -1,0 +1,51 @@
+// lib/ops/registro.ts
+// Lista única de operaciones, agrupada por dominio. Las funciones reciben la lista para que las pruebas
+// usen un registro propio; la producción usa OPERACIONES. Vacío hasta M2: las operaciones del asistente
+// se portan una a una (M2), no en este paso.
+import type { SesionEmpleado } from '../auth/session'
+import { puedeEjecutar, type Superficie } from './autorizar'
+import { ConfiguracionInvalida } from './errores'
+import type { OperacionDefinida } from './definir'
+
+export const OPERACIONES: readonly OperacionDefinida[] = Object.freeze([])
+
+/** Valida que no haya nombres repetidos y devuelve la lista congelada. */
+export function crearRegistro(ops: readonly OperacionDefinida[]): readonly OperacionDefinida[] {
+  const nombres = new Set<string>()
+  for (const op of ops) {
+    if (nombres.has(op.nombre)) throw new ConfiguracionInvalida(`Operación duplicada en el registro: ${op.nombre}`)
+    nombres.add(op.nombre)
+  }
+  return Object.freeze([...ops])
+}
+
+/** ¿La operación cae dentro del alcance de dominios? `null` significa sin restricción adicional. */
+export function dentroDeAlcance(op: Pick<OperacionDefinida, 'dominio'>, dominiosPermitidos: readonly string[] | null | undefined): boolean {
+  return dominiosPermitidos == null || dominiosPermitidos.includes(op.dominio)
+}
+
+export function buscarOperacion(nombre: string, ops: readonly OperacionDefinida[] = OPERACIONES): OperacionDefinida | null {
+  return ops.find((o) => o.nombre === nombre) ?? null
+}
+
+/** Operaciones de un dominio que la sesión puede ejecutar desde una superficie (permiso y superficie). */
+export function operacionesDeDominio(
+  dominio: string,
+  sesion: SesionEmpleado | null,
+  superficie: Superficie,
+  ops: readonly OperacionDefinida[] = OPERACIONES,
+  dominiosPermitidos?: readonly string[] | null,
+): OperacionDefinida[] {
+  return ops.filter((o) => o.dominio === dominio && dentroDeAlcance(o, dominiosPermitidos) && puedeEjecutar(sesion, o, superficie))
+}
+
+/** Dominios que la sesión puede usar desde una superficie. */
+export function dominiosDisponibles(
+  sesion: SesionEmpleado | null,
+  superficie: Superficie,
+  ops: readonly OperacionDefinida[] = OPERACIONES,
+  dominiosPermitidos?: readonly string[] | null,
+): string[] {
+  const dominios = new Set(ops.filter((o) => dentroDeAlcance(o, dominiosPermitidos) && puedeEjecutar(sesion, o, superficie)).map((o) => o.dominio))
+  return [...dominios].sort()
+}

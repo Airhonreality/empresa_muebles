@@ -1,0 +1,112 @@
+// lib/ops/definir.ts
+// definir(): la única forma de declarar una operación. Valida la definición al crearla y congela el
+// resultado. Una escritura exige proponer y aplicar; una lectura exige ejecutar (plan MCP axiomático §3.1).
+import { z } from 'zod'
+import { PERMISOS, type Permiso } from '../auth/permisos'
+import type { SesionEmpleado } from '../auth/session'
+import { SUPERFICIES, type Superficie } from './autorizar'
+import { CAMPO_DE_TIPO } from './procedencia'
+import { ConfiguracionInvalida } from './errores'
+import type { Ejecutor } from './repositorio'
+
+/** Contexto de una lectura: quién la pide y cómo registrar la procedencia de los ids que devuelve. */
+export interface ContextoLectura {
+  readonly usuario: SesionEmpleado
+  /** Registra un id producido por esta lectura. El tipo debe estar en `produce` de la operación. */
+  producir(tipo: string, valor: string): Promise<void>
+}
+
+/** Contexto de una escritura. Nunca escribe por sí mismo: `proponer` solo prepara y `aplicar` corre al confirmar. */
+export interface ContextoEscritura {
+  readonly usuario: SesionEmpleado
+}
+
+interface Base<E extends z.ZodType, S extends z.ZodType> {
+  readonly nombre: string
+  readonly dominio: string
+  readonly permiso: Permiso
+  readonly superficies: readonly Superficie[]
+  readonly entrada: E
+  readonly salida: S
+  /** Tipos de id que esta lectura devuelve para procedencia. Solo lecturas. */
+  readonly produce?: readonly string[]
+  /** Tipos de id que esta escritura exige haber obtenido antes por búsqueda. Solo escrituras. */
+  readonly consume?: readonly string[]
+}
+
+export interface Lectura<E extends z.ZodType, S extends z.ZodType> extends Base<E, S> {
+  readonly tipo: 'lectura'
+  ejecutar(entrada: z.output<E>, ctx: ContextoLectura): Promise<z.input<S>>
+}
+
+export interface Escritura<E extends z.ZodType, S extends z.ZodType> extends Base<E, S> {
+  readonly tipo: 'escritura'
+  /** Valida la regla de negocio y devuelve el resumen para el empleado y el payload a guardar. */
+  proponer(entrada: z.output<E>, ctx: ContextoEscritura): Promise<{ resumen: string; payload: unknown }>
+  /** Escribe. Corre dentro de la transacción de la confirmación, con el payload ya guardado. */
+  aplicar(payload: unknown, tx: Ejecutor, ctx: ContextoEscritura): Promise<z.input<S>>
+}
+
+export type Operacion<E extends z.ZodType = z.ZodType, S extends z.ZodType = z.ZodType> = Lectura<E, S> | Escritura<E, S>
+
+/** Cualquier operación, para registros y colecciones. */
+export type OperacionDefinida = Operacion<z.ZodType, z.ZodType>
+
+const IDENTIFICADOR = /^[a-z][a-z0-9_]*$/
+
+function fallo(nombre: string, motivo: string): never {
+  throw new ConfiguracionInvalida(`Operación "${nombre}": ${motivo}`)
+}
+
+function sinRepetidos(valores: readonly string[]): boolean {
+  return new Set(valores).size === valores.length
+}
+
+/** Valida la definición completa. Lanza ConfiguracionInvalida con el motivo exacto. */
+function validar(def: Operacion<z.ZodType, z.ZodType>): void {
+  const nombre = def.nombre ?? '(sin nombre)'
+  if (typeof def.nombre !== 'string' || !IDENTIFICADOR.test(def.dominio ?? '') || !def.nombre.startsWith(`${def.dominio}.`)) {
+    fallo(nombre, 'el nombre debe ser "dominio.operacion" con el dominio en minúsculas')
+  }
+  const operacion = def.nombre.slice(def.dominio.length + 1)
+  if (!IDENTIFICADOR.test(operacion)) fallo(nombre, 'el nombre de la operación debe estar en minúsculas, con guion bajo')
+  if (!(PERMISOS as readonly string[]).includes(def.permiso)) fallo(nombre, `el permiso "${def.permiso}" no existe en lib/auth/permisos.ts`)
+  if (!Array.isArray(def.superficies) || def.superficies.length === 0) fallo(nombre, 'debe declarar al menos una superficie')
+  if (!def.superficies.every((s) => (SUPERFICIES as readonly string[]).includes(s)) || !sinRepetidos(def.superficies)) {
+    fallo(nombre, 'superficies inválidas o repetidas (usa ui, chat o mcp)')
+  }
+  if (typeof def.entrada?.safeParse !== 'function') fallo(nombre, 'entrada debe ser un esquema Zod')
+  if (typeof def.salida?.safeParse !== 'function') fallo(nombre, 'salida debe ser un esquema Zod')
+
+  const produce = def.produce ?? []
+  const consume = def.consume ?? []
+  for (const tipo of [...produce, ...consume]) {
+    if (!(tipo in CAMPO_DE_TIPO)) fallo(nombre, `tipo de procedencia desconocido "${tipo}"`)
+  }
+  if (!sinRepetidos(produce) || !sinRepetidos(consume)) fallo(nombre, 'produce o consume repiten tipos')
+
+  if (def.tipo === 'lectura') {
+    if (typeof def.ejecutar !== 'function') fallo(nombre, 'una lectura exige ejecutar')
+    if (consume.length > 0) fallo(nombre, 'una lectura no puede declarar consume')
+    if ('proponer' in def || 'aplicar' in def) fallo(nombre, 'una lectura no puede declarar proponer ni aplicar')
+  } else if (def.tipo === 'escritura') {
+    if (typeof def.proponer !== 'function' || typeof def.aplicar !== 'function') {
+      fallo(nombre, 'una escritura exige proponer y aplicar')
+    }
+    if (produce.length > 0) fallo(nombre, 'una escritura no puede declarar produce')
+    if ('ejecutar' in def) fallo(nombre, 'una escritura no puede declarar ejecutar')
+  } else {
+    fallo(nombre, 'tipo debe ser "lectura" o "escritura"')
+  }
+}
+
+/** Declara una operación. Valida, copia y congela. Cualquier inconsistencia lanza ConfiguracionInvalida. */
+export function definir<E extends z.ZodType, S extends z.ZodType>(def: Lectura<E, S> | Escritura<E, S>): Readonly<Operacion<E, S>> {
+  validar(def as unknown as Operacion<z.ZodType, z.ZodType>)
+  return Object.freeze({
+    ...def,
+    superficies: Object.freeze([...def.superficies]),
+    produce: def.produce ? Object.freeze([...def.produce]) : undefined,
+    consume: def.consume ? Object.freeze([...def.consume]) : undefined,
+  }) as Readonly<Operacion<E, S>>
+}
