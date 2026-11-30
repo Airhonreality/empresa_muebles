@@ -10,6 +10,7 @@ import { compararVariantes, type DiffEspacio, type ItemComparado } from '@/lib/p
 import type { ImagenPublica, TextoPublico } from '@/lib/imagen/publica'
 import { calcularTotalesCotizacion, repartirHitos } from '@/lib/dinero/calculo'
 import { formatCurrency } from '@/lib/utils/format'
+import type { MontosManoObra } from '@/lib/propuesta/mano-obra'
 
 // Documento de impresión de la propuesta (rediseño 2026-10-14).
 //
@@ -478,7 +479,7 @@ function ComparacionEspacio({
   grupos,
   acabadosPorEspacio,
   catalogoPorId,
-  tarifas,
+  manoObra,
 }: {
   nombreEspacio: string
   contractual: EspacioVariante
@@ -487,17 +488,13 @@ function ComparacionEspacio({
   grupos: GrupoItem[]
   acabadosPorEspacio: PropuestaPublicaData['acabadosPorEspacio']
   catalogoPorId: Record<string, CatalogoItemPublico>
-  tarifas: { tarifaDev: number; tarifaAssembly: number; tarifaInstall: number }
+  manoObra: Record<string, MontosManoObra>
 }) {
   const totalAmbiente = (esp: EspacioVariante): number => {
     const mat = items
       .filter((it) => it.varianteId === esp.id && !it.anulado && !it.esReferencial)
       .reduce((s, it) => s + parseNum(it.totalLinea), 0)
-    const mo =
-      parseNum(esp.jornadasDesarrolloTecnico) * tarifas.tarifaDev +
-      parseNum(esp.jornadasEnsamblajeTaller) * tarifas.tarifaAssembly +
-      parseNum(esp.jornadasInstalacionObra) * tarifas.tarifaInstall
-    return mat + mo
+    return mat + (manoObra[esp.id]?.total ?? 0)
   }
 
   return (
@@ -520,7 +517,7 @@ function ComparacionEspacio({
       {alternativas.map((alt) => (
         <BloquePar
           key={alt.id}
-          diff={compararVariantes({ a: contractual, b: alt, items, grupos, acabadosPorEspacio, catalogoPorId, tarifas })}
+          diff={compararVariantes({ a: contractual, b: alt, items, grupos, acabadosPorEspacio, catalogoPorId, manoObraPorVariante: manoObra })}
         />
       ))}
     </section>
@@ -528,7 +525,7 @@ function ComparacionEspacio({
 }
 
 export function PropuestaPrintDocument({ data }: { data: PropuestaPublicaData }) {
-  const { proyecto, espacios: espaciosBase, items: todosLosItems, catalogoPorId, contrato, hitos, tarifas, cliente } = data
+  const { proyecto, espacios: espaciosBase, items: todosLosItems, catalogoPorId, contrato, hitos, manoObraPorVariante, cliente } = data
   const gruposItem = data.gruposItem ?? []
   // t-172/t-175: acabados reales por espacio (imagen/hex + destino). `?? {}`: snapshots
   // publicados antes de migrar a espacio_variante_acabados no traen esta clave.
@@ -559,9 +556,9 @@ export function PropuestaPrintDocument({ data }: { data: PropuestaPublicaData })
   espaciosActivos.forEach((esp) => {
     const contract = todosLosItems.filter((it) => it.varianteId === esp.id && !it.esReferencial)
     materialesTotal += contract.reduce((s, it) => s + parseNum(it.totalLinea), 0)
-    moDev += parseNum(esp.jornadasDesarrolloTecnico) * tarifas.tarifaDev
-    moEns += parseNum(esp.jornadasEnsamblajeTaller) * tarifas.tarifaAssembly
-    moInst += parseNum(esp.jornadasInstalacionObra) * tarifas.tarifaInstall
+    moDev += manoObraPorVariante[esp.id]?.dev ?? 0
+    moEns += manoObraPorVariante[esp.id]?.ens ?? 0
+    moInst += manoObraPorVariante[esp.id]?.inst ?? 0
   })
   const moTotal = moDev + moEns + moInst
   const costosOperativos = parseNum(proyecto.costosOperativos)
@@ -681,10 +678,8 @@ export function PropuestaPrintDocument({ data }: { data: PropuestaPublicaData })
         const contractuales = items.filter((it) => !it.esReferencial)
         const gruposDelEspacio = gruposItem.filter((g) => g.espacioVarianteId === esp.id)
         const espMateriales = contractuales.reduce((s, it) => s + parseNum(it.totalLinea), 0)
-        const espMo =
-          parseNum(esp.jornadasDesarrolloTecnico) * tarifas.tarifaDev +
-          parseNum(esp.jornadasEnsamblajeTaller) * tarifas.tarifaAssembly +
-          parseNum(esp.jornadasInstalacionObra) * tarifas.tarifaInstall
+        const montosEsp = manoObraPorVariante[esp.id] ?? { dev: 0, ens: 0, inst: 0, total: 0 }
+        const espMo = montosEsp.total
         const espSubtotal = espMateriales + espMo
 
         return (
@@ -756,14 +751,14 @@ export function PropuestaPrintDocument({ data }: { data: PropuestaPublicaData })
                 <h3 className="pp-bloque-titulo">Desglose de mano de obra</h3>
                 <div className="pp-desglose">
                   <p className="pp-mini">Mano de obra</p>
-                  {parseNum(esp.jornadasDesarrolloTecnico) * tarifas.tarifaDev > 0 && (
-                    <FilaTotal etiqueta="Desarrollo técnico" valor={formatCurrency(parseNum(esp.jornadasDesarrolloTecnico) * tarifas.tarifaDev)} />
+                  {montosEsp.dev > 0 && (
+                    <FilaTotal etiqueta="Desarrollo técnico" valor={formatCurrency(montosEsp.dev)} />
                   )}
-                  {parseNum(esp.jornadasEnsamblajeTaller) * tarifas.tarifaAssembly > 0 && (
-                    <FilaTotal etiqueta="Ensamblaje" valor={formatCurrency(parseNum(esp.jornadasEnsamblajeTaller) * tarifas.tarifaAssembly)} />
+                  {montosEsp.ens > 0 && (
+                    <FilaTotal etiqueta="Ensamblaje" valor={formatCurrency(montosEsp.ens)} />
                   )}
-                  {parseNum(esp.jornadasInstalacionObra) * tarifas.tarifaInstall > 0 && (
-                    <FilaTotal etiqueta="Instalación" valor={formatCurrency(parseNum(esp.jornadasInstalacionObra) * tarifas.tarifaInstall)} />
+                  {montosEsp.inst > 0 && (
+                    <FilaTotal etiqueta="Instalación" valor={formatCurrency(montosEsp.inst)} />
                   )}
                   <FilaTotal etiqueta="Subtotal mano de obra" valor={formatCurrency(espMo)} fuerte />
                 </div>
@@ -788,7 +783,7 @@ export function PropuestaPrintDocument({ data }: { data: PropuestaPublicaData })
             grupos={gruposItem}
             acabadosPorEspacio={acabadosPorEspacio}
             catalogoPorId={catalogoPorId}
-            tarifas={tarifas}
+            manoObra={manoObraPorVariante}
           />
         )
       })}

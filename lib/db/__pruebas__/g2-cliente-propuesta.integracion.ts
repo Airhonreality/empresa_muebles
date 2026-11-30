@@ -12,8 +12,8 @@ const SESION = { usuarioId: SEMBRADO.usuario, personaId: null, nombre: 'Prueba G
 const DATOS_A = { nombre: 'Garcia Prueba', documento: '1001', telefono: '300-111-1111', email: 'garcia@prueba.test', domicilio: 'Calle A 1-11' }
 const DATOS_B = { nombre: 'Lopez Prueba', documento: '2002', telefono: '300-222-2222', email: 'lopez@prueba.test', domicilio: 'Calle B 2-22' }
 
-// Forma de primer nivel que la propuesta pública consume (no debe cambiar).
-const CLAVES_NIVEL_1 = ['acabadosPorEspacio', 'catalogoPorId', 'cliente', 'contrato', 'espacios', 'gruposItem', 'hitos', 'items', 'proyecto', 'tarifas'].sort()
+// Forma de primer nivel que la propuesta pública consume. DT-01: `tarifas` se sustituyó por los montos de mano de obra.
+const CLAVES_NIVEL_1 = ['acabadosPorEspacio', 'catalogoPorId', 'cliente', 'contrato', 'espacios', 'gruposItem', 'hitos', 'items', 'manoObra', 'manoObraPorVariante', 'proyecto'].sort()
 // Campos de presentación del cliente (contratante). Ningún otro campo de clientes debe salir.
 const CLAVES_CLIENTE = ['documento', 'domicilio', 'email', 'nombre', 'telefono'].sort()
 // Ids internos y de personal que la respuesta pública no debe llevar (D-N1-2 y G2).

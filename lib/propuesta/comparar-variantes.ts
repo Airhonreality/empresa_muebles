@@ -1,4 +1,5 @@
 import type { EspacioVariante, ItemVariante, GrupoItem, CatalogoAcabado } from '../data/contracts'
+import type { MontosManoObra } from './mano-obra'
 
 export type EstadoPieza = 'igual' | 'cambia' | 'soloA' | 'soloB'
 
@@ -142,7 +143,8 @@ export interface ArgsComparar {
   grupos: GrupoItem[]
   acabadosPorEspacio: Record<string, AcabadoDeEspacio[]>
   catalogoPorId: Record<string, { descripcion: string } | undefined>
-  tarifas: { tarifaDev: number; tarifaAssembly: number; tarifaInstall: number }
+  /** DT-01: montos de mano de obra por variante (sin tarifas por hora). */
+  manoObraPorVariante: Record<string, MontosManoObra>
 }
 
 function normalizar(s: string | null | undefined): string {
@@ -180,12 +182,8 @@ function itemsDe(items: ItemVariante[], varianteId: string, referencial: boolean
   return items.filter((it) => it.varianteId === varianteId && !it.anulado && it.esReferencial === referencial)
 }
 
-function manoDeObraDe(esp: EspacioVariante, tarifas: ArgsComparar['tarifas']): number {
-  return (
-    parseNum(esp.jornadasDesarrolloTecnico) * tarifas.tarifaDev +
-    parseNum(esp.jornadasEnsamblajeTaller) * tarifas.tarifaAssembly +
-    parseNum(esp.jornadasInstalacionObra) * tarifas.tarifaInstall
-  )
+function manoDeObraDe(esp: EspacioVariante, manoObra: ArgsComparar['manoObraPorVariante']): number {
+  return manoObra[esp.id]?.total ?? 0
 }
 
 function materialesDe(items: ItemVariante[]): number {
@@ -401,17 +399,19 @@ function detalleFotos(a: EspacioVariante, b: EspacioVariante): DetalleFotos {
   return { porTipo, totalSoloA, totalSoloB, totalComunes }
 }
 
-function detalleJornadas(a: EspacioVariante, b: EspacioVariante, tarifas: ArgsComparar['tarifas']): DetalleJornadas {
-  const defs: Array<[JornadaComparada['clave'], string, string, number]> = [
-    ['dev', 'Desarrollo técnico', 'jornadasDesarrolloTecnico', tarifas.tarifaDev],
-    ['ens', 'Ensamblaje', 'jornadasEnsamblajeTaller', tarifas.tarifaAssembly],
-    ['inst', 'Instalación', 'jornadasInstalacionObra', tarifas.tarifaInstall],
+function detalleJornadas(a: EspacioVariante, b: EspacioVariante, manoObra: ArgsComparar['manoObraPorVariante']): DetalleJornadas {
+  const montosA = manoObra[a.id] ?? { dev: 0, ens: 0, inst: 0, total: 0 }
+  const montosB = manoObra[b.id] ?? { dev: 0, ens: 0, inst: 0, total: 0 }
+  const defs: Array<[JornadaComparada['clave'], string, string, 'dev' | 'ens' | 'inst']> = [
+    ['dev', 'Desarrollo técnico', 'jornadasDesarrolloTecnico', 'dev'],
+    ['ens', 'Ensamblaje', 'jornadasEnsamblajeTaller', 'ens'],
+    ['inst', 'Instalación', 'jornadasInstalacionObra', 'inst'],
   ]
-  const filas: JornadaComparada[] = defs.map(([clave, etiqueta, campo, tarifa]) => {
+  const filas: JornadaComparada[] = defs.map(([clave, etiqueta, campo, rol]) => {
     const va = parseNum((a as unknown as Record<string, string>)[campo])
     const vb = parseNum((b as unknown as Record<string, string>)[campo])
     const delta = vb - va
-    return { clave, etiqueta, a: va, b: vb, delta, deltaCOP: delta * tarifa }
+    return { clave, etiqueta, a: va, b: vb, delta, deltaCOP: montosB[rol] - montosA[rol] }
   })
   return { filas, deltaCOP: filas.reduce((s, f) => s + f.deltaCOP, 0) }
 }
@@ -446,11 +446,11 @@ function resumenDe(
   items: ItemVariante[],
   grupos: GrupoItem[],
   acabadosPorEspacio: ArgsComparar['acabadosPorEspacio'],
-  tarifas: ArgsComparar['tarifas'],
+  manoObra: ArgsComparar['manoObraPorVariante'],
 ): ResumenVersion {
   const contractuales = itemsDe(items, esp.id, false)
   const totalMateriales = materialesDe(contractuales)
-  const totalManoObra = manoDeObraDe(esp, tarifas)
+  const totalManoObra = manoDeObraDe(esp, manoObra)
   return {
     id: esp.id,
     nombreEspacio: esp.nombreEspacio,
@@ -464,11 +464,11 @@ function resumenDe(
 }
 
 export function compararVariantes(args: ArgsComparar): DiffEspacio {
-  const { a, b, items, grupos, acabadosPorEspacio, catalogoPorId, tarifas } = args
+  const { a, b, items, grupos, acabadosPorEspacio, catalogoPorId, manoObraPorVariante } = args
   const gruposPorId = new Map(grupos.map((g) => [g.id, g]))
 
-  const resumenA = resumenDe(a, items, grupos, acabadosPorEspacio, tarifas)
-  const resumenB = resumenDe(b, items, grupos, acabadosPorEspacio, tarifas)
+  const resumenA = resumenDe(a, items, grupos, acabadosPorEspacio, manoObraPorVariante)
+  const resumenB = resumenDe(b, items, grupos, acabadosPorEspacio, manoObraPorVariante)
   const deltaTotal = resumenB.total - resumenA.total
   const deltaTotalPct = resumenA.total > 0 ? Math.round((deltaTotal / resumenA.total) * 1000) / 10 : null
 
@@ -514,7 +514,7 @@ export function compararVariantes(args: ArgsComparar): DiffEspacio {
     detalle: detFotos,
   }
 
-  const detJornadas = detalleJornadas(a, b, tarifas)
+  const detJornadas = detalleJornadas(a, b, manoObraPorVariante)
   const jornadasIgual = detJornadas.filas.every((f) => f.delta === 0)
   const jornadas: Dimension<DetalleJornadas> = {
     presente: resumenA.perfil.tieneJornadas || resumenB.perfil.tieneJornadas,

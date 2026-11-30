@@ -12,6 +12,7 @@ import type { CatalogoItemPublico, PropuestaPublicaData } from '@/lib/data/actio
 import { compararVariantes } from '@/lib/propuesta/comparar-variantes'
 import { ComparadorVersiones } from './ComparadorVersiones'
 import { formatCurrency } from '@/lib/utils/format'
+import type { MontosManoObra } from '@/lib/propuesta/mano-obra'
 
 // Sección de un ambiente dentro del scroll acumulativo de la propuesta pública
 // (rediseño 2026-10-29). Antes la pantalla mostraba un solo ambiente a la vez
@@ -127,29 +128,11 @@ function ItemCard({ item, producto, onDetalle }: ItemCardProps) {
   )
 }
 
-function DetalleTecnico({
-  jornadasDev,
-  jornadasEns,
-  jornadasInst,
-  tarifaDev,
-  tarifaAssembly,
-  tarifaInstall,
-}: {
-  jornadasDev: string
-  jornadasEns: string
-  jornadasInst: string
-  tarifaDev: number
-  tarifaAssembly: number
-  tarifaInstall: number
-}) {
+function DetalleTecnico({ montos }: { montos: MontosManoObra | undefined }) {
   const [abierto, setAbierto] = useState(false)
 
-  const moDev = parseNum(jornadasDev) * tarifaDev
-  const moEns = parseNum(jornadasEns) * tarifaAssembly
-  const moInst = parseNum(jornadasInst) * tarifaInstall
-  const moTotal = moDev + moEns + moInst
-
-  if (moTotal === 0) return null
+  if (!montos || montos.total === 0) return null
+  const { dev: moDev, ens: moEns, inst: moInst, total: moTotal } = montos
 
   return (
     <div className="rounded-lg border border-border-subtle">
@@ -274,7 +257,8 @@ interface EspacioPropuestaSeccionProps {
   gruposTodos: GrupoItem[]
   catalogoPorId: Record<string, CatalogoItemPublico>
   acabados: PropuestaPublicaData['acabadosPorEspacio']
-  tarifas: { tarifaDev: number; tarifaAssembly: number; tarifaInstall: number }
+  /** DT-01: montos de mano de obra por variante (el servidor calcula; la pantalla no ve tarifas). */
+  manoObra: Record<string, MontosManoObra>
   onSeleccionarVariante: (varianteId: string) => void
   onZoom: (fotos: GaleriaPropuestaFoto[], index: number) => void
   onDetalle: (item: ItemVariante, producto: CatalogoItemPublico | undefined) => void
@@ -289,12 +273,11 @@ export function EspacioPropuestaSeccion({
   gruposTodos,
   catalogoPorId,
   acabados,
-  tarifas,
+  manoObra,
   onSeleccionarVariante,
   onZoom,
   onDetalle,
 }: EspacioPropuestaSeccionProps) {
-  const { tarifaDev, tarifaAssembly, tarifaInstall } = tarifas
   const [modoComparar, setModoComparar] = useState(false)
   const [varianteComparadaId, setVarianteComparadaId] = useState<string | null>(null)
   const [tipoImagenActivo, setTipoImagenActivo] = useState<'espacio' | 'disenio' | 'referencia'>('espacio')
@@ -308,18 +291,11 @@ export function EspacioPropuestaSeccion({
     const mat = items
       .filter((it) => it.varianteId === esp.id && !it.esReferencial)
       .reduce((s, it) => s + parseNum(it.totalLinea), 0)
-    const mo =
-      parseNum(esp.jornadasDesarrolloTecnico) * tarifaDev +
-      parseNum(esp.jornadasEnsamblajeTaller) * tarifaAssembly +
-      parseNum(esp.jornadasInstalacionObra) * tarifaInstall
-    return mat + mo
+    return mat + (manoObra[esp.id]?.total ?? 0)
   }
 
   const espMateriales = contractuales.reduce((s, it) => s + parseNum(it.totalLinea), 0)
-  const espMo =
-    parseNum(varianteActual.jornadasDesarrolloTecnico) * tarifaDev +
-    parseNum(varianteActual.jornadasEnsamblajeTaller) * tarifaAssembly +
-    parseNum(varianteActual.jornadasInstalacionObra) * tarifaInstall
+  const espMo = manoObra[varianteActual.id]?.total ?? 0
   const espSubtotal = espMateriales + espMo
 
   const varianteContractual = variantes.find((v) => v.activa) ?? variantes[0] ?? null
@@ -337,9 +313,9 @@ export function EspacioPropuestaSeccion({
       grupos: gruposTodos,
       acabadosPorEspacio: acabados,
       catalogoPorId,
-      tarifas,
+      manoObraPorVariante: manoObra,
     })
-  }, [varianteContractual, varianteComparada, items, gruposTodos, acabados, catalogoPorId, tarifas])
+  }, [varianteContractual, varianteComparada, items, gruposTodos, acabados, catalogoPorId, manoObra])
 
   // t-200: `imagenesPublicas` trae alt, pie y textos públicos. Snapshots anteriores solo traen
   // URLs: se convierten a la misma forma para no tener dos caminos de render.
@@ -524,14 +500,7 @@ export function EspacioPropuestaSeccion({
             )}
           </section>
 
-          <DetalleTecnico
-            jornadasDev={varianteActual.jornadasDesarrolloTecnico}
-            jornadasEns={varianteActual.jornadasEnsamblajeTaller}
-            jornadasInst={varianteActual.jornadasInstalacionObra}
-            tarifaDev={tarifaDev}
-            tarifaAssembly={tarifaAssembly}
-            tarifaInstall={tarifaInstall}
-          />
+          <DetalleTecnico montos={manoObra[varianteActual.id]} />
         </>
       )}
     </section>

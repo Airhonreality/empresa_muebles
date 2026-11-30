@@ -11,6 +11,8 @@ import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
 import { aplicarContenedoresAEspacios, aplicarContenedoresAGrupos, normalizarDescripcion } from '@/lib/data/contenedores'
 import { publicarEspacio } from '@/lib/propuesta/publicar-espacio'
+import { calcularManoObraPropuesta, type MontosManoObra } from '@/lib/propuesta/mano-obra'
+import { filtrarSnapshotPublico } from '@/lib/propuesta/snapshot-publico'
 import type {
   Portafolio, ProductoTienda, CatalogoAcabado, AcabadoMuestra,
   Proyecto, EspacioVariante, ItemVariante, Contrato, HitoPago,
@@ -243,7 +245,10 @@ export interface PropuestaPublicaData {
   catalogoPorId: Record<string, CatalogoItemPublico>
   contrato: Contrato | null
   hitos: HitoPago[]
-  tarifas: { tarifaDev: number; tarifaAssembly: number; tarifaInstall: number }
+  /** DT-01 (2026-11-30): total de mano de obra de la selección contractual (sin tarifas por hora). */
+  manoObra: MontosManoObra
+  /** DT-01: mano de obra por variante (`espacio_variantes.id`), para la proyección de variantes del cliente. */
+  manoObraPorVariante: Record<string, MontosManoObra>
   /** t-157 (2026-09-10): grupos/subgrupos de todos los espacios del proyecto — permite
    * renderizar los ítems de "Qué incluye" agrupados por su grupoItemId con nombre legible. */
   gruposItem: GrupoItem[]
@@ -316,28 +321,11 @@ async function cargarAcabadosPorEspacio(
   return acabadosPorEspacio
 }
 
-// D-N1-2 (evidencia G1): campos que la respuesta pública de la propuesta NO lleva. Son ids de personal, ids
-// internos sin uso en la propuesta, notas/correos internos del contrato y trazabilidad de plantilla. La
-// presentación (importes, fechas, cliente, garantía, acabados, etc.) se conserva. Se aplica al final, así
-// `clienteId` se usa para hidratar el cliente antes de retirarse.
-const CAMPOS_INTERNOS_PROYECTO = ['comercialId', 'comercialVendedorId', 'verificadorId', 'clienteId', 'descripcionSemantica', 'fechaEntradaDesarrollo'] as const
-const CAMPOS_INTERNOS_CONTRATO = ['proyectoId', 'emailAsunto', 'emailCuerpo', 'holguraDias'] as const
-const CAMPOS_INTERNOS_ESPACIO = ['proyectoId', 'plantillaEspacioId'] as const
-
-function omitirCampos<T extends object>(obj: T, claves: readonly string[]): T {
-  const copia = { ...obj } as Record<string, unknown>
-  for (const c of claves) delete copia[c]
-  return copia as T
-}
-
+// D-N1-2 (evidencia G1) y DT-01: el filtro de campos internos y la conversión de tarifas a montos viven en
+// lib/propuesta/snapshot-publico.ts (sin 'use server', para que el script de regeneración de DT-02 use lo mismo).
 function quitarCamposInternos(p: PropuestaPublicaData | null): PropuestaPublicaData | null {
   if (!p) return null
-  return {
-    ...p,
-    proyecto: omitirCampos(p.proyecto, CAMPOS_INTERNOS_PROYECTO),
-    espacios: p.espacios.map((e) => omitirCampos(e, CAMPOS_INTERNOS_ESPACIO)),
-    contrato: p.contrato ? omitirCampos(p.contrato, CAMPOS_INTERNOS_CONTRATO) : p.contrato,
-  }
+  return filtrarSnapshotPublico(p)
 }
 
 // G2: clienteId del proyecto tal como está en la base (no del objeto que llega del caller).
@@ -534,6 +522,11 @@ async function construirSnapshotPropuestaPublica(proyectoId: string): Promise<Pr
     const valorCarp = valorPorClave('valor_hora_carpintero') || Number(PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.carpintero)
     const valorAux = valorPorClave('valor_hora_auxiliar') || Number(PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.auxiliar)
 
+    const manoObra = calcularManoObraPropuesta(espacios as unknown as EspacioVariante[], {
+      tarifaDev: valorDev,
+      tarifaAssembly: valorCarp,
+      tarifaInstall: valorAux,
+    })
     return {
       proyecto: proyecto as unknown as Proyecto,
       espacios: espacios as unknown as EspacioVariante[],
@@ -542,11 +535,8 @@ async function construirSnapshotPropuestaPublica(proyectoId: string): Promise<Pr
       contrato: (contratoRow as unknown as Contrato) ?? null,
       hitos: hitos as unknown as HitoPago[],
       acabadosPorEspacio,
-      tarifas: {
-        tarifaDev: valorDev,
-        tarifaAssembly: valorCarp,
-        tarifaInstall: valorAux,
-      },
+      manoObra: manoObra.manoObra,
+      manoObraPorVariante: manoObra.manoObraPorVariante,
       gruposItem: gruposItem as unknown as GrupoItem[],
     }
   }
@@ -580,14 +570,16 @@ async function construirSnapshotPropuestaPublica(proyectoId: string): Promise<Pr
   const valorCarp = Number(p('valor_hora_carpintero')) || Number(PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.carpintero)
   const valorAux = Number(p('valor_hora_auxiliar')) || Number(PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.auxiliar)
 
+  const manoObra = calcularManoObraPropuesta(espacios, {
+    tarifaDev: valorDev,
+    tarifaAssembly: valorCarp,
+    tarifaInstall: valorAux,
+  })
   return {
     proyecto, espacios, items, catalogoPorId, contrato, hitos,
     acabadosPorEspacio,
-    tarifas: {
-      tarifaDev: valorDev,
-      tarifaAssembly: valorCarp,
-      tarifaInstall: valorAux,
-    },
+    manoObra: manoObra.manoObra,
+    manoObraPorVariante: manoObra.manoObraPorVariante,
     gruposItem,
   }
 }
@@ -678,8 +670,10 @@ export const obtenerEstadoPublicacionPropuestaAction = protegerAccion({ permiso:
 // retirado a propósito (auditoría de seguridad). Un id mandado por el cliente permitía atribuir
 // una publicación a cualquier usuario.
 export const publicarPropuestaAction = protegerAccion({ permiso: "cotizador:escribir" }, async function publicarPropuestaAction(proyectoId: string, nombre?: string | null): Promise<PropuestaVersion> {
-  const snapshot = await construirSnapshotPropuestaPublica(proyectoId)
-  if (!snapshot) throw new Error(`No se pudo publicar: el proyecto ${proyectoId} no existe`)
+  const construido = await construirSnapshotPropuestaPublica(proyectoId)
+  if (!construido) throw new Error(`No se pudo publicar: el proyecto ${proyectoId} no existe`)
+  // DT-02: lo que se congela ya no lleva campos internos (el filtro se aplica también al leer).
+  const snapshot = filtrarSnapshotPublico(construido)
 
   const { requireSesionEmpleado } = await import('@/lib/auth/session')
   const publicadaPorId = (await requireSesionEmpleado())?.usuarioId ?? null

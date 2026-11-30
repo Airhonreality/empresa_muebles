@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 
 import { compararVariantes, type AcabadoDeEspacio } from './comparar-variantes'
+import { calcularManoObraPropuesta } from './mano-obra'
 import type { CatalogoAcabado, EspacioVariante, ItemVariante } from '../data/contracts'
 
 const TARIFAS = { tarifaDev: 100000, tarifaAssembly: 80000, tarifaInstall: 90000 }
@@ -105,7 +106,7 @@ function acabado(over: Partial<CatalogoAcabado> & { id: string; nombre: string }
     grupos: [],
     acabadosPorEspacio: { base: acabadosBase, alt: acabadosAlt },
     catalogoPorId,
-    tarifas: TARIFAS,
+    manoObraPorVariante: calcularManoObraPropuesta([base, alt], TARIFAS).manoObraPorVariante,
   })
 
   assert.equal(diff.dimensiones.descripcion.presente, true)
@@ -143,7 +144,7 @@ function acabado(over: Partial<CatalogoAcabado> & { id: string; nombre: string }
     grupos: [],
     acabadosPorEspacio: {},
     catalogoPorId: {},
-    tarifas: TARIFAS,
+    manoObraPorVariante: calcularManoObraPropuesta([base, alt], TARIFAS).manoObraPorVariante,
   })
   assert.equal(diff.dimensiones.descripcion.presente, false)
   assert.equal(diff.dimensiones.acabados.presente, false)
@@ -171,7 +172,7 @@ function acabado(over: Partial<CatalogoAcabado> & { id: string; nombre: string }
     grupos: [],
     acabadosPorEspacio: {},
     catalogoPorId: { cat1: { descripcion: 'Módulo' } },
-    tarifas: TARIFAS,
+    manoObraPorVariante: calcularManoObraPropuesta([base, alt], TARIFAS).manoObraPorVariante,
   })
   assert.equal(diff.sinDiferencias, true)
   assert.equal(diff.deltaTotal, 0)
@@ -195,7 +196,7 @@ function acabado(over: Partial<CatalogoAcabado> & { id: string; nombre: string }
     grupos: [],
     acabadosPorEspacio: {},
     catalogoPorId: { cat1: { descripcion: 'Módulo' } },
-    tarifas: TARIFAS,
+    manoObraPorVariante: calcularManoObraPropuesta([base, alt], TARIFAS).manoObraPorVariante,
   })
   assert.equal(diff.dimensiones.items.detalle.soloA.length, 0)
   assert.equal(diff.dimensiones.items.detalle.soloB.length, 0)
@@ -214,7 +215,7 @@ function acabado(over: Partial<CatalogoAcabado> & { id: string; nombre: string }
     grupos: [],
     acabadosPorEspacio: {},
     catalogoPorId: {},
-    tarifas: TARIFAS,
+    manoObraPorVariante: calcularManoObraPropuesta([base, alt], TARIFAS).manoObraPorVariante,
   })
   assert.equal(diff.sinDiferencias, true)
   assert.deepEqual(
@@ -235,7 +236,7 @@ function acabado(over: Partial<CatalogoAcabado> & { id: string; nombre: string }
     grupos: [],
     acabadosPorEspacio: {},
     catalogoPorId: {},
-    tarifas: TARIFAS,
+    manoObraPorVariante: calcularManoObraPropuesta([base, alt], TARIFAS).manoObraPorVariante,
   })
   assert.ok(diff.notas.some((n) => n.includes('descripción')))
   assert.ok(diff.dimensiones.descripcion.presente)

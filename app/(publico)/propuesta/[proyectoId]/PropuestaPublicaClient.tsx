@@ -42,10 +42,9 @@ type ZoomImagen = { url: string; alt: string; id: string }
 type VistaMovil = 'espacios' | 'resumen'
 
 export function PropuestaPublicaClient({ data, banner }: { data: PropuestaPublicaData; banner?: ReactNode }) {
-  const { proyecto, espacios: espaciosBase, items: todosLosItems, catalogoPorId, contrato, hitos: hitosList, tarifas } = data
+  const { proyecto, espacios: espaciosBase, items: todosLosItems, catalogoPorId, contrato, hitos: hitosList, manoObraPorVariante } = data
   /** t-167: hidratado en vivo por el Server Component; puede no venir en snapshots antiguos. */
   const cliente = data.cliente ?? null
-  const { tarifaDev, tarifaAssembly, tarifaInstall } = tarifas
   // Fallback []: snapshots publicados ANTES de t-157 (2026-09-10) no tienen esta clave.
   const gruposItemTodos = useMemo(() => data.gruposItem ?? [], [data.gruposItem])
   // t-172/t-175: acabados reales del espacio. `?? {}` para snapshots previos.
@@ -152,13 +151,9 @@ export function PropuestaPublicaClient({ data, banner }: { data: PropuestaPublic
       const mat = itemsPorVariante(esp.id)
         .filter((it) => !it.esReferencial)
         .reduce((s, it) => s + parseNum(it.totalLinea), 0)
-      const mo =
-        parseNum(esp.jornadasDesarrolloTecnico) * tarifaDev +
-        parseNum(esp.jornadasEnsamblajeTaller) * tarifaAssembly +
-        parseNum(esp.jornadasInstalacionObra) * tarifaInstall
-      return mat + mo
+      return mat + (manoObraPorVariante[esp.id]?.total ?? 0)
     },
-    [itemsPorVariante, tarifaDev, tarifaAssembly, tarifaInstall],
+    [itemsPorVariante, manoObraPorVariante],
   )
 
   const { materialesTotal, moDev, moEns, moInst, moTotal, subtotal, total, iva, costosOperativos, imprevistos, descuento, ajuste } = useMemo(() => {
@@ -170,9 +165,10 @@ export function PropuestaPublicaClient({ data, banner }: { data: PropuestaPublic
     espaciosProyectados.forEach((esp) => {
       const contractuales = itemsPorVariante(esp.id).filter((it) => !it.esReferencial)
       mTotal += contractuales.reduce((s, it) => s + parseNum(it.totalLinea), 0)
-      vDev += parseNum(esp.jornadasDesarrolloTecnico) * tarifaDev
-      vEns += parseNum(esp.jornadasEnsamblajeTaller) * tarifaAssembly
-      vInst += parseNum(esp.jornadasInstalacionObra) * tarifaInstall
+      const mo = manoObraPorVariante[esp.id]
+      vDev += mo?.dev ?? 0
+      vEns += mo?.ens ?? 0
+      vInst += mo?.inst ?? 0
     })
 
     const mOperativos = parseNum(proyecto.costosOperativos)
@@ -207,7 +203,7 @@ export function PropuestaPublicaClient({ data, banner }: { data: PropuestaPublic
       iva: mIva,
       total: tTotal,
     }
-  }, [espaciosProyectados, itemsPorVariante, tarifaDev, tarifaAssembly, tarifaInstall, proyecto])
+  }, [espaciosProyectados, itemsPorVariante, manoObraPorVariante, proyecto])
 
   // Árbol del sidebar: espacio + grupos/subgrupos + versiones, con su valor.
   const nodos = useMemo<NodoEspacioPropuesta[]>(() => {
@@ -447,7 +443,7 @@ export function PropuestaPublicaClient({ data, banner }: { data: PropuestaPublic
                 gruposTodos={gruposItemTodos}
                 catalogoPorId={catalogoPorId}
                 acabados={acabadosPorEspacio}
-                tarifas={tarifas}
+                manoObra={manoObraPorVariante}
                 onSeleccionarVariante={(varianteId) =>
                   setVariantesSeleccionadas((prev) => ({ ...prev, [nombreEspacio]: varianteId }))
                 }

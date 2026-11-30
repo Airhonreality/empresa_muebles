@@ -54,6 +54,7 @@ import { useItemSelection } from '@/lib/hooks/useItemSelection'
 import { useAutosave, combinarEstados } from '@/lib/hooks/autosave'
 import { AutosaveStatus } from '@/components/veta/autosave-status'
 import { formatCurrency } from '@/lib/utils/format'
+import { montosManoObra, sumarMontosManoObra } from '@/lib/propuesta/mano-obra'
 
 /* Wrapper local para el input de "Grupo referencial": vive dentro de un `.map()`, así que el hook
    no puede llamarse directamente en el callback del map (violaría Rules of Hooks) -- por eso se
@@ -209,7 +210,6 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
   const hitosList = contrato ? store.hitos.porContrato(contrato.id) : []
 
   const tarifas = useMemo(() => derivarTarifas(store), [store])
-  const { tarifaDev, tarifaAssembly, tarifaInstall } = tarifas
 
   const [jornadasMap, setJornadasMap] = useState<Record<string, JornadasTuple>>(() =>
     buildJornadasMap(espaciosBase),
@@ -379,19 +379,9 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
     return sum + items.reduce((s, it) => s + parseNum(it.totalLinea), 0)
   }, 0)
 
-  const moDev = espaciosActivos.reduce(
-    (sum, e) => sum + parseNum(jornadasMap[e.id]?.dev ?? '0') * tarifaDev,
-    0,
-  )
-  const moEns = espaciosActivos.reduce(
-    (sum, e) => sum + parseNum(jornadasMap[e.id]?.ens ?? '0') * tarifaAssembly,
-    0,
-  )
-  const moInst = espaciosActivos.reduce(
-    (sum, e) => sum + parseNum(jornadasMap[e.id]?.inst ?? '0') * tarifaInstall,
-    0,
-  )
-  const moTotal = moDev + moEns + moInst
+  // DT-01: misma fórmula que la propuesta pública y el comparador (lib/propuesta/mano-obra).
+  const manoObraCotizacion = sumarMontosManoObra(espaciosActivos.map((e) => montosManoObra(jornadasMap[e.id] ?? {}, tarifas)))
+  const { dev: moDev, ens: moEns, inst: moInst, total: moTotal } = manoObraCotizacion
 
   const costosOperativos = parseNum(proyecto.costosOperativos)
   const imprevistos = parseNum(proyecto.imprevistosInstalacion)
@@ -1738,10 +1728,7 @@ function VarianteContenido({
   const modalItem = modalItemId ? items.find((i) => i.id === modalItemId) : undefined
   const modalProd = modalItem?.catalogoId ? productMap.get(modalItem.catalogoId) : undefined
 
-  const moDev = parseNum(jornadas.dev) * tarifas.tarifaDev
-  const moEns = parseNum(jornadas.ens) * tarifas.tarifaAssembly
-  const moInst = parseNum(jornadas.inst) * tarifas.tarifaInstall
-  const moSubtotal = moDev + moEns + moInst
+  const { total: moSubtotal } = montosManoObra(jornadas, tarifas)
 
   const actualizarItem = async (id: string, field: keyof Pick<ItemVariante, 'cantidad' | 'precioUnitario' | 'nombrePersonalizado' | 'esReferencial' | 'fuenteReferencial' | 'grupoReferencial'>, value: string | boolean) => {
     await store.items.actualizar(id, { [field]: value } as Partial<Pick<ItemVariante, 'cantidad' | 'precioUnitario' | 'nombrePersonalizado' | 'esReferencial' | 'fuenteReferencial' | 'grupoReferencial'>>)
