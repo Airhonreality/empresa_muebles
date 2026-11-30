@@ -17,6 +17,7 @@ import { SHOP_CATEGORIAS } from './contracts'
 import { coincide } from '../search/normalizar'
 import { generarSkuUnico } from './skus'
 import { destinosProyectoValidos } from './transiciones-proyecto'
+import { DocumentoDuplicado } from './errors'
 import { masRecientePrimero } from './orden'
 import { generarSlugPortafolioBase } from '../utils/portafolio-slug'
 import { derivarDesenlace, derivarReduccionComision, P18, P33 } from '../modules/f3/gates'
@@ -1278,7 +1279,7 @@ export function createMockStore(): DataStore {
       },
       async crear(data: Partial<Pick<Persona, 'documento' | 'telefono' | 'fotoUrl' | 'email' | 'direccion' | 'referencia1Nombre' | 'referencia1Relacion' | 'referencia1Telefono' | 'referencia2Nombre' | 'referencia2Relacion' | 'referencia2Telefono'>> & { nombre: string }): Promise<Persona> {
         if (data.documento && personas.some(p => p.documento === data.documento)) {
-          throw new Error('documento_duplicado')
+          throw new DocumentoDuplicado()
         }
         const nuevo: Persona = {
           id: generateId('p'),
@@ -1304,7 +1305,7 @@ export function createMockStore(): DataStore {
         const idx = personas.findIndex(p => p.id === id)
         if (idx === -1) return null
         if (data.documento && personas.some(p => p.documento === data.documento && p.id !== id)) {
-          throw new Error('documento_duplicado')
+          throw new DocumentoDuplicado()
         }
         personas[idx] = { ...personas[idx], ...data }
         notify()

@@ -13,3 +13,25 @@ export class VarianteNoEliminableError extends Error {
     this.name = 'VarianteNoEliminableError'
   }
 }
+/**
+ * Código estable de documento duplicado en personas (`personas_documento_unique`).
+ * Viaja en `message` además de en `codigo`: las acciones de servidor de Next no siempre conservan
+ * la clase ni sus propiedades al llegar al cliente, así que la pantalla compara el código, nunca el texto visible.
+ */
+export const CODIGO_DOCUMENTO_DUPLICADO = 'DOCUMENTO_DUPLICADO' as const
+
+/** Error tipado: ya existe una persona activa o inactiva con ese documento. */
+export class DocumentoDuplicado extends Error {
+  readonly codigo = CODIGO_DOCUMENTO_DUPLICADO
+  constructor() {
+    super(CODIGO_DOCUMENTO_DUPLICADO)
+    this.name = 'DocumentoDuplicado'
+  }
+}
+
+/** Verdadero si el error es de documento duplicado, por código (no por texto del mensaje visible). */
+export function esDocumentoDuplicado(err: unknown): boolean {
+  if (!(err instanceof Error)) return false
+  const codigo = (err as { codigo?: unknown }).codigo
+  return codigo === CODIGO_DOCUMENTO_DUPLICADO || err.message === CODIGO_DOCUMENTO_DUPLICADO
+}

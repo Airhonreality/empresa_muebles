@@ -7,6 +7,7 @@ import { DataTable, type DataTableColumn } from '@/components/veta/data-table'
 import { Button, LinkButton } from '@/components/veta/button'
 import { ImagePicker } from '@/components/veta/image-picker'
 import { useDataStore, type OrigenObligacion, type EstadoObligacion } from '@/lib/data'
+import { esDocumentoDuplicado } from '@/lib/data/errors'
 import { formatCurrency } from '@/lib/utils/format'
 
 type RolCanonico = 'admin' | 'comercial' | 'desarrollador' | 'compras' | 'taller' | 'finanzas' | 'supervisora_qa'
@@ -136,7 +137,7 @@ export default function PersonaPerfilPage() {
       }
     } catch (err) {
       setErrorGuardar(
-        err instanceof Error && err.message === 'documento_duplicado'
+        esDocumentoDuplicado(err)
           ? 'Ya existe otro empleado con ese documento.'
           : 'No se pudo guardar. Intentá de nuevo.'
       )

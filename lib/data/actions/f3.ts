@@ -16,6 +16,7 @@ import type {
   Retoma, CambioContrato, Persona, PersonaRol, RolCanonico, Modulo, EstadoProyecto,
 } from '../contracts'
 import { protegerAccion } from '@/lib/auth/accion'
+import { DocumentoDuplicado } from '../errors'
 import { requireSesionEmpleado } from '@/lib/auth/session'
 import { autorDeDecision } from '@/lib/auth/autoria'
 import { exigirVerificadorValido } from '@/lib/auth/verificadores'
@@ -275,7 +276,7 @@ export const crearPersonaAction = protegerAccion({ permiso: "equipo:escribir" },
       referencia2Telefono: data.referencia2Telefono ?? null,
     }).returning()
   } catch (err) {
-    if (esViolacionDocumentoDuplicado(err)) throw new Error('documento_duplicado')
+    if (esViolacionDocumentoDuplicado(err)) throw new DocumentoDuplicado()
     throw err
   }
   await registrarAuditLog({ accion: 'persona.crear', entidadTipo: 'persona', entidadId: nuevo.id, cambios: { nombre: nuevo.nombre } })
@@ -287,7 +288,7 @@ export const actualizarPersonaAction = protegerAccion({ permiso: "equipo:escribi
   try {
     ;[actualizado] = await db.update(s.personas).set(data).where(eq(s.personas.id, id)).returning()
   } catch (err) {
-    if (esViolacionDocumentoDuplicado(err)) throw new Error('documento_duplicado')
+    if (esViolacionDocumentoDuplicado(err)) throw new DocumentoDuplicado()
     throw err
   }
   return (actualizado as unknown as Persona) ?? null

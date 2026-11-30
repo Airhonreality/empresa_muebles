@@ -8,6 +8,7 @@ import { Busqueda } from '@/components/veta/busqueda'
 import { CopyField } from '@/components/veta/copy-field'
 import { Modal } from '@/components/veta/modal'
 import { useDataStore } from '@/lib/data'
+import { esDocumentoDuplicado } from '@/lib/data/errors'
 import { useSmartSearch } from '@/lib/hooks/useSmartSearch'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import {
@@ -171,7 +172,7 @@ export default function EquipoPage() {
       setCrearFormVisible(false)
     } catch (err) {
       setErrorCrear(
-        err instanceof Error && err.message === 'documento_duplicado'
+        esDocumentoDuplicado(err)
           ? 'Ya existe un empleado con ese documento.'
           : 'No se pudo crear el empleado. Intentá de nuevo.'
       )
