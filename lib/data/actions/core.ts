@@ -1227,7 +1227,7 @@ export const actualizarContenedorDescriptivoGrupoAction = protegerAccion({ permi
           grupoItemId,
           espacioVarianteId: null,
           ...Object.fromEntries(
-            Object.entries(sanitized).filter(([_, v]) => v !== undefined)
+            Object.entries(sanitized).filter(([, v]) => v !== undefined)
           ),
         })
         .returning()
@@ -1239,7 +1239,7 @@ export const actualizarContenedorDescriptivoGrupoAction = protegerAccion({ permi
       .update(s.contenedoresDescriptivos)
       .set({
         ...Object.fromEntries(
-          Object.entries(sanitized).filter(([_, v]) => v !== undefined)
+          Object.entries(sanitized).filter(([, v]) => v !== undefined)
         ),
         updatedAt: new Date().toISOString(),
       })

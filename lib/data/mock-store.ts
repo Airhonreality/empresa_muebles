@@ -3074,10 +3074,10 @@ export function createMockStore(): DataStore {
         notify()
         return true
       },
-      async materializar(_plantillaId: string, _proyectoId: string): Promise<string> {
+      async materializar(): Promise<string> {
         throw new Error('materializar no implementado en mock-store — usar server action')
       },
-      async guardarComoPlantilla(_espacioId: string, _nombre: string): Promise<PlantillaEspacio> {
+      async guardarComoPlantilla(): Promise<PlantillaEspacio> {
         throw new Error('guardarComoPlantilla no implementado en mock-store — usar server action')
       },
     },
@@ -3139,7 +3139,7 @@ export function createMockStore(): DataStore {
 
     // --- F-08-ext: Notas de reunión comercial (ZN-004) ---
     notasReunion: {
-      porProyecto(_proyectoId: string): NotaReunion[] {
+      porProyecto(): NotaReunion[] {
         return []
       },
       async crear(data): Promise<NotaReunion> {

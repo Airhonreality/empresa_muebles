@@ -187,7 +187,7 @@ export const usuariosRelations = relations(usuarios, ({one, many}) => ({
 	}),
 }));
 
-export const plantillasEspacioRelations = relations(plantillasEspacio, ({one, many}) => ({
+export const plantillasEspacioRelations = relations(plantillasEspacio, ({many}) => ({
 	grupos: many(plantillaGrupos),
 	items: many(plantillaItems),
 	espaciosMaterializados: many(espacioVariantes, {

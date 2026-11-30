@@ -15,7 +15,6 @@ export interface BulkActionsBarProps {
 export function BulkActionsBar({
   selectedCount,
   selectedItems,
-  items,
   onMove,
   onDelete,
   onClear,

@@ -1524,7 +1524,7 @@ export function createDrizzleStore(initial: StoreSnapshot): DrizzleStoreHandle {
 
     // --- F-08-ext: Notas de reunión comercial (ZN-004) ---
     notasReunion: {
-      porProyecto: (_proyectoId: string): NotaReunion[] => [],
+      porProyecto: (): NotaReunion[] => [],
       crear: async (values) => {
         return core.crearNotaReunionAction(values)
       },
