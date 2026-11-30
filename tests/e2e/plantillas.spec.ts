@@ -3,6 +3,7 @@
 // Corre contra la base local desechable (localhost:55432/muebles_test, DATA_IMPL=drizzle). Cada prueba
 // crea sus propias plantillas con un sufijo único para no depender de las demás.
 import { test, expect, type Page, type Locator } from '@playwright/test'
+import postgres from 'postgres'
 
 const PROYECTO_ID = '00000000-0000-4000-8000-000000000201' // proyecto sembrado por scripts/seed-test-local.ts
 const ESPACIO_SEMBRADO = 'Cocina de Pruebas'
@@ -12,6 +13,23 @@ const PRECIO_NUEVO = '250000'
 
 function sufijo(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+}
+
+/** Cuenta, en la base de prueba, las filas de espacio con ese nombre en el proyecto sembrado.
+ *  Solo acepta la base local desechable: falla si la URL no es localhost:55432/muebles_test. */
+async function contarEspaciosEnBase(nombreEspacio: string): Promise<number> {
+  const url = process.env.DATABASE_URL ?? ''
+  if (!url.includes('localhost:55432/muebles_test')) {
+    throw new Error('contarEspaciosEnBase: DATABASE_URL no es la base local de prueba')
+  }
+  const sql = postgres(url, { max: 1 })
+  try {
+    const filas = await sql`select count(*)::int as n from espacio_variantes
+      where proyecto_id = ${PROYECTO_ID} and nombre_espacio = ${nombreEspacio}`
+    return filas[0].n as number
+  } finally {
+    await sql.end()
+  }
 }
 
 function formulario(page: Page): Locator {
@@ -194,10 +212,21 @@ test.describe('plantillas de espacio', () => {
     // de ese grupo (no a todo el proyecto, que acumula espacios de corridas anteriores).
     const encabezado = encabezadoGrupo(page, nombre)
     await expect(encabezado).toBeVisible({ timeout: 20_000 })
-    if ((await encabezado.getAttribute('aria-expanded')) === 'false') await encabezado.click()
-    await expect(encabezado).toHaveAttribute('aria-expanded', 'true')
-    // La tarjeta es el padre directo del encabezado; contiene el cuerpo del grupo (ítems).
-    await expect(encabezado.locator('xpath=..').getByLabel(`Precio ${PRODUCTO}`)).toHaveCount(1)
+
+    // Diagnóstico en dos capas, medido ANTES de cualquier clic (un clic oculta el defecto):
+    //  - capa servidor: ¿existe la fila del espacio en la base para este proyecto y nombre?
+    //  - capa UI: ¿el grupo materializado llega expandido y con su ítem en el DOM?
+    const filasEnBase = await contarEspaciosEnBase(nombre)
+    const expandidoSinClic = await encabezado.getAttribute('aria-expanded')
+    const tarjeta = encabezado.locator('xpath=..')
+    const etiquetasSinClic = await tarjeta.getByLabel(`Precio ${PRODUCTO}`).count()
+    test.info().annotations.push({
+      type: 'diagnostico-f',
+      description: JSON.stringify({ filasEnBase, expandidoSinClic, etiquetasSinClic }),
+    })
+    expect(filasEnBase, 'capa servidor: fila del espacio materializado en la base').toBe(1)
+    expect(expandidoSinClic, 'capa UI: grupo materializado expandido sin clic').toBe('true')
+    expect(etiquetasSinClic, 'capa UI: ítem del catálogo dentro del grupo materializado').toBe(1)
 
     // La plantilla conserva su grupo e ítem.
     await irAPlantillasCatalogo(page)
