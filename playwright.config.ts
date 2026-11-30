@@ -25,6 +25,16 @@ export default defineConfig({
       testMatch: /auth\.setup\.ts/,
     },
     {
+      // Pruebas e2e contra la base local desechable (DATA_IMPL=drizzle, ver .env.test.local).
+      name: 'plantillas',
+      testMatch: /plantillas\.spec\.ts/,
+      dependencies: ['setup'],
+      use: {
+        ...devices['Desktop Chrome'],
+        storageState: '.playwright/sesion.json',
+      },
+    },
+    {
       name: 'diseno',
       testMatch: /.*\.diseno\.spec\.ts/,
       dependencies: ['setup'],
