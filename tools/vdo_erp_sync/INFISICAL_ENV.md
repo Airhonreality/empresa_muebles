@@ -51,7 +51,7 @@ infisical secrets set CF_R2_PUBLIC_DOMAIN  --env dev
 # 4. Test de verificación: recuperar DATABASE_URL y comparar con el local
 infisical secrets get DATABASE_URL --env dev
 #    El valor recuperado debe coincidir exactamente con el de .env.local:
-#    postgresql://neondb_owner:npg_HcsUFu6rwZ0M@ep-muddy-cherry-at5j2mz7-pooler.c-9.us-east-1.aws.neon.tech/neondb?sslmode=require
+#    postgresql://neondb_owner:<PASSWORD>@ep-muddy-cherry-at5j2mz7-pooler.c-9.us-east-1.aws.neon.tech/neondb?sslmode=require
 
 # 5. Exportar todo el entorno para ejecutar los scripts MCP (nada queda en disco)
 infisical export --env dev --format dotenv > .env.local
@@ -81,6 +81,6 @@ Existe un respaldo cifrado de Infisical en:
 
 ## Cadena de conexión objetivo (DATABASE_URL, entorno dev/v3-preview)
 ```
-postgresql://neondb_owner:npg_HcsUFu6rwZ0M@ep-muddy-cherry-at5j2mz7-pooler.c-9.us-east-1.aws.neon.tech/neondb?sslmode=require
+postgresql://neondb_owner:<PASSWORD>@ep-muddy-cherry-at5j2mz7-pooler.c-9.us-east-1.aws.neon.tech/neondb?sslmode=require
 ```
 Nota: apuntar a producción (`ep-round-queen`) está prohibido para escrituras (ver AGENTS.md del ERP).

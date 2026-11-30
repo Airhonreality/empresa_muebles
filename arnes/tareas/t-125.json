@@ -49,7 +49,7 @@
     "Conteos LIVE: clientes=33, proyectos=49, cotizaciones=18, productos_catalogo=278, espacio_variantes=124, items_variante=626, contratos=7, propuestas_publicas=23, imagenes_espacio=2.",
     "V3 NO tiene tabla cotizaciones: cotizaciones→proyectos (estado='enviada').",
     "portfolio_publico NO existe en live: usar propuestas_publicas→portfolioPublico.",
-    "Fuente live: postgresql://neondb_owner:npg_HcsUFu6rwZ0M@ep-round-queen-at3nzf87-pooler.c-9.us-east-1.aws.neon.tech/neondb (READ-ONLY para clone)."
+    "Fuente live: postgresql://neondb_owner:<PASSWORD>@ep-round-queen-at3nzf87-pooler.c-9.us-east-1.aws.neon.tech/neondb (READ-ONLY para clone)."
   ],
   "relacionado": [
     "arnes/lineas/ola7/migracion/mapeo_campos.md",
