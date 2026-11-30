@@ -3,10 +3,8 @@
 import { useState } from 'react'
 import { MarkdownField } from '@/components/veta/markdown-field'
 import { useAutosave, type EstadoAutosave } from '@/lib/hooks/autosave'
-import {
-  actualizarContenedorDescriptivoGrupoAction,
-  obtenerContenedorDescriptivoGrupoAction,
-} from '@/lib/data/actions/core'
+import { obtenerContenedorDescriptivoGrupoAction } from '@/lib/data/actions/core'
+import { useCotizadorCompat } from '@/lib/data/queries/cotizador-compat'
 
 const TEXTO_ESTADO: Record<EstadoAutosave, string> = {
   idle: '',
@@ -18,10 +16,11 @@ const TEXTO_ESTADO: Record<EstadoAutosave, string> = {
 
 function EditorInterno({ grupoId, inicial }: { grupoId: string; inicial: string }) {
   const [descripcion, setDescripcion] = useState(inicial)
+  const { store } = useCotizadorCompat()
   const autosave = useAutosave({
     valor: descripcion,
     guardar: (valor) =>
-      actualizarContenedorDescriptivoGrupoAction(grupoId, { descripcion: valor.trim() || null }),
+      store.gruposItem.actualizarContenedorDescriptivo(grupoId, { descripcion: valor.trim() || null }),
   })
 
   return (

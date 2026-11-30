@@ -19,6 +19,8 @@ import {
   reemplazarAcabadosEspacioAction, actualizarClienteAction, crearClienteAction,
   actualizarProyectoAction, crearContratoAction, actualizarContratoAction,
   crearProductoCatalogoAction, actualizarProductoCatalogoAction, eliminarProductoCatalogoAction,
+  duplicarGrupoAction, convertirGrupoAProductoAction, actualizarContenedorDescriptivoGrupoAction,
+  materializarPlantillaAction,
 } from '@/lib/data/actions/core'
 import { crearCatalogoAcabadoAction } from '@/lib/data/actions/f7-tienda'
 import { crearProveedorAction } from '@/lib/data/actions/f6'
@@ -39,6 +41,8 @@ export const ACCIONES_COTIZADOR = {
   crearProductoCatalogoAction, actualizarProductoCatalogoAction, eliminarProductoCatalogoAction,
   crearCatalogoAcabadoAction, crearProveedorAction,
   publicarPropuestaAction, eliminarVersionPropuestaAction,
+  duplicarGrupoAction, convertirGrupoAProductoAction, actualizarContenedorDescriptivoGrupoAction,
+  materializarPlantillaAction,
 }
 
 type Acciones = typeof ACCIONES_COTIZADOR
