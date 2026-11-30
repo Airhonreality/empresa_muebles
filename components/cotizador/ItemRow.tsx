@@ -5,7 +5,6 @@ import { type ItemVariante, type ProductoCatalogo } from '@/lib/data'
 import { ItemMiniatura } from '@/components/veta/item-miniatura'
 import { NumberInput } from '@/components/veta/number-input'
 import { MoneyInput } from '@/components/veta/money-input'
-import { Button } from '@/components/veta/button'
 import { Edit, Trash2, MoreVertical } from 'lucide-react'
 import { useIsMobile } from '@/lib/hooks/useMediaQuery'
 import { formatCurrency } from '@/lib/utils/format'
@@ -32,8 +31,6 @@ export interface ItemRowProps {
 export function ItemRow({
   item,
   producto,
-  isSelected,
-  onToggleSelect,
   onUpdateField,
   onDelete,
   onEdit,

@@ -55,7 +55,7 @@ export function PropuestaPublicaClient({ data, banner }: { data: PropuestaPublic
   const [zoom, setZoom] = useState<{ imagenes: ZoomImagen[]; index: number } | null>(null)
   const [tituloHeaderVisible, setTituloHeaderVisible] = useState(false)
   const [itemDetalle, setItemDetalle] = useState<{ item: ItemVariante; producto: CatalogoItemPublico | undefined } | null>(null)
-  const [vistaMovil, setVistaMovil] = useState<VistaMovil>('espacios')
+  const [vistaMovil] = useState<VistaMovil>('espacios')
   const [enVista, setEnVista] = useState<{ espacioId: string | null; grupoId: string | null }>({
     espacioId: null,
     grupoId: null,

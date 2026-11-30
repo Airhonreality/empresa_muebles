@@ -2,7 +2,7 @@
 
 import type { GrupoItemHidratado, GrupoItemCalculado } from '@/lib/data/contracts'
 import { calcularGrupoConSubgrupos, type ParametrosManoObra } from '@/lib/data/queries/grupo-calculado'
-import { duplicarGrupoAction, actualizarGrupoItemAction, eliminarGrupoItemAction } from '@/lib/data/actions/core'
+import { duplicarGrupoAction, eliminarGrupoItemAction } from '@/lib/data/actions/core'
 import { useState } from 'react'
 import { DropdownMenu } from '@/components/veta/dropdown-menu'
 import { ContenedorDetalles } from '@/components/veta/contenedor-detalles'

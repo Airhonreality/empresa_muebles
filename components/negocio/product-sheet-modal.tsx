@@ -1,11 +1,10 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import Image from 'next/image'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import type { ItemVariante } from '@/lib/data'
 import type { CatalogoItemPublico } from '@/lib/data/actions/public'
-import { Button } from '@/components/veta/button'
 
 interface ProductSheetModalProps {
   item: ItemVariante

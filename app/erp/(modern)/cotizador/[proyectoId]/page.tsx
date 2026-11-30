@@ -35,7 +35,6 @@ import { useEstadoPublicacionPropuesta } from '@/lib/data/queries/useCotizadorQu
 import { VersionesPropuestaModal } from '@/components/negocio/versiones-propuesta-modal'
 import { formatRelativeDate } from '@/lib/utils/format'
 import { derivarTarifas, buildJornadasMap, destinosEstadoValidos, parseNum, aDigitos, type TarifasMO, type JornadasTuple } from '@/lib/cotizador/tarifas'
-import { GrupoNodo } from '@/components/cotizador/GrupoNodo'
 import { FormArtefacto } from '../components/FormArtefacto'
 import { FormArtefactoEdicion } from '../components/FormArtefactoEdicion'
 import { FormDetallesEspacio } from '../components/FormDetallesEspacio'
@@ -2168,7 +2167,7 @@ function VarianteContenido({
                   <input
                     type="checkbox"
                     checked={itemsSeleccionados.has(item.id)}
-                    onChange={(e) => toggleItemSelection(item.id)}
+                    onChange={() => toggleItemSelection(item.id)}
                     aria-label={`Seleccionar ${item.nombrePersonalizado ?? 'ítem'}`}
                     className="shrink-0 w-4 h-4 rounded text-gold-500 cursor-pointer"
                   />
@@ -2636,7 +2635,7 @@ function VarianteContenido({
                       <input
                         type="checkbox"
                         checked={itemsSeleccionados.has(item.id)}
-                        onChange={(e) => toggleItemSelection(item.id)}
+                        onChange={() => toggleItemSelection(item.id)}
                         aria-label={`Seleccionar ${item.nombrePersonalizado ?? 'ítem'}`}
                         className="shrink-0 w-4 h-4 rounded text-gold-500 cursor-pointer"
                       />
