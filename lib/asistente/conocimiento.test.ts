@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 import type { SesionEmpleado } from '../auth/session'
 import { conPermisosRestringidos } from './__pruebas__/prueba-permisos'
 import {
-  cargarDocumentos,
+  cargarDocumentosDe,
   consultarProcedimiento,
   documentosPermitidos,
   indiceProcedimientos,
@@ -15,6 +15,12 @@ import {
 } from './conocimiento'
 
 const AHORA = new Date('2026-11-25T15:00:00.000Z')
+
+/** Lectura de disco solo para estas pruebas (el asistente en producción usa el módulo generado). */
+function cargarDesdeDisco(raiz: string): Documento[] {
+  const rutas = (readdirSync(raiz, { recursive: true }) as string[]).filter((r) => r.endsWith('.md') && r !== 'INDICE.md')
+  return cargarDocumentosDe(rutas.map((ruta) => ({ ruta: ruta.split(sep).join('/'), texto: readFileSync(join(raiz, ruta), 'utf8') })))
+}
 const RAIZ_REAL = resolve(__dirname, '../../conocimiento/asistente')
 
 function sesionCon(rol: SesionEmpleado['rol']): SesionEmpleado {
@@ -40,7 +46,7 @@ const casos: Array<[string, () => Promise<void>]> = [
     writeFileSync(join(raiz, 'cotizaciones', 'sin_dueno.md'), encabezado().replace(/dueno: .*\n/, ''))
     writeFileSync(join(raiz, 'cotizaciones', 'permiso_falso.md'), encabezado({ titulo: 'Malo', permiso: 'inventado:x' }))
     writeFileSync(join(raiz, 'cotizaciones', 'fecha_mala.md'), encabezado({ titulo: 'Fecha', revisado: '26/11/2026' }))
-    const docs = cargarDocumentos(raiz)
+    const docs = cargarDesdeDisco(raiz)
     assert.deepEqual(docs.map((d) => d.ruta), ['cotizaciones/bueno.md'])
     const indice = indiceProcedimientos(docs, sesionCon('admin'), AHORA)
     assert.ok(indice.includes('Bueno'))
@@ -74,7 +80,7 @@ const casos: Array<[string, () => Promise<void>]> = [
     assert.match(indiceProcedimientos(docs, sesionCon('admin'), AHORA), /\(por revisar\)/)
   }],
   ['los documentos reales son válidos y el INDICE.md lista exactamente esos archivos', async () => {
-    const docs = cargarDocumentos(RAIZ_REAL)
+    const docs = cargarDesdeDisco(RAIZ_REAL)
     const rutasReales = docs.map((d) => d.ruta).sort()
     assert.ok(rutasReales.length >= 2)
     const indice = readFileSync(join(RAIZ_REAL, 'INDICE.md'), 'utf8')
@@ -84,7 +90,7 @@ const casos: Array<[string, () => Promise<void>]> = [
     assert.deepEqual(enlaces.filter((r) => rutasReales.includes(r)), rutasReales)
   }],
   ['descuentos.md carga para quien tiene cotizador:escribir y dice que aplicar descuentos requiere admin', async () => {
-    const docs = cargarDocumentos(RAIZ_REAL)
+    const docs = cargarDesdeDisco(RAIZ_REAL)
     const descuentos = docs.find((d) => d.ruta === 'cotizaciones/descuentos.md')
     assert.ok(descuentos, 'descuentos.md debe cargar')
     assert.equal(descuentos.permiso, 'cotizador:escribir')

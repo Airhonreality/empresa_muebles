@@ -1,17 +1,15 @@
 // Pruebas de ayuda.procedimiento (t-200 paso 2): el tema es un enum del índice, filtrado por permiso.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import type { SesionEmpleado } from '../../auth/session'
-import { cargarDocumentos } from '../conocimiento'
+import { cargarDocumentosDe } from '../conocimiento'
+import { DOCUMENTOS_CONOCIMIENTO, INDICE_CONOCIMIENTO } from '../conocimiento-generado'
 import { ejecutarHerramienta, Procedencia, type DefinicionAsistente } from '../herramientas'
 import { conPermisosRestringidos } from '../__pruebas__/prueba-permisos'
 import { operacionAyuda, rutasDeIndice, temasDeIndice } from './ayuda'
 import { zodToJsonSchema } from '../esquema-json'
 
-const RAIZ = join(process.cwd(), 'conocimiento', 'asistente')
-const DOCS = cargarDocumentos(RAIZ)
-const INDICE = readFileSync(join(RAIZ, 'INDICE.md'), 'utf8')
+const DOCS = cargarDocumentosDe(DOCUMENTOS_CONOCIMIENTO)
+const INDICE = INDICE_CONOCIMIENTO
 
 function sesionCon(rol: SesionEmpleado['rol']): SesionEmpleado {
   return { usuarioId: `u-${rol}`, personaId: null, nombre: rol, email: `${rol}@prueba.test`, rol }

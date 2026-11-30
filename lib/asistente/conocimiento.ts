@@ -3,8 +3,6 @@
 // hacen las cosas en la empresa. Cada documento lleva encabezado YAML obligatorio. Un documento sin
 // encabezado válido NO se carga. Un documento con permiso que el usuario no tiene NO se muestra ni se
 // devuelve, aunque lo pida por nombre.
-import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
 import type { SesionEmpleado } from '../auth/session'
 import { PERMISOS, type Permiso } from '../auth/permisos'
 import { tienePermisoRol, truncarResultado } from './herramientas'
@@ -46,21 +44,16 @@ export function parsearDocumento(ruta: string, texto: string): Documento | null 
   return { ruta, titulo, dueno, revisado, permiso: permiso as Permiso, cuerpo: m[2].trim() }
 }
 
-/** Lee recursivamente los .md de `raiz` (sin INDICE.md) y devuelve solo los válidos. */
-export function cargarDocumentos(raiz: string): Documento[] {
+/**
+ * Documentos válidos a partir de textos ya leídos (el módulo generado conocimiento-generado.ts).
+ * Pura: el asistente no lee disco. Los inválidos se descartan (no entran en el índice).
+ */
+export function cargarDocumentosDe(entradas: ReadonlyArray<{ readonly ruta: string; readonly texto: string }>): Documento[] {
   const docs: Documento[] = []
-  const recorrer = (dir: string) => {
-    for (const nombre of readdirSync(dir, { withFileTypes: true })) {
-      const ruta = join(dir, nombre.name)
-      if (nombre.isDirectory()) {
-        recorrer(ruta)
-      } else if (nombre.name.endsWith('.md') && nombre.name !== 'INDICE.md') {
-        const doc = parsearDocumento(relative(raiz, ruta).split(sep).join('/'), readFileSync(ruta, 'utf8'))
-        if (doc) docs.push(doc)
-      }
-    }
+  for (const e of entradas) {
+    const doc = parsearDocumento(e.ruta, e.texto)
+    if (doc) docs.push(doc)
   }
-  recorrer(raiz)
   return docs.sort((a, b) => a.ruta.localeCompare(b.ruta))
 }
 

@@ -10,9 +10,8 @@ import { cotizacionesDb } from './operaciones/cotizaciones-produccion'
 import { finanzasDb } from './operaciones/finanzas-produccion'
 import { propuestas as repoPropuestas } from './repositorio'
 import { lecturaCotizacionDb, transaccionCotizacionDb } from './operaciones/cotizacion-produccion'
-import { cargarDocumentos, type Documento } from './conocimiento'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { cargarDocumentosDe, type Documento } from './conocimiento'
+import { DOCUMENTOS_CONOCIMIENTO, INDICE_CONOCIMIENTO } from './conocimiento-generado'
 import {
   agregarClaveProveedor,
   cargarConfiguracion,
@@ -31,24 +30,12 @@ import type { DepsCatalogoHttp, DepsClaves, DepsConfiguracion } from './ruta'
 
 const TAMANO_DETALLE = 200
 
-/** Base de conocimiento real (conocimiento/asistente). Si no se puede leer, el asistente sigue sin procedimientos. */
-function documentosProduccion(): Documento[] {
-  try {
-    return cargarDocumentos(join(process.cwd(), 'conocimiento', 'asistente'))
-  } catch {
-    console.error('[asistente] no se pudo leer conocimiento/asistente; el asistente responde sin procedimientos')
-    return []
-  }
-}
-const DOCUMENTOS = documentosProduccion()
+/** Base de conocimiento: módulo generado desde conocimiento/asistente (scripts/generar-conocimiento.ts). Sin lectura de disco. */
+const DOCUMENTOS: Documento[] = cargarDocumentosDe(DOCUMENTOS_CONOCIMIENTO)
 
-/** Texto del índice de procedimientos (fuente del enum de ayuda.procedimiento). Vacío si no se puede leer. */
+/** Texto del índice de procedimientos (fuente del enum de ayuda.procedimiento). */
 function indiceProcedimientosTexto(): string {
-  try {
-    return readFileSync(join(process.cwd(), 'conocimiento', 'asistente', 'INDICE.md'), 'utf8')
-  } catch {
-    return ''
-  }
+  return INDICE_CONOCIMIENTO
 }
 
 /** Registro real de operaciones. */
