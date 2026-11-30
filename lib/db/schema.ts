@@ -155,16 +155,18 @@ export const eventosConversionOffline = pgTable("eventos_conversion_offline", {
 	enviadoEn: timestamp("enviado_en", { mode: 'string' }),
 }, (table) => {
 	return {
+		// Alineado con producción (DT-07, 2026-11-30): lead_id apunta a leads.id, ON DELETE CASCADE;
+		// contrato_id, ON DELETE SET NULL. Antes apuntaba a la propia tabla (error de schema).
 		eventosConversionOfflineLeadIdFk: foreignKey({
 			columns: [table.leadId],
-			foreignColumns: [table.id],
+			foreignColumns: [leads.id],
 			name: "eventos_conversion_offline_lead_id_leads_id_fk"
-		}),
+		}).onDelete("cascade"),
 		eventosConversionOfflineContratoIdFk: foreignKey({
 			columns: [table.contratoId],
 			foreignColumns: [contratos.id],
 			name: "eventos_conversion_offline_contrato_id_contratos_id_fk"
-		}),
+		}).onDelete("set null"),
 	}
 });
 
@@ -281,7 +283,7 @@ export const espacioVariantes = pgTable("espacio_variantes", {
 			columns: [table.plantillaEspacioId],
 			foreignColumns: [plantillasEspacio.id],
 			name: "espacio_variantes_plantilla_espacio_id_plantillas_espacio_id_fk"
-		}),
+		}).onDelete("set null"),
 	}
 });
 
@@ -2017,12 +2019,12 @@ export const notasReunion = pgTable("notas_reunion", {
       columns: [table.proyectoId],
       foreignColumns: [proyectos.id],
       name: "notas_reunion_proyecto_id_proyectos_id_fk"
-    }),
+    }).onDelete("cascade"),
     notasReunionEspacioVarianteIdFk: foreignKey({
       columns: [table.espacioVarianteId],
       foreignColumns: [espacioVariantes.id],
       name: "notas_reunion_espacio_variante_id_espacio_variantes_id_fk"
-    }),
+    }).onDelete("set null"),
   }
 });
 
