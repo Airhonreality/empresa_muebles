@@ -14,6 +14,7 @@ import postgres from 'postgres';
 import { adaptarPostgres } from '../lib/db/conexion-postgres';
 import { leerIntrospeccion } from '../lib/db/introspeccion';
 import { evaluarLineaBase } from '../lib/db/verificador-migraciones';
+import { efectosComprobados, evaluarEfectosDatos } from '../lib/db/comprobaciones-datos';
 
 const args = process.argv.slice(2);
 const urlVar = args[args.indexOf('--url-var') + 1] && args.includes('--url-var') ? args[args.indexOf('--url-var') + 1] : 'DATABASE_URL';
@@ -37,8 +38,14 @@ async function main() {
   const sql = postgres(url, { prepare: false, max: 1 });
   let resultados;
   try {
-    const intro = await leerIntrospeccion(adaptarPostgres(sql, sql));
-    resultados = evaluarLineaBase(archivos, intro);
+    const conexion = adaptarPostgres(sql, sql);
+    const intro = await leerIntrospeccion(conexion);
+    const efectos = await evaluarEfectosDatos(conexion);
+    for (const e of efectos) {
+      console.log(`datos ${e.cumple ? 'OK ' : 'NO '} ${e.version}: ${e.error ? `error: ${e.error}` : JSON.stringify(e.fila)}`);
+    }
+    console.log('');
+    resultados = evaluarLineaBase(archivos, intro, efectosComprobados(efectos));
   } finally {
     await sql.end();
   }

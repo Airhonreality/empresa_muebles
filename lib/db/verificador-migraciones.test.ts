@@ -226,6 +226,28 @@ CREATE OR REPLACE TRIGGER veta_notify_trigger AFTER INSERT ON public.t FOR EACH 
   assert.equal(evaluarLineaBase([{ version: 'lb', sql }], i2)[0].veredicto, 'completo');
 });
 
+caso('efecto de datos comprobado: objetos presentes + INSERT pasa a completo; sin comprobación sigue no_verificable', () => {
+  const sql = 'CREATE TABLE bancos_x (id int, nombre text);\nINSERT INTO bancos_x (nombre) VALUES (\'a\');';
+  const i = intro({ tablas: ['bancos_x'], columnas: { bancos_x: { id: false, nombre: false } } });
+  const archivos = [{ version: 'dat', sql }];
+  assert.equal(evaluarLineaBase(archivos, i)[0].veredicto, 'no_verificable', 'sin comprobación no cambia');
+  const sin = evaluarLineaBase(archivos, i, new Map([['dat', false]]))[0];
+  assert.equal(sin.veredicto, 'no_verificable', 'comprobación fallida no cuenta como efecto');
+  const con = evaluarLineaBase(archivos, i, new Map([['dat', true]]))[0];
+  assert.equal(con.veredicto, 'completo');
+  assert.deepEqual(con.noVerificables.length, 1, 'la sentencia sigue listada, solo se da por comprobada');
+});
+
+caso('efecto de datos no cubre una sentencia que no es de datos, ni objetos faltantes', () => {
+  const conNoReconocida = 'CREATE TABLE t_y (id int);\nVACUUM t_y;';
+  const i = intro({ tablas: ['t_y'], columnas: { t_y: { id: false } } });
+  const r = evaluarLineaBase([{ version: 'nr', sql: conNoReconocida }], i, new Map([['nr', true]]))[0];
+  assert.equal(r.veredicto, 'no_verificable', 'una sentencia no reconocida no se cubre con datos');
+  const faltante = 'CREATE TABLE t_z (id int);\nINSERT INTO t_z (id) VALUES (1);';
+  const r2 = evaluarLineaBase([{ version: 'fl', sql: faltante }], intro(), new Map([['fl', true]]))[0];
+  assert.equal(r2.veredicto, 'parcial', 'un objeto faltante gana sobre la comprobación de datos');
+});
+
 function main() {
   let fallos = 0;
   for (const [nombre, fn] of casos) {

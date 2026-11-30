@@ -417,10 +417,21 @@ function reemplazado(r: Requisito, posteriores: Requisito[]): boolean {
   });
 }
 
-/** Evalúa todos los archivos (en orden) contra la introspección de la base. */
+/** Sentencias no verificables por existencia que son de DATOS (lo que `efectosDatos` puede cubrir). */
+export function esSentenciaDeDatos(noVerificable: string): boolean {
+  return noVerificable.startsWith('sentencia de datos:') || noVerificable.startsWith('bloque DO con datos:');
+}
+
+/**
+ * Evalúa todos los archivos (en orden) contra la introspección de la base.
+ * `efectosDatos`: versión -> true si una comprobación de SOLO LECTURA confirmó que el efecto de sus
+ * sentencias de datos ya está en la base (ver lib/db/comprobaciones-datos.ts). Solo cubre archivos
+ * cuyas sentencias no verificables son todas de datos; cualquier otra sentencia sigue sin verificar.
+ */
 export function evaluarLineaBase(
   archivos: { version: string; sql: string }[],
   intro: Introspeccion,
+  efectosDatos: Map<string, boolean> = new Map(),
 ): ResultadoArchivo[] {
   const analisis = archivos.map((a) => analizarMigracion(a.sql));
   // Orden global de requisitos: archivo, luego posición dentro del archivo.
@@ -450,6 +461,9 @@ export function evaluarLineaBase(
         presentes === 0
           ? `ningún objeto vigente presente (${faltantes.length}); el archivo no parece aplicado`
           : `faltan ${faltantes.length} de ${vigentes.length} objetos vigentes`;
+    } else if (noVerificables.length > 0 && efectosDatos.get(archivo.version) === true && noVerificables.every(esSentenciaDeDatos)) {
+      veredicto = 'completo';
+      razon = `${vigentes.length} objetos vigentes presentes; efecto de sus ${noVerificables.length} sentencia(s) de datos comprobado en solo lectura`;
     } else if (noVerificables.length > 0) {
       veredicto = 'no_verificable';
       razon = `objetos presentes (${vigentes.length}); con sentencias no verificables por existencia (${noVerificables.length})`;

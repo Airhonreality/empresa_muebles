@@ -22,6 +22,7 @@ import { adaptarPostgres } from '../lib/db/conexion-postgres';
 import { leerArgumentosMigrador } from '../lib/db/migrador-cli';
 import { leerIntrospeccion } from '../lib/db/introspeccion';
 import { evaluarLineaBase, type Veredicto } from '../lib/db/verificador-migraciones';
+import { efectosComprobados, evaluarEfectosDatos } from '../lib/db/comprobaciones-datos';
 
 async function main() {
   const args = leerArgumentosMigrador(process.argv.slice(2));
@@ -68,7 +69,8 @@ async function main() {
     if (args.modo === 'marcar') {
       // El veredicto se calcula contra la base real, en solo lectura, antes de cualquier escritura.
       const intro = await leerIntrospeccion(conexion);
-      veredictos = new Map(evaluarLineaBase(archivos, intro).map((r) => [r.version, r.veredicto]));
+      const efectos = efectosComprobados(await evaluarEfectosDatos(conexion));
+      veredictos = new Map(evaluarLineaBase(archivos, intro, efectos).map((r) => [r.version, r.veredicto]));
     }
     const opciones =
       args.modo === 'listar'

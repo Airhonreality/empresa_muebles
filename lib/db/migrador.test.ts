@@ -236,15 +236,13 @@ caso('marcar rechaza una versión cuyo veredicto no es completo, aunque el hash 
   assert.deepEqual(base.escrituras(), []);
 });
 
-caso('marcar rechaza 0034_grupos_contenedores aunque su veredicto sea completo', async () => {
+caso('marcar registra 0034_grupos_contenedores cuando su veredicto es completo (efecto de datos comprobado)', async () => {
   const archivos = construirMigraciones([{ nombre: '0034_grupos_contenedores.sql', contenido: 'SELECT 1;' }]);
   const veredictos = new Map<string, Veredicto>([['0034_grupos_contenedores', 'completo']]);
   const base = falsaBase(null);
-  await assert.rejects(
-    migrar(base.conexion(), archivos, { modo: 'marcar', versiones: ['0034_grupos_contenedores'], veredictos, confirmar: hashConfirmacion(archivos) }, sinLog),
-    /decisión del director|pendiente de decisión/,
-  );
-  assert.deepEqual(base.escrituras(), []);
+  const r = await migrar(base.conexion(), archivos, { modo: 'marcar', versiones: ['0034_grupos_contenedores'], veredictos, confirmar: hashConfirmacion(archivos) }, sinLog);
+  assert.deepEqual(r.escritas, ['0034_grupos_contenedores']);
+  assert.deepEqual(base.registro?.map((f) => f.version), ['0034_grupos_contenedores']);
 });
 
 caso('marcar rechaza versiones inexistentes, ya registradas, o sin --version', async () => {

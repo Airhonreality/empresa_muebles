@@ -39,13 +39,11 @@ export const DDL_REGISTRO = `CREATE TABLE IF NOT EXISTS schema_migrations (
 export const FRAGMENTO_HOST_PRODUCCION = 'ep-muddy-cherry';
 
 /**
- * Versiones que nunca se registran con `marcar` sin revisión del director (decisión 3).
- * 0034 contiene sentencias de datos: el verificador no puede comprobarlas por existencia.
+ * Versiones que nunca se registran con `marcar`, sin importar el veredicto. Vacía a propósito.
+ * Antes incluía 0034 (sentencias de datos sin revisar). Ahora el veredicto `completo` de una
+ * sentencia de datos exige una comprobación de solo lectura del efecto (lib/db/comprobaciones-datos.ts).
  */
-export const VERSIONES_NO_MARCABLES: Record<string, string> = {
-  '0034_grupos_contenedores':
-    'contiene sentencias de datos (INSERT ... SELECT); pendiente de decisión del director (ver arnes/planes/evidencia/F1-0034-sentencias-datos.md)',
-};
+export const VERSIONES_NO_MARCABLES: Record<string, string> = {};
 
 export function sha256Texto(contenido: string | Uint8Array): string {
   return createHash('sha256').update(contenido).digest('hex');
