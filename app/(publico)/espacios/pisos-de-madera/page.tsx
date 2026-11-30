@@ -1,7 +1,5 @@
 import Image from 'next/image'
-import Link from 'next/link'
 import { SITE_URL } from '@/lib/seo/jsonld'
-import { socialMeta } from '@/lib/seo/social'
 import { obtenerCanal } from '@/lib/contacto'
 import { EMISOR } from '@/lib/negocio/emisor'
 import { CtaConversionPisos } from '@/components/veta/cta-conversion-pisos'
