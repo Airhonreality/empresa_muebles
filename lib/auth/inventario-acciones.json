@@ -477,6 +477,15 @@
     "ambigua": false
   },
   {
+    "archivo": "lib/data/actions/core.ts",
+    "nombre": "guardarPlantillaCompletaAction",
+    "escribe": true,
+    "requiere_sesion_hoy": false,
+    "clasificacion": "protegida",
+    "permiso": "catalogo:escribir",
+    "ambigua": false
+  },
+  {
     "archivo": "lib/data/actions/f3.ts",
     "nombre": "actualizarEstadoModuloAction",
     "escribe": true,

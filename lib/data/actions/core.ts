@@ -30,6 +30,7 @@ import {
   jornadasSchema, parametrosFinancierosSchema, clienteCrearSchema, clienteActualizarSchema,
   plantillaCrearSchema, plantillaActualizarSchema, plantillaItemCrearSchema,
 } from '@/lib/validacion/cotizador'
+import { guardarPlantillaCompleta, type PayloadGuardarPlantilla, type RepoPlantillas } from '../plantillas/guardado-completo'
 import type {
   Proyecto, EstadoProyecto, Cliente, EspacioVariante, ItemVariante, EspacioArtefacto,
   ProductoCatalogo, Parametro, Contrato, ProyectosEstadosHistorial, GrupoItem, HitoPagoInput,
@@ -1535,4 +1536,75 @@ export const resetearContenidoPlantillaAction = protegerAccion({ permiso: "catal
     await tx.delete(s.plantillaItems).where(eq(s.plantillaItems.plantillaEspacioId, plantillaEspacioId))
     await tx.delete(s.plantillaGrupos).where(eq(s.plantillaGrupos.plantillaEspacioId, plantillaEspacioId))
   })
+});
+
+// Puerto Drizzle atado a una transacción: cada operación usa el mismo `tx` (ver guardarPlantillaCompletaAction).
+// No se exporta: en un archivo 'use server' solo pueden exportarse funciones async.
+type TxDb = Parameters<Parameters<typeof db.transaction>[0]>[0]
+function repoPlantillasDrizzle(tx: TxDb): RepoPlantillas {
+  return {
+    async crearPlantilla(validado) {
+      const [nueva] = await tx.insert(s.plantillasEspacio).values({
+        nombre: validado.nombre,
+        tipoEspacio: validado.tipoEspacio,
+        descripcion: validado.descripcion ?? null,
+        icono: validado.icono ?? null,
+        orden: validado.orden ?? 0,
+        activa: validado.activa ?? true,
+        jornadasDesarrolloTecnico: validado.jornadasDesarrolloTecnico ?? '0',
+        jornadasEnsamblajeTaller: validado.jornadasEnsamblajeTaller ?? '0',
+        jornadasInstalacionObra: validado.jornadasInstalacionObra ?? '0',
+      }).returning({ id: s.plantillasEspacio.id })
+      if (!nueva) throw new Error('No se pudo crear la plantilla')
+      return nueva.id
+    },
+    async actualizarPlantilla(id, patch) {
+      const [actualizada] = await tx.update(s.plantillasEspacio)
+        .set({ ...patch, updatedAt: new Date().toISOString() })
+        .where(eq(s.plantillasEspacio.id, id))
+        .returning({ id: s.plantillasEspacio.id })
+      return actualizada?.id ?? null
+    },
+    async vaciarContenido(plantillaEspacioId) {
+      await tx.delete(s.plantillaItems).where(eq(s.plantillaItems.plantillaEspacioId, plantillaEspacioId))
+      await tx.delete(s.plantillaGrupos).where(eq(s.plantillaGrupos.plantillaEspacioId, plantillaEspacioId))
+    },
+    async insertarGrupo(plantillaEspacioId, nombre, padreId) {
+      const hermanos = await tx.select().from(s.plantillaGrupos).where(
+        padreId
+          ? and(eq(s.plantillaGrupos.plantillaEspacioId, plantillaEspacioId), eq(s.plantillaGrupos.padreId, padreId))
+          : and(eq(s.plantillaGrupos.plantillaEspacioId, plantillaEspacioId), isNull(s.plantillaGrupos.padreId))
+      )
+      const [nuevo] = await tx.insert(s.plantillaGrupos).values({
+        plantillaEspacioId,
+        nombre,
+        padreId,
+        orden: hermanos.length,
+      }).returning({ id: s.plantillaGrupos.id })
+      if (!nuevo) throw new Error('No se pudo crear el grupo de plantilla')
+      return nuevo.id
+    },
+    async insertarItem(validado) {
+      await tx.insert(s.plantillaItems).values({
+        plantillaEspacioId: validado.plantillaEspacioId,
+        plantillaGrupoId: validado.plantillaGrupoId ?? null,
+        nombrePersonalizado: validado.nombrePersonalizado,
+        cantidad: validado.cantidad,
+        precioUnitario: validado.precioUnitario,
+        esReferencial: validado.esReferencial,
+        fuenteReferencial: validado.fuenteReferencial,
+        grupoReferencial: validado.grupoReferencial,
+        orden: validado.orden ?? 0,
+      })
+    },
+  }
+}
+
+/**
+ * Guarda una plantilla con sus grupos e ítems en UNA transacción: o queda todo, o no queda nada.
+ * Reemplaza la secuencia de llamadas del modal (crear/actualizar, resetear, grupo por grupo, ítem
+ * por ítem), que podía dejar estados parciales. Las acciones antiguas se conservan para otras pantallas.
+ */
+export const guardarPlantillaCompletaAction = protegerAccion({ permiso: "catalogo:escribir" }, async function guardarPlantillaCompletaAction(payload: PayloadGuardarPlantilla): Promise<string> {
+  return db.transaction((tx) => guardarPlantillaCompleta(repoPlantillasDrizzle(tx), payload))
 });
