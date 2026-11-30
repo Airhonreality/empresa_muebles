@@ -81,6 +81,10 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   'convertirGrupoAProductoAction',
   'actualizarContenedorDescriptivoGrupoAction',
   'materializarPlantillaAction',
+  // WS-G2-1: hooks ya existentes en useCotizadorQueries.ts (useActualizarEstadoProyectoMutation,
+  // useCrearAcabadoCatalogoMutation) consumidos por cotizador-compat.tsx. Sin cambio de código.
+  'actualizarEstadoProyectoAction',
+  'crearCatalogoAcabadoAction',
 ] as const
 
 /** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
@@ -117,7 +121,9 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'actualizarEstadoNovedadAction',
   'actualizarEstadoOrdenCompraAction',
   'actualizarEstadoPedidoWebAction',
-  'actualizarEstadoProyectoAction',
+  // WS-G2-1: 26 mutaciones restantes, único llamador vivo = adaptador legacy DataStore
+  // (lib/data/drizzle-impl.ts) consumido por pantallas app/erp/(datastore)/**. Razón en
+  // tests/regresion/hooks/clasificacion-lote-1.md. Requiere decisión de Supervisor (query keys + migración de pantalla).
   'actualizarEstadoSchemaAction',
   'actualizarParametroAction',
   'actualizarPersonaAction',
@@ -139,7 +145,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'crearBancoAction',
   'crearBomAction',
   'crearCambioContratoAction',
-  'crearCatalogoAcabadoAction',
   'crearCatalogoProductoAcabadoAction',
   'crearCategoriaAction',
   'crearCheckAction',
