@@ -17,6 +17,7 @@ function intro(parcial: Partial<{
   indices: string[];
   funciones: string[];
   triggers: string[];
+  secuencias: string[];
 }> = {}): Introspeccion {
   const columnas = new Map<string, Map<string, boolean>>();
   for (const [t, cols] of Object.entries(parcial.columnas ?? {})) {
@@ -30,6 +31,7 @@ function intro(parcial: Partial<{
     indices: new Set(parcial.indices ?? []),
     funciones: new Set(parcial.funciones ?? []),
     triggers: new Set(parcial.triggers ?? []),
+    secuencias: new Set(parcial.secuencias ?? []),
   };
 }
 
@@ -195,6 +197,33 @@ caso('DROP TABLE de un archivo verifica ausencia', () => {
   const ausente = evaluarLineaBase([{ version: 'd', sql }], intro({ tablas: [] }));
   assert.equal(presente[0].veredicto, 'parcial');
   assert.equal(ausente[0].veredicto, 'completo', 'la tabla ya no existe: la eliminación está aplicada');
+});
+
+caso('forma idempotente de la línea base: CREATE OR REPLACE TRIGGER, IF NOT EXISTS, DO $bl$ y secuencias', () => {
+  const sql = `CREATE SEQUENCE IF NOT EXISTS public.sec_x AS integer START WITH 1;
+ALTER SEQUENCE public.sec_x OWNED BY public.t.id;
+DO $bl$
+BEGIN
+CREATE TYPE public.estado_x AS ENUM ('a','b');
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $bl$;
+CREATE TABLE IF NOT EXISTS public.t ("id" uuid PRIMARY KEY NOT NULL, "nombre" text);
+ALTER TABLE ONLY public.t ALTER COLUMN "nombre" SET DEFAULT 'x';
+CREATE OR REPLACE TRIGGER veta_notify_trigger AFTER INSERT ON public.t FOR EACH ROW EXECUTE FUNCTION public.f();`;
+  const a = analizarMigracion(sql);
+  assert.deepEqual(a.noVerificables, [], 'todo se reconoce');
+  const i = intro({
+    tipos: ['estado_x'],
+    tablas: ['t'],
+    columnas: { t: { id: false, nombre: true } },
+    triggers: ['t.veta_notify_trigger'],
+    secuencias: [],
+  });
+  const r = evaluarLineaBase([{ version: 'lb', sql }], i)[0];
+  assert.equal(r.veredicto, 'parcial', 'falta la secuencia en la base');
+  assert.ok(r.faltantes.some((f) => f.includes('sec_x')));
+  const i2 = { ...i, secuencias: new Set(['sec_x']) };
+  assert.equal(evaluarLineaBase([{ version: 'lb', sql }], i2)[0].veredicto, 'completo');
 });
 
 function main() {

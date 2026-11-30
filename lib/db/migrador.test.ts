@@ -5,11 +5,15 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import {
   construirMigraciones,
+  esHostProduccion,
+  hashConfirmacion,
   migrar,
   planificar,
   type ArchivoMigracion,
   type ConexionMigracion,
+  type OpcionesMigrador,
 } from './migrador';
+import type { Veredicto } from './verificador-migraciones';
 
 interface Registro {
   version: string;
@@ -68,6 +72,7 @@ function falsaBase(registroInicial: Registro[] | null, fallaEn?: string) {
     get registro() {
       return estado.registro;
     },
+    /** Sentencias que cambian la base (todo menos las lecturas del propio ejecutor). */
     escrituras(): string[] {
       return ops
         .filter((o) => o.tipo === 'sql' && /^(CREATE|INSERT|ALTER|DROP|UPDATE|DELETE)/i.test(o.texto ?? ''))
@@ -84,6 +89,14 @@ const ARCHIVOS: ArchivoMigracion[] = construirMigraciones([
   { nombre: '0001_b.sql', contenido: 'CREATE TABLE "b" ("id" uuid);' },
   { nombre: 'LEEME.md', contenido: 'no es migración' },
 ]);
+
+const COMPLETOS: Map<string, Veredicto> = new Map([
+  ['0000_a', 'completo'],
+  ['0001_b', 'completo'],
+  ['0002_c', 'completo'],
+]);
+
+const sinLog = () => {};
 
 const casos: [string, () => Promise<void> | void][] = [];
 const caso = (nombre: string, fn: () => Promise<void> | void) => casos.push([nombre, fn]);
@@ -108,10 +121,17 @@ caso('planificar devuelve pendientes en orden y detecta discrepancias de sha256'
   assert.deepEqual(plan.huerfanas, ['fantasma']);
 });
 
-caso('modo por defecto solo lista: no escribe ni crea la tabla de registro', async () => {
+caso('hashConfirmacion depende del contenido y del orden de la lista', () => {
+  const h = hashConfirmacion(ARCHIVOS);
+  assert.equal(h, hashConfirmacion([...ARCHIVOS]), 'misma lista, mismo hash');
+  assert.notEqual(h, hashConfirmacion(ARCHIVOS.slice(1)), 'quitar un archivo cambia el hash');
+  assert.match(h, /^[0-9a-f]{64}$/);
+});
+
+caso('listar (default) no escribe ni crea la tabla de registro', async () => {
   const base = falsaBase(null);
   const logs: string[] = [];
-  const r = await migrar(base.conexion(), ARCHIVOS, {}, (l) => logs.push(l));
+  const r = await migrar(base.conexion(), ARCHIVOS, { modo: 'listar' }, (l) => logs.push(l));
   assert.equal(r.modo, 'listar');
   assert.deepEqual(r.pendientes, ['0000_a', '0001_b', '0002_c']);
   assert.deepEqual(base.escrituras(), [], 'no debe haber sentencias de escritura');
@@ -120,10 +140,29 @@ caso('modo por defecto solo lista: no escribe ni crea la tabla de registro', asy
   assert.ok(logs.some((l) => l.includes('0001_b')));
 });
 
-caso('aplicar ejecuta cada pendiente en orden, en su propia transacción, y registra el sha256', async () => {
+caso('ejecutar sin --confirmar rechaza, imprime el hash y no ejecuta nada', async () => {
   const base = falsaBase([]);
-  const r = await migrar(base.conexion(), ARCHIVOS, { aplicar: true }, () => {});
-  assert.deepEqual(r.ejecutadas, ['0000_a', '0001_b', '0002_c']);
+  const logs: string[] = [];
+  await assert.rejects(
+    migrar(base.conexion(), ARCHIVOS, { modo: 'ejecutar' }, (l) => logs.push(l)),
+    /Falta --confirmar/,
+  );
+  assert.deepEqual(base.escrituras(), [], 'ninguna sentencia de los archivos');
+  assert.ok(logs.some((l) => l.includes(hashConfirmacion(ARCHIVOS))), 'el hash correcto se imprimió');
+  assert.ok(logs.some((l) => l.includes('CREATE TABLE "a"')), 'las sentencias se imprimieron antes de rechazar');
+});
+
+caso('ejecutar con un --confirmar que no coincide no escribe nada', async () => {
+  const base = falsaBase([]);
+  const opciones: OpcionesMigrador = { modo: 'ejecutar', confirmar: 'hash-incorrecto' };
+  await assert.rejects(migrar(base.conexion(), ARCHIVOS, opciones, sinLog), /no coincide/);
+  assert.deepEqual(base.escrituras(), []);
+});
+
+caso('ejecutar con confirmación correcta corre cada pendiente en orden, en su transacción, y registra el sha256', async () => {
+  const base = falsaBase([]);
+  const r = await migrar(base.conexion(), ARCHIVOS, { modo: 'ejecutar', confirmar: hashConfirmacion(ARCHIVOS) }, sinLog);
+  assert.deepEqual(r.escritas, ['0000_a', '0001_b', '0002_c']);
   const begins = base.ops.filter((o) => o.tipo === 'BEGIN').length;
   const commits = base.ops.filter((o) => o.tipo === 'COMMIT').length;
   assert.equal(begins, 4, 'una lectura + una transacción por archivo');
@@ -134,39 +173,93 @@ caso('aplicar ejecuta cada pendiente en orden, en su propia transacción, y regi
   );
 });
 
-caso('si un archivo falla: se revierte, no registra ese archivo, no sigue con los demás', async () => {
+caso('ejecutar: si un archivo falla se revierte, no registra ese archivo y no sigue con los demás', async () => {
   const base = falsaBase([], 'CREATE TABLE "b"');
-  await assert.rejects(migrar(base.conexion(), ARCHIVOS, { aplicar: true }, () => {}), /fallo simulado/);
+  await assert.rejects(
+    migrar(base.conexion(), ARCHIVOS, { modo: 'ejecutar', confirmar: hashConfirmacion(ARCHIVOS) }, sinLog),
+    /fallo simulado/,
+  );
   assert.deepEqual(base.registro?.map((f) => f.version), ['0000_a'], 'solo el primero queda registrado');
   assert.ok(base.ops.some((o) => o.tipo === 'ROLLBACK'), 'hubo rollback');
   assert.ok(!base.escrituras().some((e) => e.includes('CREATE TABLE "c"')), 'el tercero nunca se ejecuta');
 });
 
-caso('discrepancia de sha256 bloquea todo: ninguna escritura', async () => {
+caso('discrepancia de sha256 bloquea todo, en cualquier modo', async () => {
   const base = falsaBase([{ version: '0000_a', nombre: '0000_a.sql', sha256: 'distinto' }]);
-  await assert.rejects(migrar(base.conexion(), ARCHIVOS, { aplicar: true }, () => {}), /cambió/);
+  await assert.rejects(
+    migrar(base.conexion(), ARCHIVOS, { modo: 'ejecutar', confirmar: hashConfirmacion(ARCHIVOS) }, sinLog),
+    /cambió/,
+  );
+  await assert.rejects(
+    migrar(base.conexion(), ARCHIVOS, { modo: 'marcar', versiones: ['0001_b'], veredictos: COMPLETOS, confirmar: 'x' }, sinLog),
+    /cambió/,
+  );
   assert.deepEqual(base.escrituras(), []);
 });
 
-caso('marcar registra solo las versiones pedidas, sin ejecutar su SQL', async () => {
+caso('marcar sin --confirmar no escribe: imprime la lista y el hash, y falla', async () => {
   const base = falsaBase(null);
-  const r = await migrar(base.conexion(), ARCHIVOS, { aplicar: true, marcarComoAplicadas: ['0000_a', '0001_b'] }, () => {});
+  const logs: string[] = [];
+  await assert.rejects(
+    migrar(base.conexion(), ARCHIVOS, { modo: 'marcar', versiones: ['0000_a'], veredictos: COMPLETOS }, (l) => logs.push(l)),
+    /Falta --confirmar/,
+  );
+  const lista = [ARCHIVOS[1]].slice(0, 0).concat(ARCHIVOS.filter((a) => a.version === '0000_a'));
+  assert.ok(logs.some((l) => l.includes(hashConfirmacion(lista))), 'el hash de la lista se imprimió');
+  assert.deepEqual(base.escrituras(), [], 'ninguna escritura, ni el registro');
+  assert.equal(base.registro, null);
+});
+
+caso('marcar con --confirmar correcto registra solo las versiones pedidas, sin ejecutar su SQL', async () => {
+  const base = falsaBase(null);
+  const pedidas = ARCHIVOS.filter((a) => a.version === '0000_a' || a.version === '0001_b');
+  const r = await migrar(
+    base.conexion(),
+    ARCHIVOS,
+    { modo: 'marcar', versiones: ['0000_a', '0001_b'], veredictos: COMPLETOS, confirmar: hashConfirmacion(pedidas) },
+    sinLog,
+  );
   assert.equal(r.modo, 'marcar');
   assert.deepEqual(base.registro?.map((f) => f.version), ['0000_a', '0001_b']);
-  assert.ok(!base.escrituras().some((e) => e.includes('CREATE TABLE') && !e.includes('schema_migrations')), 'el SQL de los archivos no se ejecuta');
   const otras = base.escrituras().filter((e) => !e.includes('schema_migrations'));
   assert.deepEqual(otras, [], 'la única escritura permitida es el registro');
 });
 
-caso('marcar rechaza versiones inexistentes o ya registradas antes de escribir', async () => {
+caso('marcar rechaza una versión cuyo veredicto no es completo, aunque el hash coincida', async () => {
+  const base = falsaBase(null);
+  const veredictos = new Map<string, Veredicto>([['0000_a', 'no_verificable']]);
+  const pedidas = ARCHIVOS.filter((a) => a.version === '0000_a');
+  await assert.rejects(
+    migrar(base.conexion(), ARCHIVOS, { modo: 'marcar', versiones: ['0000_a'], veredictos, confirmar: hashConfirmacion(pedidas) }, sinLog),
+    /no completo/,
+  );
+  assert.deepEqual(base.escrituras(), []);
+});
+
+caso('marcar rechaza 0034_grupos_contenedores aunque su veredicto sea completo', async () => {
+  const archivos = construirMigraciones([{ nombre: '0034_grupos_contenedores.sql', contenido: 'SELECT 1;' }]);
+  const veredictos = new Map<string, Veredicto>([['0034_grupos_contenedores', 'completo']]);
+  const base = falsaBase(null);
+  await assert.rejects(
+    migrar(base.conexion(), archivos, { modo: 'marcar', versiones: ['0034_grupos_contenedores'], veredictos, confirmar: hashConfirmacion(archivos) }, sinLog),
+    /decisión del director|pendiente de decisión/,
+  );
+  assert.deepEqual(base.escrituras(), []);
+});
+
+caso('marcar rechaza versiones inexistentes, ya registradas, o sin --version', async () => {
   const base = falsaBase([{ version: '0000_a', nombre: '0000_a.sql', sha256: ARCHIVOS[0].sha256 }]);
   await assert.rejects(
-    migrar(base.conexion(), ARCHIVOS, { aplicar: true, marcarComoAplicadas: ['0000_a'] }, () => {}),
+    migrar(base.conexion(), ARCHIVOS, { modo: 'marcar', versiones: ['0000_a'], veredictos: COMPLETOS, confirmar: 'x' }, sinLog),
     /no está pendiente/,
   );
   await assert.rejects(
-    migrar(base.conexion(), ARCHIVOS, { aplicar: true, marcarComoAplicadas: ['noexiste'] }, () => {}),
+    migrar(base.conexion(), ARCHIVOS, { modo: 'marcar', versiones: ['noexiste'], veredictos: COMPLETOS, confirmar: 'x' }, sinLog),
     /no está pendiente/,
+  );
+  await assert.rejects(
+    migrar(base.conexion(), ARCHIVOS, { modo: 'marcar', versiones: [], veredictos: COMPLETOS }, sinLog),
+    /necesita --version/,
   );
   assert.deepEqual(base.escrituras(), []);
 });
@@ -174,9 +267,15 @@ caso('marcar rechaza versiones inexistentes o ya registradas antes de escribir',
 caso('una versión registrada sin archivo en el repo solo se reporta', async () => {
   const base = falsaBase([{ version: 'vieja', nombre: 'vieja.sql', sha256: 'x' }]);
   const logs: string[] = [];
-  const r = await migrar(base.conexion(), ARCHIVOS, {}, (l) => logs.push(l));
+  const r = await migrar(base.conexion(), ARCHIVOS, { modo: 'listar' }, (l) => logs.push(l));
   assert.deepEqual(r.pendientes, ['0000_a', '0001_b', '0002_c']);
   assert.ok(logs.some((l) => l.includes('registrada sin archivo') && l.includes('vieja')));
+});
+
+caso('esHostProduccion reconoce el host de producción y trata una URL ilegible como producción', () => {
+  assert.equal(esHostProduccion('postgres://u:p@ep-muddy-cherry-at5j2mz7-pooler.c-9.us-east-1.aws.neon.tech/db'), true);
+  assert.equal(esHostProduccion('postgres://u:p@localhost:55432/prueba'), false);
+  assert.equal(esHostProduccion('no es una url'), true);
 });
 
 caso('sha256Texto de texto y de bytes coincide', () => {

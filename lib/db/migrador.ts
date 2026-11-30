@@ -1,15 +1,18 @@
-// Ejecutor de migraciones SQL (plan maestro F1, decisión D-B).
+// Ejecutor de migraciones SQL (plan maestro F1, decisión D-B y decisión 4 de decisiones_ejecucion_total).
 //
-// - Lee drizzle/v3/*.sql en orden de nombre y calcula el sha256 de cada archivo.
-// - Lleva el registro en la tabla `schema_migrations` (creada aquí, nunca tocada por Drizzle).
-// - Por defecto solo LISTA pendientes: no escribe nada. Escribir exige `aplicar: true`.
-// - Cada archivo corre en su propia transacción; si falla, se revierte y se detiene.
-// - NO renumera archivos y NO toca el journal de Drizzle.
+// Tres modos, y ninguno ejecuta SQL salvo `ejecutar` con todas sus confirmaciones:
+//   listar   (DEFAULT) lee schema_migrations y drizzle/v3. No escribe nada.
+//   marcar   inserta en schema_migrations las versiones indicadas, SIN ejecutar su SQL.
+//            Exige que el verificador de línea base diga `completo` para cada una, y
+//            --confirmar <hash> con el hash de la lista impresa.
+//   ejecutar aplica el SQL pendiente, cada archivo en su transacción. Exige la bandera
+//            explícita de SQL, --confirmar <hash> y, contra producción, --permitir-produccion.
 //
 // Este módulo no abre conexiones: recibe una `ConexionMigracion`. La implementación real
 // (postgres.js) vive en scripts/migrar.ts, así los tests no necesitan base de datos.
 
 import { createHash } from 'node:crypto';
+import { dividirSentencias, type Veredicto } from './verificador-migraciones';
 
 export interface ArchivoMigracion {
   /** Nombre del archivo sin extensión, p. ej. `0034_grupos_contenedores`. Clave de `schema_migrations.version`. */
@@ -32,8 +35,30 @@ export const DDL_REGISTRO = `CREATE TABLE IF NOT EXISTS schema_migrations (
   aplicado_en timestamptz NOT NULL DEFAULT now()
 )`;
 
+/** Fragmento del host de la base de producción. Cualquier URL que lo contenga es producción. */
+export const FRAGMENTO_HOST_PRODUCCION = 'ep-muddy-cherry';
+
+/**
+ * Versiones que nunca se registran con `marcar` sin revisión del director (decisión 3).
+ * 0034 contiene sentencias de datos: el verificador no puede comprobarlas por existencia.
+ */
+export const VERSIONES_NO_MARCABLES: Record<string, string> = {
+  '0034_grupos_contenedores':
+    'contiene sentencias de datos (INSERT ... SELECT); pendiente de decisión del director (ver arnes/planes/evidencia/F1-0034-sentencias-datos.md)',
+};
+
 export function sha256Texto(contenido: string | Uint8Array): string {
   return createHash('sha256').update(contenido).digest('hex');
+}
+
+/** True si la URL apunta a la base de producción. Nunca imprime ni devuelve la URL. */
+export function esHostProduccion(url: string): boolean {
+  try {
+    return new URL(url).hostname.includes(FRAGMENTO_HOST_PRODUCCION);
+  } catch {
+    // Una URL ilegible no puede demostrar que no sea producción: se trata como tal.
+    return true;
+  }
 }
 
 /** Construye la lista ordenada por nombre a partir de (nombre, contenido). Pura: sin disco. */
@@ -47,6 +72,16 @@ export function construirMigraciones(entradas: { nombre: string; contenido: stri
       const sql = typeof e.contenido === 'string' ? e.contenido : Buffer.from(e.contenido).toString('utf8');
       return { version, nombre: e.nombre, sql, sha256: sha256Texto(e.contenido) };
     });
+}
+
+/** Texto canónico de la lista: una línea `version sha256` por archivo. Es lo que se imprime y lo que se hashea. */
+export function textoLista(archivos: ArchivoMigracion[]): string {
+  return archivos.map((a) => `${a.version} ${a.sha256}`).join('\n') + '\n';
+}
+
+/** Hash de confirmación de una lista. El operador lo copia de la salida y lo pasa en --confirmar. */
+export function hashConfirmacion(archivos: ArchivoMigracion[]): string {
+  return sha256Texto(textoLista(archivos));
 }
 
 export interface AplicadaRegistrada {
@@ -103,27 +138,42 @@ export async function ejecutarMigracion(c: ConexionMigracion, archivo: ArchivoMi
   });
 }
 
-/** Marca como aplicadas SIN ejecutar el SQL. Solo para la línea base (archivos ya aplicados a mano). */
-export async function marcarComoAplicadas(c: ConexionMigracion, archivos: ArchivoMigracion[]): Promise<void> {
-  await c.transaccion(async (tx) => {
-    for (const archivo of archivos) {
-      await tx.consultar(SQL_INSERT_REGISTRO, [archivo.version, archivo.nombre, archivo.sha256]);
+export type OpcionesMigrador =
+  | { modo: 'listar' }
+  | {
+      modo: 'marcar';
+      /** Versiones que se registran sin ejecutar su SQL. */
+      versiones: string[];
+      /** Veredicto de la línea base por versión (salida de `evaluarLineaBase`). Debe ser `completo`. */
+      veredictos: Map<string, Veredicto>;
+      /** Hash impreso en la lista. Sin él, o con otro valor, no se escribe nada. */
+      confirmar?: string;
     }
-  });
-}
-
-export interface OpcionesMigrador {
-  /** Sin esto, solo se listan pendientes. Nada se escribe. */
-  aplicar?: boolean;
-  /** Con `aplicar`: en vez de ejecutar, solo registra estas versiones (deben estar pendientes). */
-  marcarComoAplicadas?: string[];
-}
+  | {
+      modo: 'ejecutar';
+      /** Hash impreso en la lista de pendientes. Sin él, o con otro valor, no se ejecuta nada. */
+      confirmar?: string;
+    };
 
 export interface ResultadoMigrador {
-  modo: 'listar' | 'aplicar' | 'marcar';
+  modo: Modo;
   pendientes: string[];
-  ejecutadas: string[];
-  registradas: string[];
+  /** Versiones ejecutadas (modo ejecutar) o registradas sin ejecutar (modo marcar). */
+  escritas: string[];
+  /** Hash de la lista que se confirmó. Vacío en modo listar. */
+  hash: string;
+}
+
+export type Modo = OpcionesMigrador['modo'];
+
+/** Imprime cada sentencia del archivo, truncada, para que el operador la vea antes de confirmar. */
+function imprimirSentencias(archivo: ArchivoMigracion, log: (linea: string) => void) {
+  const sentencias = dividirSentencias(archivo.sql);
+  log(`  ${archivo.version}: ${sentencias.length} sentencia(s)`);
+  for (const s of sentencias) {
+    const plana = s.replace(/\s+/g, ' ');
+    log(`      ${plana.length > 160 ? plana.slice(0, 157) + '...' : plana}`);
+  }
 }
 
 export async function migrar(
@@ -144,38 +194,55 @@ export async function migrar(
   for (const h of plan.huerfanas) log(`AVISO registrada sin archivo en el repo: ${h}`);
 
   const pendientes = plan.pendientes.map((a) => a.version);
-  const modo: ResultadoMigrador['modo'] = !opciones.aplicar
-    ? 'listar'
-    : opciones.marcarComoAplicadas
-      ? 'marcar'
-      : 'aplicar';
 
-  if (modo === 'listar') {
+  if (opciones.modo === 'listar') {
     log(`Pendientes (${pendientes.length}):`);
     for (const a of plan.pendientes) log(`  ${a.version}  sha256=${a.sha256}`);
-    return { modo, pendientes, ejecutadas: [], registradas: [] };
+    return { modo: 'listar', pendientes, escritas: [], hash: '' };
   }
 
-  if (modo === 'marcar') {
-    const pedidas = opciones.marcarComoAplicadas ?? [];
+  if (opciones.modo === 'marcar') {
+    if (opciones.versiones.length === 0) throw new Error('marcar necesita --version con al menos una versión.');
     const porVersion = new Map(plan.pendientes.map((a) => [a.version, a]));
     const aMarcar: ArchivoMigracion[] = [];
-    for (const v of pedidas) {
+    for (const v of opciones.versiones) {
       const archivo = porVersion.get(v);
       if (!archivo) throw new Error(`"${v}" no está pendiente (no existe en el repo o ya está registrada).`);
+      const motivo = VERSIONES_NO_MARCABLES[v];
+      if (motivo) throw new Error(`"${v}" no se puede marcar: ${motivo}.`);
+      const veredicto = opciones.veredictos.get(v);
+      if (veredicto !== 'completo') {
+        throw new Error(`"${v}" no se puede marcar: su veredicto de línea base es ${veredicto ?? 'desconocido'}, no completo.`);
+      }
       aMarcar.push(archivo);
     }
-    log(`Filas que se insertan en schema_migrations (${aMarcar.length}), SIN ejecutar su SQL:`);
+    const hash = hashConfirmacion(aMarcar);
+    log(`MARCAR como aplicadas (${aMarcar.length}). SIN ejecutar su SQL. Se insertará en schema_migrations:`);
     for (const a of aMarcar) log(`  (${a.version}, ${a.nombre}, ${a.sha256})`);
+    log(`Hash de confirmación: ${hash}`);
+    if (opciones.confirmar !== hash) {
+      throw new Error(`Falta --confirmar ${hash} (o no coincide con la lista). No se escribió nada.`);
+    }
     await c.consultar(DDL_REGISTRO);
-    await marcarComoAplicadas(c, aMarcar);
+    await c.transaccion(async (tx) => {
+      for (const a of aMarcar) await tx.consultar(SQL_INSERT_REGISTRO, [a.version, a.nombre, a.sha256]);
+    });
     log('Registro escrito en una transacción.');
-    return { modo, pendientes, ejecutadas: [], registradas: aMarcar.map((a) => a.version) };
+    return { modo: 'marcar', pendientes, escritas: aMarcar.map((a) => a.version), hash };
   }
 
-  // modo aplicar: ejecuta cada pendiente, en orden, y se detiene al primer error.
-  log(`Se ejecutarán y registrarán ${plan.pendientes.length} archivo(s), en este orden:`);
-  for (const a of plan.pendientes) log(`  ${a.version}  sha256=${a.sha256}`);
+  // modo ejecutar: lista y sentencias antes de cualquier escritura.
+  if (plan.pendientes.length === 0) {
+    log('Nada pendiente: no hay nada que ejecutar.');
+    return { modo: 'ejecutar', pendientes, escritas: [], hash: '' };
+  }
+  const hash = hashConfirmacion(plan.pendientes);
+  log(`EJECUTAR (${plan.pendientes.length}) archivo(s), en este orden, cada uno en su transacción:`);
+  for (const a of plan.pendientes) imprimirSentencias(a, log);
+  log(`Hash de confirmación: ${hash}`);
+  if (opciones.confirmar !== hash) {
+    throw new Error(`Falta --confirmar ${hash} (o no coincide con la lista). No se ejecutó nada.`);
+  }
   await c.consultar(DDL_REGISTRO);
   const ejecutadas: string[] = [];
   for (const a of plan.pendientes) {
@@ -184,5 +251,5 @@ export async function migrar(
     ejecutadas.push(a.version);
     log(`✓ ${a.version}`);
   }
-  return { modo, pendientes, ejecutadas, registradas: ejecutadas };
+  return { modo: 'ejecutar', pendientes, escritas: ejecutadas, hash };
 }

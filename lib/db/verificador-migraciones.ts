@@ -19,6 +19,8 @@
 export interface Introspeccion {
   tipos: Set<string>;
   tablas: Set<string>;
+  /** Secuencias de `public`. Opcional: si falta, no hay secuencias conocidas. */
+  secuencias?: Set<string>;
   /** tabla -> columna -> es nulable */
   columnas: Map<string, Map<string, boolean>>;
   restricciones: Set<string>;
@@ -29,7 +31,7 @@ export interface Introspeccion {
 }
 
 type Objeto =
-  | { kind: 'tipo' | 'tabla' | 'restriccion' | 'indice' | 'funcion'; nombre: string }
+  | { kind: 'tipo' | 'tabla' | 'restriccion' | 'indice' | 'funcion' | 'secuencia'; nombre: string }
   | { kind: 'columna'; tabla: string; nombre: string }
   | { kind: 'trigger'; tabla: string; nombre: string };
 
@@ -48,9 +50,11 @@ export interface AnalisisMigracion {
   noVerificables: string[];
 }
 
+export type Veredicto = 'completo' | 'parcial' | 'no_verificable';
+
 export interface ResultadoArchivo {
   version: string;
-  veredicto: 'completo' | 'parcial' | 'no_verificable';
+  veredicto: Veredicto;
   vigentes: number;
   faltantes: string[];
   superados: string[];
@@ -176,7 +180,7 @@ function requisitoTabla(tabla: string, rol: Requisito['rol']): Requisito {
 }
 
 function requisitoSimple(
-  kind: 'tipo' | 'restriccion' | 'indice' | 'funcion',
+  kind: 'tipo' | 'restriccion' | 'indice' | 'funcion' | 'secuencia',
   nombre: string,
   rol: Requisito['rol'],
 ): Requisito {
@@ -276,6 +280,8 @@ function analizarSentencia(
         salida.requisitos.push(requisitoColumna(tabla, nombreId(a[1]), 'nulabilidad', false));
       } else if ((a = new RegExp(`^ALTER COLUMN (${ID}) DROP NOT NULL`, 'i').exec(accion))) {
         salida.requisitos.push(requisitoColumna(tabla, nombreId(a[1]), 'nulabilidad', true));
+      } else if (/^ALTER COLUMN \S+ SET DEFAULT\b/i.test(accion)) {
+        // Los defaults no son objetos de existencia. Su igualdad la cubre la comparación de pg_dump (ver M0-baseline.md).
       } else if ((a = new RegExp(`^RENAME COLUMN (${ID}) TO (${ID})`, 'i').exec(accion))) {
         salida.requisitos.push(requisitoColumna(tabla, nombreId(a[1]), 'ausencia'));
         salida.requisitos.push(requisitoColumna(tabla, nombreId(a[2]), 'existencia'));
@@ -296,7 +302,12 @@ function analizarSentencia(
     return;
   }
 
-  if ((m = new RegExp(`^CREATE TRIGGER (${ID}) .*? ON (?:ONLY )?${QN}`, 'i').exec(n))) {
+  if ((m = new RegExp(`^CREATE SEQUENCE (?:IF NOT EXISTS )?${QN}`, 'i').exec(n))) {
+    salida.requisitos.push(requisitoSimple('secuencia', pgNombre(nombreId(m[2])), 'existencia'));
+    return;
+  }
+
+  if ((m = new RegExp(`^CREATE (?:OR REPLACE )?TRIGGER (${ID}) .*? ON (?:ONLY )?${QN}`, 'i').exec(n))) {
     salida.requisitos.push(requisitoTrigger(pgNombre(nombreId(m[3])), pgNombre(nombreId(m[1])), 'existencia'));
     return;
   }
@@ -322,6 +333,11 @@ function analizarSentencia(
     if (/\b(INSERT\s+INTO|UPDATE\s+\S+\s+SET|DELETE\s+FROM|PERFORM|MERGE\s+INTO|TRUNCATE)\b/i.test(n)) {
       salida.noVerificables.push(`bloque DO con datos: ${ETIQUETA(n)}`);
     }
+    return;
+  }
+
+  if (/^ALTER SEQUENCE\s/i.test(n) && /\bOWNED BY\b/i.test(n)) {
+    // Propiedad de secuencias: no es objeto de existencia (fuera de alcance, ver M0-baseline.md).
     return;
   }
 
@@ -376,6 +392,8 @@ function estaPresente(objeto: Objeto, intro: Introspeccion): boolean {
       return intro.funciones.has(pgNombre(objeto.nombre));
     case 'trigger':
       return intro.triggers.has(`${objeto.tabla}.${pgNombre(objeto.nombre)}`);
+    case 'secuencia':
+      return intro.secuencias?.has(pgNombre(objeto.nombre)) ?? false;
   }
 }
 

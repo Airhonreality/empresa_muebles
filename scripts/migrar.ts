@@ -1,11 +1,14 @@
-// CLI del ejecutor de migraciones (plan maestro F1).
+// CLI del ejecutor de migraciones (plan maestro F1). Ver lib/db/migrador.ts para los modos.
 //
 // Uso:
-//   npx tsx scripts/migrar.ts                               lista pendientes (DATABASE_URL). No escribe.
-//   npx tsx scripts/migrar.ts --url-var DATABASE_URL_V3_PREVIEW
-//   npx tsx scripts/migrar.ts --url-var X --aplicar         ejecuta y registra los pendientes
-//   npx tsx scripts/migrar.ts --url-var X --aplicar --marcar-como-aplicadas v1,v2
-//                                                           solo registra v1,v2 sin ejecutar su SQL
+//   npx tsx scripts/migrar.ts                                   listar pendientes (DATABASE_URL). No escribe.
+//   npx tsx scripts/migrar.ts --url-var X --marcar --version v1,v2
+//                                                               imprime la lista y el hash. Sin --confirmar no escribe.
+//   npx tsx scripts/migrar.ts --url-var X --marcar --version v1 --confirmar <hash>
+//                                                               registra v1 SIN ejecutar su SQL.
+//   npx tsx scripts/migrar.ts --url-var X --ejecutar-sql --confirmar <hash>
+//                                                               ejecuta los pendientes. Rechaza producción
+//                                                               salvo --permitir-produccion.
 //
 // Sale con código 1 ante cualquier error. Nunca imprime la URL ni credenciales: solo el host.
 
@@ -14,87 +17,66 @@ config({ path: '.env.local' });
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import postgres from 'postgres';
-import { construirMigraciones, migrar, type ConexionMigracion } from '../lib/db/migrador';
-
-interface Argumentos {
-  urlVar: string;
-  aplicar: boolean;
-  marcar?: string[];
-  dir: string;
-}
-
-function leerArgumentos(argv: string[]): Argumentos {
-  const args: Argumentos = { urlVar: 'DATABASE_URL', aplicar: false, dir: resolve('drizzle/v3') };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === '--url-var') {
-      const v = argv[++i];
-      if (!v) throw new Error('--url-var requiere el nombre de la variable');
-      args.urlVar = v;
-    } else if (a === '--aplicar') {
-      args.aplicar = true;
-    } else if (a === '--marcar-como-aplicadas') {
-      const v = argv[++i];
-      if (!v) throw new Error('--marcar-como-aplicadas requiere una lista separada por comas');
-      args.marcar = v.split(',').map((s) => s.trim()).filter(Boolean);
-    } else if (a === '--dir') {
-      const v = argv[++i];
-      if (!v) throw new Error('--dir requiere una carpeta');
-      args.dir = resolve(v);
-    } else {
-      throw new Error(`argumento desconocido: ${a}`);
-    }
-  }
-  if (args.marcar && !args.aplicar) throw new Error('--marcar-como-aplicadas exige --aplicar');
-  return args;
-}
-
-function adaptar(ejecutor: postgres.Sql | postgres.TransactionSql, raiz: postgres.Sql | null): ConexionMigracion {
-  return {
-    async consultar(texto, parametros) {
-      const filas = parametros
-        ? await ejecutor.unsafe(texto, parametros as postgres.ParameterOrJSON<never>[])
-        : await ejecutor.unsafe(texto);
-      return [...filas] as Record<string, unknown>[];
-    },
-    async transaccion<T>(fn: (tx: ConexionMigracion) => Promise<T>, opciones?: { soloLectura?: boolean }): Promise<T> {
-      if (!raiz) throw new Error('transacciones anidadas no soportadas');
-      const resultado = await raiz.begin(async (tx) => {
-        if (opciones?.soloLectura) await tx.unsafe('SET TRANSACTION READ ONLY');
-        return fn(adaptar(tx, null));
-      });
-      return resultado as T;
-    },
-  };
-}
+import { construirMigraciones, esHostProduccion, migrar } from '../lib/db/migrador';
+import { adaptarPostgres } from '../lib/db/conexion-postgres';
+import { leerArgumentosMigrador } from '../lib/db/migrador-cli';
+import { leerIntrospeccion } from '../lib/db/introspeccion';
+import { evaluarLineaBase, type Veredicto } from '../lib/db/verificador-migraciones';
 
 async function main() {
-  const args = leerArgumentos(process.argv.slice(2));
+  const args = leerArgumentosMigrador(process.argv.slice(2));
   const url = process.env[args.urlVar];
   if (!url) {
     console.error(`❌ ${args.urlVar} no está definida`);
     process.exit(1);
   }
-  console.log(`🔗 ${args.urlVar} → ${new URL(url).host}`);
-  console.log(args.aplicar ? (args.marcar ? '✏️  modo: MARCAR como aplicadas (sin ejecutar SQL)' : '✏️  modo: APLICAR') : '🔒 modo: solo listar (no escribe)');
+  const host = (() => {
+    try {
+      return new URL(url).host;
+    } catch {
+      return '(URL no legible)';
+    }
+  })();
+  console.log(`🔗 ${args.urlVar} → ${host}`);
 
+  const produccion = esHostProduccion(url);
+  if (args.modo === 'ejecutar' && produccion && !args.permitirProduccion) {
+    console.error('❌ Rechazado: el modo ejecutar no corre contra producción sin --permitir-produccion.');
+    process.exit(1);
+  }
+  console.log(
+    args.modo === 'listar'
+      ? '🔒 modo: listar (no escribe)'
+      : args.modo === 'marcar'
+        ? '✏️  modo: MARCAR (registra sin ejecutar SQL)'
+        : '✏️  modo: EJECUTAR SQL pendiente',
+  );
+
+  const dir = resolve(args.dir);
   const archivos = construirMigraciones(
-    readdirSync(args.dir).filter((f) => f.endsWith('.sql')).map((nombre) => ({
+    readdirSync(dir).filter((f) => f.endsWith('.sql')).map((nombre) => ({
       nombre,
-      contenido: readFileSync(join(args.dir, nombre)),
+      contenido: readFileSync(join(dir, nombre)),
     })),
   );
-  console.log(`Archivos en ${args.dir}: ${archivos.length}`);
+  console.log(`Archivos en ${dir}: ${archivos.length}`);
 
   const sql = postgres(url, { prepare: false, max: 1 });
   try {
-    const conexion = adaptar(sql, sql);
-    await migrar(
-      conexion,
-      archivos,
-      { aplicar: args.aplicar, marcarComoAplicadas: args.marcar },
-      (linea) => console.log(linea),
-    );
+    const conexion = adaptarPostgres(sql, sql);
+    let veredictos = new Map<string, Veredicto>();
+    if (args.modo === 'marcar') {
+      // El veredicto se calcula contra la base real, en solo lectura, antes de cualquier escritura.
+      const intro = await leerIntrospeccion(conexion);
+      veredictos = new Map(evaluarLineaBase(archivos, intro).map((r) => [r.version, r.veredicto]));
+    }
+    const opciones =
+      args.modo === 'listar'
+        ? { modo: 'listar' as const }
+        : args.modo === 'marcar'
+          ? { modo: 'marcar' as const, versiones: args.versiones, veredictos, confirmar: args.confirmar }
+          : { modo: 'ejecutar' as const, confirmar: args.confirmar };
+    await migrar(conexion, archivos, opciones, (linea) => console.log(linea));
   } finally {
     await sql.end();
   }
