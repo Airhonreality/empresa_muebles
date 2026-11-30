@@ -15,6 +15,7 @@ import { crearBaseEfimera, verificarUrlSegura } from './base-efimera'
 import { AHORA, SEMBRADO, sembrar, sinUuid, volcar } from './m2-datos'
 import type { SesionEmpleado } from '../../auth/session'
 import { ejecutar, type DepsOps } from '../../ops/ejecutar'
+import { cancelar, confirmar } from '../../ops/escrituras'
 import { OPERACIONES } from '../../ops/registro'
 import { repositorioPropuestasDrizzle, repositorioProcedenciaDrizzle } from '../../ops/repositorio'
 
@@ -114,6 +115,8 @@ async function entornoNuevo(raw: postgres.Sql, ex: Ex): Promise<Entorno> {
   }
   const correr = (nombre: string, entrada: unknown, superficie: 'chat' | 'mcp' = 'chat') =>
     ejecutar(nombre, entrada, { sesion: SESION, superficie, conversacionId: SEMBRADO.conversacion }, deps)
+  // Hasta que propuestas.* esté portada, la confirmación y la cancelación de la variante nueva llaman al ciclo del núcleo.
+  const depsCiclo = { repo: repositorioPropuestasDrizzle, procedencia: repositorioProcedenciaDrizzle, ex, transaccion: deps.transaccion, ahora: deps.ahora, operaciones: OPERACIONES }
   return {
     variante: 'nueva',
     raw,
@@ -129,14 +132,12 @@ async function entornoNuevo(raw: postgres.Sql, ex: Ex): Promise<Entorno> {
       return { propuestaId: r.propuestaId, resumen: r.resumen }
     },
     async confirmar(propuestaId) {
-      const r = await ejecutar('propuestas.confirmar', { id: propuestaId }, { sesion: SESION, superficie: 'mcp' }, deps)
-      if (r.tipo !== 'lectura') throw new Error('propuestas.confirmar debe ser lectura en el mismo formato')
-      return sinUuid(r.salida)
+      const r = await confirmar(propuestaId, SESION, 'mcp', depsCiclo)
+      return sinUuid({ estado: r.estado, resultado: r.salida ?? null, sinCambios: r.sinCambios })
     },
     async cancelar(propuestaId) {
-      const r = await ejecutar('propuestas.cancelar', { id: propuestaId }, { sesion: SESION, superficie: 'mcp' }, deps)
-      if (r.tipo !== 'lectura') throw new Error('propuestas.cancelar debe ser lectura en el mismo formato')
-      return sinUuid(r.salida)
+      const r = await cancelar(propuestaId, SESION, depsCiclo)
+      return sinUuid({ estado: r.estado, sinCambios: r.sinCambios })
     },
   }
 }
@@ -175,7 +176,7 @@ const CASOS: Record<string, (e: Entorno) => Promise<unknown>> = {
   'clientes.crear: documento repetido se rechaza al proponer': async (e) => {
     return esperarFallo(() => e.proponer('clientes.crear', { nombre: 'Duplicado', documento: '1001' }))
   },
-  'clientes.crear: cancelar y luego confirmar no escribe': async (e) => {
+  'propuestas.confirmar: propuesta cancelada no se aplica': async (e) => {
     const p = await e.proponer('clientes.crear', { nombre: 'Cancelado', documento: '4004' })
     const cancelada = await e.cancelar(p.propuestaId)
     return { cancelada, confirmacionTardia: await e.confirmar(p.propuestaId) }
