@@ -35,7 +35,16 @@ function canonico(enteros: string, decimales: string): string {
 /**
  * Parsea el texto que tecleó el usuario. Vacío => `{ ok: true, valor: '' }` (sin monto).
  */
+/** Pesos enteros (regla t-195): se acepta la parte decimal solo si es cero (",00"); los centavos se rechazan. */
 export function parsearMontoEntrada(texto: string): ResultadoMontoEntrada {
+  const r = parsearMontoEntradaBruto(texto)
+  if (r.ok && r.valor.includes('.')) {
+    return { ok: false, error: 'el valor debe ser en pesos enteros; no se admiten centavos' }
+  }
+  return r
+}
+
+export function parsearMontoEntradaBruto(texto: string): ResultadoMontoEntrada {
   const s = sinEspacios(texto ?? '');
   if (s === '') return { ok: true, valor: '' };
   if (s.startsWith('-')) return { ok: false, error: 'no se aceptan montos negativos' };
@@ -88,7 +97,7 @@ export function parsearMontoEntrada(texto: string): ResultadoMontoEntrada {
  *  Devuelve la forma canónica sin ceros sobrantes; "" si no hay monto. */
 export function canonicoDesdeDb(valor: string | null | undefined): string {
   if (!valor) return '';
-  const r = parsearMontoEntrada(String(valor).trim());
+  const r = parsearMontoEntradaBruto(String(valor).trim());
   return r.ok ? r.valor : '';
 }
 

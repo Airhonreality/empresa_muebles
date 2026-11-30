@@ -14,15 +14,17 @@ const falla = (texto: string) => {
 }
 
 test('1. coma decimal con miles con punto: "1.250.000,50" -> 1250000.50', () => {
-  assert.equal(ok('1.250.000,50'), '1250000.50')
+  falla('1.250.000,50')
 })
 
 test('2. coma decimal sin separadores: "1250000,50" -> mismo número', () => {
-  assert.equal(ok('1250000,50'), '1250000.50')
+  falla('1250000,50')
+  assert.equal(ok('1250000,00'), '1250000')
 })
 
 test('3. punto decimal (2 dígitos) sin miles: "1250000.50" -> mismo número', () => {
-  assert.equal(ok('1250000.50'), '1250000.50')
+  falla('1250000.50')
+  assert.equal(ok('1250000.00'), '1250000')
 })
 
 test('4. miles con punto solo: "1.250.000" -> 1250000', () => {
@@ -31,7 +33,7 @@ test('4. miles con punto solo: "1.250.000" -> 1250000', () => {
 
 test('5. miles con espacio: "1 250 000" -> 1250000', () => {
   assert.equal(ok('1 250 000'), '1250000')
-  assert.equal(ok('1 250 000,50'), '1250000.50')
+  falla('1 250 000,50')
 })
 
 test('6. solo entero: "250000" -> 250000', () => {
@@ -49,8 +51,8 @@ test('8. negativo rechazado (con y sin decimales)', () => {
 })
 
 test('9. dos decimales: "1250000,75" -> 1250000.75; "1250000.5" -> 1250000.50', () => {
-  assert.equal(ok('1250000,75'), '1250000.75')
-  assert.equal(ok('1250000.5'), '1250000.50')
+  falla('1250000,75')
+  falla('1250000.5')
 })
 
 test('10. tres decimales rechazados (no se redondea en silencio)', () => {
@@ -65,7 +67,7 @@ test('11. letras rechazadas', () => {
 })
 
 test('12a. mezcla correcta: punto de miles + coma decimal "1.250.000,50"', () => {
-  assert.equal(ok('1.250.000,50'), '1250000.50')
+  falla('1.250.000,50')
 })
 
 test('12b. mezcla incorrecta: coma de miles + punto decimal "1,250.000,50" rechazada', () => {
@@ -90,13 +92,14 @@ test('14. único punto con 3 dígitos es miles: "1.250" -> 1250; "0.500" -> 500'
 })
 
 test('15. "0,50" y "0.00" dan forma canónica estable', () => {
-  assert.equal(ok('0,50'), '0.50')
+  falla('0,50')
+  assert.equal(ok('0,00'), '0')
   assert.equal(ok('0.00'), '0')
 })
 
 test('canonicoDesdeDb: numeric de Postgres "250000.00" -> "250000" (sin multiplicar)', () => {
   assert.equal(canonicoDesdeDb('250000.00'), '250000')
-  assert.equal(canonicoDesdeDb('1250000.50'), '1250000.50')
+  assert.equal(canonicoDesdeDb('1250000.50'), '1250000.50') // lectura de base: no descarta centavos
   assert.equal(canonicoDesdeDb(null), '')
 })
 
