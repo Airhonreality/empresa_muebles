@@ -5,13 +5,27 @@ import type { SesionEmpleado } from '../auth/session'
 import { puedeEjecutar, type Superficie } from './autorizar'
 import { ConfiguracionInvalida } from './errores'
 import type { OperacionDefinida } from './definir'
+import { cargarDocumentosDe } from '../asistente/conocimiento'
+import { DOCUMENTOS_CONOCIMIENTO, INDICE_CONOCIMIENTO } from '../asistente/conocimiento-generado'
 import { catalogoEspacios, catalogoProductosBuscar } from './entidades/catalogo'
-import { cotizacionBuscar, cotizacionConsultar } from './entidades/cotizacion'
+import { cotizacionBuscar, cotizacionConsultar, cotizacionCrearCompleta } from './entidades/cotizacion'
 import { finanzasCuentas, finanzasMovimientoRegistrar } from './entidades/finanzas'
+import { ayudaProcedimiento } from './entidades/ayuda'
 import { clientesBuscar, clientesCrear } from './entidades/clientes'
 
 /** Registro de producción (M2): operaciones portadas del asistente. Cada una pasó su equivalencia (ver evidencia M2). */
-export const OPERACIONES: readonly OperacionDefinida[] = Object.freeze([clientesBuscar, clientesCrear, catalogoEspacios, catalogoProductosBuscar, cotizacionBuscar, cotizacionConsultar, finanzasCuentas, finanzasMovimientoRegistrar])
+export const OPERACIONES: readonly OperacionDefinida[] = Object.freeze([
+  clientesBuscar,
+  clientesCrear,
+  catalogoEspacios,
+  catalogoProductosBuscar,
+  cotizacionBuscar,
+  cotizacionConsultar,
+  cotizacionCrearCompleta,
+  finanzasCuentas,
+  finanzasMovimientoRegistrar,
+  ...ayudaProcedimiento(cargarDocumentosDe(DOCUMENTOS_CONOCIMIENTO), INDICE_CONOCIMIENTO),
+])
 
 /** Valida que no haya nombres repetidos y devuelve la lista congelada. */
 export function crearRegistro(ops: readonly OperacionDefinida[]): readonly OperacionDefinida[] {

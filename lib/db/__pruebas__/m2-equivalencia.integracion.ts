@@ -13,6 +13,7 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import * as schema from '../schema'
 import { crearBaseEfimera, verificarUrlSegura } from './base-efimera'
 import { AHORA, SEMBRADO, sembrar, sinUuid, volcar } from './m2-datos'
+import { conPermisosRestringidos } from '../../asistente/__pruebas__/prueba-permisos'
 import type { SesionEmpleado } from '../../auth/session'
 import { ejecutar, type DepsOps } from '../../ops/ejecutar'
 import { cancelar, confirmar } from '../../ops/escrituras'
@@ -164,6 +165,10 @@ const CASOS: Record<string, (e: Entorno) => Promise<unknown>> = {
   'cotizacion.consultar: id inexistente': (e) => e.llamar('cotizacion.consultar', { id: 'aaaaaaaa-0000-4000-8000-00000000ffff' }),
   'finanzas.cuentas: saldos y total': (e) => e.llamar('finanzas.cuentas', {}),
   'ayuda.procedimiento: tema permitido': (e) => e.llamar('ayuda.procedimiento', { tema: 'cotizaciones/estados.md' }),
+  'ayuda.procedimiento: tema que el rol no puede leer se rechaza': async (e) => {
+    // Con el permiso de cotizaciones quitado, el documento no es visible: ambas versiones deben rechazar.
+    return conPermisosRestringidos('admin', ['erp:acceso'], () => esperarFallo(() => e.llamar('ayuda.procedimiento', { tema: 'cotizaciones/estados.md' })))
+  },
   'propuestas.listar: pendientes del usuario': async (e) => {
     await e.proponer('clientes.crear', { nombre: 'Para listar', documento: '5005' })
     return e.llamar('propuestas.listar', {})
@@ -234,9 +239,9 @@ const CASOS: Record<string, (e: Entorno) => Promise<unknown>> = {
       espacios: [{ tipoEspacio: 'closet', nombre: 'Closet', items: [{ productoId: SEMBRADO.productoTablero, cantidad: '1' }] }],
     })
     await e.raw`UPDATE productos_catalogo SET precio_publico = 50000 WHERE id = ${SEMBRADO.productoTablero}`
+    // El estado de la propuesta (reabierta, con datos y resumen nuevos) se compara en el volcado de efectos.
     const confirmacion = await esperarFallo(() => e.confirmar(p.propuestaId))
-    const listada = await e.llamar('propuestas.listar', {})
-    return { confirmacion, listada }
+    return { confirmacion }
   },
   'propuestas.confirmar: segunda confirmación no escribe dos veces': async (e) => {
     const p = await e.proponer('clientes.crear', { nombre: 'Dos veces', documento: '6006' })

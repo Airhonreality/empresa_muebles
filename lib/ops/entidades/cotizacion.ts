@@ -4,14 +4,22 @@
 // Los montos son el SUBTOTAL DE MATERIALES (ítems activos y no referenciales), con la función única del cotizador
 // (lib/ops/dinero.ts). No incluyen mano de obra, costos, imprevistos ni IVA; no se devuelve un "total" de cotización.
 import { z } from 'zod'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, like, sql } from 'drizzle-orm'
 import * as s from '@/lib/db/schema'
 import { definir } from '../definir'
 import type { Ejecutor } from '../repositorio'
 import { buscarEnLista } from '../busqueda'
 import { esquemaLimite, limiteDe } from '../limites'
-import { aNumero, calcularTotalesCotizacion } from '../dinero'
+import { aNumero, calcularTotalesCotizacion, type TotalesCotizacion } from '../dinero'
 import { ETIQUETA_SUBTOTAL_MATERIALES } from '../../asistente/etiquetas'
+import { ErrorRevalidacion } from '../errores'
+import {
+  esquemaCotizacionCompleta,
+  formatoPesos,
+  persistirCotizacion,
+  planificarCotizacion,
+  type EscrituraCotizacion,
+} from './cotizacion-logica'
 
 /** Estados de proyectos.estado (enum estado_proyecto en lib/db/schema.ts). */
 export const ESTADOS_PROYECTO = [
@@ -241,5 +249,115 @@ export const cotizacionConsultar = definir({
       espacios: detalle.espacios,
       [ETIQUETA_SUBTOTAL_MATERIALES]: String(subtotal),
     }
+  },
+})
+
+// ── Escritura de cotizaciones (crear_completa) ─────────────────────────
+
+/** Puerto de cotizaciones sobre una conexión: la base (para proponer) o la transacción (para aplicar). */
+function puertoCotizacion(ex: Ejecutor): EscrituraCotizacion {
+  return {
+    async clienteNombre(id) {
+      const [f] = await ex.select({ nombre: s.clientes.nombre }).from(s.clientes).where(eq(s.clientes.id, id))
+      return f?.nombre ?? null
+    },
+    async productoCatalogo(id) {
+      const [f] = await ex
+        .select({ precioPublico: s.productosCatalogo.precioPublico, anulado: s.productosCatalogo.anulado })
+        .from(s.productosCatalogo)
+        .where(eq(s.productosCatalogo.id, id))
+      return f ? { precioPublico: f.precioPublico, anulado: f.anulado } : null
+    },
+    async cotizacionesDelDia(prefijo) {
+      const filas = await ex.select({ codigo: s.proyectos.codigo }).from(s.proyectos).where(like(s.proyectos.codigo, `${prefijo}%`))
+      return filas.length
+    },
+    async proyectoInsertar(fila) {
+      // Mismos defaults que crearProyectoAction (lib/data/actions/core.ts): activa, personalizado, montos en 0.
+      const [f] = await ex
+        .insert(s.proyectos)
+        .values({
+          codigo: fila.codigo,
+          clienteId: fila.clienteId,
+          nombreProyecto: fila.nombreProyecto,
+          direccionObra: fila.direccionObra,
+          estado: 'activa',
+          tipoProyecto: 'personalizado',
+          costosOperativos: '0',
+          imprevistosInstalacion: '0',
+          descuentoComercial: fila.descuentoComercial,
+          ajusteArbitrario: '0',
+          aplicaIva: fila.aplicaIva,
+          porcentajeIva: fila.porcentajeIva,
+        })
+        .returning({ id: s.proyectos.id })
+      return f.id
+    },
+    async espacioInsertar(fila) {
+      const [f] = await ex
+        .insert(s.espacioVariantes)
+        .values({
+          proyectoId: fila.proyectoId,
+          nombreEspacio: fila.nombreEspacio,
+          nombreVariante: 'Inicial',
+          tipoEspacio: fila.tipoEspacio,
+          activa: true,
+          visibleEnPropuestaPublica: true,
+          orden: fila.orden,
+        })
+        .returning({ id: s.espacioVariantes.id })
+      return f.id
+    },
+    async itemInsertar(fila) {
+      const [f] = await ex
+        .insert(s.itemsVariante)
+        .values({
+          varianteId: fila.varianteId,
+          catalogoId: fila.catalogoId,
+          cantidad: fila.cantidad,
+          precioUnitario: fila.precioUnitario,
+          totalLinea: fila.totalLinea,
+        })
+        .returning({ id: s.itemsVariante.id })
+      return f.id
+    },
+  }
+}
+
+export const cotizacionCrearCompleta = definir({
+  nombre: 'cotizacion.crear_completa',
+  dominio: 'cotizacion',
+  tipo: 'escritura',
+  permiso: 'cotizador:escribir',
+  superficies: ['chat', 'mcp'],
+  consume: ['clientes', 'productos'],
+  reintentaCodigoRepetido: true,
+  entrada: esquemaCotizacionCompleta,
+  salida: z.object({
+    proyectoId: z.string(),
+    codigo: z.string(),
+    clienteId: z.string(),
+    espacioIds: z.array(z.string()),
+    totalItems: z.number(),
+    totales: z.custom<TotalesCotizacion>(() => true),
+  }),
+  proponer: async (entrada, ctx) => {
+    // El precio sale del catálogo de la base; cualquier precio que envíe el modelo no está en el esquema.
+    const plan = await planificarCotizacion(entrada, puertoCotizacion(ctx.ex))
+    return { resumen: plan.resumen, payload: { entrada, totalEsperado: plan.totales.total } }
+  },
+  aplicar: async (payload, tx, ctx) => {
+    const { entrada, totalEsperado } = payload as { entrada: unknown; totalEsperado: number }
+    const parseada = esquemaCotizacionCompleta.parse(entrada)
+    // Revalidación dentro de la transacción: si el total cambió, no se escribe y la propuesta se reabre.
+    const plan = await planificarCotizacion(parseada, puertoCotizacion(tx))
+    if (totalEsperado !== undefined && plan.totales.total !== totalEsperado) {
+      throw new ErrorRevalidacion(
+        `El total de la cotización cambió de ${formatoPesos(totalEsperado)} a ${formatoPesos(plan.totales.total)}. Revisa la propuesta y vuelve a confirmar.`,
+        { entrada: parseada, totalEsperado: plan.totales.total },
+        plan.resumen,
+      )
+    }
+    return persistirCotizacion(plan, puertoCotizacion(tx), ctx.ahora())
   },
 })

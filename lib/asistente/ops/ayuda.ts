@@ -7,17 +7,9 @@ import type { SesionEmpleado } from '../../auth/session'
 import { consultarProcedimiento, documentosPermitidos, type Documento } from '../conocimiento'
 import type { DefinicionAsistente } from '../herramientas'
 
-/** Rutas enlazadas en el índice (`[titulo](ruta.md)`), en el orden del índice, sin repetidas. */
-export function rutasDeIndice(indice: string): string[] {
-  const rutas = [...indice.matchAll(/\]\(([^)\s]+\.md)\)/g)].map((m) => m[1])
-  return [...new Set(rutas)]
-}
+import { temasDeIndice } from '../../ops/entidades/ayuda'
 
-/** Rutas del índice que además son documentos válidos y cargables. Nunca inventa rutas. */
-export function temasDeIndice(indice: string, documentos: readonly Documento[]): string[] {
-  const cargables = new Set(documentos.map((d) => d.ruta))
-  return rutasDeIndice(indice).filter((r) => cargables.has(r))
-}
+export { rutasDeIndice, temasDeIndice } from '../../ops/entidades/ayuda'
 
 export function operacionAyuda(documentos: readonly Documento[], indice: string): DefinicionAsistente[] {
   const temas = temasDeIndice(indice, documentos)
