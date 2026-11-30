@@ -1495,9 +1495,9 @@
     "escribe": false,
     "requiere_sesion_hoy": false,
     "clasificacion": "publica",
-    "motivo": "Sitio público: portafolio publicado. Filtra publicado=true (revisado 2026-11-30). El motivo anterior decía 'sin PII' y no es exacto.",
+    "motivo": "Sitio público: portafolio publicado (sin PII ni proyectoId).",
     "ambigua": false,
-    "revision_datos": "HALLAZGO H-1 (sin corregir; decisión del Supervisor): devuelve la fila completa, incluido proyectoId. proyectoId es el secreto que abre la propuesta pública (obtenerPropuestaPublicaAction), así que la lista permite leer la propuesta del proyecto. Recomendación: proyectar sin proyectoId."
+    "revision_datos": "REVISADO H-1 (corregido 2026-11-30): ya no devuelve proyectoId (proyeccion PortafolioPublico, sin el secreto que abre la propuesta). Prueba: lib/db/__pruebas__/h1h2-exposicion-publica.integracion.ts."
   },
   {
     "archivo": "lib/data/actions/public.ts",
@@ -1515,9 +1515,9 @@
     "escribe": false,
     "requiere_sesion_hoy": false,
     "clasificacion": "publica",
-    "motivo": "Sitio público: testimonios publicados. Filtra solo publicado=true (no aprobado ni curado).",
+    "motivo": "Sitio público: testimonios publicados (sin clienteId ni proyectoId).",
     "ambigua": false,
-    "revision_datos": "HALLAZGO H-2 (sin corregir): devuelve la fila completa, incluidos clienteId y proyectoId (ids internos). El comentario del código dice 'solo los campos que ya expone el sitio', y no se cumple. Recomendación: proyectar contenido, nombreAutor, barrio, tipoProyecto, rating, fuente, urlFuente."
+    "revision_datos": "REVISADO H-2 (corregido 2026-11-30): ya no devuelve clienteId ni proyectoId. El enlace a la obra relacionada va como slugPortafolio (slug público), resuelto en el servidor. Prueba: lib/db/__pruebas__/h1h2-exposicion-publica.integracion.ts."
   },
   {
     "archivo": "lib/data/actions/public.ts",
@@ -1606,7 +1606,7 @@
     "clasificacion": "publica",
     "motivo": "Link público de propuesta por proyectoId (el UUID es el secreto compartido con el cliente).",
     "ambigua": false,
-    "revision_datos": "Pasa por filtrarSnapshotPublico: sin clienteId ni ids de personal (G2). HALLAZGO H-3 (decisión de diseño a confirmar): si no hay versión publicada, sirve el cálculo en vivo del proyecto a quien tenga el UUID."
+    "revision_datos": "Pasa por filtrarSnapshotPublico: sin clienteId ni ids de personal (G2). H-3 RIESGO ACEPTADO (decisión del director, 2026-11-30): si no hay versión publicada, sirve el cálculo en vivo del proyecto a quien tenga el UUID. Motivo: existen enlaces compartidos con clientes desde antes de las versiones. El UUID del proyecto funciona como enlace, igual que la URL pública actual."
   },
   {
     "archivo": "lib/data/actions/public.ts",

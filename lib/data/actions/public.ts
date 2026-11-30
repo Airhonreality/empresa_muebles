@@ -32,7 +32,23 @@ const DATA_IMPL = () => process.env.DATA_IMPL ?? 'mock'
 
 // --- Marketing (sin PII, sin datos financieros) ---
 
-export const listarPortafolioPublicadosAction = protegerAccion({ publica: true, motivo: "Sitio público: portafolio publicado (sin PII)." }, async function listarPortafolioPublicadosAction(): Promise<Portafolio[]> {
+// H-1 (DT-10): la lista pública no lleva proyectoId. Es el secreto que abre la propuesta
+// (obtenerPropuestaPublicaAction), así que exponerlo en una lista pública da acceso a la propuesta.
+export type PortafolioPublico = Omit<Portafolio, 'proyectoId'>
+
+// H-2 (DT-10): de testimonio salen clienteId y proyectoId. El enlace a la obra relacionada se
+// resuelve aquí en el servidor (slugPortafolio, un slug público) en vez de cruzar ids en la página.
+export type TestimonioPublico = Omit<Testimonio, 'clienteId' | 'proyectoId'> & { slugPortafolio: string | null }
+
+function proyeccionPortafolioPublico(p: Portafolio): PortafolioPublico {
+  const copia: Partial<Portafolio> = { ...p }
+  delete copia.proyectoId
+  return copia as PortafolioPublico
+}
+
+// Portafolio publicado en el orden de la lista pública (destacados primero, luego `orden`).
+// Helper interno: no es acción, así que no sale por la superficie pública.
+async function portafolioPublicadoOrdenado(): Promise<Portafolio[]> {
   if (DATA_IMPL() === 'drizzle') {
     const rows = await db.select().from(s.portafolio).where(eq(s.portafolio.publicado, true))
     return (rows as unknown as Portafolio[])
@@ -41,17 +57,35 @@ export const listarPortafolioPublicadosAction = protegerAccion({ publica: true, 
   }
   const { getDataStore } = await import('@/lib/data/store')
   return getDataStore().portafolio.publicados()
+}
+
+export const listarPortafolioPublicadosAction = protegerAccion({ publica: true, motivo: "Sitio público: portafolio publicado (sin PII ni proyectoId)." }, async function listarPortafolioPublicadosAction(): Promise<PortafolioPublico[]> {
+  return (await portafolioPublicadoOrdenado()).map(proyeccionPortafolioPublico)
 });
 
 // Testimonios publicados (Home, D-01-9). Escopado y sin PII financiera: solo los campos que ya
 // expone el sitio (contenido, nombreAutor, barrio, tipoProyecto, rating, fuente, urlFuente).
-export const listarTestimoniosPublicadosAction = protegerAccion({ publica: true, motivo: "Sitio público: testimonios publicados." }, async function listarTestimoniosPublicadosAction(): Promise<Testimonio[]> {
+// Sin clienteId ni proyectoId (H-2): el enlace a la obra viene como slugPortafolio.
+export const listarTestimoniosPublicadosAction = protegerAccion({ publica: true, motivo: "Sitio público: testimonios publicados (sin clienteId ni proyectoId)." }, async function listarTestimoniosPublicadosAction(): Promise<TestimonioPublico[]> {
+  let testimonios: Testimonio[]
   if (DATA_IMPL() === 'drizzle') {
     const rows = await db.select().from(s.testimonios).where(eq(s.testimonios.publicado, true))
-    return (rows as unknown as Testimonio[])
+    testimonios = rows as unknown as Testimonio[]
+  } else {
+    const { getDataStore } = await import('@/lib/data/store')
+    testimonios = getDataStore().testimonios.publicados()
   }
-  const { getDataStore } = await import('@/lib/data/store')
-  return getDataStore().testimonios.publicados()
+  // Primera obra publicada (en orden de lista) de cada proyecto, igual que el cruce anterior en la página.
+  const slugPorProyecto = new Map<string, string>()
+  for (const p of await portafolioPublicadoOrdenado()) {
+    if (p.proyectoId && !slugPorProyecto.has(p.proyectoId)) slugPorProyecto.set(p.proyectoId, p.slug)
+  }
+  return testimonios.map((t) => {
+    const copia: Partial<Testimonio> = { ...t }
+    delete copia.clienteId
+    delete copia.proyectoId
+    return { ...(copia as Omit<Testimonio, 'clienteId' | 'proyectoId'>), slugPortafolio: t.proyectoId ? (slugPorProyecto.get(t.proyectoId) ?? null) : null }
+  })
 });
 
 // F-09 (2026-08-17): galería por tipo de espacio para las landings públicas — junta las fotos

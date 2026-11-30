@@ -1,6 +1,6 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
-import { listarTestimoniosPublicadosAction, listarPortafolioPublicadosAction, obtenerPrecioAsesoria3dAction } from '@/lib/data/actions/public';
+import { listarTestimoniosPublicadosAction, obtenerPrecioAsesoria3dAction } from '@/lib/data/actions/public';
 import { AsesoriaBoton } from '@/components/veta/asesoria-boton';
 import { formatearPrecioAsesoria3d } from '@/lib/utils/format';
 
@@ -25,22 +25,15 @@ function StarRating({ rating }: { rating: number }) {
 }
 
 export default async function TestimoniosPage() {
-  const [testimonios, portafolio, precio3d] = await Promise.all([
+  const [testimonios, precio3d] = await Promise.all([
     listarTestimoniosPublicadosAction(),
-    listarPortafolioPublicadosAction(),
     obtenerPrecioAsesoria3dAction()
   ]);
 
   const formattedPrice = formatearPrecioAsesoria3d(precio3d);
 
-  // Cruzar testimonios con portafolio (Degradación Graciosa)
-  const testimoniosEnriquecidos = testimonios.map(t => {
-    const proyectoRelacionado = portafolio.find(p => p.proyectoId === t.proyectoId);
-    return {
-      ...t,
-      slugPortafolio: proyectoRelacionado ? proyectoRelacionado.slug : null
-    };
-  });
+  // El enlace a la obra relacionada (slugPortafolio) lo resuelve la acción en el servidor (H-2).
+  const testimoniosEnriquecidos = testimonios;
 
   return (
     <>
