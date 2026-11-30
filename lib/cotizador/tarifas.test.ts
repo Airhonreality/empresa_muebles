@@ -47,10 +47,10 @@ assert.deepStrictEqual(
   { tarifaDev: 0, tarifaAssembly: 80000, tarifaInstall: 0 }
 )
 
-// Coma decimal (formato es-CO) NO se interpreta: parseNum devuelve 0
+// Coma decimal (formato es-CO) SÍ se interpreta (WS-L). Antes daba 0 sin aviso: este era el bug.
 assert.deepStrictEqual(
   derivarTarifas(storeCon({ valor_hora_auxiliar: { valorTexto: '65000,75' } })),
-  { tarifaDev: 0, tarifaAssembly: 0, tarifaInstall: 0 }
+  { tarifaDev: 0, tarifaAssembly: 0, tarifaInstall: 65000.75 }
 )
 
 // Solo valorNumeric (sin valorTexto): se usa como fallback

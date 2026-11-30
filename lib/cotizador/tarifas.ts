@@ -1,4 +1,5 @@
 import { parteEnteraDb } from '@/lib/utils/dinero'
+import { parseMontoEstricto } from '@/lib/utils/parseo-montos'
 import { PARAMETROS_DEFAULT, type ParametrosJornadas } from '@/lib/modules/finanzas'
 import type { CotizadorCompatStore } from '@/lib/data/queries/cotizador-compat'
 import type { EspacioVariante } from '@/lib/data'
@@ -31,7 +32,9 @@ export interface TarifasMO {
 
 export function derivarTarifas(store: Pick<CotizadorCompatStore, 'parametros'>): TarifasMO {
   const parametros = obtenerParametrosJornadas(store)
-  const hora = (rol: keyof ParametrosJornadas['valorHoraPorRol']) => parseNum(parametros.valorHoraPorRol[rol])
+  // WS-L: formato colombiano ("65000,75" = 65000.75). Un texto inválido sigue dando 0 aquí por
+  // compatibilidad con el llamador (ver reporte); antes "65000,75" daba 0 sin aviso.
+  const hora = (rol: keyof ParametrosJornadas['valorHoraPorRol']) => parseMontoEstricto(parametros.valorHoraPorRol[rol]) ?? 0
   return {
     tarifaDev: hora('desarrollador'),
     tarifaAssembly: hora('carpintero'),
