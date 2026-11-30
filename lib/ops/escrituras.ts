@@ -1,17 +1,22 @@
 // lib/ops/escrituras.ts
 // Ciclo de escritura, escrito UNA vez: proponer -> confirmar | cancelar (plan MCP axiomático §3.2).
 // Una escritura nunca escribe desde la lectura: proponer guarda una propuesta pendiente de 48 horas.
-// Confirmar la reclama con una transición condicionada y aplica dentro de la MISMA transacción: si `aplicar`
-// falla, la transacción revierte la reclamación y la propuesta queda `fallida`.
+// Confirmar aplica dentro de una transacción que también contiene la transición pendiente -> ejecutada: si
+// `aplicar` falla, la transacción revierte y la propuesta queda `fallida`. Si la revalidación detecta un
+// cambio (ErrorRevalidacion), la propuesta vuelve a `pendiente` con los datos y el resumen nuevos.
+import { z } from 'zod'
 import type { SesionEmpleado } from '../auth/session'
 import { puedeEjecutar, type Superficie } from './autorizar'
-import { ConfiguracionInvalida, ConflictoEstado, NoAutorizado, NoEncontrado } from './errores'
+import { ConfiguracionInvalida, ConflictoEstado, ErrorRevalidacion, NoAutorizado, NoEncontrado, codigoPg } from './errores'
+import { registrarProduccion, type RepositorioProcedenciaOps } from './procedencia'
 import type { Ejecutor } from './repositorio'
-import type { OperacionDefinida, Escritura } from './definir'
-import { z } from 'zod'
+import type { OperacionDefinida, Escritura, ContextoEscritura, ContextoAplicar } from './definir'
 
 /** Horas de vigencia de una propuesta pendiente (decisión del plan: 48 h). */
 export const HORAS_VIGENCIA_PROPUESTA = 48
+
+/** Intentos máximos de la transacción de confirmación ante un código repetido (23505). Mismo valor que el asistente anterior. */
+export const MAX_INTENTOS_CODIGO = 5
 
 export type EstadoPropuesta = 'pendiente' | 'ejecutada' | 'fallida' | 'cancelada' | 'vencida'
 
@@ -41,10 +46,14 @@ export interface RepositorioPropuestasOps {
   obtener(ex: Ejecutor, id: string): Promise<PropuestaOps | null>
   /** Cambia el estado SOLO si la fila sigue en `desde`. Devuelve true si cambió. */
   cambiarEstado(ex: Ejecutor, id: string, desde: EstadoPropuesta, nuevo: EstadoPropuesta, cuando: Date): Promise<boolean>
+  /** Vuelve una propuesta `pendiente` a sí misma con datos y resumen nuevos (revalidación). Devuelve true si cambió. */
+  reabrir(ex: Ejecutor, id: string, payload: unknown, resumen: string): Promise<boolean>
 }
 
 export interface DepsEscrituras {
   repo: RepositorioPropuestasOps
+  /** Procedencia: `producir` la usa al proponer (cliente duplicado). */
+  procedencia: RepositorioProcedenciaOps
   /** Ejecutor fuera de transacción. */
   ex: Ejecutor
   /** Ejecuta `fn` en una transacción. La confirmación aplica dentro de ella. */
@@ -72,7 +81,18 @@ export async function proponer(
   pedido: { usuario: SesionEmpleado; conversacionId: string },
   deps: DepsEscrituras,
 ): Promise<ResultadoProponer> {
-  const { resumen, payload } = await operacion.proponer(entrada, { usuario: pedido.usuario })
+  const ctx: ContextoEscritura = {
+    usuario: pedido.usuario,
+    ex: deps.ex,
+    ahora: deps.ahora,
+    producir: async (tipo, valor) => {
+      if (!operacion.produce?.includes(tipo)) {
+        throw new ConfiguracionInvalida(`Operación "${operacion.nombre}" produce "${tipo}" sin declararlo en produce`)
+      }
+      await registrarProduccion(pedido.usuario.usuarioId, tipo, valor, { repo: deps.procedencia, ex: deps.ex, ahora: deps.ahora })
+    },
+  }
+  const { resumen, payload } = await operacion.proponer(entrada as never, ctx)
   const venceEn = new Date(deps.ahora().getTime() + HORAS_VIGENCIA_PROPUESTA * 3600_000)
   const propuestaId = await deps.repo.insertar(deps.ex, {
     conversacionId: pedido.conversacionId,
@@ -133,15 +153,24 @@ export async function confirmar(
     throw new ConflictoEstado('La propuesta venció. Vuelve a pedirla.')
   }
 
-  let reclamada: { salida: unknown } | null
-  try {
-    reclamada = await deps.transaccion(async (tx) => {
+  const ctxAplicar: ContextoAplicar = { usuario, ahora: deps.ahora }
+  const intentar = () =>
+    deps.transaccion(async (tx) => {
       const ok = await deps.repo.cambiarEstado(tx, id, 'pendiente', 'ejecutada', ahora)
       if (!ok) return null
-      const salida = await op.aplicar(p.payload, tx, { usuario })
+      const salida = await op.aplicar(p.payload, tx, ctxAplicar)
       return { salida }
     })
+
+  let reclamada: { salida: unknown } | null
+  try {
+    reclamada = await reintentar(op, intentar)
   } catch (error) {
+    if (error instanceof ErrorRevalidacion) {
+      // La transacción ya revirtió: la propuesta sigue pendiente. Se guardan los datos y el resumen nuevos.
+      await deps.repo.reabrir(deps.ex, id, error.datosNuevos, error.resumenNuevo)
+      throw error
+    }
     // La transacción ya revirtió: la propuesta vuelve a pendiente. Se marca fallida solo si sigue así.
     await deps.repo.cambiarEstado(deps.ex, id, 'pendiente', 'fallida', deps.ahora()).catch(() => false)
     throw error
@@ -153,6 +182,18 @@ export async function confirmar(
     throw new ConflictoEstado(`La propuesta cambió mientras se confirmaba (estado ${actual?.estado ?? 'desconocido'}).`)
   }
   return { propuestaId: id, estado: 'ejecutada', salida: reclamada.salida, sinCambios: false }
+}
+
+/** Reintenta la transacción completa solo si la operación lo declara y Postgres devuelve un código repetido (23505). */
+async function reintentar<T>(op: EscrituraDeCualquierEsquema, intentar: () => Promise<T>): Promise<T> {
+  for (let intento = 1; ; intento++) {
+    try {
+      return await intentar()
+    } catch (error) {
+      if (op.reintentaCodigoRepetido && codigoPg(error) === '23505' && intento < MAX_INTENTOS_CODIGO) continue
+      throw error
+    }
+  }
 }
 
 /** Cancela una propuesta pendiente. Cancelar dos veces no hace nada. Una ejecutada no se cancela. */

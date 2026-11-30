@@ -80,6 +80,7 @@ async function main() {
     }
     const escritura: DepsEscrituras = {
       repo: repositorioPropuestasDrizzle,
+      procedencia: repositorioProcedenciaDrizzle,
       ex: db,
       transaccion: (fn) => db.transaction(fn),
       ahora: () => new Date(),

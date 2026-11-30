@@ -5,20 +5,33 @@ import { z } from 'zod'
 import { PERMISOS, type Permiso } from '../auth/permisos'
 import type { SesionEmpleado } from '../auth/session'
 import { SUPERFICIES, type Superficie } from './autorizar'
-import { CAMPO_DE_TIPO } from './procedencia'
+import { esTipoDeProcedencia } from './procedencia'
 import { ConfiguracionInvalida } from './errores'
 import type { Ejecutor } from './repositorio'
 
-/** Contexto de una lectura: quién la pide y cómo registrar la procedencia de los ids que devuelve. */
-export interface ContextoLectura {
+/** Contexto común a lecturas y escrituras: quién pide, la conexión (base o transacción) y el reloj. */
+interface ContextoBase {
   readonly usuario: SesionEmpleado
-  /** Registra un id producido por esta lectura. El tipo debe estar en `produce` de la operación. */
+  /** Conexión a la base fuera de transacción. Las escrituras escriben SOLO dentro de `aplicar`, con su `tx`. */
+  readonly ex: Ejecutor
+  readonly ahora: () => Date
+  /**
+   * Registra un id producido por esta operación (procedencia de 60 minutos). El tipo debe estar en `produce`.
+   * Se guarda al momento, también si la operación después rechaza (p. ej. cliente duplicado).
+   */
   producir(tipo: string, valor: string): Promise<void>
 }
 
-/** Contexto de una escritura. Nunca escribe por sí mismo: `proponer` solo prepara y `aplicar` corre al confirmar. */
-export interface ContextoEscritura {
+/** Contexto de una lectura. */
+export type ContextoLectura = ContextoBase
+
+/** Contexto de `proponer`: prepara y valida, NO escribe. */
+export type ContextoEscritura = ContextoBase
+
+/** Contexto de `aplicar`: corre dentro de la transacción de la confirmación; no tiene `producir`. */
+export interface ContextoAplicar {
   readonly usuario: SesionEmpleado
+  readonly ahora: () => Date
 }
 
 interface Base<E extends z.ZodType, S extends z.ZodType> {
@@ -27,8 +40,12 @@ interface Base<E extends z.ZodType, S extends z.ZodType> {
   readonly permiso: Permiso
   readonly superficies: readonly Superficie[]
   readonly entrada: E
+  /** Entrada que depende del usuario (p. ej. temas que puede leer). Si existe, reemplaza a `entrada` para esa sesión. */
+  readonly entradaPara?: (usuario: SesionEmpleado) => z.ZodType
+  /** Si devuelve false, la operación no está disponible para esa sesión (responde como inexistente). */
+  readonly disponible?: (usuario: SesionEmpleado) => boolean
   readonly salida: S
-  /** Tipos de id que esta lectura devuelve para procedencia. Solo lecturas. */
+  /** Tipos de id que esta operación devuelve para procedencia (lecturas, y escrituras al rechazar por duplicado). */
   readonly produce?: readonly string[]
   /** Tipos de id que esta escritura exige haber obtenido antes por búsqueda. Solo escrituras. */
   readonly consume?: readonly string[]
@@ -41,10 +58,15 @@ export interface Lectura<E extends z.ZodType, S extends z.ZodType> extends Base<
 
 export interface Escritura<E extends z.ZodType, S extends z.ZodType> extends Base<E, S> {
   readonly tipo: 'escritura'
+  /**
+   * Si Postgres rechaza la transacción con un código repetido (23505), el ciclo la reintenta completa (hasta 5
+   * intentos). Solo para operaciones cuya lógica tolera el reintento (p. ej. numeración por día).
+   */
+  readonly reintentaCodigoRepetido?: boolean
   /** Valida la regla de negocio y devuelve el resumen para el empleado y el payload a guardar. */
   proponer(entrada: z.output<E>, ctx: ContextoEscritura): Promise<{ resumen: string; payload: unknown }>
   /** Escribe. Corre dentro de la transacción de la confirmación, con el payload ya guardado. */
-  aplicar(payload: unknown, tx: Ejecutor, ctx: ContextoEscritura): Promise<z.input<S>>
+  aplicar(payload: unknown, tx: Ejecutor, ctx: ContextoAplicar): Promise<z.input<S>>
 }
 
 export type Operacion<E extends z.ZodType = z.ZodType, S extends z.ZodType = z.ZodType> = Lectura<E, S> | Escritura<E, S>
@@ -76,12 +98,14 @@ function validar(def: Operacion<z.ZodType, z.ZodType>): void {
     fallo(nombre, 'superficies inválidas o repetidas (usa ui, chat o mcp)')
   }
   if (typeof def.entrada?.safeParse !== 'function') fallo(nombre, 'entrada debe ser un esquema Zod')
+  if (def.entradaPara !== undefined && typeof def.entradaPara !== 'function') fallo(nombre, 'entradaPara debe ser una función')
+  if (def.disponible !== undefined && typeof def.disponible !== 'function') fallo(nombre, 'disponible debe ser una función')
   if (typeof def.salida?.safeParse !== 'function') fallo(nombre, 'salida debe ser un esquema Zod')
 
   const produce = def.produce ?? []
   const consume = def.consume ?? []
   for (const tipo of [...produce, ...consume]) {
-    if (!(tipo in CAMPO_DE_TIPO)) fallo(nombre, `tipo de procedencia desconocido "${tipo}"`)
+    if (!esTipoDeProcedencia(tipo)) fallo(nombre, `tipo de procedencia desconocido "${tipo}"`)
   }
   if (!sinRepetidos(produce) || !sinRepetidos(consume)) fallo(nombre, 'produce o consume repiten tipos')
 
@@ -89,11 +113,11 @@ function validar(def: Operacion<z.ZodType, z.ZodType>): void {
     if (typeof def.ejecutar !== 'function') fallo(nombre, 'una lectura exige ejecutar')
     if (consume.length > 0) fallo(nombre, 'una lectura no puede declarar consume')
     if ('proponer' in def || 'aplicar' in def) fallo(nombre, 'una lectura no puede declarar proponer ni aplicar')
+    if ('reintentaCodigoRepetido' in def) fallo(nombre, 'una lectura no puede declarar reintentaCodigoRepetido')
   } else if (def.tipo === 'escritura') {
     if (typeof def.proponer !== 'function' || typeof def.aplicar !== 'function') {
       fallo(nombre, 'una escritura exige proponer y aplicar')
     }
-    if (produce.length > 0) fallo(nombre, 'una escritura no puede declarar produce')
     if ('ejecutar' in def) fallo(nombre, 'una escritura no puede declarar ejecutar')
   } else {
     fallo(nombre, 'tipo debe ser "lectura" o "escritura"')

@@ -42,8 +42,9 @@ const casos: Array<[string, () => void]> = [
     assert.throws(() => definir({ ...base, superficies: [], tipo: 'lectura', ejecutar }), /al menos una superficie/)
     assert.throws(() => definir({ ...base, superficies: ['web'] as never, tipo: 'lectura', ejecutar }), /superficies inválidas/)
   }],
-  ['produce en una escritura y consume en una lectura se rechazan', () => {
-    assert.throws(() => definir({ ...base, nombre: 'clientes.crear', tipo: 'escritura', proponer, aplicar, produce: ['clientes'] }), /no puede declarar produce/)
+  ['consume en una lectura se rechaza y produce de tipo desconocido también', () => {
+    // Una escritura puede declarar produce: solo para ids que devuelve al rechazar por duplicado (M2).
+    assert.doesNotThrow(() => definir({ ...base, nombre: 'clientes.crear', tipo: 'escritura', proponer, aplicar, produce: ['clientes'] }))
     assert.throws(() => definir({ ...base, tipo: 'lectura', ejecutar, consume: ['clientes'] }), /no puede declarar consume/)
   }],
   ['un tipo de procedencia desconocido se rechaza', () => {

@@ -55,6 +55,15 @@ export const repositorioPropuestasDrizzle: RepositorioPropuestasOps = {
       .returning({ id: t.id })
     return filas.length > 0
   },
+  async reabrir(ex: Ejecutor, id, payload, resumen): Promise<boolean> {
+    // Revalidación: la fila sigue pendiente (la transacción de confirmación ya revirtió). Datos y resumen nuevos.
+    const filas = await ex
+      .update(t)
+      .set({ entrada: payload as object, resumen, resueltaEn: null })
+      .where(and(eq(t.id, id), eq(t.estado, 'pendiente')))
+      .returning({ id: t.id })
+    return filas.length > 0
+  },
 }
 
 const p = s.procedenciaAsistente

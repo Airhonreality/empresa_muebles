@@ -29,6 +29,13 @@ export function repoPropuestasMemoria(): RepositorioPropuestasOps & { filas: Pro
       f.estado = nuevo
       return true
     },
+    async reabrir(_ex, id, payload, resumen) {
+      const f = filas.find((x) => x.id === id)
+      if (!f || f.estado !== 'pendiente') return false
+      f.payload = payload
+      f.resumen = resumen
+      return true
+    },
   }
 }
 

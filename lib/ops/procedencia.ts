@@ -10,14 +10,34 @@ import type { Ejecutor } from './repositorio'
 export const MINUTOS_PROCEDENCIA = 60
 
 /**
- * Campo de la entrada de una escritura que lleva el id de cada tipo consumido. Convención única:
- * `consume: ['clientes']` significa que la entrada trae `clienteId`, y ese id debe venir de una búsqueda.
+ * Extrae de la entrada validada de una escritura los ids de cada tipo que consume. Un id ausente cuenta como
+ * '' para que la verificación falle (no se consume nada sin procedencia).
  */
-export const CAMPO_DE_TIPO: Readonly<Record<string, string>> = {
-  clientes: 'clienteId',
-  productos: 'productoId',
-  cotizaciones: 'cotizacionId',
-  cuentas: 'cuentaId',
+export type ExtractorIds = (entrada: Record<string, unknown>) => string[]
+
+const campo = (nombre: string): ExtractorIds => (entrada) => [typeof entrada[nombre] === 'string' ? (entrada[nombre] as string) : '']
+
+/**
+ * Tipos de id que las operaciones declaran en `produce` y `consume`. Única fuente: definir() valida contra estas
+ * claves y ejecutar() usa estos extractores.
+ *  - clientes: entrada.clienteId · cuentas: entrada.cuentaId · cotizaciones: entrada.cotizacionId
+ *  - productos: entrada.espacios[].items[].productoId (todas las líneas de la cotización)
+ */
+export const IDS_CONSUMIDOS: Readonly<Record<string, ExtractorIds>> = {
+  clientes: campo('clienteId'),
+  cuentas: campo('cuentaId'),
+  cotizaciones: campo('cotizacionId'),
+  productos: (entrada) => {
+    const espacios = Array.isArray(entrada.espacios) ? (entrada.espacios as Array<{ items?: unknown }>) : []
+    return espacios.flatMap((esp) => {
+      const items = Array.isArray(esp.items) ? (esp.items as Array<{ productoId?: unknown }>) : []
+      return items.map((it) => (typeof it.productoId === 'string' ? it.productoId : ''))
+    })
+  },
+}
+
+export function esTipoDeProcedencia(tipo: string): boolean {
+  return Object.prototype.hasOwnProperty.call(IDS_CONSUMIDOS, tipo)
 }
 
 export interface FilaProcedenciaNueva {

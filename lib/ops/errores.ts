@@ -87,3 +87,39 @@ export class ConfiguracionInvalida extends ErrorOperacion {
 export function estadoHttp(error: unknown): number {
   return error instanceof ErrorOperacion ? error.status : 500
 }
+
+/**
+ * La revalidación al confirmar encontró que el resultado cambió (p. ej. un precio). La propuesta NO se aplica:
+ * el ciclo la vuelve a `pendiente` con `datosNuevos` y `resumenNuevo` para que el empleado la revise.
+ */
+export class ErrorRevalidacion extends ErrorOperacion {
+  readonly datosNuevos: unknown
+  readonly resumenNuevo: string
+
+  constructor(mensaje: string, datosNuevos: unknown, resumenNuevo: string) {
+    super('CONFLICTO_ESTADO', mensaje)
+    this.datosNuevos = datosNuevos
+    this.resumenNuevo = resumenNuevo
+  }
+}
+
+/** Ya existe una entidad con la misma clave única (p. ej. documento de cliente). Lleva el id existente. */
+export class ErrorDuplicado extends ErrorOperacion {
+  readonly idExistente: string
+
+  constructor(mensaje: string, idExistente: string) {
+    super('CONFLICTO_ESTADO', mensaje)
+    this.idExistente = idExistente
+  }
+}
+
+/** Código SQLSTATE de un error de Postgres, buscando también en la cadena `cause` (Drizzle lo envuelve). */
+export function codigoPg(err: unknown): string | undefined {
+  let actual: unknown = err
+  for (let i = 0; i < 5 && actual && typeof actual === 'object'; i++) {
+    const code = (actual as { code?: unknown }).code
+    if (typeof code === 'string') return code
+    actual = (actual as { cause?: unknown }).cause
+  }
+  return undefined
+}
