@@ -13,14 +13,7 @@ import {
   ChevronRight,
   ChevronDown,
 } from 'lucide-react'
-import {
-  crearPlantillaEspacioAction,
-  actualizarPlantillaEspacioAction,
-  crearPlantillaGrupoAction,
-  crearPlantillaItemAction,
-  resetearContenidoPlantillaAction,
-  eliminarPlantillaGrupoAction,
-} from '@/lib/data/actions/core'
+import { guardarPlantillaCompletaAction } from '@/lib/data/actions/core'
 import type { PlantillaEspacio, PlantillaGrupoHidratado, PlantillaItem } from '@/lib/data'
 import { TIPOS_ESPACIO } from '@/lib/catalogos/tipos-espacio'
 
@@ -266,10 +259,10 @@ export function PlantillaEditorModal({ open, onClose, plantillaId, onSave }: Pla
     }
     setGuardando(true)
     try {
-      // 1. Crear o actualizar la plantilla base
-      let plantillaIdReal: string
-      if (borrador.id) {
-        const actualizado = await actualizarPlantillaEspacioAction(borrador.id, {
+      // 1-3. Plantilla, grupos e ítems en UNA acción transaccional en el servidor: o se guarda todo o no se guarda nada.
+      const plantillaIdReal = await guardarPlantillaCompletaAction({
+        id: borrador.id,
+        datos: {
           nombre: borrador.nombre,
           tipoEspacio: borrador.tipoEspacio,
           descripcion: borrador.descripcion || null,
@@ -279,38 +272,10 @@ export function PlantillaEditorModal({ open, onClose, plantillaId, onSave }: Pla
           jornadasDesarrolloTecnico: borrador.jornadasDesarrolloTecnico,
           jornadasEnsamblajeTaller: borrador.jornadasEnsamblajeTaller,
           jornadasInstalacionObra: borrador.jornadasInstalacionObra,
-        })
-        if (!actualizado) throw new Error('No se pudo actualizar la plantilla')
-        plantillaIdReal = actualizado.id
-        await resetearContenidoPlantillaAction(plantillaIdReal)
-      } else {
-        const creada = await crearPlantillaEspacioAction({
-          nombre: borrador.nombre,
-          tipoEspacio: borrador.tipoEspacio,
-          descripcion: borrador.descripcion || null,
-          icono: borrador.icono || null,
-          orden: borrador.orden,
-          activa: borrador.activa,
-          jornadasDesarrolloTecnico: borrador.jornadasDesarrolloTecnico,
-          jornadasEnsamblajeTaller: borrador.jornadasEnsamblajeTaller,
-          jornadasInstalacionObra: borrador.jornadasInstalacionObra,
-        })
-        plantillaIdReal = creada.id
-      }
-
-      // 2. Insertar grupos (padres antes que hijos), mapeando id temporal -> id real
-      const gruposOrdenados = [...borrador.grupos].sort((a, b) => profundidadGrupo(a, borrador.grupos) - profundidadGrupo(b, borrador.grupos))
-      const mapaIdGrupo = new Map<string, string>()
-      for (const g of gruposOrdenados) {
-        const nuevoPadreId = g.padreId ? mapaIdGrupo.get(g.padreId) ?? null : null
-        const creado = await crearPlantillaGrupoAction(plantillaIdReal, g.nombre, nuevoPadreId)
-        mapaIdGrupo.set(g.id, creado.id)
-      }
-
-      // 3. Insertar ítems
-      for (const it of borrador.items) {
-        const grupoRealId = it.grupoId ? mapaIdGrupo.get(it.grupoId) ?? null : null
-        await crearPlantillaItemAction(plantillaIdReal, grupoRealId, {
+        },
+        grupos: borrador.grupos.map((g) => ({ id: g.id, nombre: g.nombre, padreId: g.padreId })),
+        items: borrador.items.map((it) => ({
+          grupoId: it.grupoId,
           nombrePersonalizado: it.nombrePersonalizado,
           cantidad: it.cantidad,
           precioUnitario: it.precioUnitario,
@@ -318,8 +283,8 @@ export function PlantillaEditorModal({ open, onClose, plantillaId, onSave }: Pla
           fuenteReferencial: it.fuenteReferencial,
           grupoReferencial: it.grupoReferencial,
           orden: it.orden,
-        })
-      }
+        })),
+      })
 
       // 4. Devolver la plantilla guardada
       const { obtenerPlantillaEspacioAction } = await import('@/lib/data/actions/core')

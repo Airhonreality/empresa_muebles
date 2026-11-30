@@ -96,6 +96,8 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'guardarEspacioComoPlantillaAction',
   'eliminarPlantillaGrupoAction',
   'resetearContenidoPlantillaAction',
+  // Guardado transaccional de plantilla + grupos + ítems (reemplaza la secuencia del modal). Sin hook todavía.
+  'guardarPlantillaCompletaAction',
   'actualizarAtributoTecnicoAction',
   'actualizarCatalogoAcabadoAction',
   'actualizarChecksRecepcionAction',
