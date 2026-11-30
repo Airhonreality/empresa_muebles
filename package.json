@@ -8,6 +8,8 @@
     "db:diagnostico": "tsx scripts/diagnostico-esquema-db.ts",
     "start": "next start",
     "lint": "eslint",
+    "verify": "node scripts/verify.mjs",
+    "verify:unit": "node scripts/verify.mjs --solo-unit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
