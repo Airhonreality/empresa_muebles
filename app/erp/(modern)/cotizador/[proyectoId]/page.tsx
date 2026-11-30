@@ -31,6 +31,7 @@ import { ParametrosFinancierosModal } from '@/components/veta/parametros-financi
 import { ModalPresentador } from '@/components/veta/ModalPresentador'
 import { generarSlides, type ProductoCatalogo, type EspacioVariante, type EspacioArtefacto } from '@/lib/data'
 import { cotizadorKeys } from '@/lib/data/queries/queryKeys'
+import type { CotizadorSnapshot } from '@/lib/data/queries/types'
 import { CotizadorCompatProvider, useCotizadorCompat, type CotizadorCompatStore } from '@/lib/data/queries/cotizador-compat'
 import { eliminarProyectoAction, crearNotaReunionAction, materializarPlantillaAction, listarPlantillasEspacioAction, guardarEspacioComoPlantillaAction } from '@/lib/data/actions/core'
 import { PARAMETROS_DEFAULT, type ParametrosJornadas } from '@/lib/modules/finanzas'
@@ -252,18 +253,29 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
   const materializarDesdeCatalogo = useCallback(async (plantillaId: string) => {
     setMostrarPlantillasCatalogoModal(false)
     try {
-      await guardCrearEspacio(async () => {
-        const espacioId = await materializarPlantillaAction(plantillaId, proyectoId)
+      const espacioId = await guardCrearEspacio(async () => {
+        const id = await materializarPlantillaAction(plantillaId, proyectoId)
         // La Server Action no pasa por una mutation del cotizador, así que nada reconcilia la caché.
         // Sin este refetch el espacio nuevo dependía solo del NOTIFY del long-poll (que puede
         // perderse) y podía no aparecer hasta la siguiente escritura. Refetch explícito del snapshot.
         await qc.invalidateQueries({ queryKey: cotizadorKeys.detalle(proyectoId) })
-        return espacioId
+        return id
       })
+      // El grupo materializado se llama igual que la plantilla (materializarPlantillaAction usa
+      // plantilla.nombre). Mismo criterio que crearEspacio: escritorio lo añade; móvil lo deja
+      // como único expandido. Si la plantilla no está en la lista cargada, se toma del snapshot.
+      if (espacioId) {
+        const snap = qc.getQueryData<CotizadorSnapshot>(cotizadorKeys.detalle(proyectoId))
+        const nombreGrupo = plantillasCatalogo.find((p) => p.id === plantillaId)?.nombre
+          ?? snap?.espacios.find((e) => e.id === espacioId)?.nombreEspacio
+        if (nombreGrupo) {
+          setGruposExpandidos(prev => isMobile ? new Set([nombreGrupo]) : new Set(prev).add(nombreGrupo))
+        }
+      }
     } catch (err) {
       mostrarError(err instanceof Error ? err.message : 'No se pudo insertar la plantilla en la cotización.')
     }
-  }, [guardCrearEspacio, proyectoId, mostrarError, qc])
+  }, [guardCrearEspacio, proyectoId, mostrarError, qc, plantillasCatalogo, isMobile])
 
   const crearEspacio = useCallback(() => {
     const nombreFinal = nuevoEspacioNombre.trim()
