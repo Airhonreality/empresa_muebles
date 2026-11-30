@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { Badge } from '@/components/veta/badge'
-import { ReportarGarantiaModal } from '@/components/veta/reportar-garantia-modal'
+import { ReportarGarantiaModal } from '@/components/negocio/reportar-garantia-modal'
 import type { ProyectoClienteDetalle } from '@/lib/data/actions/public'
 import type { PropuestaVersion } from '@/lib/data/contracts'
 import type { PropuestaPublicaData } from '@/lib/data/actions/public'

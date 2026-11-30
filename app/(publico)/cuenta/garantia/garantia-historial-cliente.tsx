@@ -3,7 +3,7 @@
 import { useMemo } from 'react'
 import Link from 'next/link'
 import { Badge } from '@/components/veta/badge'
-import { ReportarGarantiaModal } from '@/components/veta/reportar-garantia-modal'
+import { ReportarGarantiaModal } from '@/components/negocio/reportar-garantia-modal'
 import type { GarantiasClienteData } from '@/lib/data/actions/public'
 import { ETIQUETA_ESTADO_GARANTIA as ESTADO_LABEL, TONO_ESTADO_GARANTIA as ESTADO_TONE } from '@/lib/dominio/estados-garantia'
 

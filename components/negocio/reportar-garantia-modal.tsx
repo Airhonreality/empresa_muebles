@@ -2,9 +2,9 @@
 
 import { useState, useMemo } from 'react';
 import Image from 'next/image';
-import { Button } from './button';
-import { Modal } from './modal';
-import { ArbolProyectoSelector } from './arbol-proyecto-selector';
+import { Button } from '@/components/veta/button';
+import { Modal } from '@/components/veta/modal';
+import { ArbolProyectoSelector } from '@/components/veta/arbol-proyecto-selector';
 import type { Modulo, Proyecto } from '@/lib/data';
 import { useDataStore } from '@/lib/data';
 

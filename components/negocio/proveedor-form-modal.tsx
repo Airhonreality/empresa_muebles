@@ -5,7 +5,7 @@ import { Modal } from '@/components/veta/modal'
 import { Button } from '@/components/veta/button'
 import { EntityFields, type EntityFieldSpec } from '@/components/veta/entity-fields'
 import { useDataStore, type Proveedor } from '@/lib/data'
-import { CuentasBancariasProveedorModal } from '@/components/veta/cuentas-bancarias-proveedor-modal'
+import { CuentasBancariasProveedorModal } from '@/components/negocio/cuentas-bancarias-proveedor-modal'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 
 export interface ProveedorFormValues {
