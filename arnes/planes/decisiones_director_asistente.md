@@ -1,5 +1,7 @@
 # Decisiones del director de proyecto — chat del ERP (t-198 / t-199)
 
+> **Nota (2026-11-30, DT-15):** la mención de "herramientas planas" en este registro de decisiones es la alternativa descartada (D-08), no el diseño vigente. La capa vigente es la de mapa de dominios, operaciones por dominio y ejecución (ver `plan_t-198_asistente_erp.md`).
+
 **Fecha:** 2026-11-26
 **Contexto:** el Supervisor aprobó el proyecto completo y delegó las decisiones de ejecución. Este documento registra cada decisión tomada, por qué, y qué se puede revertir mañana. Lo que quedó fuera de esa delegación aparece al final, en §6.
 
