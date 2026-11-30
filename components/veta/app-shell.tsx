@@ -256,7 +256,7 @@ export function AppShell({ children, precio3dFormatted }: { children: React.Reac
         </div>
       </footer>
 
-      <WhatsappFloat />
+      <WhatsappFloat precio3dFormatted={precio3dFormatted} />
     </div>
   );
 }

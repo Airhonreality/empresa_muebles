@@ -6,7 +6,7 @@ import { Button } from '@/components/veta/button'
 import { Busqueda } from '@/components/veta/busqueda'
 import { useDataStore, type Proyecto, type Cliente, type TransicionesProyecto } from '@/lib/data'
 import { useSmartSearch } from '@/lib/hooks/useSmartSearch'
-import { esTransicionValidaMacroFase } from '@/lib/data/transiciones-proyecto'
+import { esTransicionValidaMacroFase, TRANSICIONES_PROYECTO_DEFAULT } from '@/lib/data/transiciones-proyecto'
 
 // Estados del proyecto
 type EstadoProyecto = 'activa' | 'enviada' | 'negociacion' | 'en_contrato' | 'retoma' | 'pre_produccion' | 'produccion' | 'entregado' | 'perdida' | 'cancelada';
@@ -111,7 +111,9 @@ function ProjectCard({
 
   const estadoActual = proyecto.estado as EstadoProyecto;
   // Destinos permitidos: solo los que define el parámetro transiciones_proyecto, filtrados por macro-fase
-  const estadosPosibles = (transiciones[estadoActual] ?? []).filter(destino =>
+  // Mismo criterio que el cotizador: el parámetro manda; si no trae ese estado, cae al default.
+  // Un [] explícito (estado terminal) se respeta porque ?? solo actúa sobre undefined.
+  const estadosPosibles = (transiciones[estadoActual] ?? TRANSICIONES_PROYECTO_DEFAULT[estadoActual] ?? []).filter(destino =>
     esTransicionValidaMacroFase(estadoActual, destino)
   );
 

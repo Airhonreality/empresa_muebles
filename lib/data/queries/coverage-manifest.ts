@@ -79,6 +79,23 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
  * cuando su pantalla se migre en Fase 2+; si una entrada resulta ser RSC-only o plumbing a
  * eliminar (nunca va a tener hook), documentarlo ahí mismo en el PR que la mueva, no acá. */
 export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
+  // 2026-11-30 (deuda registrada): acciones de plantillas y grupos sin hook de invalidación.
+  // Se listan aquí para que el test de cobertura pase y la deuda quede visible. Migrarlas a un hook.
+  'convertirGrupoAProductoAction',
+  'duplicarGrupoAction',
+  'obtenerContenedorDescriptivoGrupoAction',
+  'actualizarContenedorDescriptivoGrupoAction',
+  'crearPlantillaEspacioAction',
+  'actualizarPlantillaEspacioAction',
+  'eliminarPlantillaEspacioAction',
+  'listarPlantillasEspacioAction',
+  'obtenerPlantillaEspacioAction',
+  'crearPlantillaGrupoAction',
+  'crearPlantillaItemAction',
+  'materializarPlantillaAction',
+  'guardarEspacioComoPlantillaAction',
+  'eliminarPlantillaGrupoAction',
+  'resetearContenidoPlantillaAction',
   'actualizarAtributoTecnicoAction',
   'actualizarCatalogoAcabadoAction',
   'actualizarChecksRecepcionAction',

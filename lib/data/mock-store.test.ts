@@ -1196,7 +1196,8 @@ await test('f3-portafolio: publicados() ordena destacado DESC luego orden ASC, f
 
   const publicado = await store.portafolio.publicar(nuevo.id)
   assert.equal(publicado!.publicado, true)
-  assert.equal(store.portafolio.porSlug('biblioteca-vargas')?.id, nuevo.id)
+  // t-144: el slug lo genera el servidor a partir de categoría y barrio; el cliente no lo elige.
+  assert.equal(store.portafolio.porSlug(publicado!.slug)?.id, nuevo.id)
 
   await store.portafolio.despublicar(nuevo.id)
   assert.equal(store.portafolio.publicados().some(p => p.id === nuevo.id), false)

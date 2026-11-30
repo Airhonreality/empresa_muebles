@@ -8,7 +8,7 @@ import { AsesoriaModalPisos } from './asesoria-modal-pisos';
 /* F-00 shell global (§3.2, contenido_F00_shell.md): botón flotante transversal, visible en toda
    página pública. Rediseñado a la mitad de tamaño con estética de marca Veta Dorada (Oro & Carbón).
    Hitbox estrictamente acotado a los 40px del círculo para no bloquear clics ni hovers traseros. */
-export function WhatsappFloat() {
+export function WhatsappFloat({ precio3dFormatted }: { precio3dFormatted: string }) {
   const pathname = usePathname();
   const esPaginaPisos = pathname === '/espacios/pisos-de-madera';
   const [tooltipVisible, setTooltipVisible] = useState(true);
@@ -72,7 +72,7 @@ export function WhatsappFloat() {
         <AsesoriaModal
           isOpen={modalOpen}
           onClose={() => setModalOpen(false)}
-          precio3dFormatted="$250.000 COP"
+          precio3dFormatted={precio3dFormatted}
         />
       )}
     </>
