@@ -7,11 +7,11 @@ import { ConfiguracionInvalida } from './errores'
 import type { OperacionDefinida } from './definir'
 import { catalogoEspacios, catalogoProductosBuscar } from './entidades/catalogo'
 import { cotizacionBuscar, cotizacionConsultar } from './entidades/cotizacion'
-import { finanzasCuentas } from './entidades/finanzas'
+import { finanzasCuentas, finanzasMovimientoRegistrar } from './entidades/finanzas'
 import { clientesBuscar, clientesCrear } from './entidades/clientes'
 
 /** Registro de producción (M2): operaciones portadas del asistente. Cada una pasó su equivalencia (ver evidencia M2). */
-export const OPERACIONES: readonly OperacionDefinida[] = Object.freeze([clientesBuscar, clientesCrear, catalogoEspacios, catalogoProductosBuscar, cotizacionBuscar, cotizacionConsultar, finanzasCuentas])
+export const OPERACIONES: readonly OperacionDefinida[] = Object.freeze([clientesBuscar, clientesCrear, catalogoEspacios, catalogoProductosBuscar, cotizacionBuscar, cotizacionConsultar, finanzasCuentas, finanzasMovimientoRegistrar])
 
 /** Valida que no haya nombres repetidos y devuelve la lista congelada. */
 export function crearRegistro(ops: readonly OperacionDefinida[]): readonly OperacionDefinida[] {
