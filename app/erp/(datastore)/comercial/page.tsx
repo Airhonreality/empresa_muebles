@@ -7,6 +7,8 @@ import { Busqueda } from '@/components/veta/busqueda'
 import { useDataStore, type Proyecto, type Cliente, type TransicionesProyecto } from '@/lib/data'
 import { useSmartSearch } from '@/lib/hooks/useSmartSearch'
 import { esTransicionValidaMacroFase, TRANSICIONES_PROYECTO_DEFAULT } from '@/lib/data/transiciones-proyecto'
+import { ETIQUETA_ESTADO_PROYECTO_ERP as ESTADO_LABELS } from '@/lib/dominio/estados-proyecto'
+import { ETIQUETA_TIPO_PROYECTO as TIPO_PROYECTO_LABEL } from '@/lib/dominio/tipos-proyecto-cotizador'
 
 // Estados del proyecto
 type EstadoProyecto = 'activa' | 'enviada' | 'negociacion' | 'en_contrato' | 'retoma' | 'pre_produccion' | 'produccion' | 'entregado' | 'perdida' | 'cancelada';
@@ -27,27 +29,8 @@ const COLUMNAS_KANBAN: ColumnaKanban[] = [
   { keys: ['perdida', 'cancelada'], label: 'Archivo', color: 'gray', editable: false },
 ]
 
-const ESTADO_LABELS: Record<string, string> = {
-  activa: 'Lead',
-  enviada: 'Propuesta',
-  negociacion: 'En Negociación',
-  en_contrato: 'En Contrato',
-  retoma: 'Retoma de Medidas',
-  pre_produccion: 'Pre-Producción',
-  produccion: 'Producción',
-  entregado: 'Entregado',
-  perdida: 'Perdida',
-  cancelada: 'Cancelada',
-}
-
 // Label natural de tipoProyecto (H07 + POC-12). "Proyecto a medida"/"Servicio técnico" son
 // labels nuevos propuestos por disenio_p01 §v3.1, pendientes de agregar a glosario_h07.md.
-const TIPO_PROYECTO_LABEL: Record<string, string> = {
-  producto_fijo: 'Producto fijo',
-  proyecto_a_medida: 'Proyecto a medida',
-  personalizado: 'Proyecto a medida',
-  servicio_tecnico: 'Servicio técnico',
-}
 
 // Color del punto de estado (badge minimalista v3.2) — reusa el mapeo ya vigente por
 // columna en COLUMNAS_KANBAN, no la paleta amber/blue/orange/violet/green/muted del §2

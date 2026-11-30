@@ -9,21 +9,10 @@ import { type Contrato, type EstadoProyecto, type Lead, type ObligacionPendiente
 import { useClientesCompat } from '@/lib/data/queries/clientes-compat'
 import { formatCurrency } from '@/lib/utils/format'
 import { generarRefLead } from '@/lib/leads/ref'
+import { ETIQUETA_ESTADO_PROYECTO_ERP as ESTADO_PROYECTO_LABELS } from '@/lib/dominio/estados-proyecto'
+import { ETIQUETA_TIPO_PROYECTO as TIPO_PROYECTO_LABELS } from '@/lib/dominio/tipos-proyecto-cotizador'
 
 type TabActiva = 'proyectos' | 'pedidos' | 'obligaciones' | 'conversiones'
-
-const ESTADO_PROYECTO_LABELS: Partial<Record<EstadoProyecto, string>> = {
-  activa: 'Lead',
-  enviada: 'Propuesta',
-  negociacion: 'En Negociación',
-  en_contrato: 'En Contrato',
-  retoma: 'Retoma de Medidas',
-  pre_produccion: 'Pre-Producción',
-  produccion: 'Producción',
-  entregado: 'Entregado',
-  perdida: 'Perdida',
-  cancelada: 'Cancelada',
-}
 
 const PROYECTO_BADGE_TONE: Partial<Record<EstadoProyecto, 'neutral' | 'info' | 'warning' | 'danger'>> = {
   activa: 'info',
@@ -36,13 +25,6 @@ const PROYECTO_BADGE_TONE: Partial<Record<EstadoProyecto, 'neutral' | 'info' | '
   entregado: 'neutral',
   perdida: 'neutral',
   cancelada: 'neutral',
-}
-
-const TIPO_PROYECTO_LABELS: Record<string, string> = {
-  producto_fijo: 'Producto fijo',
-  proyecto_a_medida: 'Proyecto a medida',
-  personalizado: 'Proyecto a medida',
-  servicio_tecnico: 'Servicio técnico',
 }
 
 const PEDIDO_ESTADO_LABELS: Record<string, string> = {

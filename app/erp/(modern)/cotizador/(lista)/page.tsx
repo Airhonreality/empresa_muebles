@@ -10,18 +10,9 @@ import { type Proyecto } from '@/lib/data'
 import { useCotizadorListaCompat } from '@/lib/data/queries/cotizador-lista-compat'
 import { useSmartSearch } from '@/lib/hooks/useSmartSearch'
 import { formatRelativeDate } from '@/lib/utils/format'
+import { ETIQUETA_ESTADO_PROYECTO_ERP as ESTADO_LABEL } from '@/lib/dominio/estados-proyecto'
 
 const PIPELINE_ESTADOS = ['activa', 'enviada', 'negociacion', 'en_contrato', 'retoma', 'pre_produccion', 'produccion']
-
-const ESTADO_LABEL: Record<string, string> = {
-  activa: 'Lead',
-  enviada: 'Propuesta',
-  negociacion: 'En Negociación',
-  en_contrato: 'En Contrato',
-  retoma: 'Retoma de Medidas',
-  pre_produccion: 'Pre-Producción',
-  produccion: 'Producción',
-}
 
 const ESTADO_TONE: Record<string, 'info' | 'warning' | 'neutral' | 'danger'> = {
   activa: 'info',

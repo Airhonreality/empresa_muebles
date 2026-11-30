@@ -7,24 +7,9 @@ import { SlotImagen } from '@/components/imagen/slot-imagen'
 import type { ImagenGuardada } from '@/lib/imagen/tipos'
 import { SLOT_GARANTIA_FOTOS } from '@/lib/imagen/slots/internos'
 import { useDataStore, type CasoGarantia, type EstadoCasoGarantia } from '@/lib/data'
+import { ESTADOS_GARANTIA, ETIQUETA_ESTADO_GARANTIA as ETIQUETA_ESTADO, TONO_ESTADO_GARANTIA as BADGE_TONE } from '@/lib/dominio/estados-garantia'
 
-const ESTADOS: EstadoCasoGarantia[] = ['reportado', 'diagnosticado', 'en_reparacion', 'resuelto', 'cerrado']
-
-const ETIQUETA_ESTADO: Record<EstadoCasoGarantia, string> = {
-  reportado: 'Reportado',
-  diagnosticado: 'Diagnosticado',
-  en_reparacion: 'En reparación',
-  resuelto: 'Resuelto',
-  cerrado: 'Cerrado',
-}
-
-const BADGE_TONE: Record<EstadoCasoGarantia, 'neutral' | 'warning' | 'info' | 'danger'> = {
-  reportado: 'warning',
-  diagnosticado: 'info',
-  en_reparacion: 'warning',
-  resuelto: 'info',
-  cerrado: 'neutral',
-}
+const ESTADOS: EstadoCasoGarantia[] = [...ESTADOS_GARANTIA]
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('es-CO', { year: 'numeric', month: 'short', day: 'numeric' })

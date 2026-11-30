@@ -6,16 +6,12 @@ import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { useDataStore, type CitacionCalidad, type Reproceso, type Verificacion } from '@/lib/data'
 import { puedeEmitirVeredictoCalidad } from '@/lib/modules/f4f5f6/gates'
+import { ETIQUETA_ESTADO_MODULO } from '@/lib/dominio/estados-taller'
+
+const MODULO_ESTADO_LABEL: Record<string, string> = ETIQUETA_ESTADO_MODULO
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('es-CO', { year: 'numeric', month: 'short', day: 'numeric' })
-}
-
-const MODULO_ESTADO_LABEL: Record<string, string> = {
-  por_armar: 'Por armar',
-  en_armado: 'En armado',
-  armado: 'Armado',
-  en_calidad: 'En calidad',
 }
 
 function moduloBadgeTone(estado: string): 'neutral' | 'warning' | 'info' | 'danger' {

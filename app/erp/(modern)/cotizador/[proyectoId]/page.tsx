@@ -47,6 +47,7 @@ import { useItemSelection } from '@/lib/hooks/useItemSelection'
 import { formatCurrency } from '@/lib/utils/format'
 import { urlsDe } from '@/lib/imagen/persistencia'
 import { montosManoObra, sumarMontosManoObra } from '@/lib/propuesta/mano-obra'
+import { ETIQUETA_ESTADO_PROYECTO_ERP as ESTADO_LABELS_HEADER } from '@/lib/dominio/estados-proyecto'
 
 /* Wrapper local para el input de "Grupo referencial": vive dentro de un `.map()`, así que el hook
    no puede llamarse directamente en el callback del map (violaría Rules of Hooks) -- por eso se
@@ -69,18 +70,6 @@ function GrupoReferencialInput({ value, onChange }: { value: string; onChange: (
 // Selector de estado del header (2026-10-01): mismo mapeo de labels que el Kanban comercial
 // (`app/erp/comercial/page.tsx`), duplicado a propósito -- son dos pantallas independientes y
 // el mapeo es de 10 líneas, no amerita una dependencia cruzada entre rutas.
-const ESTADO_LABELS_HEADER: Record<string, string> = {
-  activa: 'Lead',
-  enviada: 'Propuesta',
-  negociacion: 'En Negociación',
-  en_contrato: 'En Contrato',
-  retoma: 'Retoma de Medidas',
-  pre_produccion: 'Pre-Producción',
-  produccion: 'Producción',
-  entregado: 'Entregado',
-  perdida: 'Perdida',
-  cancelada: 'Cancelada',
-}
 
 export default function CotizadorPage() {
   const params = useParams()

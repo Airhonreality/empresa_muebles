@@ -5,11 +5,9 @@ import { Button } from "@/components/veta/button";
 import { InputField } from "@/components/veta/input-field";
 import { useDataStore, type DataStore, type Proyecto, type Cliente } from "@/lib/data";
 import { usePendingGuard } from "@/lib/hooks/usePendingGuard";
+import { opcionesTipoProyectoEditable } from "@/lib/dominio/tipos-proyecto-cotizador";
 
-const TIPOS_PROYECTO: { codigo: string; label: string }[] = [
-  { codigo: 'personalizado', label: 'Proyecto a medida' },
-  { codigo: 'producto_fijo', label: 'Producto fijo' },
-]
+const TIPOS_PROYECTO = opcionesTipoProyectoEditable();
 
 export interface EditarProyectoModalProps {
   proyecto: Proyecto;
