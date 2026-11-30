@@ -72,7 +72,8 @@ export const personas = pgTable("personas", {
 	documento: text(),
 	telefono: text(),
 	// F10 (2026-08-13): faltaban contra Persona de contracts.ts (C-02 foto, D-08a contacto).
-	fotoUrl: text("foto_url"),
+	// WS-C (2026-11-30): jsonb con alt y pie. Forma vieja (texto) se lee con leerImagenes().
+	fotos: jsonb("foto_url").$type<FotoRaw[]>().default([]).notNull(),
 	email: text(),
 	activo: boolean().default(true).notNull(),
 	// F10 (2026-08-15): datos legales/RRHH del empleado (dirección + 2 referencias personales).
@@ -564,7 +565,8 @@ export const contenedoresArtefactos = pgTable("contenedores_artefactos", {
 	dimensionesMm: text("dimensiones_mm"),
 	tipoSpecifique: text("tipo_specifique"),
 	ubicacion: text(),
-	fotoUrls: text("foto_urls").array().notNull().default([]),
+	// WS-C (2026-11-30): jsonb con alt y pie (antes text[]).
+	fotoUrls: jsonb("foto_urls").$type<FotoRaw[]>().default([]).notNull(),
 	archivosUrls: text("archivos_urls").array().notNull().default([]),
 	requiereVerificacion: boolean("requiere_verificacion").default(false).notNull(),
 	validadoPor: uuid("validado_por"),
@@ -590,7 +592,8 @@ export const espaciosArtefactos = pgTable("espacios_artefactos", {
 	tipoSpecifique: text("tipo_specifique"),
 	ubicacion: text(),
 	descripcion: text(),
-	fotoUrls: text("foto_urls").array().notNull().default([]),
+	// WS-C (2026-11-30): jsonb con alt y pie (antes text[]).
+	fotoUrls: jsonb("foto_urls").$type<FotoRaw[]>().default([]).notNull(),
 	archivosUrls: text("archivos_urls").array().notNull().default([]),
 	requiereVerificacion: boolean("requiere_verificacion").default(false).notNull(),
 	validadoPor: uuid("validado_por"),
@@ -1488,7 +1491,8 @@ export const herramientas = pgTable("herramientas", {
 	nombre: text().notNull(),
 	estadoOperativo: estadoOperativoHerramienta("estado_operativo").default('operativa').notNull(),
 	valor: numeric({ precision: 14, scale: 2 }).notNull(),
-	fotoUrl: text("foto_url"),
+	// WS-C (2026-11-30): jsonb con alt y pie (SLOT_HERRAMIENTA_FOTO, máx. una).
+	fotos: jsonb("foto_url").$type<FotoRaw[]>().default([]).notNull(),
 	proveedorId: uuid("proveedor_id"),
 	ordenCompraReposicionId: uuid("orden_compra_reposicion_id"),
 	createdAt: timestamp("created_at", { mode: 'string' }).defaultNow().notNull(),
@@ -1964,7 +1968,9 @@ export const documentosProyecto = pgTable("documentos_proyecto", {
 	proyectoId: uuid("proyecto_id").notNull(),
 	etapa: macroFaseProyecto().notNull(),
 	alojador: alojadorDocumento().notNull(),
-	url: text().notNull(),
+	// WS-C (2026-11-30): antes text. jsonb con alt y pie. Documentos de tipo drive_veta_erp guardan
+	// su enlace como un único elemento { url }. Columna SQL sigue llamándose "url".
+	imagenes: jsonb("url").$type<FotoRaw[]>().notNull(),
 	nombre: text().notNull(),
 	createdAt: timestamp("created_at", { mode: 'string' }).defaultNow().notNull(),
 }, (table) => {
