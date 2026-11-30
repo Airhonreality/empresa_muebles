@@ -136,6 +136,7 @@ Regla de orden: un workstream se integra solo si sus dependencias ya están inte
 | 2026-11-30 | Dirección | Plan redactado; rama `deuda/cero` creada desde `f042a95` | — |
 | 2026-11-30 | WS-F (cotizador) | Tarifas a `lib/cotizador/tarifas.ts`; formularios a `components/`. Página 3545→3130 líneas. Funciones movidas verificadas idénticas (salvo `export`). | Integrado `41e5899`. G2 ok, G3 0 errores, G4 ok. G5 pendiente (depende de WS-A). |
 | 2026-11-30 | WS-B (verify) | `npm run verify` (tipos, lint, 79 archivos de pruebas, SESSION_SECRET efímero, sin shell) y `verify:unit`. Probado con fallos inyectados: sale con 1. | Integrado. `verify` exit 0 en `deuda/cero`. |
+| 2026-11-30 | WS-E (emisor) | `lib/negocio/emisor.ts` como única fuente; 15 archivos reemplazados. Huella de documentos (146 líneas) antes y después: idéntica (verificado por el director). Diferencias de formato de dirección y teléfono quedan para decisión de Javier. | Integrado. `verify` exit 0. G5 pendiente. |
 | 2026-11-30 | Dirección | **Hallazgo nuevo, abierto como WS-L:** `parseNum("250000,50")` devuelve 0 (coma decimal perdida en silencio en cotización). Requiere decisión de formato y pruebas; no se corrige dentro de una refactorización. | Pendiente |
 
 *(Cada subagente y cada integración agrega una fila aquí, con el hash del commit y el resultado de las compuertas.)*
