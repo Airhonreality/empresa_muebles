@@ -1418,8 +1418,9 @@
     "escribe": false,
     "requiere_sesion_hoy": false,
     "clasificacion": "publica",
-    "motivo": "Sitemap/llms/bitacora públicos. NOTA: no filtra publicado=true (hallazgo).",
-    "ambigua": false
+    "motivo": "Sitemap/llms/bitacora públicos. Filtra publicado=true (revisado 2026-11-30; la nota anterior 'no filtra' estaba desactualizada).",
+    "ambigua": false,
+    "revision_datos": "Filas publicadas de BitacoraArticulo. Expone autorId y proyectoRelacionadoId (ids internos; sin PII). Riesgo bajo."
   },
   {
     "archivo": "lib/data/actions/portafolio.ts",
@@ -1436,8 +1437,9 @@
     "escribe": false,
     "requiere_sesion_hoy": false,
     "clasificacion": "publica",
-    "motivo": "Página pública /bitacora/[slug]. NOTA: no filtra publicado=true (hallazgo).",
-    "ambigua": false
+    "motivo": "Página pública /bitacora/[slug]. Filtra publicado=true (revisado 2026-11-30).",
+    "ambigua": false,
+    "revision_datos": "Un artículo publicado con autorId y proyectoRelacionadoId (ids internos; sin PII). Riesgo bajo."
   },
   {
     "archivo": "lib/data/actions/portafolio.ts",
@@ -1445,8 +1447,9 @@
     "escribe": false,
     "requiere_sesion_hoy": false,
     "clasificacion": "publica",
-    "motivo": "Página pública /portafolio/[slug] (generateMetadata). NOTA: no filtra publicado=true (hallazgo).",
-    "ambigua": false
+    "motivo": "Página pública /portafolio/[slug] (generateMetadata). Filtra publicado=true (revisado 2026-11-30).",
+    "ambigua": false,
+    "revision_datos": "Fila completa de Portafolio, incluido proyectoId. Ver H-1 en listarPortafolioPublicadosAction."
   },
   {
     "archivo": "lib/data/actions/portafolio.ts",
@@ -1483,7 +1486,8 @@
     "clasificacion": "publica",
     "motivo": "Rehidrata datos ya recibidos del caller para la propuesta pública; lee acabados del store. Revisar si debe ser solo interna.",
     "ambigua": true,
-    "nota": "Clasificación de publica tomada por uso en página pública; confirmar."
+    "nota": "Clasificación de publica tomada por uso en página pública; confirmar.",
+    "revision_datos": "HALLAZGO H-4 (sin corregir): no consulta por id; recibe un payload del caller, lo rehidrata y lo devuelve filtrado con filtrarSnapshotPublico. Sin datos de otros proyectos, pero es una superficie pública que procesa entrada arbitraria. Confirmar si debe ser interna."
   },
   {
     "archivo": "lib/data/actions/public.ts",
@@ -1491,8 +1495,9 @@
     "escribe": false,
     "requiere_sesion_hoy": false,
     "clasificacion": "publica",
-    "motivo": "Sitio público: portafolio publicado (sin PII).",
-    "ambigua": false
+    "motivo": "Sitio público: portafolio publicado. Filtra publicado=true (revisado 2026-11-30). El motivo anterior decía 'sin PII' y no es exacto.",
+    "ambigua": false,
+    "revision_datos": "HALLAZGO H-1 (sin corregir; decisión del Supervisor): devuelve la fila completa, incluido proyectoId. proyectoId es el secreto que abre la propuesta pública (obtenerPropuestaPublicaAction), así que la lista permite leer la propuesta del proyecto. Recomendación: proyectar sin proyectoId."
   },
   {
     "archivo": "lib/data/actions/public.ts",
@@ -1500,8 +1505,9 @@
     "escribe": false,
     "requiere_sesion_hoy": false,
     "clasificacion": "publica",
-    "motivo": "Tienda pública: productos visibles.",
-    "ambigua": false
+    "motivo": "Tienda pública: productos visibles. Filtra visibleEnTienda=true (revisado 2026-11-30).",
+    "ambigua": false,
+    "revision_datos": "Fila completa de ProductoTienda: valorTienda (precio web, público por diseño) e inventarioDisponible (cantidad de stock visible). Sin costo ni proveedor. Riesgo bajo; el stock queda público."
   },
   {
     "archivo": "lib/data/actions/public.ts",
@@ -1509,8 +1515,9 @@
     "escribe": false,
     "requiere_sesion_hoy": false,
     "clasificacion": "publica",
-    "motivo": "Sitio público: testimonios publicados.",
-    "ambigua": false
+    "motivo": "Sitio público: testimonios publicados. Filtra solo publicado=true (no aprobado ni curado).",
+    "ambigua": false,
+    "revision_datos": "HALLAZGO H-2 (sin corregir): devuelve la fila completa, incluidos clienteId y proyectoId (ids internos). El comentario del código dice 'solo los campos que ya expone el sitio', y no se cumple. Recomendación: proyectar contenido, nombreAutor, barrio, tipoProyecto, rating, fuente, urlFuente."
   },
   {
     "archivo": "lib/data/actions/public.ts",
@@ -1528,8 +1535,9 @@
     "escribe": false,
     "requiere_sesion_hoy": false,
     "clasificacion": "publica",
-    "motivo": "Landings públicas: atributos técnicos visibles.",
-    "ambigua": false
+    "motivo": "Landings públicas: atributos técnicos visibles. Filtra visible=true.",
+    "ambigua": false,
+    "revision_datos": "AtributoTecnico (titulo, cuerpo, badge, imagenUrl, orden). Sin ids de proyecto ni de cliente. Sin hallazgos."
   },
   {
     "archivo": "lib/data/actions/public.ts",
@@ -1547,7 +1555,8 @@
     "requiere_sesion_hoy": false,
     "clasificacion": "publica",
     "motivo": "Landings públicas de tipo de espacio (fotos publicadas).",
-    "ambigua": false
+    "ambigua": false,
+    "revision_datos": "Devuelve FotoGaleriaEspacio {url, alt, esRender}. Sin ids de proyecto ni de cliente. Sin hallazgos."
   },
   {
     "archivo": "lib/data/actions/public.ts",
@@ -1566,7 +1575,8 @@
     "requiere_sesion_hoy": false,
     "clasificacion": "publica",
     "motivo": "Hero público del sitio.",
-    "ambigua": false
+    "ambigua": false,
+    "revision_datos": "Devuelve solo {src, alt} de portafolio publicado. Sin datos internos. Sin hallazgos."
   },
   {
     "archivo": "lib/data/actions/public.ts",
@@ -1575,7 +1585,8 @@
     "requiere_sesion_hoy": false,
     "clasificacion": "publica",
     "motivo": "Precio público de asesoría 3D.",
-    "ambigua": false
+    "ambigua": false,
+    "revision_datos": "Devuelve un número (precio público). Sin datos internos. Sin hallazgos."
   },
   {
     "archivo": "lib/data/actions/public.ts",
@@ -1583,8 +1594,9 @@
     "escribe": false,
     "requiere_sesion_hoy": false,
     "clasificacion": "publica",
-    "motivo": "Página pública /colecciones/[id].",
-    "ambigua": false
+    "motivo": "Página pública /colecciones/[id]. Devuelve null si visibleEnTienda es falso.",
+    "ambigua": false,
+    "revision_datos": "Detalle: producto (incluye inventarioDisponible, como la lista), catálogo público y acabados con muestras disponibles web. Sin precioDirecto, proveedor ni costo (comentario R3)."
   },
   {
     "archivo": "lib/data/actions/public.ts",
@@ -1593,7 +1605,8 @@
     "requiere_sesion_hoy": false,
     "clasificacion": "publica",
     "motivo": "Link público de propuesta por proyectoId (el UUID es el secreto compartido con el cliente).",
-    "ambigua": false
+    "ambigua": false,
+    "revision_datos": "Pasa por filtrarSnapshotPublico: sin clienteId ni ids de personal (G2). HALLAZGO H-3 (decisión de diseño a confirmar): si no hay versión publicada, sirve el cálculo en vivo del proyecto a quien tenga el UUID."
   },
   {
     "archivo": "lib/data/actions/public.ts",
@@ -1622,7 +1635,8 @@
     "requiere_sesion_hoy": false,
     "clasificacion": "publica",
     "motivo": "Link público de propuesta, versión por número (?version=N).",
-    "ambigua": false
+    "ambigua": false,
+    "revision_datos": "Pasa por filtrarSnapshotPublico (G2). Mismo secreto que obtenerPropuestaPublicaAction (proyectoId). Sin hallazgos adicionales."
   },
   {
     "archivo": "lib/data/actions/public.ts",
