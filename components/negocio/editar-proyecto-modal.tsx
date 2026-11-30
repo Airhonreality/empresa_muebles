@@ -7,7 +7,7 @@ import { useDataStore, type DataStore, type Proyecto, type Cliente } from "@/lib
 import { usePendingGuard } from "@/lib/hooks/usePendingGuard";
 import { opcionesTipoProyectoEditable } from "@/lib/dominio/tipos-proyecto-cotizador";
 
-const TIPOS_PROYECTO = opcionesTipoProyectoEditable();
+const OPCIONES_TIPO_PROYECTO = opcionesTipoProyectoEditable();
 
 export interface EditarProyectoModalProps {
   proyecto: Proyecto;
@@ -95,7 +95,7 @@ export function EditarProyectoModal({ proyecto, clientes, onClose, onSaved, actu
               onChange={(e) => set('tipoProyecto', e.target.value)}
               className="w-full min-h-[44px] rounded-sm border border-border-subtle bg-bg-paper px-3 text-base text-text-primary outline-none focus:border-brand focus:shadow-ring-focus"
             >
-              {TIPOS_PROYECTO.map((t) => (
+              {OPCIONES_TIPO_PROYECTO.map((t) => (
                 <option key={t.codigo} value={t.codigo}>{t.label}</option>
               ))}
             </select>
