@@ -21,6 +21,7 @@ import { generarSkuUnico } from '../skus'
 import { destinosProyectoValidos } from '../transiciones-proyecto'
 import { validarEntrada } from '@/lib/validacion/validar'
 import { parteEnteraDb } from '@/lib/utils/dinero'
+import { calcularTotalLinea } from '@/lib/dinero/calculo'
 import {
   itemCrearSchema, itemActualizarSchema, espacioCrearSchema, espacioActualizarSchema,
   jornadasSchema, parametrosFinancierosSchema, clienteCrearSchema, clienteActualizarSchema,
@@ -539,7 +540,7 @@ export const crearItemAction = protegerAccion({ permiso: "proyectos:escribir" },
     nombrePersonalizado: validado.nombrePersonalizado ?? null,
     cantidad: validado.cantidad,
     precioUnitario,
-    totalLinea: String(num(validado.cantidad) * num(precioUnitario)),
+    totalLinea: String(calcularTotalLinea(validado.cantidad, precioUnitario)),
     anulado: validado.anulado ?? false,
     esReferencial: validado.esReferencial ?? false,
     fuenteReferencial: validado.fuenteReferencial ?? null,
@@ -585,7 +586,7 @@ export const actualizarItemAction = protegerAccion({ permiso: "proyectos:escribi
         ? { camposPersonalizados: sanitizarCamposPersonalizados(validado.camposPersonalizados) }
         : {}),
       fotoUrl: validado.fotoUrl !== undefined ? (validado.fotoUrl ? (sanitizarUrlsFotos([validado.fotoUrl])?.[0] ?? null) : null) : undefined,
-      totalLinea: String(num(cantidad) * num(precioUnitario)),
+      totalLinea: String(calcularTotalLinea(cantidad, precioUnitario)),
       updatedAt: new Date().toISOString(),
     }).where(eq(s.itemsVariante.id, id)).returning()
     return actualizado as unknown as ItemVariante
