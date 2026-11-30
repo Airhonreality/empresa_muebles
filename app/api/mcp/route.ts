@@ -1,11 +1,11 @@
-import { manejarMcp } from '@/lib/mcp/servidor'
-import { depsMcpProduccion } from '@/lib/mcp/produccion'
+import { manejarMcpOps } from '@/lib/ops/adaptadores/mcp'
+import { depsMcpOpsProduccion } from '@/lib/ops/produccion'
 
-// Servidor MCP (Streamable HTTP, sin estado). La autenticación es el Bearer token personal del
-// usuario; no usa la cookie de sesión del ERP. Sin token válido responde 401 sin ejecutar nada.
+// Servidor MCP (Streamable HTTP, sin estado) sobre el registro lib/ops. La autenticación es el Bearer token personal
+// del usuario; no usa la cookie de sesión del ERP. Sin token válido responde 401 sin ejecutar nada.
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-export const POST = (request: Request) => manejarMcp(request, depsMcpProduccion)
-export const GET = (request: Request) => manejarMcp(request, depsMcpProduccion)
-export const DELETE = (request: Request) => manejarMcp(request, depsMcpProduccion)
+export const POST = (request: Request) => manejarMcpOps(request, depsMcpOpsProduccion)
+export const GET = (request: Request) => manejarMcpOps(request, depsMcpOpsProduccion)
+export const DELETE = (request: Request) => manejarMcpOps(request, depsMcpOpsProduccion)

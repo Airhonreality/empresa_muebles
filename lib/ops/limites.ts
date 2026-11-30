@@ -13,3 +13,37 @@ export const esquemaLimite = z.union(
 export function limiteDe(valor: number | undefined): number {
   return valor ?? LIMITE_POR_DEFECTO
 }
+
+/** Caracteres máximos del resultado que se devuelve a un adaptador (chat o MCP). Constante fija. */
+export const MAX_CARACTERES_RESULTADO = 8000
+
+/** Elementos máximos de cualquier lista de primer nivel de un resultado de lectura. */
+export const MAX_ELEMENTOS_RESULTADO = 20
+
+/**
+ * Recorta a `max` cada lista de primer nivel de un resultado JSON. Si el texto no es JSON, lo devuelve tal cual.
+ * Lo usan todos los adaptadores (MCP y chat): un solo lugar para el límite de elementos.
+ */
+export function acotarElementos(texto: string, max: number = MAX_ELEMENTOS_RESULTADO): string {
+  let valor: unknown
+  try {
+    valor = JSON.parse(texto)
+  } catch {
+    return texto
+  }
+  let recortado = false
+  const recortar = (lista: unknown[]) => {
+    if (lista.length <= max) return lista
+    recortado = true
+    return lista.slice(0, max)
+  }
+  if (Array.isArray(valor)) {
+    valor = recortar(valor)
+  } else if (valor && typeof valor === 'object') {
+    for (const clave of Object.keys(valor)) {
+      const v = (valor as Record<string, unknown>)[clave]
+      if (Array.isArray(v)) (valor as Record<string, unknown>)[clave] = recortar(v)
+    }
+  }
+  return recortado ? JSON.stringify(valor) : texto
+}
