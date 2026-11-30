@@ -6,11 +6,15 @@
 // registrar) o si una entrada de alguna lista ya no corresponde a ninguna action real (nombre
 // obsoleto tras un rename/eliminación).
 //
-// Dos listas nada más, a propósito (no tres): no adivinamos desde el nombre si una action es
-// "de solo lectura para un Server Component, nunca necesita hook" — eso requiere mirar sus
-// call sites reales, y adivinar mal sería exactamente el punto ciego que este gate existe para
-// evitar. Esa distinción se decide acción por acción cuando le toque su turno en Fase 2+, con
-// evidencia real de dónde se usa; hasta entonces vive en PENDIENTE_MIGRACION.
+// Tres listas. Cada action real está en exactamente una:
+//   - ACCIONES_CON_HOOK: mutaciones con hook TanStack real de invalidación.
+//   - ACCIONES_SOLO_LECTURA (WS-G2-0): consultas sin efecto de escritura. Criterio: el cuerpo de
+//     la action solo lee (select), nunca insert/update/delete ni transacción de escritura. Lo
+//     verifica coverage.test.ts leyendo el código fuente, no por el nombre. No necesitan hook de
+//     invalidación porque no cambian nada que el cache deba reflejar.
+//   - ACCIONES_PENDIENTE_MIGRACION: deuda explícita. Cada entrada debe tener razón técnica escrita.
+// No adivinamos desde el nombre si una action es de solo lectura (ej. "obtener*"): se clasifica
+// leyendo su cuerpo, con evidencia en tests/regresion/hooks/clasificacion-lote-0.md.
 
 /** Actions que ya tienen un hook TanStack Query real (con o sin optimismo) en
  * lib/data/queries/useCotizadorQueries.ts. Fase 0 (2026-09-11): cotizador completo + versiones
@@ -70,29 +74,36 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   'crearMovimientoManualAction',
   'crearProveedorAction',
   'crearProyectoAction',
+  // WS-G2-0: mutaciones de grupo/contenedor (cotizador) y contrato, cableadas con hook en
+  // useCotizadorQueries.ts (encolarCotizador + invalidación de cotizadorKeys.detalle).
+  'actualizarContratoAction',
+  'duplicarGrupoAction',
+  'convertirGrupoAProductoAction',
+  'actualizarContenedorDescriptivoGrupoAction',
+  'materializarPlantillaAction',
 ] as const
 
-/** Todo lo demás: 126 actions (estado 2026-09-11) que hoy o bien las consume una pantalla
- * `useDataStore()` legacy, o bien las consume un Server Component (RSC) sin necesidad de hook,
- * o bien son plumbing del propio DataStore que se retira en la fase final — sin diferenciar
- * todavía cuál es cuál (ver nota de arriba). Mover una entrada de acá a ACCIONES_CON_HOOK
- * cuando su pantalla se migre en Fase 2+; si una entrada resulta ser RSC-only o plumbing a
- * eliminar (nunca va a tener hook), documentarlo ahí mismo en el PR que la mueva, no acá. */
-export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
-  // 2026-11-30 (deuda registrada): acciones de plantillas y grupos sin hook de invalidación.
-  // Se listan aquí para que el test de cobertura pase y la deuda quede visible. Migrarlas a un hook.
-  'convertirGrupoAProductoAction',
-  'duplicarGrupoAction',
+/** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
+export const ACCIONES_SOLO_LECTURA: readonly string[] = [
   'obtenerContenedorDescriptivoGrupoAction',
-  'actualizarContenedorDescriptivoGrupoAction',
+  'listarPlantillasEspacioAction',
+  'obtenerPlantillaEspacioAction',
+] as const
+
+/** Todo lo demás (deuda explícita). WS-G2-0 dejó 16 entradas aquí, todas sin hook por razón
+ * técnica escrita en tests/regresion/hooks/clasificacion-lote-0.md: o bien son mutaciones cuyo
+ * único llamador vivo es el adaptador legacy useDataStore (lib/data/drizzle-impl.ts) o pantallas
+ * con estado local sin query TanStack del dominio (plantillas), o bien requieren decisión de
+ * dominio antes de cablear la invalidación. Mover una entrada de acá a ACCIONES_CON_HOOK cuando
+ * su pantalla se migre a TanStack en Fase 2+. */
+export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
+  // Plantillas de espacio: pantallas catalogo/page.tsx y PlantillaEditorModal.tsx con estado local,
+  // sin query TanStack de plantillas. Migrarlas requiere reescribir esas pantallas (decisión de dominio).
   'crearPlantillaEspacioAction',
   'actualizarPlantillaEspacioAction',
   'eliminarPlantillaEspacioAction',
-  'listarPlantillasEspacioAction',
-  'obtenerPlantillaEspacioAction',
   'crearPlantillaGrupoAction',
   'crearPlantillaItemAction',
-  'materializarPlantillaAction',
   'guardarEspacioComoPlantillaAction',
   'eliminarPlantillaGrupoAction',
   'resetearContenidoPlantillaAction',
@@ -101,7 +112,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'actualizarAtributoTecnicoAction',
   'actualizarCatalogoAcabadoAction',
   'actualizarChecksRecepcionAction',
-  'actualizarContratoAction',
   'actualizarEstadoHerramientaAction',
   'actualizarEstadoModuloAction',
   'actualizarEstadoNovedadAction',
