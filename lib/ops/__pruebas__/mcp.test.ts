@@ -153,7 +153,7 @@ casos.push(['dominios sin restricción: solo los que el rol puede usar desde MCP
   const r = await llamar(e.deps, e.token, 'dominios', {})
   const dominios = (JSON.parse(r.content[0].text) as Array<{ dominio: string }>).map((d) => d.dominio)
   assert.ok(dominios.includes('clientes'))
-  assert.ok(dominios.every((d) => ['clientes', 'catalogo', 'cotizacion', 'finanzas', 'ayuda', 'propuestas'].includes(d)))
+  assert.ok(dominios.every((d) => ['clientes', 'proveedores', 'catalogo', 'cotizacion', 'finanzas', 'ayuda', 'propuestas'].includes(d)))
 }])
 
 casos.push(['operaciones: un dominio fuera de alcance responde lista vacía', async () => {

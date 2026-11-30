@@ -1,14 +1,12 @@
 // lib/ops/entidades/clientes.ts
-// Operaciones de clientes (plan M2). Portadas desde lib/asistente/ops/clientes.ts con la misma entrada, salida,
-// reglas y efectos (ver evidencia M2).
+// Maestro de clientes (plan M4, regla B). Especificación declarativa: las operaciones clientes.buscar y clientes.crear
+// se generan en especificacion.ts. Reglas portadas de la versión anterior (lib/ops/entidades/clientes.ts en 8fbdde4),
+// con la misma entrada, salida y efectos (prueba de equivalencia en lib/db/__pruebas__/m4-equivalencia.integracion.ts).
 import { z } from 'zod'
 import { eq } from 'drizzle-orm'
 import * as s from '@/lib/db/schema'
-import { definir } from '../definir'
 import type { Ejecutor } from '../repositorio'
-import { ErrorDuplicado } from '../errores'
-import { buscarEnLista } from '../busqueda'
-import { esquemaLimite, limiteDe } from '../limites'
+import { definirOperacionesMaestro, type EspecificacionMaestro } from './especificacion'
 
 /** Alta de cliente. Sin precio ni identidad: el documento, si viene, no puede repetirse. */
 export const esquemaClienteCrear = z.object({
@@ -19,87 +17,54 @@ export const esquemaClienteCrear = z.object({
   domicilio: z.string().trim().min(1).max(200).optional(),
 })
 
-/** Si el documento ya existe, devuelve su id. Lo usan proponer (y de nuevo aplicar, dentro de la transacción). */
-async function buscarDocumento(ex: Ejecutor, documento: string): Promise<string | null> {
-  const [f] = await ex.select({ id: s.clientes.id }).from(s.clientes).where(eq(s.clientes.documento, documento)).limit(1)
-  return f?.id ?? null
-}
-
-const MENSAJE_DUPLICADO = (id: string) =>
-  `Ya existe un cliente con ese documento (id ${id}). Úsalo en la cotización en lugar de crear otro.`
-
-
-export const clientesBuscar = definir({
-  nombre: 'clientes.buscar',
-  descripcion: `Busca clientes por nombre o documento. Devuelve id y etiqueta. Usa el id en cotizacion.crear_completa; no lo inventes.`,
+const clientes = {
+  entidad: 'clientes',
   dominio: 'clientes',
-  tipo: 'lectura',
-  permiso: 'clientes:leer',
+  campos: esquemaClienteCrear,
+  permiso: { leer: 'clientes:leer', escribir: 'clientes:escribir' },
   superficies: ['chat', 'mcp'],
-  produce: ['clientes'],
-  entrada: z.strictObject({
-    texto: z.string().trim().min(1, 'Escribe el nombre o el documento del cliente').max(80),
-    limite: esquemaLimite.optional(),
-  }),
-  salida: z.object({
-    total: z.number(),
-    resultados: z.array(z.object({ id: z.string(), etiqueta: z.string(), documento: z.string().nullable(), telefono: z.string().nullable() })),
-  }),
-  ejecutar: async ({ texto, limite }, ctx) => {
-    const clientes = await ctx.ex
-      .select({ id: s.clientes.id, nombre: s.clientes.nombre, documento: s.clientes.documento, telefono: s.clientes.telefono })
-      .from(s.clientes)
-    const { total, resultados } = buscarEnLista(clientes, texto, (c) => [c.nombre, c.documento ?? ''], limiteDe(limite))
-    for (const c of resultados) await ctx.producir('clientes', c.id)
-    return {
-      total,
-      resultados: resultados.map((c) => ({
-        id: c.id,
-        etiqueta: c.documento ? `${c.nombre} (${c.documento})` : c.nombre,
-        documento: c.documento,
-        telefono: c.telefono,
-      })),
-    }
+  buscarPor: ['nombre', 'documento'],
+  mensajeTextoBuscar: 'Escribe el nombre o el documento del cliente',
+  etiqueta: (c) => (c.documento ? `${c.nombre} (${c.documento})` : c.nombre),
+  proyectar: (c) => ({ documento: c.documento, telefono: c.telefono }),
+  salidaFila: z.object({ documento: z.string().nullable(), telefono: z.string().nullable() }),
+  descripciones: {
+    buscar: `Busca clientes por nombre o documento. Devuelve id y etiqueta. Usa el id en cotizacion.crear_completa; no lo inventes.`,
+    crear: `Crea un cliente nuevo (nombre y, si hay, documento, teléfono, correo y domicilio). Requiere confirmación. Antes de crear, busca con clientes.buscar: si el cliente ya existe, úsalo.`,
+    consultar: `Devuelve un cliente por su id (el que dio clientes.buscar): nombre, documento, teléfono, correo y domicilio.`,
   },
-})
-
-export const clientesCrear = definir({
-  nombre: 'clientes.crear',
-  descripcion: `Crea un cliente nuevo (nombre y, si hay, documento, teléfono, correo y domicilio). Requiere confirmación. Antes de crear, busca con clientes.buscar: si el cliente ya existe, úsalo.`,
-  dominio: 'clientes',
-  tipo: 'escritura',
-  permiso: 'clientes:escribir',
-  superficies: ['chat', 'mcp'],
-  produce: ['clientes'],
-  entrada: esquemaClienteCrear,
-  salida: z.object({ clienteId: z.string() }),
-  proponer: async (entrada, ctx) => {
-    if (entrada.documento) {
-      const existente = await buscarDocumento(ctx.ex, entrada.documento)
-      if (existente) {
-        await ctx.producir('clientes', existente)
-        throw new ErrorDuplicado(MENSAJE_DUPLICADO(existente), existente)
-      }
-    }
-    const doc = entrada.documento ? ` (documento ${entrada.documento})` : ''
-    return { resumen: `Crear cliente "${entrada.nombre}"${doc}.`, payload: { entrada } }
+  resumenAlta: (e) => {
+    const doc = e.documento ? ` (documento ${e.documento})` : ''
+    return `Crear cliente "${e.nombre}"${doc}.`
   },
-  aplicar: async (payload, tx) => {
-    const entrada = esquemaClienteCrear.parse((payload as { entrada: unknown }).entrada)
-    if (entrada.documento) {
-      const existente = await buscarDocumento(tx, entrada.documento)
-      if (existente) throw new ErrorDuplicado(MENSAJE_DUPLICADO(existente), existente)
-    }
+  claveIdAlta: 'clienteId',
+  reglas: {
+    unico: {
+      campo: 'documento',
+      buscar: async (ex: Ejecutor, documento: string) => {
+        const [f] = await ex.select({ id: s.clientes.id }).from(s.clientes).where(eq(s.clientes.documento, documento)).limit(1)
+        return f?.id ?? null
+      },
+      mensaje: (id: string) => `Ya existe un cliente con ese documento (id ${id}). Úsalo en la cotización en lugar de crear otro.`,
+    },
+  },
+  insertar: async (tx: Ejecutor, e: z.infer<typeof esquemaClienteCrear>) => {
     const [f] = await tx
       .insert(s.clientes)
       .values({
-        nombre: entrada.nombre,
-        documento: entrada.documento ?? null,
-        telefono: entrada.telefono ?? null,
-        email: entrada.email ?? null,
-        domicilio: entrada.domicilio ?? null,
+        nombre: e.nombre,
+        documento: e.documento ?? null,
+        telefono: e.telefono ?? null,
+        email: e.email ?? null,
+        domicilio: e.domicilio ?? null,
       })
       .returning({ id: s.clientes.id })
-    return { clienteId: f.id }
+    return f.id
   },
-})
+} satisfies EspecificacionMaestro<'clientes', typeof esquemaClienteCrear>
+
+const operaciones = definirOperacionesMaestro(clientes)
+export const clientesBuscar = operaciones.find((o) => o.nombre === 'clientes.buscar')!
+export const clientesCrear = operaciones.find((o) => o.nombre === 'clientes.crear')!
+export const clientesConsultar = operaciones.find((o) => o.nombre === 'clientes.consultar')!
+export const ESPECIFICACION_CLIENTES = clientes

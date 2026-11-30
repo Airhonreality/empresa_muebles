@@ -17,6 +17,10 @@ import { configurarPrueba } from './configurar'
 import { depsMemoria } from './memoria'
 
 const sesion: SesionEmpleado = { usuarioId: '11111111-1111-4111-8111-111111111111', personaId: null, nombre: 'Prueba', email: 'p@prueba.test', rol: 'comercial' }
+/** Sesión admin: para las operaciones que solo un admin ve (disponible). Las demás usan la del comercial. */
+const sesionAdmin: SesionEmpleado = { ...sesion, rol: 'admin' }
+/** Sesión con la que se prueba la operación: la del comercial, salvo que la operación esté restringida a otro rol. */
+const sesionPara = (op: OperacionDefinida): SesionEmpleado => (op.disponible?.(sesion) === false ? sesionAdmin : sesion)
 
 /** Copia de la operación que cuenta cada invocación de su lógica. La definición se revalida con definir(). */
 function conEspia(op: OperacionDefinida) {
@@ -40,6 +44,7 @@ function generarCasos(): Array<[string, () => Promise<void>]> {
   espiadas.forEach(({ op, llamadas }) => {
     const superficieDeclarada = op.superficies[0] as Superficie
     const superficieNoDeclarada = SUPERFICIES.find((s) => !op.superficies.includes(s))
+    const sesion = sesionPara(op)
 
     casos.push([`${op.nombre}: entrada inválida se rechaza sin ejecutar`, async () => {
       const { deps } = depsMemoria({ operaciones: registro })
@@ -63,6 +68,16 @@ function generarCasos(): Array<[string, () => Promise<void>]> {
         )
         assert.equal(llamadas(), antes)
       })
+    }])
+
+    casos.push([`${op.nombre}: restringida por rol: el comercial no la ve y ejecutar la trata como inexistente`, async () => {
+      if (op.disponible?.(sesion) !== false) return // operación sin restricción por rol: no hay caso que probar
+      const { deps } = depsMemoria({ operaciones: registro })
+      assert.equal(operacionesDeDominio(op.dominio, sesion, superficieDeclarada, registro).some((o) => o.nombre === op.nombre), false)
+      await assert.rejects(
+        ejecutar(op.nombre, {}, { sesion, superficie: superficieDeclarada, conversacionId: 'c' }, { ...deps, operaciones: registro }),
+        NoEncontrado,
+      )
     }])
 
     casos.push([`${op.nombre}: superficie no declarada no se expone`, async () => {

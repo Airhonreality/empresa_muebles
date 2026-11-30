@@ -20,12 +20,13 @@ const campo = (nombre: string): ExtractorIds => (entrada) => [typeof entrada[nom
 /**
  * Tipos de id que las operaciones declaran en `produce` y `consume`. Única fuente: definir() valida contra estas
  * claves y ejecutar() usa estos extractores.
- *  - clientes: entrada.clienteId · cuentas: entrada.cuentaId · cotizaciones: entrada.cotizacionId
+ *  - clientes: entrada.clienteId · cuentas: entrada.cuentaId · proveedores: entrada.proveedorId · cotizaciones: entrada.cotizacionId
  *  - productos: entrada.espacios[].items[].productoId (todas las líneas de la cotización)
  */
 export const IDS_CONSUMIDOS: Readonly<Record<string, ExtractorIds>> = {
   clientes: campo('clienteId'),
   cuentas: campo('cuentaId'),
+  proveedores: campo('proveedorId'),
   cotizaciones: campo('cotizacionId'),
   productos: (entrada) => {
     const espacios = Array.isArray(entrada.espacios) ? (entrada.espacios as Array<{ items?: unknown }>) : []

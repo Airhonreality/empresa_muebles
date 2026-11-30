@@ -13,12 +13,19 @@ import { finanzasCuentas, finanzasMovimientoRegistrar } from './entidades/finanz
 import { finanzasLoteMovimientos } from './entidades/finanzas-lote'
 import { ayudaProcedimiento } from './entidades/ayuda'
 import { propuestasCancelar, propuestasConfirmar, propuestasListar } from './entidades/propuestas'
-import { clientesBuscar, clientesCrear } from './entidades/clientes'
+import { clientesBuscar, clientesConsultar, clientesCrear } from './entidades/clientes'
+import { proveedoresBuscar, proveedoresConsultar, proveedoresCrear } from './entidades/proveedores'
+import { catalogoProductoCrear } from './entidades/productos'
 
 /** Registro de producción (M2): operaciones portadas del asistente. Cada una pasó su equivalencia (ver evidencia M2). */
 export const OPERACIONES: readonly OperacionDefinida[] = Object.freeze([
   clientesBuscar,
   clientesCrear,
+  clientesConsultar,
+  proveedoresBuscar,
+  proveedoresCrear,
+  proveedoresConsultar,
+  catalogoProductoCrear,
   catalogoEspacios,
   catalogoProductosBuscar,
   cotizacionBuscar,
