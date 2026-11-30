@@ -8,7 +8,7 @@
 // drizzle/v3/0004_veta_notify_trigger.sql avisa por el canal 'veta_changes', o hasta que
 // expira el tiempo máximo — lo que ocurra primero.
 import { client } from '@/lib/db/client'
-import { fetchVersionTokenAction } from './actions/hydrate'
+import { calcularVersionToken } from './version-token'
 
 // Acotado con margen bajo cualquier límite de duración de función de Vercel (Hobby/Pro).
 // El límite real lo declara app/api/reactividad/longpoll/route.ts (export const maxDuration). Verificar
@@ -64,7 +64,7 @@ export async function longPollVersionAction(clientVersion: string): Promise<Long
         // el cliente de postgres puede haber cerrado la conexión de listen ya — no es fatal
       }
       try {
-        const version = await fetchVersionTokenAction()
+        const version = await calcularVersionToken()
         resolve({ changed, version, tablas: [...tablas] })
       } catch (err) {
         reject(err instanceof Error ? err : new Error(String(err)))
@@ -93,7 +93,7 @@ export async function longPollVersionAction(clientVersion: string): Promise<Long
         // momento en que la suscripción quedó activa. Es un best-effort (la aproximación de
         // fetchVersionTokenAction no cubre las 64 tablas) — si no detecta nada acá, cualquier
         // escritura real en cualquier tabla sigue disparando un NOTIFY genuino más adelante.
-        const current = await fetchVersionTokenAction()
+        const current = await calcularVersionToken()
         if (current !== clientVersion) await finish(true)
       })
       .catch((err) => {
