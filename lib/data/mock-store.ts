@@ -1,3 +1,4 @@
+import type { FotoRaw } from '@/lib/imagen/tipos'
 // Repositorio mock en memoria. Datos reales del negocio cargados desde fixtures.
 // Todas las mutaciones son sobre el grafo en memoria; se resetean al reiniciar el servidor.
 import type {
@@ -1567,7 +1568,7 @@ export function createMockStore(): DataStore {
       porProyecto(proyectoId: string): ActaEntrega | undefined {
         return actasEntrega.find(a => a.proyectoId === proyectoId)
       },
-      async generar(proyectoId: string, data?: { holguraOperativaDias?: number; fotos?: string[]; observaciones?: string | null }): Promise<ActaEntrega | null> {
+      async generar(proyectoId: string, data?: { holguraOperativaDias?: number; fotos?: FotoRaw[]; observaciones?: string | null }): Promise<ActaEntrega | null> {
         // R1: solo si hay una instalación 'instalada' para este proyecto.
         const instalada = instalaciones.find(i => i.proyectoId === proyectoId && i.estado === 'instalada')
         if (!instalada) return null
@@ -1613,7 +1614,7 @@ export function createMockStore(): DataStore {
       porCliente(clienteId: string): CasoGarantia[] {
         return casosGarantia.filter(c => c.clienteId === clienteId)
       },
-      async reportar(data: { proyectoId: string; moduloId?: string | null; clienteId?: string | null; descripcion: string; fotos?: string[] }): Promise<CasoGarantia | null> {
+      async reportar(data: { proyectoId: string; moduloId?: string | null; clienteId?: string | null; descripcion: string; fotos?: FotoRaw[] }): Promise<CasoGarantia | null> {
         const proyecto = proyectos.find(p => p.id === data.proyectoId)
         // R1: solo proyectos entregados.
         if (!proyecto || proyecto.estado !== 'entregado') return null

@@ -4,7 +4,10 @@ import { useMemo, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
-import { ImagePicker } from '@/components/veta/image-picker'
+import { SlotImagen } from '@/components/imagen/slot-imagen'
+import { urlsDe } from '@/lib/imagen/persistencia'
+import type { ImagenGuardada } from '@/lib/imagen/tipos'
+import { SLOT_ENTREGA_FOTOS } from '@/lib/imagen/slots/internos'
 import { useDataStore, type EstadoActaEntrega } from '@/lib/data'
 
 const ETIQUETA_ESTADO: Record<EstadoActaEntrega, string> = {
@@ -34,7 +37,7 @@ export default function EntregaPage() {
 
   const [holgura, setHolgura] = useState('12')
   const [observaciones, setObservaciones] = useState('')
-  const [fotos, setFotos] = useState<string[]>([])
+  const [fotos, setFotos] = useState<ImagenGuardada[]>([])
   const [error, setError] = useState<string | null>(null)
 
   if (!proyecto) {
@@ -118,7 +121,7 @@ export default function EntregaPage() {
                 className="rounded border border-border-subtle bg-bg-raised px-2 py-1 text-xs text-text-heading focus:border-gold-400 focus:outline-none"
               />
             </label>
-            <ImagePicker label="Fotos de entrega" value={fotos} onChange={setFotos} uploadToR2 r2Prefix="entrega" />
+            <SlotImagen slot={SLOT_ENTREGA_FOTOS} value={fotos} onChange={setFotos} r2Prefix="entrega" />
 
             {error && (
               <div className="rounded border border-red-300 bg-red-50/80 p-3 text-sm text-red-700">
@@ -183,7 +186,7 @@ export default function EntregaPage() {
               <div>
                 <p className="text-xs text-text-muted mb-2">Fotos de entrega ({acta.fotos.length})</p>
                 <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-                  {acta.fotos.map((url) => (
+                  {urlsDe(acta.fotos).map((url) => (
                     <div key={url} className="aspect-square overflow-hidden rounded-sm border border-border-subtle bg-bg-paper">
                       {/* eslint-disable-next-line @next/next/no-img-element -- URLs mock/blob: temporales, no assets estáticos optimizables */}
                       <img src={url} alt="" className="h-full w-full object-cover" />

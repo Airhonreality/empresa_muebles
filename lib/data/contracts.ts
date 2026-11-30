@@ -798,7 +798,7 @@ export interface ActaEntrega {
   estado: EstadoActaEntrega
   /** P-19 R2: default 12, editable. */
   holguraOperativaDias: number
-  fotos: string[]
+  fotos: FotoRaw[]
   observaciones: string | null
   createdAt: string
   updatedAt: string
@@ -814,7 +814,7 @@ export interface CasoGarantia {
    * soportar R5 (el cliente solo ve sus propios casos) sin depender de un join a proyectos. */
   clienteId: string | null
   descripcion: string
-  fotos: string[]
+  fotos: FotoRaw[]
   estado: EstadoCasoGarantia
   /** P-20 R2: fecha_reporte ≤ fecha de entrega + proyectos.garantiaAnios. */
   dentroGarantiaContractual: boolean
@@ -1635,7 +1635,7 @@ export interface DataStore {
   actasEntrega: {
     porProyecto(proyectoId: string): ActaEntrega | undefined
     /** R1: solo si instalaciones.estado='instalada'. Retorna null si no cumple. */
-    generar(proyectoId: string, data?: { holguraOperativaDias?: number; fotos?: string[]; observaciones?: string | null }): Promise<ActaEntrega | null>
+    generar(proyectoId: string, data?: { holguraOperativaDias?: number; fotos?: FotoRaw[]; observaciones?: string | null }): Promise<ActaEntrega | null>
     /** R: exige pdfUrl no vacío. */
     enviar(id: string): Promise<ActaEntrega | null>
     /** R3: mueve proyectos.estado → entregado (E-26), atómico. */
@@ -1645,7 +1645,7 @@ export interface DataStore {
     porProyecto(proyectoId: string): CasoGarantia[]
     porCliente(clienteId: string): CasoGarantia[]
     /** R1 (proyecto entregado), R2 (calcula dentroGarantiaContractual desde el historial de estados), R4 (máx 5 fotos). Retorna null si alguna falla. */
-    reportar(data: { proyectoId: string; moduloId?: string | null; clienteId?: string | null; descripcion: string; fotos?: string[] }): Promise<CasoGarantia | null>
+    reportar(data: { proyectoId: string; moduloId?: string | null; clienteId?: string | null; descripcion: string; fotos?: FotoRaw[] }): Promise<CasoGarantia | null>
     diagnosticar(id: string, diagnostico: string): Promise<CasoGarantia | null>
     /** R6: crea ordenes_trabajo(tipo='garantia'), mueve caso → en_reparacion. */
     crearOrdenReparacion(id: string): Promise<CasoGarantia | null>

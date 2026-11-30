@@ -3,7 +3,9 @@
 import { useMemo, useState } from 'react'
 import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
-import { ImagePicker } from '@/components/veta/image-picker'
+import { SlotImagen } from '@/components/imagen/slot-imagen'
+import type { ImagenGuardada } from '@/lib/imagen/tipos'
+import { SLOT_GARANTIA_FOTOS } from '@/lib/imagen/slots/internos'
 import { useDataStore, type CasoGarantia, type EstadoCasoGarantia } from '@/lib/data'
 
 const ESTADOS: EstadoCasoGarantia[] = ['reportado', 'diagnosticado', 'en_reparacion', 'resuelto', 'cerrado']
@@ -66,7 +68,7 @@ export default function GarantiaPage() {
   const [reporteProyectoId, setReporteProyectoId] = useState('')
   const [reporteModuloId, setReporteModuloId] = useState('')
   const [reporteDescripcion, setReporteDescripcion] = useState('')
-  const [reporteFotos, setReporteFotos] = useState<string[]>([])
+  const [reporteFotos, setReporteFotos] = useState<ImagenGuardada[]>([])
   const [reporteError, setReporteError] = useState<string | null>(null)
 
   const [diagnosticoDrafts, setDiagnosticoDrafts] = useState<Record<string, string>>({})
@@ -184,7 +186,7 @@ export default function GarantiaPage() {
                 className="rounded border border-border-subtle bg-bg-raised px-2 py-1 text-xs text-text-heading focus:border-gold-400 focus:outline-none"
               />
             </label>
-            <ImagePicker label="Fotos (máx 5)" value={reporteFotos} onChange={setReporteFotos} uploadToR2 r2Prefix="garantia" />
+            <SlotImagen slot={SLOT_GARANTIA_FOTOS} value={reporteFotos} onChange={setReporteFotos} r2Prefix="garantia" />
 
             {reporteError && (
               <div className="rounded border border-red-300 bg-red-50/80 p-3 text-sm text-red-700">

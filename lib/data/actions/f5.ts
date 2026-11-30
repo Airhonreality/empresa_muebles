@@ -5,6 +5,13 @@ import { eq, and, desc } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
 import { sanitizarUrlsFotos } from '@/lib/r2/sanitize'
+import { sanitizarGuardadas } from '@/lib/imagen/persistencia'
+import type { FotoRaw } from '@/lib/imagen/tipos'
+
+/** Fotos de caso/acta: acepta URLs u objetos con alt y pie; la URL pasa por la whitelist de R2. */
+function fotosGuardadas(raw: unknown) {
+  return sanitizarGuardadas(raw, (u) => sanitizarUrlsFotos([u])?.[0] ?? null)
+}
 import { P24, rangoInstalacionValido, dentroGarantiaContractual } from '@/lib/modules/f4f5f6/gates'
 import type {
   OrdenTrabajo, TipoOrdenTrabajo, PedidoWeb, CitacionCalidad, Reproceso, OrigenReproceso,
@@ -119,13 +126,13 @@ export const marcarFallidaInstalacionAction = protegerAccion({ permiso: "producc
   })
 });
 
-export const generarActaEntregaAction = protegerAccion({ permiso: "produccion:escribir" }, async function generarActaEntregaAction(proyectoId: string, data?: { holguraOperativaDias?: number; fotos?: string[]; observaciones?: string | null }): Promise<ActaEntrega | null> {
+export const generarActaEntregaAction = protegerAccion({ permiso: "produccion:escribir" }, async function generarActaEntregaAction(proyectoId: string, data?: { holguraOperativaDias?: number; fotos?: FotoRaw[]; observaciones?: string | null }): Promise<ActaEntrega | null> {
   return db.transaction(async (tx) => {
     const [instalada] = await tx.select().from(s.instalaciones).where(and(eq(s.instalaciones.proyectoId, proyectoId), eq(s.instalaciones.estado, 'instalada')))
     if (!instalada) return null
     const [nuevo] = await tx.insert(s.actasEntrega).values({
       proyectoId, pdfUrl: `https://r2.mock/actas/${proyectoId}.pdf`, estado: 'generada',
-      holguraOperativaDias: data?.holguraOperativaDias ?? 12, fotos: sanitizarUrlsFotos(data?.fotos) ?? [], observaciones: data?.observaciones ?? null,
+      holguraOperativaDias: data?.holguraOperativaDias ?? 12, fotos: fotosGuardadas(data?.fotos), observaciones: data?.observaciones ?? null,
     }).returning()
     return nuevo as unknown as ActaEntrega
   })
@@ -148,11 +155,11 @@ export const firmarActaEntregaAction = protegerAccion({ permiso: "produccion:esc
   })
 });
 
-export const reportarCasoGarantiaAction = protegerAccion({ permiso: "garantia:escribir" }, async function reportarCasoGarantiaAction(data: { proyectoId: string; moduloId?: string | null; clienteId?: string | null; descripcion: string; fotos?: string[] }): Promise<CasoGarantia | null> {
+export const reportarCasoGarantiaAction = protegerAccion({ permiso: "garantia:escribir" }, async function reportarCasoGarantiaAction(data: { proyectoId: string; moduloId?: string | null; clienteId?: string | null; descripcion: string; fotos?: FotoRaw[] }): Promise<CasoGarantia | null> {
   return db.transaction(async (tx) => {
     const [proyecto] = await tx.select().from(s.proyectos).where(eq(s.proyectos.id, data.proyectoId))
     if (!proyecto || proyecto.estado !== 'entregado') return null
-    const fotos = sanitizarUrlsFotos(data.fotos) ?? []
+    const fotos = fotosGuardadas(data.fotos)
     if (fotos.length > 5) return null
     const historial = await tx.select().from(s.proyectosEstadosHistorial).where(and(
       eq(s.proyectosEstadosHistorial.proyectoId, data.proyectoId), eq(s.proyectosEstadosHistorial.estadoNuevo, 'entregado'),
