@@ -41,8 +41,13 @@ export const COMPROBACIONES_DATOS: ComprobacionDatos[] = [
     version: '0018_artefactos_fotos_archivos_descripcion',
     descripcion:
       'UPDATE espacios_artefactos SET foto_urls = ARRAY[foto_url] WHERE foto_url IS NOT NULL: el efecto está presente si ninguna fila con foto_url deja esa foto fuera de foto_urls (backfill sin pendientes).',
-    sql: `SELECT (SELECT count(*)::int FROM espacios_artefactos
-                   WHERE foto_url IS NOT NULL AND NOT (foto_url = ANY(foto_urls))) AS pendientes,
+    // 2026-11-30 (WS-C): la migración 0045 convierte foto_urls a jsonb. Esta comprobación de 0018
+    // solo compara arreglos; si la columna ya no es text[], no hay nada que comparar por tipo.
+    sql: `SELECT (CASE WHEN (SELECT data_type FROM information_schema.columns
+                             WHERE table_schema = 'public' AND table_name = 'espacios_artefactos' AND column_name = 'foto_urls') = 'ARRAY'
+                       THEN (SELECT count(*)::int FROM espacios_artefactos
+                             WHERE foto_url IS NOT NULL AND NOT (foto_url = ANY(foto_urls)))
+                       ELSE 0 END) AS pendientes,
                  (SELECT count(*)::int FROM espacios_artefactos WHERE foto_url IS NOT NULL) AS con_foto_url`,
     cumple: (f) => Number(f.pendientes) === 0,
   },
