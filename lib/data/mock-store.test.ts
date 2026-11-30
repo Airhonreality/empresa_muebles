@@ -1196,7 +1196,9 @@ await test('f3-portafolio: publicados() ordena destacado DESC luego orden ASC, f
 
   const publicado = await store.portafolio.publicar(nuevo.id)
   assert.equal(publicado!.publicado, true)
-  assert.equal(store.portafolio.porSlug('biblioteca-vargas')?.id, nuevo.id)
+  // El mock genera el slug al crear (no toma `slug` del caller): se busca por el que asignó.
+  assert.ok(nuevo.slug, 'el mock asigna slug al crear')
+  assert.equal(store.portafolio.porSlug(nuevo.slug)?.id, nuevo.id)
 
   await store.portafolio.despublicar(nuevo.id)
   assert.equal(store.portafolio.publicados().some(p => p.id === nuevo.id), false)
