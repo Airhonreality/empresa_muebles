@@ -3,6 +3,8 @@
 // código original (página del cotizador, antes de la extracción). No cambiarlos para "hacer pasar"
 // un cambio de comportamiento: si cambian, es una regresión.
 import assert from 'node:assert/strict'
+import type { CotizadorCompatStore } from '@/lib/data/queries/cotizador-compat'
+import type { EspacioVariante } from '@/lib/data'
 import {
   buildJornadasMap,
   derivarTarifas,
@@ -16,8 +18,9 @@ import {
 type Fila = { valorTexto?: string | null; valorNumeric?: string | null }
 
 // Store mínimo con la misma forma que usa el código original: store.parametros.obtenerPorClave(k).
-function storeCon(m: Record<string, Fila>): any {
-  return { parametros: { obtenerPorClave: (k: string) => (k in m ? m[k] : undefined) } }
+function storeCon(m: Record<string, Fila>): Pick<CotizadorCompatStore, 'parametros'> {
+  const parametros = { obtenerPorClave: (k: string) => (k in m ? m[k] : undefined) }
+  return { parametros } as unknown as Pick<CotizadorCompatStore, 'parametros'>
 }
 
 // 1. Tarifas por rol y parámetros de jornadas
@@ -107,7 +110,7 @@ assert.deepStrictEqual(
   buildJornadasMap([
     { id: 'e1', jornadasDesarrolloTecnico: '1.5', jornadasEnsamblajeTaller: '2', jornadasInstalacionObra: '0.5' },
     { id: 'e2', jornadasDesarrolloTecnico: '', jornadasEnsamblajeTaller: '3,5', jornadasInstalacionObra: '0' },
-  ] as any),
+  ] as unknown as EspacioVariante[]),
   {
     e1: { dev: '1.5', ens: '2', inst: '0.5' },
     e2: { dev: '', ens: '3,5', inst: '0' },
