@@ -10,6 +10,7 @@ import { compararVariantes, type DiffEspacio, type ItemComparado } from '@/lib/p
 import type { ImagenPublica, TextoPublico } from '@/lib/imagen/publica'
 import { calcularTotalesCotizacion, repartirHitos } from '@/lib/dinero/calculo'
 import { formatCurrency } from '@/lib/utils/format'
+import { EMISOR } from '@/lib/negocio/emisor'
 import type { MontosManoObra } from '@/lib/propuesta/mano-obra'
 
 // Documento de impresión de la propuesta (rediseño 2026-10-14).
@@ -881,8 +882,8 @@ export function PropuestaPrintDocument({ data }: { data: PropuestaPublicaData })
       )}
 
       <footer className="pp-pie pp-pie-final">
-        <span>Veta Dorada · Hermanos García González S.A.S · NIT 901421357-9</span>
-        <span>Cra 72a #71A 57, Bogotá · +57 302 5922101</span>
+        <span>Veta Dorada · {EMISOR.razonSocial} · NIT {EMISOR.nit}</span>
+        <span>{EMISOR.direccionCorta} · {EMISOR.telefono.internacional}</span>
       </footer>
 
       <style jsx global>{`
