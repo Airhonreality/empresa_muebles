@@ -14,10 +14,9 @@ import type {
   PedidoWeb,
   Proyecto,
 } from '../contracts'
+import { clientesKeys } from './queryKeys'
 import { upsertPorId, useMutationOptGenerico } from './factory'
 import { CLIENTES_VACIO, type ClientesSnapshot } from './clientes-types'
-
-export const clientesKeys = { all: ['clientes', 'snapshot'] as const } as const
 
 export interface ClientesCompatStore {
   clientes: {

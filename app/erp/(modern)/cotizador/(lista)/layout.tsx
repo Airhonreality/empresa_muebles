@@ -1,10 +1,8 @@
 import type { ReactNode } from 'react'
 import { dehydrate, HydrationBoundary, QueryClient } from '@tanstack/react-query'
 import { obtenerSnapshotCotizadorListaAction } from '@/lib/data/actions/lecturas-cotizador-lista'
-import {
-  CotizadorListaCompatProvider,
-  cotizadorListaKeys,
-} from '@/lib/data/queries/cotizador-lista-compat'
+import { CotizadorListaCompatProvider } from '@/lib/data/queries/cotizador-lista-compat'
+import { cotizadorListaKeys } from '@/lib/data/queries/queryKeys'
 import { CotizadorListaSnapBridge } from '@/lib/data/queries/CotizadorListaSnapBridge'
 
 export const dynamic = 'force-dynamic'

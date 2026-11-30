@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { dehydrate, HydrationBoundary, QueryClient } from '@tanstack/react-query'
 import { obtenerSnapshotClientesAction } from '@/lib/data/actions/lecturas-clientes'
-import { ClientesCompatProvider, clientesKeys } from '@/lib/data/queries/clientes-compat'
+import { ClientesCompatProvider } from '@/lib/data/queries/clientes-compat'
+import { clientesKeys } from '@/lib/data/queries/queryKeys'
 import { ClientesSnapBridge } from '@/lib/data/queries/ClientesSnapBridge'
 
 export const dynamic = 'force-dynamic'

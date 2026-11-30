@@ -40,3 +40,11 @@ export const finanzasKeys = {
 export const proyectoKeys = {
   detalle: (proyectoId: string) => ['proyecto', proyectoId] as const,
 } as const
+
+// Catálogo, clientes y lista del cotizador: las claves viven aquí (módulo sin 'use client') y NO en los
+// *-compat.tsx, que son Client Components. Los layouts de servidor las usan en prefetchQuery; si las
+// importaran desde un módulo 'use client', Next entregaría una referencia de cliente y `.all` sería
+// undefined: la query dehidratada llega sin queryKey y rompe la persistencia (query-provider.tsx).
+export const catalogoKeys = { all: ['catalogo', 'snapshot'] as const } as const
+export const clientesKeys = { all: ['clientes', 'snapshot'] as const } as const
+export const cotizadorListaKeys = { all: ['cotizador-lista'] as const } as const

@@ -10,10 +10,9 @@ import {
 import { crearProveedorAction } from '../actions/f6'
 import { obtenerSnapshotCatalogoAction } from '../actions/lecturas-catalogo'
 import type { DataStore, ProductoCatalogo, ProductoTienda, ProductoTiendaComponente, Proveedor } from '../contracts'
+import { catalogoKeys } from './queryKeys'
 import { upsertPorId, useMutationOptGenerico } from './factory'
 import { CATALOGO_VACIO, type CatalogoSnapshot } from './catalogo-types'
-
-export const catalogoKeys = { all: ['catalogo', 'snapshot'] as const } as const
 
 export interface CatalogoCompatStore {
   catalogo: {
