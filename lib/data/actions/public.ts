@@ -340,6 +340,20 @@ function quitarCamposInternos(p: PropuestaPublicaData | null): PropuestaPublicaD
   }
 }
 
+// G2: clienteId del proyecto tal como está en la base (no del objeto que llega del caller).
+async function clienteIdDelProyectoEnBase(proyectoId: string): Promise<string | null> {
+  if (DATA_IMPL() === 'drizzle') {
+    const [fila] = await db
+      .select({ clienteId: s.proyectos.clienteId })
+      .from(s.proyectos)
+      .where(eq(s.proyectos.id, proyectoId))
+      .limit(1)
+    return fila?.clienteId ?? null
+  }
+  const { getDataStore } = await import('@/lib/data/store')
+  return getDataStore().proyectos.obtenerPorId(proyectoId)?.clienteId ?? null
+}
+
 async function hidratarClienteSinFiltrar(
   data: PropuestaPublicaData | null,
 ): Promise<PropuestaPublicaData | null> {
@@ -388,8 +402,10 @@ async function hidratarClienteSinFiltrar(
     gruposItem: base.gruposItem.map((g) => ({ ...g, descripcion: normalizarDescripcion(g.descripcion) })),
   }
 
-  if (base.cliente) return base
-  const clienteId = base.proyecto.clienteId
+  // G2 (decisión vinculante del director): el cliente se lee SIEMPRE del proyecto en base de datos.
+  // Lo que traiga el llamador (`data.cliente` o `data.proyecto.clienteId`) se ignora: esta función
+  // es pública y no puede dejar que el caller elija de qué cliente se leen datos.
+  const clienteId = await clienteIdDelProyectoEnBase(base.proyecto.id)
   if (!clienteId) return { ...base, cliente: null }
 
   if (DATA_IMPL() === 'drizzle') {
@@ -614,7 +630,9 @@ export const listarVersionesPropuestaAction = protegerAccion({ permiso: "cotizad
 // número, para que el empleado pueda revisar/comparar antes de decidir si la elimina.
 export const obtenerVersionPropuestaPorNumeroAction = protegerAccion({ publica: true, motivo: "Link público de propuesta, versión por número (?version=N)." }, async function obtenerVersionPropuestaPorNumeroAction(proyectoId: string, version: number): Promise<PropuestaVersion | null> {
   const todas = await leerVersionesPropuesta(proyectoId)
-  return todas.find((v) => v.version === version) ?? null
+  const fila = todas.find((v) => v.version === version) ?? null
+  // G2: el snapshot se devuelve sin campos internos (clienteId, ids de personal), como la vista en vivo.
+  return fila ? { ...fila, snapshotJson: quitarCamposInternos(fila.snapshotJson as PropuestaPublicaData) } : null
 });
 
 // Elimina una versión puntual (2026-09-11, control de versiones amigable): las versiones de
@@ -702,8 +720,9 @@ export const publicarPropuestaAction = protegerAccion({ permiso: "cotizador:escr
 // — nunca más en vivo para ese proyecto.
 export const obtenerPropuestaPublicaAction = protegerAccion({ publica: true, motivo: "Link público de propuesta por proyectoId (el UUID es el secreto compartido con el cliente)." }, async function obtenerPropuestaPublicaAction(proyectoId: string): Promise<PropuestaPublicaData | null> {
   const ultima = await obtenerUltimaVersionPropuesta(proyectoId)
-  if (ultima) return ultima.snapshotJson as PropuestaPublicaData
-  return construirSnapshotPropuestaPublica(proyectoId)
+  // G2: la respuesta pública no lleva clienteId ni ids de personal, igual que hidratarClientePropuesta.
+  if (ultima) return quitarCamposInternos(ultima.snapshotJson as PropuestaPublicaData)
+  return quitarCamposInternos(await construirSnapshotPropuestaPublica(proyectoId))
 });
 
 // --- Portal cliente (F-07, /cuenta/**) — escopado por clienteId/proyectoId, no el snapshot global ---
