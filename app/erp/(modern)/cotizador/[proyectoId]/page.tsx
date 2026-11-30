@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useMemo, useCallback, useEffect, useRef, memo } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { MobileDock } from '@/components/veta/mobile-dock'
 import { useParams, useSearchParams, useRouter } from 'next/navigation'
 import { Badge } from '@/components/veta/badge'
@@ -29,6 +30,7 @@ import { EditarProyectoModal } from '@/components/veta/editar-proyecto-modal'
 import { ParametrosFinancierosModal } from '@/components/veta/parametros-financieros-modal'
 import { ModalPresentador } from '@/components/veta/ModalPresentador'
 import { generarSlides, type ProductoCatalogo, type EspacioVariante, type EspacioArtefacto } from '@/lib/data'
+import { cotizadorKeys } from '@/lib/data/queries/queryKeys'
 import { CotizadorCompatProvider, useCotizadorCompat, type CotizadorCompatStore } from '@/lib/data/queries/cotizador-compat'
 import { eliminarProyectoAction, crearNotaReunionAction, materializarPlantillaAction, listarPlantillasEspacioAction, guardarEspacioComoPlantillaAction } from '@/lib/data/actions/core'
 import { PARAMETROS_DEFAULT, type ParametrosJornadas } from '@/lib/modules/finanzas'
@@ -225,6 +227,7 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
   useEffect(() => {
     if (isMobile) setGruposExpandidos(new Set())
   }, [isMobile])
+  const qc = useQueryClient()
   const { guard: guardCrearEspacio, isPending: creandoEspacio } = usePendingGuard()
   const { mostrarError } = useToast()
 
@@ -251,13 +254,16 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
     try {
       await guardCrearEspacio(async () => {
         const espacioId = await materializarPlantillaAction(plantillaId, proyectoId)
-        // El espacio nuevo llega por polling; no hace falta hacer nada más aquí.
+        // La Server Action no pasa por una mutation del cotizador, así que nada reconcilia la caché.
+        // Sin este refetch el espacio nuevo dependía solo del NOTIFY del long-poll (que puede
+        // perderse) y podía no aparecer hasta la siguiente escritura. Refetch explícito del snapshot.
+        await qc.invalidateQueries({ queryKey: cotizadorKeys.detalle(proyectoId) })
         return espacioId
       })
     } catch (err) {
       mostrarError(err instanceof Error ? err.message : 'No se pudo insertar la plantilla en la cotización.')
     }
-  }, [guardCrearEspacio, proyectoId, mostrarError])
+  }, [guardCrearEspacio, proyectoId, mostrarError, qc])
 
   const crearEspacio = useCallback(() => {
     const nombreFinal = nuevoEspacioNombre.trim()
