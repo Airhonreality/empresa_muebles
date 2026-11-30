@@ -8,36 +8,11 @@
 import { z } from 'zod'
 import type { DefinicionAsistente } from '../herramientas'
 import { ETIQUETA_SUBTOTAL_MATERIALES } from '../etiquetas'
-import { aNumero, calcularTotalesCotizacion } from '../../dinero/calculo'
 import { buscarEnLista } from './busqueda'
 import { esquemaLimite, limiteDe } from './limites'
+import { ESTADOS_PROYECTO, subtotalMateriales } from '../../ops/entidades/cotizacion'
 
-/** Estados de proyectos.estado (enum estado_proyecto en lib/db/schema.ts). Verificado por ops/cotizacion.test.ts. */
-/**
- * Subtotal de materiales con la MISMA función que usa el cotizador (lib/dinero/calculo): suma de totales de
- * línea, redondeo a pesos una sola vez. Sin mano de obra, costos, imprevistos, descuento ni IVA (la etiqueta
- * "Subtotal materiales (sin mano de obra)" lo dice). Decisión del plan maestro, punto 9 (F5).
- */
-export function subtotalMateriales(totalesLinea: ReadonlyArray<string | number | null | undefined>): number {
-  const materiales = totalesLinea.reduce<number>((suma, t) => suma + aNumero(t), 0)
-  return calcularTotalesCotizacion({
-    materiales,
-    manoObra: 0,
-    costosOperativos: 0,
-    imprevistos: 0,
-    descuento: 0,
-    ajuste: 0,
-    aplicaIva: false,
-    porcentajeIva: 0,
-  }).subtotal
-}
-
-export const ESTADOS_PROYECTO = [
-  'borrador', 'en_revision', 'cotizado', 'negociacion', 'en_contrato',
-  'desarrollo', 'aprobado_compras', 'armado', 'verificado', 'en_instalacion', 'instalado',
-  'entregado', 'perdida', 'cancelada',
-  'activa', 'enviada', 'pre_produccion', 'produccion', 'retoma',
-] as const
+export { ESTADOS_PROYECTO, subtotalMateriales } from '../../ops/entidades/cotizacion'
 
 export interface FilaProyectoBusqueda {
   id: string

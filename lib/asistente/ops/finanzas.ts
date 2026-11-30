@@ -5,8 +5,18 @@
 // acción (es una server action con sesión); la escritura va por el puerto `registrarMovimiento`.
 import { z } from 'zod'
 import type { DefinicionAsistente } from '../herramientas'
-import { movimientoManualSchema } from '../../validacion/finanzas'
 import { formatoPesos } from '../operaciones/cotizacion-completa'
+import {
+  esquemaMovimiento,
+  topeMovimientoPesos,
+} from '../../ops/entidades/finanzas'
+
+export {
+  TOPE_MOVIMIENTO_POR_DEFECTO,
+  VARIABLE_TOPE_MOVIMIENTO,
+  esquemaMovimiento,
+  topeMovimientoPesos,
+} from '../../ops/entidades/finanzas'
 
 export interface FilaCuenta {
   id: string
@@ -30,39 +40,6 @@ export interface PuertoFinanzas {
   /** Registra el movimiento y ajusta el saldo en una sola transacción. Devuelve el id. */
   registrarMovimiento(datos: DatosMovimiento): Promise<string>
 }
-
-/** Tope por movimiento si no hay variable de entorno. Pesos enteros. */
-export const TOPE_MOVIMIENTO_POR_DEFECTO = 1_000_000
-export const VARIABLE_TOPE_MOVIMIENTO = 'ASISTENTE_TOPE_MOVIMIENTO_PESOS'
-
-/**
- * Tope por movimiento que puede registrar el asistente (pesos enteros). Se lee al usar, no al cargar.
- * Un valor inválido en la variable falla CERRADO: lanza en vez de usar un tope adivinado.
- */
-export function topeMovimientoPesos(entorno: Record<string, string | undefined> = process.env): number {
-  const crudo = entorno[VARIABLE_TOPE_MOVIMIENTO]
-  if (crudo === undefined || crudo.trim() === '') return TOPE_MOVIMIENTO_POR_DEFECTO
-  const n = Number(crudo)
-  if (!Number.isInteger(n) || n <= 0) {
-    throw new Error(`${VARIABLE_TOPE_MOVIMIENTO} debe ser un entero positivo (pesos). No se registran movimientos hasta corregirla.`)
-  }
-  return n
-}
-
-/** Entrada del movimiento. Tipo y formato de monto igual que el alta manual (movimientoManualSchema). */
-export const esquemaMovimiento = z.object({
-  cuentaId: z.uuid('cuentaId debe ser un identificador válido'),
-  tipo: z.enum(movimientoManualSchema.shape.tipo.options),
-  monto: z
-    .string()
-    .regex(/^\d{1,12}(\.0{1,2})?$/, 'monto en pesos enteros, como texto y sin decimales (ej. "150000")')
-    .refine((v) => Number(v) > 0, 'el monto debe ser mayor que cero'),
-  fecha: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'fecha AAAA-MM-DD')
-    .refine((f) => new Date(`${f}T00:00:00Z`).toISOString().slice(0, 10) === f, 'fecha inexistente'),
-  descripcion: z.string().trim().min(1, 'la descripción no puede estar vacía').max(200),
-})
 
 export function operacionesFinanzas(puerto: PuertoFinanzas): DefinicionAsistente[] {
   const verificarTope = (monto: string) => {

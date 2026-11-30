@@ -16,7 +16,6 @@ import { AHORA, SEMBRADO, sembrar, sinUuid, volcar } from './m2-datos'
 import { conPermisosRestringidos } from '../../asistente/__pruebas__/prueba-permisos'
 import type { SesionEmpleado } from '../../auth/session'
 import { ejecutar, type DepsOps } from '../../ops/ejecutar'
-import { OPERACIONES } from '../../ops/registro'
 import { repositorioPropuestasDrizzle, repositorioProcedenciaDrizzle } from '../../ops/repositorio'
 
 type Variante = 'legacy' | 'nueva'
