@@ -139,6 +139,11 @@ export async function fetchSnapshotTablesAction(tablas: string[]): Promise<Snaps
 }
 
 export async function fetchSnapshotAction(): Promise<StoreSnapshot> {
+  // Mismo guard que fetchSnapshotTablesAction: sin sesión de empleado no hay snapshot.
+  // Antes de cualquier consulta, para que un visitante anónimo no reciba datos de negocio.
+  const sesionEmpleado = await requireSesionEmpleado()
+  if (!sesionEmpleado) throw new Error('No autorizado: se requiere sesión de empleado')
+
   const version = await calcularVersionToken()
   const [
     proyectos, clientes, espacios, items, artefactos, catalogo, parametros, contratosRows, hitos,
@@ -223,15 +228,8 @@ export async function fetchSnapshotAction(): Promise<StoreSnapshot> {
 
   const base = emptySnapshot()
 
-  // Usuario real de la sesión de empleado (D-08b, F10 2026-08-15) — sin
-  // llamada extra a DB, requireSesionEmpleado() solo lee la cookie. Sin
-  // sesión (visitante público, portal cliente, o /erp/login sin loguear
-  // todavía) cae en el placeholder — inofensivo acá: middleware.ts ya
-  // bloqueó el acceso a cualquier página real de /erp/** antes de esto.
-  const sesionEmpleado = await requireSesionEmpleado()
-  const usuario = sesionEmpleado
-    ? { id: sesionEmpleado.usuarioId, email: sesionEmpleado.email, nombre: sesionEmpleado.nombre, rol: sesionEmpleado.rol }
-    : base.usuario
+  // Usuario real de la sesión de empleado (D-08b, F10 2026-08-15).
+  const usuario = { id: sesionEmpleado.usuarioId, email: sesionEmpleado.email, nombre: sesionEmpleado.nombre, rol: sesionEmpleado.rol }
 
   return {
     ...base,
