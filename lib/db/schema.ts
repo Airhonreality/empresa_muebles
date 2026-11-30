@@ -951,7 +951,8 @@ export const productosCatalogo = pgTable("productos_catalogo", {
 	imagenUrl: text("imagen_url"),
 	// t-139 (2026-08-15): galería multi-imagen para el slider de la ficha de
 	// presentación. Patrón de galeria_portafolio_url / fotos_espacio (jsonb array).
-	galeriaImagenesUrl: jsonb("galeria_imagenes_url").default([]).notNull(),
+	// WS-D (2026-11-30): FotoRaw[] con alt y pie. Leer con urlsDe() o leerImagenes(); escribir con galeriaAGuardar().
+	galeriaImagenesUrl: jsonb("galeria_imagenes_url").$type<FotoRaw[]>().default([]).notNull(),
 	// 2026-09-17: campos personalizados libres por producto — lista JSON clave+valor
 	// (ej. "número de aperturas" -> "60000", "módulo elástico" -> "0.42"). El valor se
 	// guarda como string para admitir tanto números como texto.
@@ -1833,7 +1834,8 @@ export const portafolio = pgTable("portafolio", {
 	materialesDestacados: jsonb("materiales_destacados").default([]).notNull(),
 	precioReferencial: text("precio_referencial"),
 	imagenPortafolioUrl: text("imagen_portafolio_url"),
-	galeriaPortafolioUrl: jsonb("galeria_portafolio_url").default([]).notNull(),
+	// WS-D (2026-11-30): FotoRaw[] con alt y pie. Leer con urlsDe() o leerImagenes(); escribir con galeriaAGuardar().
+	galeriaPortafolioUrl: jsonb("galeria_portafolio_url").$type<FotoRaw[]>().default([]).notNull(),
 	barrio: text(),
 	tipoProyecto: text("tipo_proyecto"),
 	publicado: boolean().default(false).notNull(),

@@ -336,7 +336,8 @@ export interface ProductoCatalogo {
   /** P-27 (t-139, 2026-08-15): galería multi-imagen del producto para el slider
    * de la ficha de presentación. Patrón idéntico a `Portafolio.galeriaPortafolioUrl`
    * y `EspacioVariante.fotosEspacio` (array de URLs). La portada sigue siendo `imagenUrl`. */
-  galeriaImagenesUrl: string[]
+  /** WS-D (2026-11-30): FotoRaw con alt y pie. Leer con urlsDe(); escribir con galeriaAGuardar(). */
+  galeriaImagenesUrl: FotoRaw[]
   /** Catálogo P-27 (2026-09-17): atributos técnicos libres clave+valor por producto
    * (ej. "número de aperturas" -> "60000", "módulo elástico" -> "0.42"). El valor se
    * guarda como string para admitir números y texto. Se edita en la ficha del catálogo. */
@@ -1235,7 +1236,8 @@ export interface Portafolio {
   /** Fotografía profesional del proyecto entregado (I-016). */
   imagenPortafolioUrl: string | null
   /** Galería de imágenes del proyecto para el portafolio público (máx. 10). */
-  galeriaPortafolioUrl: string[]
+  /** WS-D (2026-11-30): FotoRaw con alt y pie. Leer con urlsDe(); escribir con galeriaAGuardar(). */
+  galeriaPortafolioUrl: FotoRaw[]
   /** Ubicación real del proyecto (barrio, no inventado — I-049). Ej: "Chicó", "Chapinero". */
   barrio: string | null
   /** Tipo de proyecto para el teaser (opcional). Ej: "Residencial", "Comercial". */

@@ -21,6 +21,7 @@ import type {
   Testimonio, AtributoTecnico, PropuestaVersion, GrupoItem,
 } from '../contracts'
 import { protegerAccion } from '@/lib/auth/accion'
+import { urlsDe } from '@/lib/imagen/persistencia'
 
 export interface FotoGaleriaEspacio {
   url: string
@@ -77,7 +78,7 @@ export const obtenerGaleriaEspacioAction = protegerAccion({ publica: true, motiv
     const fotosPorProyecto: FotoGaleriaEspacio[][] = []
     for (const row of proyectosPublicados) {
       const p = row.portafolio
-      const galeria = ((p.galeriaPortafolioUrl as string[] | null) ?? [])
+      const galeria = urlsDe(p.galeriaPortafolioUrl)
       const urls = galeria.length > 0 ? galeria : (p.imagenPortafolioUrl ? [p.imagenPortafolioUrl] : [])
       if (urls.length > 0) fotosPorProyecto.push(urls.map((url) => ({ url, alt: p.titulo, esRender: false })))
     }
@@ -105,7 +106,8 @@ export const obtenerGaleriaEspacioAction = protegerAccion({ publica: true, motiv
   store.portafolio.publicados()
     .filter((p) => p.categoriaEspacio === tipoEspacio)
     .forEach((p) => {
-      const urls = p.galeriaPortafolioUrl.length > 0 ? p.galeriaPortafolioUrl : (p.imagenPortafolioUrl ? [p.imagenPortafolioUrl] : [])
+      const galeria = urlsDe(p.galeriaPortafolioUrl)
+      const urls = galeria.length > 0 ? galeria : (p.imagenPortafolioUrl ? [p.imagenPortafolioUrl] : [])
       if (urls.length > 0) fotosPorProyectoMock.push(urls.map((url) => ({ url, alt: p.titulo, esRender: false })))
     })
   const colasMock = fotosPorProyectoMock.filter((g) => g.length > 0)
@@ -505,7 +507,7 @@ async function construirSnapshotPropuestaPublica(proyectoId: string): Promise<Pr
         descripcion: c.descripcion,
         unidadMedida: c.unidadMedida,
         imagenUrl: c.imagenUrl,
-        galeriaImagenesUrl: (c.galeriaImagenesUrl as string[] | null) ?? [],
+        galeriaImagenesUrl: urlsDe(c.galeriaImagenesUrl),
         sku: c.sku,
         camposPersonalizados: (c.camposPersonalizados as Array<{ clave: string; valor: string }> | null) ?? [],
       }
@@ -557,7 +559,7 @@ async function construirSnapshotPropuestaPublica(proyectoId: string): Promise<Pr
     if (c) {
       catalogoPorId[it.catalogoId] = {
         descripcion: c.descripcion, unidadMedida: c.unidadMedida, imagenUrl: c.imagenUrl,
-        galeriaImagenesUrl: c.galeriaImagenesUrl ?? [], sku: c.sku,
+        galeriaImagenesUrl: urlsDe(c.galeriaImagenesUrl), sku: c.sku,
         camposPersonalizados: c.camposPersonalizados ?? [],
       }
     }

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { urlsDe } from '@/lib/imagen/persistencia';
+import { imagenesJsonLdPortafolio } from '@/lib/imagen/galerias';
 import { LinkButton } from '@/components/veta/button';
 import { obtenerPortafolioPorSlugAction } from '@/lib/data/actions/portafolio';
 import { SITE_URL } from '@/lib/seo/jsonld';
@@ -64,7 +65,7 @@ export default async function PortafolioDetallePage({ params }: RouteParams) {
   // JSON-LD CreativeWork + ImageObject + BreadcrumbList (plan_seo_2026.md §2, auditoría SEO
   // 2026-08-19 checklist #7). Sin precios (precio_referencial no se publica), sin dirección
   // exacta — barrio sí (es contenido público del portafolio, I-049).
-  const imagenes = [proyecto.imagenPortafolioUrl, ...urlsDe(proyecto.galeriaPortafolioUrl)].filter(Boolean) as string[];
+  const imagenes = imagenesJsonLdPortafolio(proyecto.imagenPortafolioUrl, proyecto.galeriaPortafolioUrl);
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
