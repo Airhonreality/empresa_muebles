@@ -7,6 +7,11 @@ import { Button } from '@/components/veta/button'
 import { DataTable, type DataTableColumn } from '@/components/veta/data-table'
 import { useDataStore, type EstadoRecepcionMaterial, type ItemOrdenCompra } from '@/lib/data'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
+import {
+  useActualizarChecksRecepcionMutation,
+  useCrearRecepcionMaterialMutation,
+  useCrearReprocesoMutation,
+} from '@/lib/data/queries/useComprasQueries'
 
 function formatDate(iso: string): string {
   const date = new Date(iso)
@@ -43,6 +48,9 @@ export default function RecepcionMaterialPage() {
   const params = useParams()
   const ordenCompraId = params.ordenCompraId as string
   const store = useDataStore()
+  const { mutateAsync: crearRecepcion } = useCrearRecepcionMaterialMutation()
+  const { mutateAsync: actualizarChecks } = useActualizarChecksRecepcionMutation()
+  const { mutateAsync: crearReproceso } = useCrearReprocesoMutation()
 
   const orden = store.ordenesCompra.listar().find(o => o.id === ordenCompraId)
   const recepciones = store.recepcionesMaterial.porOrdenCompra(ordenCompraId)
@@ -79,8 +87,8 @@ export default function RecepcionMaterialPage() {
 
   const handleRegistrarRecepcion = useCallback(async () => {
     if (!orden) return
-    await store.recepcionesMaterial.crear({ ordenCompraId: orden.id, proyectoId: orden.proyectoId })
-  }, [orden, store])
+    await crearRecepcion({ ordenCompraId: orden.id, proyectoId: orden.proyectoId })
+  }, [orden, crearRecepcion])
 
   const algunCheckFallido = !checks.pedido || !checks.despacho || !checks.material
 
@@ -92,23 +100,26 @@ export default function RecepcionMaterialPage() {
       return
     }
     setErrorDefecto(null)
-    await store.recepcionesMaterial.actualizarChecks(recepcion.id, {
-      checkPedidoBien: checks.pedido,
-      checkDespachoBien: checks.despacho,
-      checkMaterial: checks.material,
-      descripcionDefecto: completo ? null : descripcionDefecto.trim(),
+    await actualizarChecks({
+      id: recepcion.id,
+      data: {
+        checkPedidoBien: checks.pedido,
+        checkDespachoBien: checks.despacho,
+        checkMaterial: checks.material,
+        descripcionDefecto: completo ? null : descripcionDefecto.trim(),
+      },
     })
-  }, [recepcion, checks, descripcionDefecto, store])
+  }, [recepcion, checks, descripcionDefecto, actualizarChecks])
 
   const handleCrearReproceso = useCallback(async () => {
     if (!orden || !orden.proyectoId) return
-    await store.reprocesos.crear({
+    await crearReproceso({
       proyectoId: orden.proyectoId,
       origen: 'recepcion',
       descripcion: descripcionDefecto.trim() || (recepcion?.descripcionDefecto ?? 'Defecto detectado en recepción de material'),
     })
     setReprocesoCreado(true)
-  }, [orden, descripcionDefecto, recepcion, store])
+  }, [orden, descripcionDefecto, recepcion, crearReproceso])
 
   const esProyecto = orden?.proyectoId != null
 

@@ -145,6 +145,10 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   'actualizarEstadoOrdenCompraAction',
   'crearItemOrdenCompraAction',
   'crearItemsOrdenCompraDesdeSugeridosAction',
+  // WS-G2-2 lote 4.3 (recepción de material y reproceso): hooks en useComprasQueries.ts, sin snapshot (NOTIFY). Ver clasificacion-lote-4.md.
+  'crearRecepcionMaterialAction',
+  'actualizarChecksRecepcionAction',
+  'crearReprocesoAction',
 ] as const
 
 /** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
@@ -169,7 +173,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'guardarEspacioComoPlantillaAction',
   'eliminarPlantillaGrupoAction',
   'resetearContenidoPlantillaAction',
-  'actualizarChecksRecepcionAction',
   'actualizarEstadoHerramientaAction',
   'actualizarEstadoModuloAction',
   'actualizarEstadoNovedadAction',
@@ -194,8 +197,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'crearProductoTiendaAction',
   'crearProductoTiendaComponenteAction',
   'crearProveedorCuentaBancariaAction',
-  'crearRecepcionMaterialAction',
-  'crearReprocesoAction',
   'crearSchemaAction',
   'decisionManualDesfaseAction',
   'desactivarPersonaAction',
