@@ -164,6 +164,11 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   'actualizarEstadoPedidoWebAction',
   'crearDocumentoProyectoAction',
   'eliminarDocumentoProyectoAction',
+  // WS-G2-2 lote 4.7 (equipo: personas y roles): hooks en useEquipoQueries.ts, sin clave (personas y personas_roles no están en un snapshot). Ver clasificacion-lote-4.md.
+  'crearPersonaAction',
+  'desactivarPersonaAction',
+  'reactivarPersonaAction',
+  'desasignarRolAction',
 ] as const
 
 /** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
@@ -199,14 +204,11 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'crearObligacionAction',
   'crearOrdenTrabajoAction',
   'crearPedidoWebAction',
-  'crearPersonaAction',
   'crearPortafolioAction',
   'crearProductoTiendaAction',
   'crearProductoTiendaComponenteAction',
   'crearProveedorCuentaBancariaAction',
   'crearSchemaAction',
-  'desactivarPersonaAction',
-  'desasignarRolAction',
   'despublicarPortafolioAction',
   'eliminarPortafolioAction',
   'eliminarProductoTiendaComponenteAction',
@@ -243,7 +245,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'previsualizarPropuestaPublicaAction',
   'programarInstalacionAction',
   'publicarPortafolioAction',
-  'reactivarPersonaAction',
   'reemplazarAcabadosEspacioAction',
   'registrarPagoObligacionAction',
 ] as const

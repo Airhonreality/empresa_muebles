@@ -9,7 +9,13 @@ import { CopyField } from '@/components/veta/copy-field'
 import { Modal } from '@/components/veta/modal'
 import { useDataStore } from '@/lib/data'
 import { useActualizarVerificadorMutation } from '@/lib/data/queries/proyecto-compat'
-import { useAsignarRolMutation } from '@/lib/data/queries/useEquipoQueries'
+import {
+  useAsignarRolMutation,
+  useCrearPersonaMutation,
+  useDesactivarPersonaMutation,
+  useDesasignarRolMutation,
+  useReactivarPersonaMutation,
+} from '@/lib/data/queries/useEquipoQueries'
 import { useSmartSearch } from '@/lib/hooks/useSmartSearch'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import {
@@ -44,6 +50,10 @@ const ROLES_TONE: Record<RolCanonico, 'info' | 'warning' | 'danger' | 'neutral'>
 export default function EquipoPage() {
   const store = useDataStore()
   const asignarRol = useAsignarRolMutation()
+  const crearPersona = useCrearPersonaMutation()
+  const desactivarPersona = useDesactivarPersonaMutation()
+  const reactivarPersona = useReactivarPersonaMutation()
+  const desasignarRol = useDesasignarRolMutation()
   const actualizarVerificador = useActualizarVerificadorMutation()
   const version = store.getVersion()
 
@@ -141,7 +151,7 @@ export default function EquipoPage() {
     setErrorCrear(null)
     try {
       const emailTrim = nuevoEmail.trim()
-      const persona = await store.personas.crear({
+      const persona = await crearPersona.mutateAsync({
         nombre: nombreTrim,
         email: emailTrim || null,
       })
@@ -202,7 +212,7 @@ export default function EquipoPage() {
     const { personaId, rolId } = confirmQuitarRol
     setProcesando(`quitar:${personaId}:${rolId}`)
     try {
-      await store.personasRoles.desasignar(personaId, rolId)
+      await desasignarRol.mutateAsync({ personaId, rolId })
     } finally {
       setProcesando(null)
       setConfirmQuitarRol(null)
@@ -213,7 +223,7 @@ export default function EquipoPage() {
     if (!confirmDesactivar) return
     setProcesando(`desactivar:${confirmDesactivar.id}`)
     try {
-      await store.personas.desactivar(confirmDesactivar.id)
+      await desactivarPersona.mutateAsync(confirmDesactivar.id)
     } finally {
       setProcesando(null)
       setConfirmDesactivar(null)
@@ -223,7 +233,7 @@ export default function EquipoPage() {
   const handleReactivar = async (id: string) => {
     setProcesando(`reactivar:${id}`)
     try {
-      await store.personas.reactivar(id)
+      await reactivarPersona.mutateAsync(id)
     } finally {
       setProcesando(null)
     }
