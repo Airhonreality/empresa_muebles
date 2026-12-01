@@ -9,6 +9,11 @@ import { urlsDe } from '@/lib/imagen/persistencia'
 import type { ImagenGuardada } from '@/lib/imagen/tipos'
 import { SLOT_ENTREGA_FOTOS } from '@/lib/imagen/slots/internos'
 import { useDataStore, type EstadoActaEntrega } from '@/lib/data'
+import {
+  useEnviarActaEntregaMutation,
+  useFirmarActaEntregaMutation,
+  useGenerarActaEntregaMutation,
+} from '@/lib/data/queries/useEntregaQueries'
 
 const ETIQUETA_ESTADO: Record<EstadoActaEntrega, string> = {
   generada: 'Generada',
@@ -27,6 +32,9 @@ export default function EntregaPage() {
   const router = useRouter()
   const proyectoId = params.proyectoId as string
   const store = useDataStore()
+  const generarActa = useGenerarActaEntregaMutation()
+  const enviarActa = useEnviarActaEntregaMutation()
+  const firmarActa = useFirmarActaEntregaMutation()
   const version = store.getVersion()
 
   const proyecto = store.proyectos.obtenerPorId(proyectoId)
@@ -66,10 +74,13 @@ export default function EntregaPage() {
       setError('La holgura operativa debe ser un número mayor a 0 días.')
       return
     }
-    const resultado = await store.actasEntrega.generar(proyectoId, {
-      holguraOperativaDias: holguraDias,
-      fotos,
-      observaciones: observaciones.trim() || null,
+    const resultado = await generarActa.mutateAsync({
+      proyectoId,
+      data: {
+        holguraOperativaDias: holguraDias,
+        fotos,
+        observaciones: observaciones.trim() || null,
+      },
     })
     if (!resultado) {
       setError('No se pudo generar el acta: se requiere una instalación "Instalada" previa.')
@@ -198,7 +209,7 @@ export default function EntregaPage() {
 
             {acta.estado === 'generada' && (
               <div className="pt-1">
-                <Button variant="primary" size="md" onClick={async () => await store.actasEntrega.enviar(acta.id)}>
+                <Button variant="primary" size="md" onClick={async () => await enviarActa.mutateAsync(acta.id)}>
                   Enviar al cliente
                 </Button>
               </div>
@@ -209,7 +220,7 @@ export default function EntregaPage() {
                 <p className="text-xs text-text-muted">
                   Firma digital diferida (compartida con E-13): por ahora se registra manualmente.
                 </p>
-                <Button variant="primary" size="md" onClick={async () => await store.actasEntrega.firmar(acta.id)}>
+                <Button variant="primary" size="md" onClick={async () => await firmarActa.mutateAsync(acta.id)}>
                   Registrar como firmada
                 </Button>
               </div>

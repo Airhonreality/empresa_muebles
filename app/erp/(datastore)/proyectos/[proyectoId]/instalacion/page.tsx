@@ -5,6 +5,12 @@ import { useParams, useRouter } from 'next/navigation'
 import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { useDataStore, type EstadoInstalacion, type Instalacion } from '@/lib/data'
+import {
+  useIniciarInstalacionMutation,
+  useMarcarFallidaInstalacionMutation,
+  useMarcarInstaladaMutation,
+  useProgramarInstalacionMutation,
+} from '@/lib/data/queries/useInstalacionQueries'
 import { P24, rangoInstalacionValido } from '@/lib/modules/f4f5f6/gates'
 import { ETIQUETA_ESTADO_INSTALACION as ETIQUETA_ESTADO } from '@/lib/dominio/estados-taller'
 
@@ -21,6 +27,10 @@ export default function InstalacionPage() {
   const proyectoId = params.proyectoId as string
   const store = useDataStore()
   const version = store.getVersion()
+  const programarInstalacion = useProgramarInstalacionMutation()
+  const iniciarInstalacion = useIniciarInstalacionMutation()
+  const marcarInstalada = useMarcarInstaladaMutation()
+  const marcarFallidaInstalacion = useMarcarFallidaInstalacionMutation()
 
   const proyecto = store.proyectos.obtenerPorId(proyectoId)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -55,7 +65,7 @@ export default function InstalacionPage() {
       setFormError('El rango de instalación no puede superar 5 días (R40).')
       return
     }
-    const resultado = await store.instalaciones.programar({ proyectoId, rangoFechaInicio: fechaInicio, rangoFechaFin: fechaFin })
+    const resultado = await programarInstalacion.mutateAsync({ proyectoId, rangoFechaInicio: fechaInicio, rangoFechaFin: fechaFin })
     if (!resultado) {
       setFormError('No se pudo programar la instalación. Verificá el rango de fechas.')
       return
@@ -65,7 +75,7 @@ export default function InstalacionPage() {
   }
 
   const handleIniciar = async (instalacion: Instalacion) => {
-    const resultado = await store.instalaciones.iniciar(instalacion.id)
+    const resultado = await iniciarInstalacion.mutateAsync({ id: instalacion.id, proyectoId })
     if (!resultado) {
       setFormError('No se pudo iniciar la instalación: el gate de calidad (E-24) debe estar aprobado para este proyecto.')
     }
@@ -74,7 +84,7 @@ export default function InstalacionPage() {
   const handleMarcarFallida = async (instalacion: Instalacion) => {
     const motivo = (fallidaMotivos[instalacion.id] ?? '').trim()
     if (!motivo) return
-    await store.instalaciones.marcarFallida(instalacion.id, motivo)
+    await marcarFallidaInstalacion.mutateAsync({ id: instalacion.id, motivo, proyectoId })
     setFallidaMotivos(prev => ({ ...prev, [instalacion.id]: '' }))
   }
 
@@ -181,7 +191,7 @@ export default function InstalacionPage() {
                 {instalacion.estado === 'en_curso' && (
                   <div className="space-y-2">
                     <div className="flex gap-2">
-                      <Button variant="primary" size="md" onClick={async () => await store.instalaciones.marcarInstalada(instalacion.id)}>
+                      <Button variant="primary" size="md" onClick={async () => await marcarInstalada.mutateAsync({ id: instalacion.id, proyectoId })}>
                         Marcar instalada
                       </Button>
                     </div>
