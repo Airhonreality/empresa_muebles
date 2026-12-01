@@ -13,7 +13,7 @@ import {
   ChevronRight,
   ChevronDown,
 } from 'lucide-react'
-import { guardarPlantillaCompletaAction } from '@/lib/data/actions/core'
+import { useGuardarPlantillaCompletaMutation } from '@/lib/data/queries/usePlantillasQueries'
 import type { PlantillaEspacio, PlantillaGrupoHidratado, PlantillaItem } from '@/lib/data'
 import { TIPOS_ESPACIO } from '@/lib/catalogos/tipos-espacio'
 
@@ -252,6 +252,7 @@ export function PlantillaEditorModal({ open, onClose, plantillaId, onSave }: Pla
     setBorrador((prev) => ({ ...prev, items: prev.items.filter((it) => it.id !== id) }))
   }, [])
 
+  const guardarPlantilla = useGuardarPlantillaCompletaMutation()
   const guardar = useCallback(async () => {
     if (!borrador.nombre.trim()) {
       alert('El nombre de la plantilla es obligatorio.')
@@ -260,7 +261,7 @@ export function PlantillaEditorModal({ open, onClose, plantillaId, onSave }: Pla
     setGuardando(true)
     try {
       // 1-3. Plantilla, grupos e ítems en UNA acción transaccional en el servidor: o se guarda todo o no se guarda nada.
-      const plantillaIdReal = await guardarPlantillaCompletaAction({
+      const plantillaIdReal = await guardarPlantilla.mutateAsync({
         id: borrador.id,
         datos: {
           nombre: borrador.nombre,
@@ -312,7 +313,7 @@ export function PlantillaEditorModal({ open, onClose, plantillaId, onSave }: Pla
     } finally {
       setGuardando(false)
     }
-  }, [borrador, onClose, onSave])
+  }, [borrador, onClose, onSave, guardarPlantilla])
 
   const gruposPorPadre = (padreId: string | null) =>
     borrador.grupos.filter((g) => g.padreId === padreId).sort((a, b) => a.orden - b.orden)

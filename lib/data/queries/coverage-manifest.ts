@@ -133,6 +133,13 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   'crearCambioContratoAction',
   'crearCitacionCalidadAction',
   'crearBitacoraArticuloAction',
+  // WS-G2-2 lote 4.1 (plantillas, atributos y acabados admin): hooks en usePlantillasQueries.ts, usePortafolioQueries.ts y useCatalogoAcabadosQueries.ts, sin snapshot (NOTIFY). Ver clasificacion-lote-4.md.
+  'guardarPlantillaCompletaAction',
+  'eliminarPlantillaEspacioAction',
+  'actualizarAtributoTecnicoAction',
+  'eliminarAtributoTecnicoAction',
+  'actualizarCatalogoAcabadoAction',
+  'eliminarCatalogoAcabadoAction',
 ] as const
 
 /** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
@@ -149,20 +156,14 @@ export const ACCIONES_SOLO_LECTURA: readonly string[] = [
  * dominio antes de cablear la invalidación. Mover una entrada de acá a ACCIONES_CON_HOOK cuando
  * su pantalla se migre a TanStack en Fase 2+. */
 export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
-  // Plantillas de espacio: pantallas catalogo/page.tsx y PlantillaEditorModal.tsx con estado local,
-  // sin query TanStack de plantillas. Migrarlas requiere reescribir esas pantallas (decisión de dominio).
+  // Lote 4 (categoría c, ver clasificacion-lote-4.md): plantillas sin llamador de UI, se eliminan.
   'crearPlantillaEspacioAction',
   'actualizarPlantillaEspacioAction',
-  'eliminarPlantillaEspacioAction',
   'crearPlantillaGrupoAction',
   'crearPlantillaItemAction',
   'guardarEspacioComoPlantillaAction',
   'eliminarPlantillaGrupoAction',
   'resetearContenidoPlantillaAction',
-  // Guardado transaccional de plantilla + grupos + ítems (reemplaza la secuencia del modal). Sin hook todavía.
-  'guardarPlantillaCompletaAction',
-  'actualizarAtributoTecnicoAction',
-  'actualizarCatalogoAcabadoAction',
   'actualizarChecksRecepcionAction',
   'actualizarEstadoHerramientaAction',
   'actualizarEstadoModuloAction',
@@ -199,8 +200,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'desactivarPersonaAction',
   'desasignarRolAction',
   'despublicarPortafolioAction',
-  'eliminarAtributoTecnicoAction',
-  'eliminarCatalogoAcabadoAction',
   'eliminarDocumentoProyectoAction',
   'eliminarPortafolioAction',
   'eliminarProductoTiendaComponenteAction',

@@ -12,10 +12,15 @@ import { ImagePicker } from '@/components/veta/image-picker'
 import { useDataStore, type AtributoTecnico } from '@/lib/data'
 import { TIPOS_ESPACIO, labelTipoEspacio } from '@/lib/catalogos/tipos-espacio'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
-import { useCrearAtributoTecnicoMutation } from '@/lib/data/queries/usePortafolioQueries'
+import {
+  useActualizarAtributoTecnicoMutation,
+  useCrearAtributoTecnicoMutation,
+  useEliminarAtributoTecnicoMutation,
+} from '@/lib/data/queries/usePortafolioQueries'
 
 function FilaAtributoTecnico({ atributo }: { atributo: AtributoTecnico }) {
-  const store = useDataStore()
+  const actualizarAtributo = useActualizarAtributoTecnicoMutation()
+  const eliminarAtributo = useEliminarAtributoTecnicoMutation()
   const [editando, setEditando] = useState(false)
   const [titulo, setTitulo] = useState(atributo.titulo)
   const [cuerpo, setCuerpo] = useState(atributo.cuerpo)
@@ -27,19 +32,19 @@ function FilaAtributoTecnico({ atributo }: { atributo: AtributoTecnico }) {
   const commitOrden = () => {
     const valor = parseInt(ordenInput, 10)
     if (!isNaN(valor) && valor !== atributo.orden) {
-      void store.atributosTecnicos.actualizar(atributo.id, { orden: valor })
+      void actualizarAtributo.mutateAsync({ id: atributo.id, partial: { orden: valor } })
     } else {
       setOrdenInput(String(atributo.orden))
     }
   }
 
   const handleGuardar = async () => {
-    await store.atributosTecnicos.actualizar(atributo.id, {
+    await actualizarAtributo.mutateAsync({ id: atributo.id, partial: {
       titulo,
       cuerpo,
       badge: badge || null,
       imagenUrl: imagenUrl || null,
-    })
+    } })
     setEditando(false)
   }
 
@@ -135,7 +140,7 @@ function FilaAtributoTecnico({ atributo }: { atributo: AtributoTecnico }) {
             variant="ghost"
             size="md"
             className="h-7 px-2 text-xs"
-            onClick={() => void store.atributosTecnicos.actualizar(atributo.id, { visible: !atributo.visible })}
+            onClick={() => void actualizarAtributo.mutateAsync({ id: atributo.id, partial: { visible: !atributo.visible } })}
           >
             {atributo.visible ? 'Ocultar' : 'Mostrar'}
           </Button>
@@ -143,7 +148,7 @@ function FilaAtributoTecnico({ atributo }: { atributo: AtributoTecnico }) {
             variant="ghost"
             size="md"
             className="h-7 px-2 text-xs text-red-600"
-            onClick={() => void store.atributosTecnicos.eliminar(atributo.id)}
+            onClick={() => void eliminarAtributo.mutateAsync(atributo.id)}
           >
             Eliminar
           </Button>

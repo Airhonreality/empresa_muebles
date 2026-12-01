@@ -8,6 +8,10 @@ import { ImagePicker } from '@/components/veta/image-picker'
 import { EntityFields } from '@/components/veta/entity-fields'
 import { acabadoFormFields, type AcabadoFormValues } from '@/lib/forms/acabado-form-spec'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
+import {
+  useActualizarCatalogoAcabadoMutation,
+  useEliminarCatalogoAcabadoMutation,
+} from '@/lib/data/queries/useCatalogoAcabadosQueries'
 
 interface AcabadoAdminRowProps {
   /** Fila ya persistida en el catálogo — se edita/elimina en sitio. */
@@ -36,6 +40,8 @@ function valoresIniciales(acabado?: CatalogoAcabado): AcabadoFormValues {
  *  bloquea a las demás, mismo principio de paralelismo que t-171. */
 export function AcabadoAdminRow({ acabado, imagenInicial = null, onGuardado, onDescartar }: AcabadoAdminRowProps) {
   const store = useDataStore()
+  const actualizarAcabado = useActualizarCatalogoAcabadoMutation()
+  const eliminarAcabado = useEliminarCatalogoAcabadoMutation()
   const [valores, setValores] = useState<AcabadoFormValues>(() => valoresIniciales(acabado))
   const [imagen, setImagen] = useState<string | null>(acabado?.imagenTexturaUrl ?? imagenInicial)
   const [error, setError] = useState<string | null>(null)
@@ -63,7 +69,7 @@ export function AcabadoAdminRow({ acabado, imagenInicial = null, onGuardado, onD
     }
     try {
       if (acabado) {
-        await store.catalogoAcabados.actualizar(acabado.id, data)
+        await actualizarAcabado.mutateAsync({ id: acabado.id, partial: data })
       } else {
         await store.catalogoAcabados.crear(data)
         onGuardado?.()
@@ -76,7 +82,7 @@ export function AcabadoAdminRow({ acabado, imagenInicial = null, onGuardado, onD
   const handleEliminar = () => guard(async () => {
     if (!acabado) return
     setError(null)
-    const ok = await store.catalogoAcabados.eliminar(acabado.id)
+    const ok = await eliminarAcabado.mutateAsync(acabado.id)
     if (!ok) {
       setError('No se puede eliminar: este acabado está en uso (producto, muestra o cotización).')
     }
