@@ -192,6 +192,9 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   'crearNotaReunionAction',
   'crearContratoAction',
   'reemplazarAcabadosEspacioAction',
+  // WS-G2-2 lote 4.12 categoría e (flujo planeado sin pantalla): crearPedidoWebAction (checkout de cliente, t-015) en usePedidosWebQueries.ts; guardarRetomaAction (retoma de medidas, logica_de_negocio.md) en useDesarrolloQueries.ts. Hooks sin pantalla, documentados en clasificacion-lote-4.md.
+  'crearPedidoWebAction',
+  'guardarRetomaAction',
 ] as const
 
 /** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
@@ -224,14 +227,12 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'crearModuloArtefactoAction',
   'crearObligacionAction',
   'crearOrdenTrabajoAction',
-  'crearPedidoWebAction',
   'crearProductoTiendaAction',
   'crearProductoTiendaComponenteAction',
   'eliminarProductoTiendaComponenteAction',
   'fetchSnapshotAction',
   'fetchSnapshotTablesAction',
   'fetchVersionTokenAction',
-  'guardarRetomaAction',
   'historialEstadoAction',
   'listarBitacoraAction',
   'listarPortafolioPublicadosAction',
