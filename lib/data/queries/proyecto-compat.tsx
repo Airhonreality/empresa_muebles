@@ -3,7 +3,13 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import { calcularCajaDisponible } from '@/lib/modules/f4f5f6/gates'
-import { aplicarDesfaseAction, confirmarCheckAction, crearCheckAction } from '../actions/f3'
+import {
+  actualizarEstadoSchemaAction,
+  aplicarDesfaseAction,
+  confirmarCheckAction,
+  crearBomAction,
+  crearCheckAction,
+} from '../actions/f3'
 import { obtenerSnapshotProyectoAction } from '../actions/lecturas-proyecto'
 import type {
   ActaEntrega,
@@ -103,6 +109,21 @@ export function useConfirmarCheckMutation() {
   return useMutation({
     mutationFn: ({ checkId, data }: { checkId: string; data: Parameters<typeof confirmarCheckAction>[1] }) =>
       confirmarCheckAction(checkId, data),
+  })
+}
+
+// Esquema de desarrollo y BOM: ninguno está en ProyectoSnapshot, sin lectura TanStack, sin clave.
+// La pantalla los lee del DataStore, que se refresca por NOTIFY (schemas_proyecto y bom_material).
+export function useActualizarEstadoSchemaMutation() {
+  return useMutation({
+    mutationFn: ({ id, estado }: { id: string; estado: Parameters<typeof actualizarEstadoSchemaAction>[1] }) =>
+      actualizarEstadoSchemaAction(id, estado),
+  })
+}
+
+export function useCrearBomMutation() {
+  return useMutation({
+    mutationFn: (data: Parameters<typeof crearBomAction>[0]) => crearBomAction(data),
   })
 }
 

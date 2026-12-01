@@ -6,6 +6,7 @@ import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { useDataStore } from '@/lib/data'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
+import { useActualizarEstadoSchemaMutation, useCrearBomMutation } from '@/lib/data/queries/proyecto-compat'
 
 export default function DesarrolloPage() {
   const params = useParams()
@@ -13,6 +14,8 @@ export default function DesarrolloPage() {
   const proyectoId = params.proyectoId as string
   const store = useDataStore()
   const version = store.getVersion()
+  const actualizarEstadoSchema = useActualizarEstadoSchemaMutation()
+  const crearBom = useCrearBomMutation()
 
   const proyecto = store.proyectos.obtenerPorId(proyectoId)
   const usuario = store.auth.usuarioActual()
@@ -42,7 +45,7 @@ export default function DesarrolloPage() {
 
   const handleCrearSchema = async () => {
     const nuevoSchema = await store.schemas.crear(proyectoId)
-    await store.bom.crear({
+    await crearBom.mutateAsync({
       schemaId: nuevoSchema.id,
       productoId: null,
       cantidad: '1',
@@ -62,7 +65,7 @@ export default function DesarrolloPage() {
         veredicto: 'aprobado',
         verificadorId: usuario.id,
       })
-      await store.schemas.actualizarEstado(schemaActual.id, 'aprobado_compras')
+      await actualizarEstadoSchema.mutateAsync({ id: schemaActual.id, estado: 'aprobado_compras' })
       setTimeout(() => setProcesando(false), 500)
     } catch (err) {
       console.error('Error aprobando schema:', err)
@@ -74,7 +77,7 @@ export default function DesarrolloPage() {
     if (!schemaActual) return
     setProcesando(true)
     try {
-      await store.schemas.actualizarEstado(schemaActual.id, 'para_revision')
+      await actualizarEstadoSchema.mutateAsync({ id: schemaActual.id, estado: 'para_revision' })
       setTimeout(() => setProcesando(false), 500)
     } catch (err) {
       console.error('Error marcando schema para revisión:', err)
@@ -92,7 +95,7 @@ export default function DesarrolloPage() {
         veredicto: 'rechazado',
         verificadorId: usuario.id,
       })
-      await store.schemas.actualizarEstado(schemaActual.id, 'en_reproceso')
+      await actualizarEstadoSchema.mutateAsync({ id: schemaActual.id, estado: 'en_reproceso' })
       setRechazoDiagnostico('')
       setTimeout(() => setProcesando(false), 500)
     } catch (err) {

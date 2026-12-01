@@ -99,3 +99,18 @@ Residuales del DataStore que NO son del bloque y se quedan: `store.novedades.cre
 |---|---|---|
 | ACCIONES_CON_HOOK | 69 | 72 (+3) |
 | ACCIONES_PENDIENTE_MIGRACION | 112 | 109 (-3) |
+
+## Lote 2.4 — desarrollo (2 acciones del bloque WS-G2-1)
+
+Pantalla: `app/erp/(datastore)/proyectos/[proyectoId]/desarrollo/page.tsx`. Migran
+`actualizarEstadoSchemaAction` (3 usos: aprobar, para revisión, reproceso) y `crearBomAction`.
+Hooks `useActualizarEstadoSchemaMutation` y `useCrearBomMutation` en `proyecto-compat.tsx`, sin clave:
+`schemas_proyecto` y `bom_material` no están en ProyectoSnapshot. Residuales del DataStore fuera del
+bloque: `store.schemas.crear`, `store.verificaciones.emitirVeredicto`.
+
+## Conteos (tras lote 2.4)
+
+| Lista | Antes | Después |
+|---|---|---|
+| ACCIONES_CON_HOOK | 72 | 74 (+2) |
+| ACCIONES_PENDIENTE_MIGRACION | 109 | 107 (-2) |

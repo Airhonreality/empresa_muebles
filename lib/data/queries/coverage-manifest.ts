@@ -103,6 +103,9 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   'aplicarDesfaseAction',
   'confirmarCheckAction',
   'crearCheckAction',
+  // WS-G2-2 lote 2.4 (desarrollo): esquema y BOM con useMutation sin clave (ninguno en ProyectoSnapshot).
+  'actualizarEstadoSchemaAction',
+  'crearBomAction',
 ] as const
 
 /** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
@@ -142,7 +145,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   // WS-G2-1: 26 mutaciones restantes, único llamador vivo = adaptador legacy DataStore
   // (lib/data/drizzle-impl.ts) consumido por pantallas app/erp/(datastore)/**. Razón en
   // tests/regresion/hooks/clasificacion-lote-1.md. Requiere decisión de Supervisor (query keys + migración de pantalla).
-  'actualizarEstadoSchemaAction',
   'actualizarParametroAction',
   'actualizarPersonaAction',
   'actualizarPortafolioAction',
@@ -154,7 +156,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'crearAcabadoMuestraAction',
   'crearAtributoTecnicoAction',
   'crearBitacoraArticuloAction',
-  'crearBomAction',
   'crearCambioContratoAction',
   'crearCatalogoProductoAcabadoAction',
   'crearCategoriaAction',
