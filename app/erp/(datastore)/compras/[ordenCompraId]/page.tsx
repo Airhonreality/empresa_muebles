@@ -9,6 +9,10 @@ import { Modal } from '@/components/veta/modal'
 import { useDataStore, type EstadoOrdenCompra, type ItemOrdenCompra, type ProductoCatalogo } from '@/lib/data'
 import { derivarListaCompraSugerida } from '@/lib/modules/f4/gates'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
+import {
+  useCrearItemOrdenCompraMutation,
+  useCrearItemsOrdenCompraDesdeSugeridosMutation,
+} from '@/lib/data/queries/useComprasQueries'
 import { formatCurrency } from '@/lib/utils/format'
 
 function numDe(s: string | null | undefined): number {
@@ -54,6 +58,8 @@ export default function DetalleOrdenCompraPage() {
   const params = useParams()
   const ordenCompraId = params.ordenCompraId as string
   const store = useDataStore()
+  const { mutateAsync: crearItemOC } = useCrearItemOrdenCompraMutation()
+  const { mutateAsync: crearItemsDesdeSugeridos } = useCrearItemsOrdenCompraDesdeSugeridosMutation()
 
   const orden = store.ordenesCompra.listar().find(o => o.id === ordenCompraId)
   const proveedor = orden ? store.proveedores.obtenerPorId(orden.proveedorId) : undefined
@@ -103,16 +109,13 @@ export default function DetalleOrdenCompraPage() {
     const conCantidadPositiva = sugeridosEditables.filter(s => Number(s.cantidad) > 0)
     if (conCantidadPositiva.length === 0) return
 
-    await store.itemsOrdenCompra.crearDesdeSugeridos(
-      orden.id,
-      conCantidadPositiva
-    )
+    await crearItemsDesdeSugeridos({ ordenCompraId: orden.id, sugeridos: conCantidadPositiva })
 
     setMostrarSugerir(false)
     setSugerenciasListadas(false)
     setSugeridos([])
     setSugeridosEditables([])
-  }, [orden, sugeridosEditables, store])
+  }, [orden, sugeridosEditables, crearItemsDesdeSugeridos])
 
   const handleAgregarItemAPedido = useCallback(async () => {
     setErrorAgregarItem(null)
@@ -130,7 +133,7 @@ export default function DetalleOrdenCompraPage() {
 
     if (!orden) return
 
-    const resultado = await store.itemsOrdenCompra.crear({
+    const resultado = await crearItemOC({
       ordenCompraId: orden.id,
       especificacion: formNuevoItem.especificacion.trim(),
       cantidadEsperada: cantidadNum,
@@ -140,7 +143,7 @@ export default function DetalleOrdenCompraPage() {
       setMostrarAgregarItem(false)
       setFormNuevoItem(FORM_ITEM_INICIAL)
     }
-  }, [formNuevoItem, orden, store])
+  }, [formNuevoItem, orden, crearItemOC])
 
   if (!orden) {
     return (

@@ -140,6 +140,11 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   'eliminarAtributoTecnicoAction',
   'actualizarCatalogoAcabadoAction',
   'eliminarCatalogoAcabadoAction',
+  // WS-G2-2 lote 4.2 (compras): hooks en useComprasQueries.ts, sin snapshot (NOTIFY). Pantallas compras/ y compras/[ordenCompraId]/ siguen leyendo el DataStore. Ver clasificacion-lote-4.md.
+  'crearOrdenCompraAction',
+  'actualizarEstadoOrdenCompraAction',
+  'crearItemOrdenCompraAction',
+  'crearItemsOrdenCompraDesdeSugeridosAction',
 ] as const
 
 /** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
@@ -168,7 +173,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'actualizarEstadoHerramientaAction',
   'actualizarEstadoModuloAction',
   'actualizarEstadoNovedadAction',
-  'actualizarEstadoOrdenCompraAction',
   'actualizarEstadoPedidoWebAction',
   // WS-G2-1: 26 mutaciones restantes, único llamador vivo = adaptador legacy DataStore
   // (lib/data/drizzle-impl.ts) consumido por pantallas app/erp/(datastore)/**. Razón en
@@ -179,13 +183,10 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'crearCronogramaEtapaAction',
   'crearDocumentoProyectoAction',
   'crearHerramientaAction',
-  'crearItemOrdenCompraAction',
-  'crearItemsOrdenCompraDesdeSugeridosAction',
   'crearModuloArtefactoAction',
   'crearNotaReunionAction',
   'crearNovedadAction',
   'crearObligacionAction',
-  'crearOrdenCompraAction',
   'crearOrdenTrabajoAction',
   'crearPedidoWebAction',
   'crearPersonaAction',

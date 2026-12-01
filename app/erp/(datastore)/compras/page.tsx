@@ -13,6 +13,7 @@ import { ProveedorFormModal } from '@/components/negocio/proveedor-form-modal'
 import { useDataStore, type EstadoOrdenCompra, type MecanicaPagoOC, type OrdenCompra, type Proyecto, type Proveedor } from '@/lib/data'
 import { puedeCrearOrdenCompra } from '@/lib/modules/f4/gates'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
+import { useActualizarEstadoOrdenCompraMutation, useCrearOrdenCompraMutation } from '@/lib/data/queries/useComprasQueries'
 import { formatCurrency } from '@/lib/utils/format'
 
 function numDe(s: string | null | undefined): number {
@@ -72,6 +73,8 @@ const FORM_INICIAL: FormNuevaOrden = {
 export default function ComprasPage() {
   const router = useRouter()
   const store = useDataStore()
+  const { mutateAsync: crearOrdenCompra } = useCrearOrdenCompraMutation()
+  const { mutateAsync: actualizarEstadoOrden } = useActualizarEstadoOrdenCompraMutation()
 
   const ordenes = store.ordenesCompra.listar()
   const proveedores = store.proveedores.listar()
@@ -139,7 +142,7 @@ export default function ComprasPage() {
 
   const handleCrearOrden = useCallback(async () => {
     if (!puedeCrear) return
-    const result = await store.ordenesCompra.crear({
+    const result = await crearOrdenCompra({
       proveedorId: formNueva.proveedorId,
       proyectoId: formNueva.proyectoId || null,
       montoTotal: formNueva.montoTotal,
@@ -151,28 +154,28 @@ export default function ComprasPage() {
       setMostrarCrear(false)
       setFormNueva(FORM_INICIAL)
     }
-  }, [formNueva, puedeCrear, store])
+  }, [formNueva, puedeCrear, crearOrdenCompra])
 
   const handleAprobar = useCallback(async (orden: OrdenCompra) => {
-    await store.ordenesCompra.actualizarEstado(orden.id, 'aprobada')
-  }, [store])
+    await actualizarEstadoOrden({ id: orden.id, estado: 'aprobada' })
+  }, [actualizarEstadoOrden])
 
   const handleEnviarAPago = useCallback(async (orden: OrdenCompra) => {
-    await store.ordenesCompra.actualizarEstado(orden.id, 'en_pago')
-  }, [store])
+    await actualizarEstadoOrden({ id: orden.id, estado: 'en_pago' })
+  }, [actualizarEstadoOrden])
 
   const handleRechazar = useCallback(async () => {
     if (!ordenARechazar || !motivoRechazo.trim()) return
-    await store.ordenesCompra.actualizarEstado(ordenARechazar.id, 'rechazada')
+    await actualizarEstadoOrden({ id: ordenARechazar.id, estado: 'rechazada' })
     setOrdenARechazar(null)
     setMotivoRechazo('')
-  }, [ordenARechazar, motivoRechazo, store])
+  }, [ordenARechazar, motivoRechazo, actualizarEstadoOrden])
 
   const handleCancelar = useCallback(async () => {
     if (!ordenACancelar) return
-    await store.ordenesCompra.actualizarEstado(ordenACancelar.id, 'cancelada')
+    await actualizarEstadoOrden({ id: ordenACancelar.id, estado: 'cancelada' })
     setOrdenACancelar(null)
-  }, [ordenACancelar, store])
+  }, [ordenACancelar, actualizarEstadoOrden])
 
   const usuarioPuedeFlujo = ROLES_FLUJO_APROBACION.includes(usuario.rol)
 
