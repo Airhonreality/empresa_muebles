@@ -7,6 +7,7 @@ import { Button } from '@/components/veta/button'
 import { LinkButton } from '@/components/veta/button'
 import { ImagePicker } from '@/components/veta/image-picker'
 import { useDataStore, type Portafolio } from '@/lib/data'
+import { useActualizarPortafolioMutation } from '@/lib/data/queries/usePortafolioQueries'
 import { TIPOS_ESPACIO, labelTipoEspacio, nombreBaseTituloTipoEspacio } from '@/lib/catalogos/tipos-espacio'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { slugify } from '@/lib/utils/slug'
@@ -43,6 +44,7 @@ interface FormularioEntradaPortafolioProps {
 
 function FormularioEntradaPortafolio({ proyectoId, nombreProyectoDefault, entrada, espaciosAgrupados, onGuardado, onCancelar }: FormularioEntradaPortafolioProps) {
   const store = useDataStore()
+  const actualizarPortafolio = useActualizarPortafolioMutation()
 
   // --- Nomenclatura automática (ley de nomenclatura pública High-Ticket):
   // `[Espacio] [Inicial]. — [Barrio]`, ej. "Cocina G. — Rosales". El título se compone en vivo
@@ -128,7 +130,7 @@ function FormularioEntradaPortafolio({ proyectoId, nombreProyectoDefault, entrad
         orden: form.orden,
       }
       if (entrada) {
-        await store.portafolio.actualizar(entrada.id, data)
+        await actualizarPortafolio.mutateAsync({ id: entrada.id, data })
       } else {
         await store.portafolio.crear(data)
       }

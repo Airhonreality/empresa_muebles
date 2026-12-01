@@ -10,6 +10,7 @@ import { Badge } from '@/components/veta/badge'
 import { Button, LinkButton } from '@/components/veta/button'
 import { Busqueda } from '@/components/veta/busqueda'
 import { useDataStore, type Portafolio } from '@/lib/data'
+import { useActualizarPortafolioMutation } from '@/lib/data/queries/usePortafolioQueries'
 import { urlsDe } from '@/lib/imagen/persistencia'
 import { TIPOS_ESPACIO, labelTipoEspacio } from '@/lib/catalogos/tipos-espacio'
 import { useSmartSearch } from '@/lib/hooks/useSmartSearch'
@@ -111,6 +112,7 @@ function TarjetaEspacioAdmin({
 
 export default function PortafolioAdminPage() {
   const store = useDataStore()
+  const actualizarPortafolio = useActualizarPortafolioMutation()
   const router = useRouter()
   const version = store.getVersion()
 
@@ -285,10 +287,10 @@ export default function PortafolioAdminPage() {
                         }
                       }}
                       onToggleDestacado={() => {
-                        void store.portafolio.actualizar(entrada.id, { destacado: !entrada.destacado })
+                        void actualizarPortafolio.mutateAsync({ id: entrada.id, data: { destacado: !entrada.destacado } })
                       }}
                       onChangeOrden={(nuevoOrden) => {
-                        void store.portafolio.actualizar(entrada.id, { orden: nuevoOrden })
+                        void actualizarPortafolio.mutateAsync({ id: entrada.id, data: { orden: nuevoOrden } })
                       }}
                       onEliminar={() => {
                         const confirma = window.confirm(

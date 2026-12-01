@@ -6,6 +6,7 @@
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useMemo, useState, type ChangeEvent } from 'react'
 import { useDataStore, type Portafolio } from '@/lib/data'
+import { useActualizarPortafolioMutation } from '@/lib/data/queries/usePortafolioQueries'
 import { Button, LinkButton } from '@/components/veta/button'
 import { Badge } from '@/components/veta/badge'
 import { ImagePicker } from '@/components/veta/image-picker'
@@ -29,6 +30,7 @@ export default function NuevaEntradaPortafolioPage() {
   const searchParams = useSearchParams()
   const editandoId = searchParams.get('id')
   const store = useDataStore()
+  const actualizarPortafolio = useActualizarPortafolioMutation()
   const { guard: guardGuardar, isPending: guardando } = usePendingGuard()
 
   // Proyectos disponibles para asociar (o liberar) la entrada.
@@ -128,7 +130,7 @@ export default function NuevaEntradaPortafolioPage() {
         orden: form.orden,
       }
       if (entradaEditando) {
-        await store.portafolio.actualizar(entradaEditando.id, data)
+        await actualizarPortafolio.mutateAsync({ id: entradaEditando.id, data })
       } else {
         await store.portafolio.crear(data)
       }

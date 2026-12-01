@@ -160,3 +160,22 @@ misma pantalla) y `store.parametros.listar` (lectura, se refresca por NOTIFY).
 |---|---|---|
 | ACCIONES_CON_HOOK | 77 | 79 (+2) |
 | ACCIONES_PENDIENTE_MIGRACION | 104 | 102 (-2) |
+
+## Lote 2.7 — portafolio (1 acción del bloque WS-G2-1)
+
+Pantallas: `app/erp/(datastore)/portafolio/page.tsx` (toggles destacado y orden),
+`app/erp/(datastore)/portafolio/nuevo/page.tsx` y `app/erp/(datastore)/proyectos/[proyectoId]/portafolio/page.tsx`
+(guardado de entrada en edición).
+
+| Acción | Hook | Clave | Invalidación |
+|---|---|---|---|
+| actualizarPortafolioAction | useActualizarPortafolioMutation (usePortafolioQueries.ts) | sin clave | ninguna: portafolio no está en un snapshot TanStack |
+
+Residuales del DataStore fuera del bloque: `store.portafolio.crear/publicar/despublicar/eliminar`.
+
+## Conteos (tras lote 2.7)
+
+| Lista | Antes | Después |
+|---|---|---|
+| ACCIONES_CON_HOOK | 79 | 80 (+1) |
+| ACCIONES_PENDIENTE_MIGRACION | 102 | 101 (-1) |
