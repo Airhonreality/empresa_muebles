@@ -35,6 +35,7 @@ const CONFIG: EspacioLandingConfig = {
   cobertura: 'Bogotá, Chía, Cota y Cajicá',
   ocultarPrecio3d: true,
   barraMovil: true,
+  heroAireado: true,
   materiales: [
     {
       titulo: 'Fachadas y Estructura',

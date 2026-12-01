@@ -81,6 +81,11 @@ export interface EspacioLandingConfig {
   /** Barra fija de contacto en móvil. */
   barraMovil?: boolean;
   /**
+   * Hero con más aire: columna de texto más ancha, titular un escalón menor y más separación
+   * entre bloques. Solo lo activa la landing de cocinas; el resto conserva el hero original.
+   */
+  heroAireado?: boolean;
+  /**
    * Sección después del hero. Por defecto invita a enviar medidas (texto histórico de las landings).
    * Las landings que priorizan la visita gratuita sobreescriben el texto; las medidas quedan opcionales.
    */
@@ -118,6 +123,7 @@ export interface FotoGaleriaEspacio {
 export async function EspacioLanding({ config, galeria = [], tipoEspacio }: { config: EspacioLandingConfig; galeria?: FotoGaleriaEspacio[]; tipoEspacio?: string }) {
   const { slug, nombreCategoria, h1, subtitulo, parrafoDescriptor, imageKey, h2Secundario, textoSecundario } = config;
   const visita: VisitaSeccionConfig = config.visita ?? VISITA_POR_DEFECTO;
+  const aireado = config.heroAireado === true;
   const heroImageFallback = HOME_IMAGES_SEO[imageKey];
   const heroImages = await obtenerHeroCarouselImagesAction(tipoEspacio || slug);
   const atributosTecnicos = await obtenerAtributosTecnicosAction(tipoEspacio || slug);
@@ -154,46 +160,46 @@ export async function EspacioLanding({ config, galeria = [], tipoEspacio }: { co
       <section className="relative flex flex-col lg:flex-row min-h-[85vh] overflow-hidden border-b border-border-subtle bg-charcoal-950">
         
         {/* Left Column: Typography Block */}
-        <div className="relative z-10 flex flex-col justify-center w-full lg:w-5/12 px-8 lg:px-16 py-24 lg:py-0 bg-charcoal-950 lg:shadow-[20px_0_40px_-15px_rgba(0,0,0,0.6)]">
+        <div className={`relative z-10 flex flex-col justify-center w-full ${aireado ? 'lg:w-6/12 px-8 lg:px-20 py-24 lg:py-28' : 'lg:w-5/12 px-8 lg:px-16 py-24 lg:py-0'} bg-charcoal-950 lg:shadow-[20px_0_40px_-15px_rgba(0,0,0,0.6)]`}>
           <div className="max-w-xl mx-auto lg:mx-0">
-            <div className="flex items-center gap-4 mb-8">
+            <div className={`flex items-center gap-4 ${aireado ? 'mb-10' : 'mb-8'}`}>
               <div className="h-[1px] w-8 bg-gold-500"></div>
               <p className="text-gold-400 text-xs md:text-sm font-bold tracking-[0.3em] uppercase">
                 Somos fabricantes directos
               </p>
             </div>
-            
-            <h1 className="font-display text-4xl md:text-5xl lg:text-6xl font-semibold text-white leading-[1.1] tracking-tight">
+
+            <h1 className={`font-display text-4xl md:text-5xl ${aireado ? 'lg:text-5xl' : 'lg:text-6xl'} font-semibold text-white leading-[1.1] tracking-tight`}>
               {h1}
             </h1>
 
             {h2Secundario && (
-              <h2 className="mt-6 text-white text-xl lg:text-2xl font-semibold leading-relaxed">
+              <h2 className={`${aireado ? 'mt-8' : 'mt-6'} text-white text-xl lg:text-2xl font-semibold leading-relaxed`}>
                 {h2Secundario}
               </h2>
             )}
             {textoSecundario && (
-              <p className="mt-2 text-gold-100/60 text-sm lg:text-base font-light leading-relaxed">
+              <p className={`${aireado ? 'mt-3' : 'mt-2'} text-gold-100/60 text-sm lg:text-base font-light leading-relaxed`}>
                 {textoSecundario}
               </p>
             )}
 
-            <p className="mt-8 text-gold-100/80 text-lg lg:text-xl font-light leading-relaxed">
+            <p className={`${aireado ? 'mt-10' : 'mt-8'} text-gold-100/80 ${aireado ? 'text-base lg:text-lg' : 'text-lg lg:text-xl'} font-light leading-relaxed`}>
               {subtitulo}
             </p>
 
-            <p className="mt-4 text-gold-100/60 text-sm lg:text-base font-light leading-relaxed">
+            <p className={`${aireado ? 'mt-5' : 'mt-4'} text-gold-100/60 text-sm lg:text-base font-light leading-relaxed`}>
               {parrafoDescriptor}
             </p>
 
             {(config.direccion || config.cobertura) && (
-              <p className="mt-6 text-gold-100/60 text-xs lg:text-sm font-light leading-relaxed">
+              <p className={`${aireado ? 'mt-10 border-t border-gold-100/10 pt-6' : 'mt-6'} text-gold-100/60 text-xs lg:text-sm font-light leading-relaxed`}>
                 {config.direccion && <span className="block">Taller: {config.direccion}</span>}
                 {config.cobertura && <span className="block">Cobertura: {config.cobertura}</span>}
               </p>
             )}
 
-            <div className="mt-12 flex items-center gap-6">
+            <div className={`${aireado ? 'mt-14' : 'mt-12'} flex items-center gap-6`}>
               <AsesoriaBoton className={CTA_CLASS}>{config.ctaTexto ?? 'Agenda tu asesoría gratuita'}</AsesoriaBoton>
             </div>
           </div>
