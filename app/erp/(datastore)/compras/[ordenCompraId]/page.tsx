@@ -151,6 +151,10 @@ export default function DetalleOrdenCompraPage() {
     }
   }, [formNuevoItem, orden, crearItemOC])
 
+  if (!snap) {
+    return <div className="mx-auto max-w-6xl px-6 py-6"><p className="text-text-muted">Cargando orden de compra…</p></div>
+  }
+
   if (!orden) {
     return (
       <div className="mx-auto max-w-4xl px-6 py-6">

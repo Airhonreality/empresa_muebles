@@ -83,5 +83,5 @@ export function useComprasSnapshot() {
 export const TABLAS_COMPRAS = [
   'ordenes_compra', 'items_orden_compra', 'proveedores', 'proveedor_cuentas_bancarias', 'bancos',
   'cuentas_cobro_proveedor', 'obligaciones_pendientes', 'registros_gate_caja', 'proyectos',
-  'productos_catalogo', 'verificaciones', 'schemas_proyecto', 'bom_material',
+  'productos_catalogo', 'verificaciones', 'schemas_proyecto', 'bom_material', 'recepciones_material',
 ] as const

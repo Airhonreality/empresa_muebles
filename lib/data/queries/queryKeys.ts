@@ -96,3 +96,19 @@ export const pedidosWebKeys = {
   all: ['pedidos-web'] as const,
   snapshot: ['pedidos-web', 'snapshot'] as const,
 } as const
+
+// Tablero comercial, calidad y desarrollo (lote 5).
+export const comercialKeys = {
+  all: ['comercial'] as const,
+  snapshot: ['comercial', 'snapshot'] as const,
+} as const
+
+export const calidadKeys = {
+  all: ['calidad'] as const,
+  detalle: (proyectoId: string) => ['calidad', proyectoId] as const,
+} as const
+
+export const desarrolloKeys = {
+  all: ['desarrollo'] as const,
+  detalle: (proyectoId: string) => ['desarrollo', proyectoId] as const,
+} as const

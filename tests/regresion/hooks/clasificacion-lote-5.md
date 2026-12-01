@@ -77,3 +77,23 @@ Cambios de comportamiento:
    usa id, nombre, tipo y activa, así que no hay cambio visible.
 3. `pedidos-web`: el alta de proyecto al enganchar un pedido ya no pasa por el DataStore: se invalida el
    snapshot de pedidos web y el de proyectos llega por NOTIFY.
+
+## Lote 5.5 (ERP, tablero comercial, recepción, calidad y desarrollo)
+
+| Pantalla | Entidades que leía del DataStore | Lectura nueva (acción / clave) | Tablas NOTIFY |
+|---|---|---|---|
+| `comercial/page.tsx` | proyectos, clientes, espacios, items (conteos), parametros (transiciones); escritura `proyectos.actualizarEstado` | `obtenerSnapshotComercialAction` / `comercialKeys.snapshot`; cambio de estado por `useActualizarEstadoComercialMutation` (usa `actualizarEstadoProyectoAction`) | `TABLAS_COMERCIAL` |
+| `compras/[ordenCompraId]/recepcion/page.tsx` | ordenesCompra, recepcionesMaterial, itemsOrdenCompra, catalogo | snapshot de compras (`comprasKeys.snapshot`, ahora con `recepcionesMaterial`) | `TABLAS_COMPRAS` |
+| `proyectos/[proyectoId]/calidad/page.tsx` | proyectos, citacionesCalidad, modulos, verificaciones, reprocesos, auth.usuarioActual | `obtenerSnapshotCalidadAction(proyectoId)` / `calidadKeys.detalle(proyectoId)`; usuario por `useUsuarioActual` | `TABLAS_CALIDAD` |
+| `proyectos/[proyectoId]/desarrollo/page.tsx` | proyectos, schemas, verificaciones, bom, auth.usuarioActual | `obtenerSnapshotDesarrolloAction(proyectoId)` / `desarrolloKeys.detalle(proyectoId)` | `TABLAS_DESARROLLO` |
+
+Cambios de comportamiento:
+1. `comercial`: el cambio de estado desde el kanban ya no pasa por el DataStore. Tras confirmar, el
+   tablero se refresca al llegar la respuesta del servidor (antes, el DataStore lo reflejaba al instante).
+2. `comercial`: los conteos de ítems (sin anulados) y espacios por tarjeta salen del snapshot con un
+   índice por variante. El resultado es el mismo.
+3. `calidad` y `desarrollo`: muestran "Cargando…" antes del snapshot del proyecto. Las acciones que usan
+   el id del usuario (veredicto, verificador) quedan deshabilitadas mientras `useUsuarioActual` no
+   responde (antes el id estaba disponible en el primer render).
+4. `compras/[ordenCompraId]` y `recepcion`: muestran "Cargando orden de compra…" antes del snapshot,
+   en vez de "orden no encontrada".

@@ -4,7 +4,11 @@ import { useMemo, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/veta/button'
 import { Busqueda } from '@/components/veta/busqueda'
-import { useDataStore, type Proyecto, type Cliente, type TransicionesProyecto } from '@/lib/data'
+import type { Proyecto, Cliente, TransicionesProyecto } from '@/lib/data'
+import { useComercialSnapshot, useActualizarEstadoComercialMutation, TABLAS_COMERCIAL } from '@/lib/data/queries/useComercialQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { comercialKeys } from '@/lib/data/queries/queryKeys'
+import type { ComercialSnapshot } from '@/lib/data/queries/comercial-types'
 import { useSmartSearch } from '@/lib/hooks/useSmartSearch'
 import { esTransicionValidaMacroFase, TRANSICIONES_PROYECTO_DEFAULT } from '@/lib/data/transiciones-proyecto'
 import { ETIQUETA_ESTADO_PROYECTO_ERP as ESTADO_LABELS } from '@/lib/dominio/estados-proyecto'
@@ -261,16 +265,21 @@ function ProjectCard({
   )
 }
 
+const SIN_PROYECTOS: Proyecto[] = []
+const SIN_CLIENTES: Cliente[] = []
+const SIN_TRANSICIONES: TransicionesProyecto = {}
+const SIN_ESPACIOS: ComercialSnapshot['espacios'] = []
+
 export default function KanbanComercialPage() {
   const router = useRouter()
-  const store = useDataStore()
-  const version = store.getVersion()
+  const { data: snap } = useComercialSnapshot()
+  useInvalidarAlCambiarTablas(comercialKeys.snapshot, TABLAS_COMERCIAL)
+  const { mutateAsync: actualizarEstadoProyecto } = useActualizarEstadoComercialMutation()
 
-  const proyectos = store.proyectos.listar()
-  const clientes = store.clientes.listar()
-  const transiciones = store.parametros.transicionesProyecto()
-  const espaciosTodos = store.espacios
-  const itemsTodos = store.items
+  const proyectos = snap?.proyectos ?? SIN_PROYECTOS
+  const clientes = snap?.clientes ?? SIN_CLIENTES
+  const transiciones: TransicionesProyecto = snap?.transicionesProyecto ?? SIN_TRANSICIONES
+  const espaciosTodos = snap?.espacios ?? SIN_ESPACIOS
 
   const clienteMap = useMemo(() => {
     const m = new Map<string, Cliente>()
@@ -303,17 +312,26 @@ export default function KanbanComercialPage() {
     return proyectosBuscados.filter((p) => p.tipoProyecto === filtroTipo)
   }, [proyectosBuscados, filtroTipo])
 
+  // Conteo de ítems vigentes (no anulados) por variante, una sola pasada sobre el snapshot.
+  const itemsPorVariante = useMemo(() => {
+    const m = new Map<string, number>()
+    ;(snap?.items ?? []).forEach((i) => {
+      if (i.anulado) return
+      m.set(i.varianteId, (m.get(i.varianteId) ?? 0) + 1)
+    })
+    return m
+  }, [snap])
+
   const projectStats = useMemo(() => {
     const stats = new Map<string, { items: number; espacios: number; espaciosActivos: number }>()
     proyectos.forEach((p) => {
-      const esp = espaciosTodos.porProyecto(p.id)
-      const itCnt = esp.reduce((sum, e) => sum + itemsTodos.porVariante(e.id).length, 0)
+      const esp = espaciosTodos.filter((e) => e.proyectoId === p.id)
+      const itCnt = esp.reduce((sum, e) => sum + (itemsPorVariante.get(e.id) ?? 0), 0)
       const activos = esp.filter((e) => e.activa).length
       stats.set(p.id, { items: itCnt, espacios: esp.length, espaciosActivos: activos })
     })
     return stats
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [proyectos, version])
+  }, [proyectos, espaciosTodos, itemsPorVariante])
 
    const columnData = useMemo(() => {
      const map = new Map<string, Proyecto[]>()
@@ -326,11 +344,10 @@ export default function KanbanComercialPage() {
        if (arr) arr.push(p)
      })
       return map
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [proyectosFiltrados, version])
+  }, [proyectosFiltrados])
 
   const handleTransition = async (proyectoId: string, nuevoEstado: EstadoProyecto) => {
-    await store.proyectos.actualizarEstado(proyectoId, nuevoEstado)
+    await actualizarEstadoProyecto({ id: proyectoId, estado: nuevoEstado })
   }
 
   return (

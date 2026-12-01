@@ -13,7 +13,7 @@ import type { ComprasSnapshot } from '../queries/compras-types'
 export const obtenerSnapshotComprasAction = protegerAccion({ permiso: "compras:leer" }, async function obtenerSnapshotComprasAction(): Promise<ComprasSnapshot> {
   const [
     ordenesCompra, itemsOrdenCompra, proveedores, proveedoresCuentasBancarias, bancos, cuentasCobroProveedor,
-    obligacionesPendientes, registrosGateCaja, proyectos, productos, verificaciones, schemas, bom,
+    obligacionesPendientes, registrosGateCaja, proyectos, productos, verificaciones, schemas, bom, recepcionesMaterial,
   ] = await Promise.all([
     db.select().from(s.ordenesCompra),
     db.select().from(s.itemsOrdenCompra),
@@ -28,6 +28,7 @@ export const obtenerSnapshotComprasAction = protegerAccion({ permiso: "compras:l
     db.select().from(s.verificaciones),
     db.select().from(s.schemasProyecto),
     db.select().from(s.bomMaterial),
+    db.select().from(s.recepcionesMaterial),
   ])
 
   return {
@@ -44,5 +45,6 @@ export const obtenerSnapshotComprasAction = protegerAccion({ permiso: "compras:l
     verificaciones: verificaciones as unknown as ComprasSnapshot['verificaciones'],
     schemas: schemas as unknown as ComprasSnapshot['schemas'],
     bom: bom as unknown as ComprasSnapshot['bom'],
+    recepcionesMaterial: recepcionesMaterial as unknown as ComprasSnapshot['recepcionesMaterial'],
   }
 });

@@ -4,7 +4,10 @@ import { useParams, useRouter } from 'next/navigation'
 import { useState, useMemo } from 'react'
 import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
-import { useDataStore } from '@/lib/data'
+import { useDesarrolloSnapshot, TABLAS_DESARROLLO } from '@/lib/data/queries/useProyectoDetalleQueries'
+import { useUsuarioActual } from '@/lib/data/queries/useSesionQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { desarrolloKeys } from '@/lib/data/queries/queryKeys'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import {
   useActualizarEstadoSchemaMutation,
@@ -17,22 +20,21 @@ export default function DesarrolloPage() {
   const params = useParams()
   const router = useRouter()
   const proyectoId = params.proyectoId as string
-  const store = useDataStore()
-  const version = store.getVersion()
+  const { data: snap } = useDesarrolloSnapshot(proyectoId)
+  useInvalidarAlCambiarTablas(desarrolloKeys.detalle(proyectoId), TABLAS_DESARROLLO)
   const actualizarEstadoSchema = useActualizarEstadoSchemaMutation()
   const crearBom = useCrearBomMutation()
   const crearSchema = useCrearSchemaMutation()
   const emitirVeredicto = useEmitirVeredictoMutation()
 
-  const proyecto = store.proyectos.obtenerPorId(proyectoId)
-  const usuario = store.auth.usuarioActual()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const schemas = useMemo(() => proyecto ? store.schemas.porProyecto(proyectoId) : [], [proyectoId, store, version])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const verificaciones = useMemo(() => proyecto ? store.verificaciones.porProyecto(proyectoId) : [], [proyectoId, store, version])
+  const { data: usuario } = useUsuarioActual()
+  const usuarioId = usuario?.id ?? ''
+  const proyecto = snap?.proyecto ?? null
+  const schemas = useMemo(() => (proyecto ? snap?.schemas ?? [] : []), [proyecto, snap])
+  const verificaciones = useMemo(() => (proyecto ? snap?.verificaciones ?? [] : []), [proyecto, snap])
 
-  const schemaActual = schemas.length > 0 ? schemas.sort((a, b) => b.version - a.version)[0] : null
-  const bomActual = schemaActual ? store.bom.porSchema(schemaActual.id) : []
+  const schemaActual = schemas.length > 0 ? [...schemas].sort((a, b) => b.version - a.version)[0] : null
+  const bomActual = schemaActual ? (snap?.bom ?? []).filter(b => b.schemaId === schemaActual.id) : []
   const verificacionSchema = verificaciones.find(v => v.tipoGate === 'schema')
 
   const [rechazoDiagnostico, setRechazoDiagnostico] = useState('')
@@ -40,7 +42,15 @@ export default function DesarrolloPage() {
   const { guard: guardCrearSchema, isPending: creandoSchema } = usePendingGuard()
 
   // Guard R6: verificador único
-  const puedeAprobar = proyecto?.verificadorId === usuario.id
+  const puedeAprobar = proyecto?.verificadorId === usuarioId
+
+  if (!snap) {
+    return (
+      <div className="mx-auto max-w-4xl px-6 py-16 text-center">
+        <p className="text-text-muted">Cargando desarrollo…</p>
+      </div>
+    )
+  }
 
   if (!proyecto) {
     return (
@@ -70,7 +80,7 @@ export default function DesarrolloPage() {
         proyectoId,
         tipoGate: 'schema',
         veredicto: 'aprobado',
-        verificadorId: usuario.id,
+        verificadorId: usuarioId,
       })
       await actualizarEstadoSchema.mutateAsync({ id: schemaActual.id, estado: 'aprobado_compras' })
       setTimeout(() => setProcesando(false), 500)
@@ -100,7 +110,7 @@ export default function DesarrolloPage() {
         proyectoId,
         tipoGate: 'schema',
         veredicto: 'rechazado',
-        verificadorId: usuario.id,
+        verificadorId: usuarioId,
       })
       await actualizarEstadoSchema.mutateAsync({ id: schemaActual.id, estado: 'en_reproceso' })
       setRechazoDiagnostico('')

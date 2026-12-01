@@ -1596,5 +1596,32 @@
     "clasificacion": "protegida",
     "permiso": "comercial:leer",
     "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-comercial.ts",
+    "nombre": "obtenerSnapshotComercialAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "comercial:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-proyecto-detalle.ts",
+    "nombre": "obtenerSnapshotCalidadAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "produccion:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-proyecto-detalle.ts",
+    "nombre": "obtenerSnapshotDesarrolloAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "produccion:leer",
+    "ambigua": false
   }
 ]

@@ -5,7 +5,10 @@ import { useParams, useRouter } from 'next/navigation'
 import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { DataTable, type DataTableColumn } from '@/components/veta/data-table'
-import { useDataStore, type EstadoRecepcionMaterial, type ItemOrdenCompra } from '@/lib/data'
+import type { EstadoRecepcionMaterial, ItemOrdenCompra, ProductoCatalogo } from '@/lib/data'
+import { useComprasSnapshot, TABLAS_COMPRAS } from '@/lib/data/queries/useComprasQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { comprasKeys } from '@/lib/data/queries/queryKeys'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import {
   useActualizarChecksRecepcionMutation,
@@ -43,20 +46,23 @@ function getRecepcionBadgeTone(estado: EstadoRecepcionMaterial): 'neutral' | 'wa
   }
 }
 
+const SIN_PRODUCTOS: ProductoCatalogo[] = []
+
 export default function RecepcionMaterialPage() {
   const router = useRouter()
   const params = useParams()
   const ordenCompraId = params.ordenCompraId as string
-  const store = useDataStore()
+  const { data: snap } = useComprasSnapshot()
+  useInvalidarAlCambiarTablas(comprasKeys.snapshot, TABLAS_COMPRAS)
   const { mutateAsync: crearRecepcion } = useCrearRecepcionMaterialMutation()
   const { mutateAsync: actualizarChecks } = useActualizarChecksRecepcionMutation()
   const { mutateAsync: crearReproceso } = useCrearReprocesoMutation()
 
-  const orden = store.ordenesCompra.listar().find(o => o.id === ordenCompraId)
-  const recepciones = store.recepcionesMaterial.porOrdenCompra(ordenCompraId)
+  const orden = snap?.ordenesCompra.find(o => o.id === ordenCompraId)
+  const recepciones = (snap?.recepcionesMaterial ?? []).filter(r => r.ordenCompraId === ordenCompraId)
   const recepcion = recepciones.length > 0 ? recepciones[recepciones.length - 1] : undefined
-  const items = store.itemsOrdenCompra.porOrdenCompra(ordenCompraId)
-  const productos = store.catalogo.listar()
+  const items = (snap?.itemsOrdenCompra ?? []).filter(i => i.ordenCompraId === ordenCompraId)
+  const productos = snap?.productos ?? SIN_PRODUCTOS
 
   const productoMap = (() => {
     const m = new Map<string, { id: string; descripcion: string; sku: string; unidadMedida: string }>()
@@ -122,6 +128,10 @@ export default function RecepcionMaterialPage() {
   }, [orden, descripcionDefecto, recepcion, crearReproceso])
 
   const esProyecto = orden?.proyectoId != null
+
+  if (!snap) {
+    return <div className="mx-auto max-w-6xl px-6 py-6"><p className="text-text-muted">Cargando orden de compra…</p></div>
+  }
 
   if (!orden) {
     return (
