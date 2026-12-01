@@ -40,3 +40,10 @@ export const finanzasKeys = {
 export const proyectoKeys = {
   detalle: (proyectoId: string) => ['proyecto', proyectoId] as const,
 } as const
+
+// Garantía (WS-G2-2 lote 3): snapshot escopado de la pantalla ERP de garantía. Un solo nodo; el
+// bridge invalida `all` cuando el NOTIFY toca casos, citas, módulos, OT, proyectos o clientes.
+export const garantiaKeys = {
+  all: ['garantia'] as const,
+  snapshot: ['garantia', 'snapshot'] as const,
+} as const

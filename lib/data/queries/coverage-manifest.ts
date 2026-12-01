@@ -117,6 +117,17 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   'crearAtributoTecnicoAction',
   // WS-G2-2 lote 2.7 (portafolio): useMutation sin clave (portafolio no está en un snapshot).
   'actualizarPortafolioAction',
+  // WS-G2-2 lote 3 (garantía): pantalla ERP de garantía sin useDataStore. Escrituras con hooks de
+  // useGarantiaQueries.ts (sin optimismo, invalidan garantiaKeys.all al asentar). Lectura del
+  // snapshot escopado (obtenerSnapshotGarantiaAction, clave garantiaKeys.snapshot).
+  'obtenerSnapshotGarantiaAction',
+  'reportarCasoGarantiaAction',
+  'diagnosticarCasoGarantiaAction',
+  'crearOrdenReparacionAction',
+  'dispararReprocesoGarantiaAction',
+  'resolverCasoGarantiaAction',
+  'cerrarCasoGarantiaAction',
+  'agendarCitaGarantiaAction',
 ] as const
 
 /** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
@@ -157,8 +168,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   // (lib/data/drizzle-impl.ts) consumido por pantallas app/erp/(datastore)/**. Razón en
   // tests/regresion/hooks/clasificacion-lote-1.md. Requiere decisión de Supervisor (query keys + migración de pantalla).
   'actualizarProductoTiendaAction',
-  'agendarCitaGarantiaAction',
-  'cerrarCasoGarantiaAction',
   'crearAcabadoMuestraAction',
   'crearBitacoraArticuloAction',
   'crearCambioContratoAction',
@@ -178,7 +187,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'crearNovedadAction',
   'crearObligacionAction',
   'crearOrdenCompraAction',
-  'crearOrdenReparacionAction',
   'crearOrdenTrabajoAction',
   'crearPedidoWebAction',
   'crearPersonaAction',
@@ -193,8 +201,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'desactivarPersonaAction',
   'desasignarRolAction',
   'despublicarPortafolioAction',
-  'diagnosticarCasoGarantiaAction',
-  'dispararReprocesoGarantiaAction',
   'eliminarAtributoTecnicoAction',
   'eliminarCatalogoAcabadoAction',
   'eliminarDocumentoProyectoAction',
@@ -238,6 +244,4 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'reemplazarAcabadosEspacioAction',
   'registrarPagoObligacionAction',
   'reponerHerramientaAction',
-  'reportarCasoGarantiaAction',
-  'resolverCasoGarantiaAction',
 ] as const

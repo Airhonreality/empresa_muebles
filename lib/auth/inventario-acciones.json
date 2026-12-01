@@ -1323,6 +1323,15 @@
     "ambigua": false
   },
   {
+    "archivo": "lib/data/actions/lecturas-garantia.ts",
+    "nombre": "obtenerSnapshotGarantiaAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "garantia:leer",
+    "ambigua": false
+  },
+  {
     "archivo": "lib/data/actions/lecturas-proyecto.ts",
     "nombre": "obtenerSnapshotProyectoAction",
     "escribe": false,
