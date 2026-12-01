@@ -1,11 +1,13 @@
 'use client'
 
-import { useMutation } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import {
   actualizarAtributoTecnicoAction,
   crearAtributoTecnicoAction,
   eliminarAtributoTecnicoAction,
+  obtenerAtributosTecnicosAdminAction,
 } from '../actions/atributos-tecnicos'
+import { atributosTecnicosKeys } from './queryKeys'
 import {
   actualizarPortafolioAction,
   crearPortafolioAction,
@@ -17,6 +19,18 @@ import {
 // Portafolio (entradas publicadas y atributos técnicos). Ninguno está en un snapshot TanStack, así que
 // no hay clave que invalidar. Las pantallas los leen del DataStore, que se refresca por NOTIFY
 // (portafolio y atributos_tecnicos).
+
+// Listado completo de atributos técnicos para la pantalla de administración (lote 5).
+export function useAtributosTecnicosAdminQuery() {
+  return useQuery({
+    queryKey: atributosTecnicosKeys.listado,
+    queryFn: obtenerAtributosTecnicosAdminAction,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+    retry: 1,
+    placeholderData: keepPreviousData,
+  })
+}
 
 export function useCrearAtributoTecnicoMutation() {
   return useMutation({

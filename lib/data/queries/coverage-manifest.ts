@@ -199,6 +199,11 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
 
 /** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
 export const ACCIONES_SOLO_LECTURA: readonly string[] = [
+  // WS-G2-2 lote 5: snapshots de lectura de pantallas del ERP (sin escritura).
+  'obtenerAcabadosCatalogoAction',
+  'obtenerSnapshotHerramientasAction',
+  'obtenerSnapshotTallerAction',
+  'obtenerAtributosTecnicosAdminAction',
   'obtenerContenedorDescriptivoGrupoAction',
   'listarPlantillasEspacioAction',
   'obtenerPlantillaEspacioAction',

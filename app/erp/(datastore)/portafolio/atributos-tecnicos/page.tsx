@@ -9,7 +9,10 @@ import { useMemo, useState } from 'react'
 import { Badge } from '@/components/veta/badge'
 import { Button, LinkButton } from '@/components/veta/button'
 import { ImagePicker } from '@/components/veta/image-picker'
-import { useDataStore, type AtributoTecnico } from '@/lib/data'
+import type { AtributoTecnico } from '@/lib/data'
+import { useAtributosTecnicosAdminQuery } from '@/lib/data/queries/usePortafolioQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { atributosTecnicosKeys } from '@/lib/data/queries/queryKeys'
 import { TIPOS_ESPACIO, labelTipoEspacio } from '@/lib/catalogos/tipos-espacio'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import {
@@ -159,12 +162,10 @@ function FilaAtributoTecnico({ atributo }: { atributo: AtributoTecnico }) {
 }
 
 export default function AtributosTecnicosPage() {
-  const store = useDataStore()
   const crearAtributo = useCrearAtributoTecnicoMutation()
-  const version = store.getVersion()
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const atributos = useMemo(() => store.atributosTecnicos.listar(), [store, version])
+  const { data: atributosData } = useAtributosTecnicosAdminQuery()
+  useInvalidarAlCambiarTablas(atributosTecnicosKeys.listado, ['atributos_tecnicos'])
+  const atributos = useMemo<AtributoTecnico[]>(() => atributosData ?? [], [atributosData])
 
   const [tipoEspacio, setTipoEspacio] = useState('')
   const [titulo, setTitulo] = useState('')

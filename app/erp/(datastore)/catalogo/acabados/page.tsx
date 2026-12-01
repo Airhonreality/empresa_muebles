@@ -1,7 +1,9 @@
 'use client'
 
 import { useCallback, useState } from 'react'
-import { useDataStore } from '@/lib/data'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { useAcabadosCatalogoQuery } from '@/lib/data/queries/useCatalogoAcabadosQueries'
+import { catalogoAcabadosKeys } from '@/lib/data/queries/queryKeys'
 import { ImagePicker } from '@/components/veta/image-picker'
 import { AcabadoAdminRow } from '@/components/veta/acabado-admin-row'
 
@@ -15,8 +17,9 @@ interface Borrador {
  *  genera N filas editables prerellenadas) + edición/eliminación de los ya existentes. Lista de
  *  filas concreta, sin grid genérico — decisión explícita de Javier (ver plan_t-174.md). */
 export default function AcabadosAdminPage() {
-  const store = useDataStore()
-  const acabados = store.catalogoAcabados.listar()
+  const { data: acabadosData } = useAcabadosCatalogoQuery()
+  useInvalidarAlCambiarTablas(catalogoAcabadosKeys.listado, ['catalogo_acabados'])
+  const acabados = acabadosData ?? []
   const [borradores, setBorradores] = useState<Borrador[]>([])
 
   const handleNuevasImagenes = useCallback((urls: string[]) => {

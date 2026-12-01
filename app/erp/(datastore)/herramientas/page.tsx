@@ -11,7 +11,10 @@ import { SLOT_HERRAMIENTA_FOTO } from '@/lib/imagen/slots/internos'
 import { leerFotoEscalar } from '@/lib/imagen/persistencia'
 import type { ImagenGuardada } from '@/lib/imagen/tipos'
 import { Modal } from '@/components/veta/modal'
-import { useDataStore, type Herramienta, type EstadoOperativoHerramienta, type OrdenCompra } from '@/lib/data'
+import type { Herramienta, EstadoOperativoHerramienta, OrdenCompra, Proveedor } from '@/lib/data'
+import { useHerramientasSnapshot } from '@/lib/data/queries/useHerramientasQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { herramientasKeys } from '@/lib/data/queries/queryKeys'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { parteEnteraDb } from '@/lib/utils/dinero'
 import {
@@ -131,14 +134,19 @@ function AccionesHerramienta({
   )
 }
 
+const SIN_HERRAMIENTAS: Herramienta[] = []
+const SIN_PROVEEDORES: Proveedor[] = []
+const SIN_ORDENES: OrdenCompra[] = []
+
 export default function HerramientasPage() {
-  const store = useDataStore()
+  const { data: snap } = useHerramientasSnapshot()
+  useInvalidarAlCambiarTablas(herramientasKeys.snapshot, ['herramientas', 'proveedores', 'ordenes_compra'])
   const { mutateAsync: crearHerramienta } = useCrearHerramientaMutation()
   const { mutateAsync: actualizarEstadoHerramienta } = useActualizarEstadoHerramientaMutation()
   const { mutateAsync: reponerHerramienta } = useReponerHerramientaMutation()
-  const herramientas = store.herramientas.listar()
-  const proveedores = store.proveedores.listar()
-  const ordenesCompra = store.ordenesCompra.listar()
+  const herramientas: Herramienta[] = snap?.herramientas ?? SIN_HERRAMIENTAS
+  const proveedores = snap?.proveedores ?? SIN_PROVEEDORES
+  const ordenesCompra: OrdenCompra[] = snap?.ordenesCompra ?? SIN_ORDENES
 
   const [filtroEstado, setFiltroEstado] = useState<EstadoOperativoHerramienta | 'todos'>('todos')
   const [modalAbierto, setModalAbierto] = useState(false)

@@ -47,3 +47,24 @@ export const garantiaKeys = {
   all: ['garantia'] as const,
   snapshot: ['garantia', 'snapshot'] as const,
 } as const
+
+// Catálogo de acabados (WS-G2-2 lote 5, pantalla de administración): listado completo, sin snapshot.
+export const catalogoAcabadosKeys = {
+  all: ['catalogo-acabados'] as const,
+  listado: ['catalogo-acabados', 'listado'] as const,
+} as const
+
+// Herramientas, taller y atributos técnicos (WS-G2-2 lote 5): snapshots escopados por pantalla.
+export const herramientasKeys = {
+  all: ['herramientas'] as const,
+  snapshot: ['herramientas', 'snapshot'] as const,
+} as const
+
+export const tallerKeys = {
+  all: ['taller'] as const,
+  snapshot: ['taller', 'snapshot'] as const,
+} as const
+
+export const atributosTecnicosKeys = {
+  listado: ['atributos-tecnicos', 'listado'] as const,
+} as const

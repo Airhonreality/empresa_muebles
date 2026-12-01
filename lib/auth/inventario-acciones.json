@@ -1515,5 +1515,41 @@
     "clasificacion": "protegida",
     "permiso": "marketing:leer",
     "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-catalogo.ts",
+    "nombre": "obtenerAcabadosCatalogoAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "catalogo:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-herramientas.ts",
+    "nombre": "obtenerSnapshotHerramientasAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "taller:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-taller.ts",
+    "nombre": "obtenerSnapshotTallerAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "taller:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/atributos-tecnicos.ts",
+    "nombre": "obtenerAtributosTecnicosAdminAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "marketing:leer",
+    "ambigua": false
   }
 ]

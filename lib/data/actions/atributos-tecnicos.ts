@@ -37,3 +37,9 @@ export const eliminarAtributoTecnicoAction = protegerAccion({ permiso: "marketin
   const eliminados = await db.delete(s.atributosTecnicos).where(eq(s.atributosTecnicos.id, id)).returning({ id: s.atributosTecnicos.id })
   return eliminados.length > 0
 });
+
+// Lectura de la pantalla ERP de atributos técnicos (todos los tipos de espacio). Solo select.
+export const obtenerAtributosTecnicosAdminAction = protegerAccion({ permiso: "marketing:leer" }, async function obtenerAtributosTecnicosAdminAction(): Promise<AtributoTecnico[]> {
+  const filas = await db.select().from(s.atributosTecnicos)
+  return filas as unknown as AtributoTecnico[]
+});

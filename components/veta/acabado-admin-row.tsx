@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useDataStore } from '@/lib/data'
 import type { CatalogoAcabado } from '@/lib/data'
 import { Button } from '@/components/veta/button'
 import { ImagePicker } from '@/components/veta/image-picker'
@@ -10,6 +9,7 @@ import { acabadoFormFields, type AcabadoFormValues } from '@/lib/forms/acabado-f
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import {
   useActualizarCatalogoAcabadoMutation,
+  useCrearCatalogoAcabadoListadoMutation,
   useEliminarCatalogoAcabadoMutation,
 } from '@/lib/data/queries/useCatalogoAcabadosQueries'
 
@@ -39,7 +39,7 @@ function valoresIniciales(acabado?: CatalogoAcabado): AcabadoFormValues {
  *  forma independiente del resto de filas (usePendingGuard propio por instancia) — ninguna fila
  *  bloquea a las demás, mismo principio de paralelismo que t-171. */
 export function AcabadoAdminRow({ acabado, imagenInicial = null, onGuardado, onDescartar }: AcabadoAdminRowProps) {
-  const store = useDataStore()
+  const crearAcabado = useCrearCatalogoAcabadoListadoMutation()
   const actualizarAcabado = useActualizarCatalogoAcabadoMutation()
   const eliminarAcabado = useEliminarCatalogoAcabadoMutation()
   const [valores, setValores] = useState<AcabadoFormValues>(() => valoresIniciales(acabado))
@@ -71,7 +71,7 @@ export function AcabadoAdminRow({ acabado, imagenInicial = null, onGuardado, onD
       if (acabado) {
         await actualizarAcabado.mutateAsync({ id: acabado.id, partial: data })
       } else {
-        await store.catalogoAcabados.crear(data)
+        await crearAcabado.mutateAsync(data)
         onGuardado?.()
       }
     } catch (e) {
