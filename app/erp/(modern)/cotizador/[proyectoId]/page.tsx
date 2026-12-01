@@ -25,7 +25,8 @@ import { ParametrosFinancierosModal } from '@/components/negocio/parametros-fina
 import { ModalPresentador } from '@/components/negocio/ModalPresentador'
 import { generarSlides, type ProductoCatalogo, type ItemVariante, type EspacioVariante, type GrupoItem, type ContenedorDescriptivo } from '@/lib/data'
 import { CotizadorCompatProvider, useCotizadorCompat, type CotizadorCompatStore } from '@/lib/data/queries/cotizador-compat'
-import { eliminarProyectoAction, crearNotaReunionAction, actualizarGrupoItemAction, obtenerContenedorDescriptivoGrupoAction, listarPlantillasEspacioAction } from '@/lib/data/actions/core'
+import { eliminarProyectoAction, actualizarGrupoItemAction, obtenerContenedorDescriptivoGrupoAction, listarPlantillasEspacioAction } from '@/lib/data/actions/core'
+import { useCrearNotaReunionMutation } from '@/lib/data/queries/useCotizadorQueries'
 import { TIPOS_ESPACIO } from '@/lib/catalogos/tipos-espacio'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { useIsMobile } from '@/lib/hooks/useMediaQuery'
@@ -82,6 +83,7 @@ export default function CotizadorPage() {
 
 function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
   const searchParams = useSearchParams()
+  const crearNotaReunion = useCrearNotaReunionMutation()
   // P-03 (detalle solo lectura): misma ruta que P-04, activada por ?readonly=true
   // (disenio_p03_detalle_solo_lectura.md R8/CA-14). No hay sesión con rol real
   // todavía (F10 mock) — el auto-routing por rol (R2/CA-15/CA-16) queda diferido
@@ -921,7 +923,7 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
               catalogo,
             )}
             onCrearNota={async (data) => {
-              await crearNotaReunionAction(data)
+              await crearNotaReunion.mutateAsync(data)
             }}
             onCerrar={() => setModalPresentacionAbierto(false)}
           />

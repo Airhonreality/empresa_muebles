@@ -188,6 +188,10 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   'iniciarInstalacionAction',
   'marcarInstaladaAction',
   'marcarFallidaInstalacionAction',
+  // WS-G2-2 lote 4.12 (cotizador): crearNotaReunionAction con hook nuevo en useCotizadorQueries.ts (sin clave, presentación). crearContratoAction y reemplazarAcabadosEspacioAction ya tenían hook (useCrearContratoMutation y useReemplazarAcabadosEspacioMutation, vía outbox y cotizador-compat); se reclasifican. Ver clasificacion-lote-4.md.
+  'crearNotaReunionAction',
+  'crearContratoAction',
+  'reemplazarAcabadosEspacioAction',
 ] as const
 
 /** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
@@ -215,11 +219,9 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   // WS-G2-1: 26 mutaciones restantes, único llamador vivo = adaptador legacy DataStore
   // (lib/data/drizzle-impl.ts) consumido por pantallas app/erp/(datastore)/**. Razón en
   // tests/regresion/hooks/clasificacion-lote-1.md. Requiere decisión de Supervisor (query keys + migración de pantalla).
-  'crearContratoAction',
   'crearCronogramaAction',
   'crearCronogramaEtapaAction',
   'crearModuloArtefactoAction',
-  'crearNotaReunionAction',
   'crearObligacionAction',
   'crearOrdenTrabajoAction',
   'crearPedidoWebAction',
@@ -249,5 +251,4 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'obtenerProyectosClienteAction',
   'obtenerVersionPropuestaPorNumeroAction',
   'previsualizarPropuestaPublicaAction',
-  'reemplazarAcabadosEspacioAction',
 ] as const

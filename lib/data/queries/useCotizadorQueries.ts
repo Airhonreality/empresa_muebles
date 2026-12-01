@@ -7,7 +7,7 @@
 // propagación cross-usuario sigue por la DB trigger → snap bridge invalida ['cotizador', id].
 'use client'
 
-import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { useMutationOptGenerico, upsertPorId, eliminarPorId } from './factory'
 import {
   crearProductoCatalogoAction,
@@ -19,6 +19,7 @@ import {
   materializarPlantillaAction,
 } from '@/lib/data/actions/core'
 import { crearProveedorAction } from '@/lib/data/actions/f6'
+import { crearNotaReunionAction } from '@/lib/data/actions/core'
 import { obtenerSnapshotCotizadorAction } from '@/lib/data/actions/lecturas-cotizador'
 import {
   obtenerEstadoPublicacionPropuestaAction,
@@ -645,4 +646,12 @@ export function useActualizarProyectoMutation(proyectoId: string) {
     (snap, row) => (row ? upsertProyecto(snap, row) : snap),
     { revertirOptimista: (actual, { id }, previo) => revertirProyecto(actual, id, previo) },
   )
+}
+
+// Lote 4.12: nota de reunión de la presentación del cotizador. Sin clave: notas_reunion no está en
+// CotizadorSnapshot; la presentación no lee la lista de notas desde caché.
+export function useCrearNotaReunionMutation() {
+  return useMutation({
+    mutationFn: (data: Parameters<typeof crearNotaReunionAction>[0]) => crearNotaReunionAction(data),
+  })
 }
