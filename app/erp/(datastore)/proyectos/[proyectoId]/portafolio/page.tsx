@@ -6,7 +6,10 @@ import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { LinkButton } from '@/components/veta/button'
 import { ImagePicker } from '@/components/veta/image-picker'
-import { useDataStore, type Portafolio } from '@/lib/data'
+import type { Portafolio, EspacioVariante } from '@/lib/data'
+import { usePortafolioSnapshot, TABLAS_PORTAFOLIO } from '@/lib/data/queries/usePortafolioQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { portafolioKeys } from '@/lib/data/queries/queryKeys'
 import {
   useActualizarPortafolioMutation,
   useCrearPortafolioMutation,
@@ -465,23 +468,23 @@ export default function ProyectoPortafolioPage() {
   const params = useParams()
   const router = useRouter()
   const proyectoId = params.proyectoId as string
-  const store = useDataStore()
+  const { data: snap } = usePortafolioSnapshot()
+  useInvalidarAlCambiarTablas(portafolioKeys.snapshot, TABLAS_PORTAFOLIO)
   const { mutateAsync: publicarPortafolio } = usePublicarPortafolioMutation()
   const { mutateAsync: despublicarPortafolio } = useDespublicarPortafolioMutation()
   const { mutateAsync: eliminarPortafolio } = useEliminarPortafolioMutation()
 
-  const proyecto = store.proyectos.obtenerPorId(proyectoId)
+  const proyecto = snap?.proyectos.find((p) => p.id === proyectoId)
 
   // Un proyecto puede tener varios tipos de espacio (cocina + closet + ...) — cada uno con su
   // propia galería curada de portafolio. La tabla nunca tuvo restricción de unicidad por
   // proyectoId; el límite de "una sola entrada" era solo de esta pantalla (2026-08-25).
-  // useDataStore() ya suscribe este componente a los cambios del store (useSyncExternalStore) —
-  // no hace falta memoizar este filtro, son pocas entradas por proyecto.
-  const entradasProyecto = store.portafolio.listar()
+  // Son pocas entradas por proyecto: no hace falta memoizar este filtro.
+  const entradasProyecto = (snap?.portafolio ?? [])
     .filter((p) => p.proyectoId === proyectoId)
     .sort((a, b) => a.orden - b.orden)
 
-  const espaciosProyecto = store.espacios.porProyecto(proyectoId)
+  const espaciosProyecto: EspacioVariante[] = (snap?.espacios ?? []).filter((e) => e.proyectoId === proyectoId)
   const espaciosAgrupados = Array.from(
     espaciosProyecto.reduce((mapa, e) => {
       const actual = mapa.get(e.nombreEspacio)

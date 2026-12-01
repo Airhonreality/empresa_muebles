@@ -1569,5 +1569,32 @@
     "clasificacion": "protegida",
     "permiso": "erp:acceso",
     "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-equipo.ts",
+    "nombre": "obtenerSnapshotEquipoAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "equipo:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-portafolio.ts",
+    "nombre": "obtenerSnapshotPortafolioAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "marketing:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-pedidos-web.ts",
+    "nombre": "obtenerSnapshotPedidosWebAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "comercial:leer",
+    "ambigua": false
   }
 ]

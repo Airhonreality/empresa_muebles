@@ -15,6 +15,9 @@ export const obtenerSnapshotFinanzasAction = protegerAccion({ permiso: "finanzas
     proveedores,
     proyectos,
     registrosGate,
+    clientes,
+    personas,
+    parametros,
   ] = await Promise.all([
     db.select().from(s.cuentasFinancieras),
     db.select().from(s.movimientosFinancieros),
@@ -28,6 +31,9 @@ export const obtenerSnapshotFinanzasAction = protegerAccion({ permiso: "finanzas
       nombreProyecto: s.proyectos.nombreProyecto,
     }).from(s.proyectos),
     db.select().from(s.registrosGateCaja),
+    db.select({ id: s.clientes.id, nombre: s.clientes.nombre }).from(s.clientes),
+    db.select({ id: s.personas.id, nombre: s.personas.nombre }).from(s.personas),
+    db.select().from(s.parametros),
   ])
 
   return {
@@ -39,5 +45,8 @@ export const obtenerSnapshotFinanzasAction = protegerAccion({ permiso: "finanzas
     proveedores,
     proyectos,
     registrosGate: registrosGate as unknown as FinanzasSnapshot['registrosGate'],
+    clientes,
+    personas,
+    parametros: parametros as unknown as FinanzasSnapshot['parametros'],
   }
 });

@@ -7,7 +7,6 @@ import { Button } from '@/components/veta/button'
 import { Busqueda } from '@/components/veta/busqueda'
 import { CopyField } from '@/components/veta/copy-field'
 import { Modal } from '@/components/veta/modal'
-import { useDataStore } from '@/lib/data'
 import { useActualizarVerificadorMutation } from '@/lib/data/queries/proyecto-compat'
 import {
   useAsignarRolMutation,
@@ -23,7 +22,10 @@ import {
   listarEstadoCuentasAction,
 } from '@/lib/auth/actions'
 import type { EstadoCuentaEmpleado } from '@/lib/auth/session'
-import type { PersonaRol, Persona } from '@/lib/data'
+import type { PersonaRol, Persona, Proyecto } from '@/lib/data'
+import { useEquipoSnapshot, TABLAS_EQUIPO } from '@/lib/data/queries/useEquipoQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { equipoKeys } from '@/lib/data/queries/queryKeys'
 
 type RolCanonico = 'admin' | 'comercial' | 'desarrollador' | 'compras' | 'taller' | 'finanzas' | 'supervisora_qa'
 
@@ -47,22 +49,22 @@ const ROLES_TONE: Record<RolCanonico, 'info' | 'warning' | 'danger' | 'neutral'>
   supervisora_qa: 'danger',
 }
 
+const SIN_ROLES: PersonaRol[] = []
+const SIN_PERSONAS: Persona[] = []
+const SIN_PROYECTOS: Proyecto[] = []
+
 export default function EquipoPage() {
-  const store = useDataStore()
+  const { data: snap } = useEquipoSnapshot()
+  useInvalidarAlCambiarTablas(equipoKeys.snapshot, TABLAS_EQUIPO)
   const asignarRol = useAsignarRolMutation()
   const crearPersona = useCrearPersonaMutation()
   const desactivarPersona = useDesactivarPersonaMutation()
   const reactivarPersona = useReactivarPersonaMutation()
   const desasignarRol = useDesasignarRolMutation()
   const actualizarVerificador = useActualizarVerificadorMutation()
-  const version = store.getVersion()
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const personasRolesActivos = useMemo(() => store.personasRoles.activos(), [store, version])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const personas = useMemo(() => store.personas.listar(), [store, version])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const proyectos = useMemo(() => store.proyectos.listar(), [store, version])
+  const personasRolesActivos = useMemo(() => (snap?.personasRoles ?? SIN_ROLES).filter(pr => pr.activo), [snap])
+  const personas = useMemo(() => snap?.personas ?? SIN_PERSONAS, [snap])
+  const proyectos = useMemo<Proyecto[]>(() => snap?.proyectos ?? SIN_PROYECTOS, [snap])
 
   const [nuevoNombre, setNuevoNombre] = useState('')
   const [nuevoEmail, setNuevoEmail] = useState('')

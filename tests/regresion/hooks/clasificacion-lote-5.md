@@ -42,3 +42,38 @@ Cambios de comportamiento:
    (mismo criterio de `masRecientePrimero` que la fachada anterior).
 3. Los modales que aún escriben por el DataStore (`ProveedorFormModal`, `CuentasBancariasProveedorModal`)
    se migran en la fase de componentes; sus cambios se reflejan por NOTIFY en estas pantallas.
+
+## Lote 5.3 (ERP, 4 pantallas, equipo y finanzas)
+
+| Pantalla | Entidades que leía del DataStore | Lectura nueva (acción / clave) | Tablas NOTIFY |
+|---|---|---|---|
+| `equipo/page.tsx` | personas, personasRoles (activos), proyectos | `obtenerSnapshotEquipoAction` / `equipoKeys.snapshot` | personas, personas_roles, proyectos, obligaciones_pendientes |
+| `equipo/[personaId]/page.tsx` | personas, personasRoles, obligacionesPendientes | mismo snapshot | mismo conjunto |
+| `finanzas/obligaciones/page.tsx` | obligacionesPendientes, cuentasFinancieras, proveedores, clientes, proyectos, personas | `obtenerSnapshotFinanzasAction` / `finanzasKeys.snapshot` (ampliado con clientes y personas solo id/nombre, y parámetros) | tablas de `TABLAS_FINANZAS_SNAPSHOT` |
+| `finanzas/parametros/page.tsx` | parametros | mismo snapshot de finanzas | parametros y resto de finanzas |
+
+Cambios de comportamiento:
+1. `equipo/[personaId]`: la ficha se monta cuando llega el snapshot (muestra "Cargando persona…"
+   antes). Antes el primer render ya tenía la persona. Sin cambio de datos ni de formulario.
+2. `finanzas/parametros`: el formulario se monta cuando llega el snapshot (muestra "Cargando
+   parámetros…" antes). Los valores iniciales de los campos vienen de la base, igual que antes.
+3. El snapshot de finanzas ahora también trae `clientes` y `personas` (solo id y nombre), y
+   `parametros` completos. Los consumidores existentes ignoran los campos nuevos.
+
+## Lote 5.4 (ERP, portafolio y pedidos web)
+
+| Pantalla | Entidades que leía del DataStore | Lectura nueva (acción / clave) | Tablas NOTIFY |
+|---|---|---|---|
+| `portafolio/page.tsx` | portafolio, proyectos | `obtenerSnapshotPortafolioAction` / `portafolioKeys.snapshot` | `TABLAS_PORTAFOLIO` |
+| `portafolio/nuevo/page.tsx` | proyectos, catalogosEspaciosArquitectonicos, portafolio | mismo snapshot | mismo conjunto |
+| `proyectos/[proyectoId]/portafolio/page.tsx` | proyectos, portafolio, espacios (por proyecto) | mismo snapshot (espacios = `espacio_variantes` sin contenedores) | mismo conjunto |
+| `pedidos-web/page.tsx` | pedidosWeb, clientes, proyectos; escritura `proyectos.crear` | `obtenerSnapshotPedidosWebAction` / `pedidosWebKeys.snapshot`; alta de proyecto por `useCrearProyectoDesdePedidoMutation` (usa `crearProyectoAction`) | `TABLAS_PEDIDOS_WEB` |
+
+Cambios de comportamiento:
+1. `portafolio/nuevo`: el formulario se monta cuando llega el snapshot ("Cargando entrada…" antes).
+   Los valores iniciales de la edición vienen de la base, igual que antes.
+2. `proyectos/[id]/portafolio`: los espacios del proyecto se toman de `espacio_variantes` directamente.
+   La fachada anterior aplicaba contenedores descriptivos sobre esos espacios, pero esta pantalla solo
+   usa id, nombre, tipo y activa, así que no hay cambio visible.
+3. `pedidos-web`: el alta de proyecto al enganchar un pedido ya no pasa por el DataStore: se invalida el
+   snapshot de pedidos web y el de proyectos llega por NOTIFY.

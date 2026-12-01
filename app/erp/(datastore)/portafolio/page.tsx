@@ -9,7 +9,10 @@ import { useRouter } from 'next/navigation'
 import { Badge } from '@/components/veta/badge'
 import { Button, LinkButton } from '@/components/veta/button'
 import { Busqueda } from '@/components/veta/busqueda'
-import { useDataStore, type Portafolio } from '@/lib/data'
+import type { Portafolio, Proyecto } from '@/lib/data'
+import { usePortafolioSnapshot, TABLAS_PORTAFOLIO } from '@/lib/data/queries/usePortafolioQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { portafolioKeys } from '@/lib/data/queries/queryKeys'
 import {
   useActualizarPortafolioMutation,
   useDespublicarPortafolioMutation,
@@ -115,19 +118,19 @@ function TarjetaEspacioAdmin({
   )
 }
 
+const SIN_ENTRADAS: Portafolio[] = []
+const SIN_PROYECTOS: Proyecto[] = []
+
 export default function PortafolioAdminPage() {
-  const store = useDataStore()
+  const { data: snap } = usePortafolioSnapshot()
+  useInvalidarAlCambiarTablas(portafolioKeys.snapshot, TABLAS_PORTAFOLIO)
   const { mutateAsync: publicarPortafolio } = usePublicarPortafolioMutation()
   const { mutateAsync: despublicarPortafolio } = useDespublicarPortafolioMutation()
   const { mutateAsync: eliminarPortafolio } = useEliminarPortafolioMutation()
   const actualizarPortafolio = useActualizarPortafolioMutation()
   const router = useRouter()
-  const version = store.getVersion()
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const entradas = useMemo(() => store.portafolio.listar(), [store, version])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const proyectos = useMemo(() => store.proyectos.listar(), [store, version])
+  const entradas = useMemo<Portafolio[]>(() => snap?.portafolio ?? SIN_ENTRADAS, [snap])
+  const proyectos = useMemo(() => snap?.proyectos ?? SIN_PROYECTOS, [snap])
 
   const proyectoNombreMap = useMemo(() => {
     const map = new Map<string, string>()

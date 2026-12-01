@@ -202,6 +202,9 @@ export const ACCIONES_SOLO_LECTURA: readonly string[] = [
   // WS-G2-2 lote 5: snapshots de lectura de pantallas del ERP (sin escritura).
   'obtenerSnapshotComprasAction',
   'obtenerUsuarioActualAction',
+  'obtenerSnapshotEquipoAction',
+  'obtenerSnapshotPortafolioAction',
+  'obtenerSnapshotPedidosWebAction',
   'obtenerAcabadosCatalogoAction',
   'obtenerSnapshotHerramientasAction',
   'obtenerSnapshotTallerAction',

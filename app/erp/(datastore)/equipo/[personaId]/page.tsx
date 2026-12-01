@@ -9,8 +9,11 @@ import { SlotImagen } from '@/components/imagen/slot-imagen'
 import { SLOT_EQUIPO_FOTO } from '@/lib/imagen/slots/internos'
 import { leerFotoEscalar } from '@/lib/imagen/persistencia'
 import type { ImagenGuardada } from '@/lib/imagen/tipos'
-import { useDataStore, type OrigenObligacion, type EstadoObligacion } from '@/lib/data'
-import { useActualizarPersonaMutation } from '@/lib/data/queries/useEquipoQueries'
+import type { OrigenObligacion, EstadoObligacion } from '@/lib/data'
+import { useActualizarPersonaMutation, useEquipoSnapshot, TABLAS_EQUIPO } from '@/lib/data/queries/useEquipoQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { equipoKeys } from '@/lib/data/queries/queryKeys'
+import type { EquipoSnapshot } from '@/lib/data/queries/equipo-types'
 import { formatCurrency } from '@/lib/utils/format'
 
 type RolCanonico = 'admin' | 'comercial' | 'desarrollador' | 'compras' | 'taller' | 'finanzas' | 'supervisora_qa'
@@ -57,20 +60,33 @@ const ROLES_TONE: Record<RolCanonico, 'info' | 'warning' | 'danger' | 'neutral'>
 
 export default function PersonaPerfilPage() {
   const params = useParams()
-  const store = useDataStore()
-  const actualizarPersona = useActualizarPersonaMutation()
-  store.getVersion()
-
   const personaId = params.personaId as string
+  const { data: snap } = useEquipoSnapshot()
+  useInvalidarAlCambiarTablas(equipoKeys.snapshot, TABLAS_EQUIPO)
 
-  const persona = useMemo(() => store.personas.obtenerPorId(personaId), [store, personaId])
-  const rolesActuales = useMemo(() => {
-    const todos = store.personasRoles.activos()
-    return todos.filter(pr => pr.personaId === personaId)
-  }, [store, personaId])
+  // El formulario de la ficha se inicializa con la persona: no se monta hasta tener el snapshot,
+  // así no aparece vacío ni como "no encontrada" mientras carga.
+  if (!snap) {
+    return (
+      <div className="mx-auto max-w-4xl px-6 py-6">
+        <p className="text-text-muted">Cargando persona…</p>
+      </div>
+    )
+  }
+  return <PersonaPerfilContenido personaId={personaId} snap={snap} />
+}
+
+function PersonaPerfilContenido({ personaId, snap }: { personaId: string; snap: EquipoSnapshot }) {
+  const actualizarPersona = useActualizarPersonaMutation()
+
+  const persona = useMemo(() => snap.personas.find(p => p.id === personaId), [snap, personaId])
+  const rolesActuales = useMemo(
+    () => snap.personasRoles.filter(pr => pr.activo && pr.personaId === personaId),
+    [snap, personaId]
+  )
   const obligacionesPendientes = useMemo(
-    () => store.obligacionesPendientes.porPersona(personaId),
-    [store, personaId]
+    () => snap.obligacionesPendientes.filter(o => o.personaId === personaId),
+    [snap, personaId]
   )
 
   const [editMode, setEditMode] = useState(false)

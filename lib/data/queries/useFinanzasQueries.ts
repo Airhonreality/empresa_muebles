@@ -195,3 +195,10 @@ export function useRegistrarPagoObligacionMutation() {
     onSettled: () => void qc.invalidateQueries({ queryKey: finanzasKeys.snapshot }),
   })
 }
+
+// Tablas que alimentan el snapshot de finanzas (lecturas-finanzas.ts), para invalidarlo por NOTIFY desde
+// pantallas que no montan FinanzasSnapBridge.
+export const TABLAS_FINANZAS_SNAPSHOT = [
+  'cuentas_financieras', 'movimientos_financieros', 'obligaciones_pendientes', 'cuentas_cobro_proveedor',
+  'ordenes_compra', 'proveedores', 'proyectos', 'registros_gate_caja', 'clientes', 'personas', 'parametros',
+] as const

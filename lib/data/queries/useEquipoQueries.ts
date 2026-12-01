@@ -1,6 +1,6 @@
 'use client'
 
-import { useMutation } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import {
   actualizarPersonaAction,
   asignarRolAction,
@@ -25,6 +25,24 @@ export function useAsignarRolMutation() {
   return useMutation({
     mutationFn: ({ personaId, rolId }: { personaId: string; rolId: Parameters<typeof asignarRolAction>[1] }) =>
       asignarRolAction(personaId, rolId),
+  })
+}
+
+import { obtenerSnapshotEquipoAction } from '../actions/lecturas-equipo'
+import type { EquipoSnapshot } from './equipo-types'
+import { equipoKeys } from './queryKeys'
+
+// Snapshot de lectura de las pantallas de equipo (lote 5). Se invalida por NOTIFY desde las pantallas.
+export const TABLAS_EQUIPO = ['personas', 'personas_roles', 'proyectos', 'obligaciones_pendientes'] as const
+
+export function useEquipoSnapshot() {
+  return useQuery<EquipoSnapshot>({
+    queryKey: equipoKeys.snapshot,
+    queryFn: obtenerSnapshotEquipoAction,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+    retry: 1,
+    placeholderData: keepPreviousData,
   })
 }
 

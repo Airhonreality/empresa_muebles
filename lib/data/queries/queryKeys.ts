@@ -79,3 +79,20 @@ export const comprasKeys = {
 export const sesionKeys = {
   usuario: ['sesion', 'usuario'] as const,
 } as const
+
+// Equipo (personas y roles) y finanzas en lote 5: snapshot de equipo.
+export const equipoKeys = {
+  all: ['equipo'] as const,
+  snapshot: ['equipo', 'snapshot'] as const,
+} as const
+
+// Portafolio y pedidos web (lote 5): snapshots escopados de sus pantallas ERP.
+export const portafolioKeys = {
+  all: ['portafolio'] as const,
+  snapshot: ['portafolio', 'snapshot'] as const,
+} as const
+
+export const pedidosWebKeys = {
+  all: ['pedidos-web'] as const,
+  snapshot: ['pedidos-web', 'snapshot'] as const,
+} as const

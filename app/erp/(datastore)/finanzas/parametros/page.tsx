@@ -4,8 +4,10 @@ import { useState, useMemo, useCallback } from "react";
 import { Button } from "@/components/veta/button";
 import { MoneyInput } from "@/components/veta/money-input";
 import { NumberInput } from "@/components/veta/number-input";
-import { useDataStore } from "@/lib/data";
-import { useActualizarParametroMutation } from "@/lib/data/queries/useFinanzasQueries";
+import type { Parametro } from "@/lib/data";
+import { useActualizarParametroMutation, useFinanzasSnapshot, TABLAS_FINANZAS_SNAPSHOT } from "@/lib/data/queries/useFinanzasQueries";
+import { useInvalidarAlCambiarTablas } from "@/lib/data/queries/useInvalidarAlCambiarTablas";
+import { finanzasKeys } from "@/lib/data/queries/queryKeys";
 import { PARAMETROS_DEFAULT, type ParametrosFinanzas, type RolJornada, type TipoCosto } from "@/lib/modules/finanzas";
 
 // Claves de parámetros en la base de datos (mock)
@@ -27,12 +29,18 @@ const PARAM_KEYS = {
   reduccionComisionExtremoPct: "reduccion_comision_extremo_pct",
 } as const;
 
+// El formulario inicializa su estado con los parámetros: no se monta hasta tener el snapshot.
 export default function FinanzasParametrosPage() {
-  const store = useDataStore();
+  const { data: snap } = useFinanzasSnapshot();
+  useInvalidarAlCambiarTablas(finanzasKeys.snapshot, TABLAS_FINANZAS_SNAPSHOT);
+  if (!snap) {
+    return <div className="mx-auto max-w-4xl px-6 py-6"><p className="text-text-muted">Cargando parámetros…</p></div>;
+  }
+  return <ParametrosFinanzasFormulario parametros={snap.parametros} />;
+}
+
+function ParametrosFinanzasFormulario({ parametros }: { parametros: Parametro[] }) {
   const actualizarParametro = useActualizarParametroMutation();
-  
-  // Cargar parámetros actuales desde el store (mock)
-  const parametros = store.parametros.listar();
   
   // Estado local para el formulario
   const [form, setForm] = useState<ParametrosFinanzas>(() => {

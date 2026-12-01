@@ -5,8 +5,11 @@
 // (SEO auto) → (4) publicar/despublicar. Con ?id= entra en modo edición de una entrada libre existente.
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useMemo, useState, type ChangeEvent } from 'react'
-import { useDataStore, type Portafolio } from '@/lib/data'
-import { useActualizarPortafolioMutation, useCrearPortafolioMutation } from '@/lib/data/queries/usePortafolioQueries'
+import type { Portafolio } from '@/lib/data'
+import { useActualizarPortafolioMutation, useCrearPortafolioMutation, usePortafolioSnapshot, TABLAS_PORTAFOLIO } from '@/lib/data/queries/usePortafolioQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { portafolioKeys } from '@/lib/data/queries/queryKeys'
+import type { PortafolioSnapshot } from '@/lib/data/queries/portafolio-types'
 import { Button, LinkButton } from '@/components/veta/button'
 import { Badge } from '@/components/veta/badge'
 import { ImagePicker } from '@/components/veta/image-picker'
@@ -26,25 +29,33 @@ function inicialClienteDeTitulo(titulo: string | null | undefined): string | nul
 const PASOS = ['Proyecto', 'Espacio', 'Fotos', 'Publicar']
 
 export default function NuevaEntradaPortafolioPage() {
-  const router = useRouter()
   const searchParams = useSearchParams()
-  const editandoId = searchParams.get('id')
-  const store = useDataStore()
+  const { data: snap } = usePortafolioSnapshot()
+  useInvalidarAlCambiarTablas(portafolioKeys.snapshot, TABLAS_PORTAFOLIO)
+  // El formulario inicializa su estado con la entrada a editar: no se monta hasta tener el snapshot.
+  if (!snap) {
+    return <div className="mx-auto max-w-3xl px-6 py-6"><p className="text-text-muted">Cargando entrada…</p></div>
+  }
+  return <NuevaEntradaPortafolioFormulario snap={snap} editandoId={searchParams.get('id')} />
+}
+
+function NuevaEntradaPortafolioFormulario({ snap, editandoId }: { snap: PortafolioSnapshot; editandoId: string | null }) {
+  const router = useRouter()
   const actualizarPortafolio = useActualizarPortafolioMutation()
   const { mutateAsync: crearPortafolio } = useCrearPortafolioMutation()
   const { guard: guardGuardar, isPending: guardando } = usePendingGuard()
 
   // Proyectos disponibles para asociar (o liberar) la entrada.
-  const proyectos = store.proyectos.listar()
+  const proyectos = snap.proyectos
   // Taxonomía orgánica de espacios (independiente de las landings).
-  const catalogoOrganico = store.catalogosEspaciosArquitectonicos.listar()
+  const catalogoOrganico = snap.catalogosEspacios
 
   // En modo edición, cargar la entrada libre existente.
-  const entradas = store.portafolio.listar()
+  const entradas = snap.portafolio
   const entradaEditando: Portafolio | null = useMemo(
     () => (editandoId ? entradas.find((e) => e.id === editandoId) ?? null : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [editandoId, store.getVersion()]
+    [editandoId, snap]
   )
 
   const [paso, setPaso] = useState(1)

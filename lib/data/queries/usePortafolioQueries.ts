@@ -7,7 +7,23 @@ import {
   eliminarAtributoTecnicoAction,
   obtenerAtributosTecnicosAdminAction,
 } from '../actions/atributos-tecnicos'
-import { atributosTecnicosKeys } from './queryKeys'
+import { atributosTecnicosKeys, portafolioKeys } from './queryKeys'
+import { obtenerSnapshotPortafolioAction } from '../actions/lecturas-portafolio'
+import type { PortafolioSnapshot } from './portafolio-types'
+
+// Snapshot de lectura de las pantallas ERP de portafolio (lote 5). Se invalida por NOTIFY desde cada pantalla.
+export const TABLAS_PORTAFOLIO = ['portafolio', 'proyectos', 'espacio_variantes', 'catalogo_espacios_arquitectonicos'] as const
+
+export function usePortafolioSnapshot() {
+  return useQuery<PortafolioSnapshot>({
+    queryKey: portafolioKeys.snapshot,
+    queryFn: obtenerSnapshotPortafolioAction,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+    retry: 1,
+    placeholderData: keepPreviousData,
+  })
+}
 import {
   actualizarPortafolioAction,
   crearPortafolioAction,
