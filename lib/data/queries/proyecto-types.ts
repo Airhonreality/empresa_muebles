@@ -4,8 +4,11 @@ import type {
   Cliente,
   Cronograma,
   CronogramaEtapa,
+  CheckProduccion,
+  ComunicacionProgreso,
   CuentaFinanciera,
   DesfaseCronograma,
+  DocumentoProyecto,
   EspacioArtefacto,
   EspacioVariante,
   Instalacion,
@@ -13,6 +16,7 @@ import type {
   Modulo,
   ModuloArtefacto,
   NotaReunion,
+  NovedadCritica,
   ObligacionPendiente,
   OrdenCompra,
   ProductoCatalogo,
@@ -44,6 +48,11 @@ export interface ProyectoSnapshot {
   modulosArtefactos: ModuloArtefacto[]
   catalogo: ProductoCatalogo[]
   cuentas: CuentaFinanciera[]
+  /** Lote 5: checks, novedades, comunicaciones y documentos del proyecto (pantallas de cronograma y documentos). */
+  checks: CheckProduccion[]
+  novedades: NovedadCritica[]
+  comunicaciones: ComunicacionProgreso[]
+  documentos: DocumentoProyecto[]
 }
 
 export const PROYECTO_VACIO: ProyectoSnapshot = {
@@ -68,4 +77,8 @@ export const PROYECTO_VACIO: ProyectoSnapshot = {
   modulosArtefactos: [],
   catalogo: [],
   cuentas: [],
+  checks: [],
+  novedades: [],
+  comunicaciones: [],
+  documentos: [],
 }

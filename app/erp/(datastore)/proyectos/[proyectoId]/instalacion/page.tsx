@@ -4,7 +4,11 @@ import { useMemo, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
-import { useDataStore, type EstadoInstalacion, type Instalacion } from '@/lib/data'
+import type { EstadoInstalacion, Instalacion } from '@/lib/data'
+import { useProyectoSnapshot } from '@/lib/data/queries/proyecto-compat'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { TABLAS_PROYECTO_SNAPSHOT } from '@/lib/data/queries/ProyectoSnapBridge'
+import { proyectoKeys } from '@/lib/data/queries/queryKeys'
 import {
   useIniciarInstalacionMutation,
   useMarcarFallidaInstalacionMutation,
@@ -25,25 +29,26 @@ export default function InstalacionPage() {
   const params = useParams()
   const router = useRouter()
   const proyectoId = params.proyectoId as string
-  const store = useDataStore()
-  const version = store.getVersion()
+  const { data: snap } = useProyectoSnapshot(proyectoId)
+  useInvalidarAlCambiarTablas(proyectoKeys.detalle(proyectoId), TABLAS_PROYECTO_SNAPSHOT)
   const programarInstalacion = useProgramarInstalacionMutation()
   const iniciarInstalacion = useIniciarInstalacionMutation()
   const marcarInstalada = useMarcarInstaladaMutation()
   const marcarFallidaInstalacion = useMarcarFallidaInstalacionMutation()
 
-  const proyecto = store.proyectos.obtenerPorId(proyectoId)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const instalaciones = useMemo(() => proyecto ? store.instalaciones.porProyecto(proyectoId) : [], [proyectoId, store, version])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const citaciones = useMemo(() => proyecto ? store.citacionesCalidad.porProyecto(proyectoId) : [], [proyectoId, store, version])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const verificaciones = useMemo(() => proyecto ? store.verificaciones.porProyecto(proyectoId) : [], [proyectoId, store, version])
+  const proyecto = snap?.proyecto ?? null
+  const instalaciones = useMemo(() => proyecto ? snap?.instalaciones ?? [] : [], [proyecto, snap])
+  const citaciones = useMemo(() => proyecto ? snap?.citaciones ?? [] : [], [proyecto, snap])
+  const verificaciones = useMemo(() => proyecto ? snap?.verificaciones ?? [] : [], [proyecto, snap])
 
   const [fechaInicio, setFechaInicio] = useState('')
   const [fechaFin, setFechaFin] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const [fallidaMotivos, setFallidaMotivos] = useState<Record<string, string>>({})
+
+  if (!snap) {
+    return <div className="mx-auto max-w-6xl px-6 py-6"><p className="text-text-muted">Cargando proyecto…</p></div>
+  }
 
   if (!proyecto) {
     return (

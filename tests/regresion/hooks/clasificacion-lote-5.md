@@ -97,3 +97,23 @@ Cambios de comportamiento:
    responde (antes el id estaba disponible en el primer render).
 4. `compras/[ordenCompraId]` y `recepcion`: muestran "Cargando orden de compra…" antes del snapshot,
    en vez de "orden no encontrada".
+
+## Lote 5.6 (ERP, ciclo de producción por proyecto)
+
+Estas cuatro pantallas usan la ficha de proyecto (`proyectoKeys.detalle`, `obtenerSnapshotProyectoAction`),
+que se amplió con `checks`, `novedades`, `comunicaciones` y `documentos` del proyecto. Las pantallas
+no montan `ProyectoSnapBridge` (solo lo monta el layout de la ficha), así que invalidan con
+`useInvalidarAlCambiarTablas` y la lista `TABLAS_PROYECTO_SNAPSHOT` (exportada desde ese bridge).
+
+| Pantalla | Entidades que leía del DataStore | Lectura (clave) |
+|---|---|---|
+| `proyectos/[id]/cronograma/page.tsx` | proyectos, cronogramas, cronogramaEtapas, desfases, checks, novedades, comunicaciones | `proyectoKeys.detalle(id)` |
+| `proyectos/[id]/instalacion/page.tsx` | proyectos, instalaciones, citacionesCalidad, verificaciones | `proyectoKeys.detalle(id)` |
+| `proyectos/[id]/entrega/page.tsx` | proyectos, instalaciones, actasEntrega | `proyectoKeys.detalle(id)` |
+| `proyectos/[id]/documentos/page.tsx` | proyectos, documentosProyecto | `proyectoKeys.detalle(id)` |
+
+Cambios de comportamiento:
+1. Las cuatro muestran "Cargando proyecto…" antes del snapshot, en vez de "Proyecto no encontrado".
+2. Cronograma, instalación, entrega y documentos cargan más datos que antes: la ficha completa del
+   proyecto (la misma lectura que usa `/erp/proyectos/[id]`). Sin cambio de reglas.
+3. Los checks del snapshot pasan por `num()` / `numOrNull()` (mismo mapeo que la hidratación anterior).

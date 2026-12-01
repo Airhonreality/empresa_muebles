@@ -4,7 +4,11 @@ import { useState, useCallback } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
-import { useDataStore, type CronogramaEtapa, type CausaDesfase, type EstadoNovedadCritica, type DesenlaceCheck } from '@/lib/data'
+import type { CronogramaEtapa, CausaDesfase, EstadoNovedadCritica, DesenlaceCheck } from '@/lib/data'
+import { useProyectoSnapshot } from '@/lib/data/queries/proyecto-compat'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { TABLAS_PROYECTO_SNAPSHOT } from '@/lib/data/queries/ProyectoSnapBridge'
+import { proyectoKeys } from '@/lib/data/queries/queryKeys'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import {
   useActualizarEstadoNovedadMutation,
@@ -48,7 +52,8 @@ export default function CronogramaPage() {
   const params = useParams()
   const router = useRouter()
   const proyectoId = params.proyectoId as string
-  const store = useDataStore()
+  const { data: snap } = useProyectoSnapshot(proyectoId)
+  useInvalidarAlCambiarTablas(proyectoKeys.detalle(proyectoId), TABLAS_PROYECTO_SNAPSHOT)
   const aplicarDesfase = useAplicarDesfaseMutation(proyectoId)
   const { mutateAsync: crearNovedad } = useCrearNovedadMutation()
   const { mutateAsync: actualizarEstadoNovedad } = useActualizarEstadoNovedadMutation()
@@ -57,15 +62,15 @@ export default function CronogramaPage() {
   const crearCheck = useCrearCheckMutation()
   const confirmarCheck = useConfirmarCheckMutation()
 
-  const proyecto = store.proyectos.obtenerPorId(proyectoId)
-  const cronograma = proyecto ? store.cronogramas.porProyecto(proyectoId) : undefined
-  const etapas = cronograma ? store.cronogramaEtapas.porCronograma(cronograma.id) : []
-  const desfases = proyecto ? store.desfases.porProyecto(proyectoId) : []
+  const proyecto = snap?.proyecto ?? null
+  const cronograma = proyecto ? snap?.cronograma ?? undefined : undefined
+  const etapas = cronograma ? snap?.cronogramaEtapas ?? [] : []
+  const desfases = proyecto ? snap?.desfases ?? [] : []
   const desfasesAplicados = desfases.filter(d => d.aplicado)
   const ultimoDesfaseAplicado = desfasesAplicados.length > 0 ? desfasesAplicados[desfasesAplicados.length - 1] : null
-  const checks = proyecto ? store.checks.porProyecto(proyectoId) : []
-  const novedades = proyecto ? store.novedades.porProyecto(proyectoId) : []
-  const comunicaciones = proyecto ? store.comunicaciones.porProyecto(proyectoId) : []
+  const checks = proyecto ? snap?.checks ?? [] : []
+  const novedades = proyecto ? snap?.novedades ?? [] : []
+  const comunicaciones = proyecto ? snap?.comunicaciones ?? [] : []
 
   // Derivados directos: arreglos pequeños (mock), no ameritan useMemo — y
   // memoizar sobre una referencia que ya cambia cada render (etapas/checks/
@@ -124,6 +129,10 @@ export default function CronogramaPage() {
   const { guard: guardRegistrarNovedad, isPending: registrandoNovedad } = usePendingGuard()
   const { guard: guardGenerarCheck, isPending: generandoCheck } = usePendingGuard()
   const { guard: guardCrearComunicacion, isPending: creandoComunicacion } = usePendingGuard()
+
+  if (!snap) {
+    return <div className="mx-auto max-w-6xl px-6 py-6"><p className="text-text-muted">Cargando proyecto…</p></div>
+  }
 
   if (!proyecto) {
     return (

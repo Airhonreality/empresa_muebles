@@ -9,7 +9,11 @@ import { SlotImagen } from '@/components/imagen/slot-imagen'
 import { SLOT_DOCUMENTO_IMAGEN } from '@/lib/imagen/slots/internos'
 import { leerImagenes } from '@/lib/imagen/persistencia'
 import type { ImagenGuardada } from '@/lib/imagen/tipos'
-import { useDataStore, type DocumentoProyecto, type MacroFaseProyecto, type AlojadorDocumento } from '@/lib/data'
+import type { DocumentoProyecto, MacroFaseProyecto, AlojadorDocumento } from '@/lib/data'
+import { useProyectoSnapshot } from '@/lib/data/queries/proyecto-compat'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { TABLAS_PROYECTO_SNAPSHOT } from '@/lib/data/queries/ProyectoSnapBridge'
+import { proyectoKeys } from '@/lib/data/queries/queryKeys'
 import { useCrearDocumentoProyectoMutation, useEliminarDocumentoProyectoMutation } from '@/lib/data/queries/useDocumentosQueries'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 
@@ -33,14 +37,13 @@ export default function DocumentosPage() {
   const params = useParams()
   const router = useRouter()
   const proyectoId = params.proyectoId as string
-  const store = useDataStore()
+  const { data: snap } = useProyectoSnapshot(proyectoId)
+  useInvalidarAlCambiarTablas(proyectoKeys.detalle(proyectoId), TABLAS_PROYECTO_SNAPSHOT)
   const { mutateAsync: crearDocumento } = useCrearDocumentoProyectoMutation()
   const { mutateAsync: eliminarDocumento } = useEliminarDocumentoProyectoMutation()
-  const version = store.getVersion()
 
-  const proyecto = store.proyectos.obtenerPorId(proyectoId)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const documentos = useMemo(() => proyecto ? store.documentosProyecto.porProyecto(proyectoId) : [], [proyectoId, store, version])
+  const proyecto = snap?.proyecto ?? null
+  const documentos = useMemo<DocumentoProyecto[]>(() => proyecto ? snap?.documentos ?? [] : [], [proyecto, snap])
 
   const [modalAbierto, setModalAbierto] = useState(false)
   const [tab, setTab] = useState<Tab>('imagen')
@@ -52,6 +55,10 @@ export default function DocumentosPage() {
 
   const { guard: guardSubmitImagen, isPending: guardandoImagen } = usePendingGuard()
   const { guard: guardSubmitDrive, isPending: guardandoDrive } = usePendingGuard()
+
+  if (!snap) {
+    return <div className="mx-auto max-w-6xl px-6 py-6"><p className="text-text-muted">Cargando proyecto…</p></div>
+  }
 
   if (!proyecto) {
     return (

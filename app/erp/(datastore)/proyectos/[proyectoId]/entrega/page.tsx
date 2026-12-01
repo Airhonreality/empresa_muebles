@@ -8,7 +8,11 @@ import { SlotImagen } from '@/components/imagen/slot-imagen'
 import { urlsDe } from '@/lib/imagen/persistencia'
 import type { ImagenGuardada } from '@/lib/imagen/tipos'
 import { SLOT_ENTREGA_FOTOS } from '@/lib/imagen/slots/internos'
-import { useDataStore, type EstadoActaEntrega } from '@/lib/data'
+import type { EstadoActaEntrega } from '@/lib/data'
+import { useProyectoSnapshot } from '@/lib/data/queries/proyecto-compat'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { TABLAS_PROYECTO_SNAPSHOT } from '@/lib/data/queries/ProyectoSnapBridge'
+import { proyectoKeys } from '@/lib/data/queries/queryKeys'
 import {
   useEnviarActaEntregaMutation,
   useFirmarActaEntregaMutation,
@@ -31,22 +35,24 @@ export default function EntregaPage() {
   const params = useParams()
   const router = useRouter()
   const proyectoId = params.proyectoId as string
-  const store = useDataStore()
+  const { data: snap } = useProyectoSnapshot(proyectoId)
+  useInvalidarAlCambiarTablas(proyectoKeys.detalle(proyectoId), TABLAS_PROYECTO_SNAPSHOT)
   const generarActa = useGenerarActaEntregaMutation()
   const enviarActa = useEnviarActaEntregaMutation()
   const firmarActa = useFirmarActaEntregaMutation()
-  const version = store.getVersion()
 
-  const proyecto = store.proyectos.obtenerPorId(proyectoId)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const instalaciones = useMemo(() => proyecto ? store.instalaciones.porProyecto(proyectoId) : [], [proyectoId, store, version])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const acta = useMemo(() => proyecto ? store.actasEntrega.porProyecto(proyectoId) : undefined, [proyectoId, store, version])
+  const proyecto = snap?.proyecto ?? null
+  const instalaciones = useMemo(() => proyecto ? snap?.instalaciones ?? [] : [], [proyecto, snap])
+  const acta = useMemo(() => proyecto ? snap?.acta ?? undefined : undefined, [proyecto, snap])
 
   const [holgura, setHolgura] = useState('12')
   const [observaciones, setObservaciones] = useState('')
   const [fotos, setFotos] = useState<ImagenGuardada[]>([])
   const [error, setError] = useState<string | null>(null)
+
+  if (!snap) {
+    return <div className="mx-auto max-w-6xl px-6 py-6"><p className="text-text-muted">Cargando proyecto…</p></div>
+  }
 
   if (!proyecto) {
     return (
