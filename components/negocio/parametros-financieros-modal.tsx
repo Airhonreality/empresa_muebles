@@ -21,7 +21,7 @@ export interface ParametrosFinancierosModalProps {
   proyecto: Proyecto;
   /** Inyectado por el caller (2026-09-11, corrección de bug real): este modal vive DENTRO del
    * cotizador, cuya pantalla lee `proyecto` de un snapshot TanStack Query escopado
-   * (`useCotizadorCompat`), no del `useDataStore()` global. Escribir por el store equivocado
+   * (`useCotizadorCompat`), no de un store global. Escribir por el store equivocado
    * guardaba el dato en Neon correctamente pero la pantalla no se enteraba hasta que el
    * long-poll (hasta 4s) alcanzara a invalidar — se veía como "el costo no se está sumando".
    * Recibir la función de escritura por prop deja que cada pantalla inyecte el store correcto

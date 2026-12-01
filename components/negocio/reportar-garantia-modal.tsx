@@ -6,7 +6,7 @@ import { Button } from '@/components/veta/button';
 import { Modal } from '@/components/veta/modal';
 import { ArbolProyectoSelector } from '@/components/veta/arbol-proyecto-selector';
 import type { Modulo, Proyecto } from '@/lib/data';
-import { useDataStore } from '@/lib/data';
+import { useReportarCasoGarantiaMutation } from '@/lib/data/queries/useGarantiaQueries';
 
 interface ReportarGarantiaModalProps {
   clienteId: string;
@@ -33,8 +33,7 @@ export function ReportarGarantiaModal({
   modulos: modulosProp,
   onSuccess,
 }: ReportarGarantiaModalProps) {
-  const store = useDataStore();
-  const storeVersion = store.getVersion();
+  const reportarMut = useReportarCasoGarantiaMutation();
   const [isOpen, setIsOpen] = useState(false);
   const [selectedProyectoId, setSelectedProyectoId] = useState<string | null>(proyectoId ?? null);
   const [selectedModuloId, setSelectedModuloId] = useState<string | null>(null);
@@ -44,31 +43,18 @@ export function ReportarGarantiaModal({
   const [error, setError] = useState<string | null>(null);
 
   // Obtener proyectos elegibles (entregados) del cliente
-  const proyectosElegibles = useMemo(() => {
-    if (proyectos) {
-      return proyectos.filter((p) => p.estado === 'entregado' && p.clienteId === clienteId);
-    }
-    if (proyectoId) {
-      const proj = store.proyectos.obtenerPorId(proyectoId);
-      return proj && proj.estado === 'entregado' && proj.clienteId === clienteId ? [proj] : [];
-    }
-    return store.proyectos.listar().filter((p) => p.estado === 'entregado' && p.clienteId === clienteId);
-    // storeVersion: fuerza recomputar cuando el store muta (M-07); no se lee en el cuerpo.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [proyectos, proyectoId, clienteId, store, storeVersion]);
+  // Proyectos elegibles: los que llegan por props (el llamador ya los escopó al cliente).
+  const proyectosElegibles = useMemo(
+    () => (proyectos ?? []).filter((p) => p.estado === 'entregado' && p.clienteId === clienteId),
+    [proyectos, clienteId],
+  );
 
   // Obtener módulos del proyecto seleccionado
-  const modulos = useMemo(() => {
-    if (modulosProp && selectedProyectoId === proyectoId) {
-      return modulosProp;
-    }
-    if (selectedProyectoId) {
-      return store.modulos.porProyecto(selectedProyectoId);
-    }
-    return [];
-    // storeVersion: fuerza recomputar cuando el store muta (M-07); no se lee en el cuerpo.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modulosProp, selectedProyectoId, proyectoId, store, storeVersion]);
+  // Módulos del proyecto seleccionado, de los que llegan por props.
+  const modulos = useMemo(
+    () => (selectedProyectoId ? (modulosProp ?? []).filter((m) => m.proyectoId === selectedProyectoId) : []),
+    [modulosProp, selectedProyectoId],
+  );
 
   // Módulos elegibles para garantía (R3)
   const modulosGarantia = useMemo(
@@ -121,7 +107,7 @@ export function ReportarGarantiaModal({
       const fotosUrls: string[] = [];
 
       // Crear caso de garantía
-      const nuevoCaso = await store.casosGarantia.reportar({
+      const nuevoCaso = await reportarMut.mutateAsync({
         proyectoId: selectedProyectoId,
         moduloId: selectedModuloId,
         clienteId,
@@ -303,10 +289,9 @@ export function ReportarGarantiaModal({
   // Determinar si hay módulos elegibles
   const hasElegibleModulos = proyectoId
     ? modulosGarantia.length > 0
-    : proyectosElegibles.some((p) => {
-        const mods = store.modulos.porProyecto(p.id);
-        return mods.some((m) => m.estado === 'en_instalacion' || m.estado === 'aprobado');
-      });
+    : proyectosElegibles.some((p) =>
+        (modulosProp ?? []).some((m) => m.proyectoId === p.id && (m.estado === 'en_instalacion' || m.estado === 'aprobado')),
+      );
 
   return (
     <>

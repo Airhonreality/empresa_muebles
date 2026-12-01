@@ -890,7 +890,7 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
             garantía, costos operativos, imprevistos, descuento, ajuste — todo en un solo
             lugar discoverable, en vez de repartido entre el header y "Editar datos".
             onGuardar usa el store escopado de ESTA pantalla (useCotizadorCompat), no el
-            useDataStore() global — de lo contrario el subtotal no se actualiza al guardar
+            store de datos (retirado) global — de lo contrario el subtotal no se actualiza al guardar
             (bug real reportado por Javier 2026-09-11: escribía en Neon correctamente, pero
             la pantalla seguía leyendo el snapshot TanStack Query viejo hasta el próximo poll). */}
         {mostrarParametrosFinancieros && (

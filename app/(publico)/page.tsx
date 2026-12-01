@@ -19,7 +19,7 @@ import { HOME_IMAGES_SEO } from '@/lib/seo/home-images';
 // Server Component a propósito (auditoría 2026-08-15, P1-3): antes era 'use client', lo que
 // impedía exportar metadata/generateMetadata — Home heredaba el title/description genérico del
 // layout raíz, igual que otras 6 páginas sin metadata propia. También resuelve el hallazgo de
-// arquitectura (A1-A3 del plan): ya no depende de useDataStore()/<DataStoreProvider> (que ya no
+// arquitectura (A1-A3 del plan): ya no depende de store de datos (retirado)/<store de datos (retirado)> (que ya no
 // hidrata el árbol público, ver app/layout.tsx), trae el portafolio publicado por Server Action
 // escopada (lib/data/actions/public.ts).
 export const dynamic = 'force-dynamic';

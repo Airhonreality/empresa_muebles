@@ -11,7 +11,7 @@ import { PortafolioDetalleClient } from './PortafolioDetalleClient';
 // (bots de WhatsApp/Facebook/etc. no ejecutan JS, así que la versión 'use client'
 // anterior nunca les servía imagen/título/descripción del proyecto). La consulta a
 // datos ocurre siempre server-side vía obtenerPortafolioPorSlugAction (soporta
-// DATA_IMPL=mock y drizzle), sin depender de useDataStore()/<DataStoreProvider>.
+// DATA_IMPL=mock y drizzle), sin depender de store de datos (retirado)/<store de datos (retirado)>.
 // force-dynamic evita que `next build` intente resolver datos reales en tiempo de
 // build (mismo problema documentado en AGENTS.md para /colecciones, /portafolio).
 export const dynamic = 'force-dynamic';

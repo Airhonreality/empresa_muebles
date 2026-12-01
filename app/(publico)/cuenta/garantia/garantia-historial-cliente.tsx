@@ -8,7 +8,7 @@ import type { GarantiasClienteData } from '@/lib/data/actions/public'
 import { ETIQUETA_ESTADO_GARANTIA as ESTADO_LABEL, TONO_ESTADO_GARANTIA as ESTADO_TONE } from '@/lib/dominio/estados-garantia'
 
 // F-07 Portal Cliente — Historial de garantías del cliente.
-// Auditoría 2026-08-15 (A5): ya no consume useDataStore() — recibe los datos ya escopados a
+// Auditoría 2026-08-15 (A5): ya no consume store de datos (retirado) — recibe los datos ya escopados a
 // este clienteId como prop desde el Server Component padre.
 
 function formatDate(iso: string): string {
@@ -21,7 +21,7 @@ interface GarantiaHistorialClienteProps {
 }
 
 export function GarantiaHistorialCliente({ clienteId, data }: GarantiaHistorialClienteProps) {
-  const { casos, proyectos } = data
+  const { casos, proyectos, modulos } = data
 
   const proyectoMap = useMemo(() => {
     const map = new Map<string, string>()
@@ -46,7 +46,7 @@ export function GarantiaHistorialCliente({ clienteId, data }: GarantiaHistorialC
           <p className="text-sm text-text-muted mt-1">Historial de reportes de garantía</p>
         </div>
         {proyectosEntregados.length > 0 && (
-          <ReportarGarantiaModal clienteId={clienteId} proyectos={proyectosEntregados} />
+          <ReportarGarantiaModal clienteId={clienteId} proyectos={proyectosEntregados} modulos={modulos} />
         )}
       </header>
 

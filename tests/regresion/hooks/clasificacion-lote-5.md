@@ -117,3 +117,56 @@ Cambios de comportamiento:
 2. Cronograma, instalación, entrega y documentos cargan más datos que antes: la ficha completa del
    proyecto (la misma lectura que usa `/erp/proyectos/[id]`). Sin cambio de reglas.
 3. Los checks del snapshot pasan por `num()` / `numOrNull()` (mismo mapeo que la hidratación anterior).
+
+## Lote 5.7 (componentes de negocio)
+
+| Componente | Lectura / escritura que hacía por el DataStore | Ahora |
+|---|---|---|
+| `cuenta-financiera-modal.tsx` | alta por `store.cuentasFinancieras.crear` | `useCrearCuentaMutation` (finanzas) |
+| `editar-cliente-modal.tsx` | `store.clientes.actualizar` | `useActualizarClienteMutation` (clientes-compat) |
+| `editar-proyecto-modal.tsx` | `store.proyectos.actualizar` | `useActualizarProyectoListaMutation` (cotizador-lista-compat) |
+| `proyecto-rapido-modal.tsx` | `store.proyectos.crear` | `useCrearProyectoFinanzasMutation` |
+| `proveedor-form-modal.tsx` | `store.proveedores.crear` | `useCrearProveedorCatalogoMutation` (catalogo-compat) |
+| `cuentas-bancarias-proveedor-modal.tsx` | lectura de cuentas y bancos | snapshot de compras (`comprasKeys.snapshot`) + invalidación por `TABLAS_COMPRAS` |
+| `producto-form-modal.tsx` | catálogo y proveedores (lectura); alta, edición y baja | `useCatalogoSnapshot` (`catalogoKeys.all`) + hooks de catalogo-compat; los props siguen teniendo prioridad |
+| `reportar-garantia-modal.tsx` | proyectos y módulos (lectura); `casosGarantia.reportar` | solo props (`proyectos`, `modulos`) + `useReportarCasoGarantiaMutation` |
+| `parametros-financieros-modal.tsx` | (solo comentario) | sin cambio de código |
+
+Cambios de comportamiento:
+1. `reportar-garantia-modal`: ya no busca proyectos ni módulos por su cuenta. Los llamadores los pasan:
+   - Historial de garantías (`cuenta/garantia`): `obtenerGarantiasClienteAction` ahora devuelve también
+     `modulos` de los proyectos del cliente (solo select). Sin esto el modal no ofrecería módulos.
+   - Detalle de proyecto del cliente: pasa `proyectos={[proyecto]}` y los `modulos` que ya recibía.
+2. Los modales que escribían con el DataStore ahora invalidan por sus hooks; las listas se refrescan
+   al asentar o por NOTIFY.
+
+## Lote 5.8 (infraestructura del DataStore y páginas públicas)
+
+- Acciones públicas (`lib/data/actions/public.ts`, `portafolio.ts`): se eliminaron las ramas mock
+  (`getDataStore()`). Solo queda la consulta Drizzle, que era la rama de producción. Ninguna acción
+  cambia de firma ni de permiso. `obtenerProyectosCliente`, `obtenerProyectoCliente` y
+  `obtenerGarantiasClienteAction` usan la misma consulta que antes.
+- Sesión del portal cliente (`lib/auth/session.ts`): `login()` consulta `clientes` directo con Drizzle.
+  Antes usaba el DataStore en modo mock. Efecto: con `DATA_IMPL` distinto de `drizzle` el login ya no usa
+  datos de prueba en memoria.
+- Cotizador (`CotizadorSnapBridge`): ya no siembra la caché desde el DataStore; el layout del cotizador ya
+  hace el prefetch SSR (`HydrationBoundary`). Se mantiene la invalidación por NOTIFY.
+- Bus de cambios: `DataStoreProvider` se reemplaza por `lib/data/StoreChangeProvider.tsx`, que solo
+  emite las tablas que cambiaron (long-poll + pestaña líder + BroadcastChannel). Ya no hidrata
+  ni aplica snapshots ni deltas. Los layouts de `app/erp/(modern)` y `app/erp/(datastore)` solo lo montan.
+- Se eliminan: `DataStoreProvider.tsx`, `store.ts` (`getDataStore`), `drizzle-impl.ts` (adaptador
+  legacy), `mock-store.ts` y `mock-store.test.ts`, `snapshot.ts`, `snapshot-tables.ts` y su prueba,
+  `actions/hydrate.ts` (snapshot completo, `fetchSnapshotAction`, `fetchSnapshotTablesAction`),
+  `portafolio-publicado.test.ts` (probaba la rama mock de `portafolio.ts`), y la interfaz `DataStore` de
+  `contracts.ts`. `fetchVersionTokenAction` se mueve a `actions/longpoll.ts` (con su inventario).
+- Tipos de compat (`catalogo-compat`, `cotizador-lista-compat`): firmas explícitas en vez de
+  `DataStore[...]`.
+- `lib/data/index.ts` ya no exporta `useDataStore` ni `getDataStore`. Exporta `StoreChangeProvider` y
+  `useStoreChange` más los tipos de dominio.
+- Línea base de `verify:unit`: 85/85 archivos y 439 casos antes; 82/82 archivos y 434 casos ahora. La
+  diferencia son las pruebas de los módulos eliminados (`snapshot-tables.test.ts`,
+  `portafolio-publicado.test.ts`, y `mock-store.test.ts`, que vive en `lib/data` y no cuenta en el total
+  de casos de `verify:unit`).
+- Lo que queda con `DATA_IMPL`: `lib/auth/session.ts` (usuarios de prueba en memoria para sesiones
+  de empleado con `DATA_IMPL` distinto de drizzle), `lib/auth/audit.ts` y `lib/auth/verificadores.ts`.
+  No leen el DataStore; son otra rama de desarrollo sin base de datos y quedan fuera de este lote.

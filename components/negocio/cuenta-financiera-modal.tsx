@@ -5,7 +5,8 @@ import { Button } from '@/components/veta/button'
 import { InputField } from '@/components/veta/input-field'
 import { Modal } from '@/components/veta/modal'
 import { MoneyInput, parseMoney } from '@/components/veta/money-input'
-import { useDataStore, type CuentaFinanciera } from '@/lib/data'
+import type { CuentaFinanciera } from '@/lib/data'
+import { useCrearCuentaMutation } from '@/lib/data/queries/useFinanzasQueries'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { useToast } from '@/components/veta/toast-provider'
 
@@ -29,7 +30,7 @@ const TIPOS_CUENTA = [
 /** t-181 — Alta de cuenta financiera con saldo inicial. Para el flujo simple se usa
  *  una sola “Caja principal”; el formulario sigue disponible si más adelante agregan bancos. */
 export function CuentaFinancieraModal({ open, onClose, nombreInicial = 'Caja principal', onSaved, crearCuenta }: CuentaFinancieraModalProps) {
-  const store = useDataStore()
+  const crearCuentaMut = useCrearCuentaMutation()
   const { guard, isPending } = usePendingGuard()
   const { mostrarError } = useToast()
 
@@ -53,7 +54,7 @@ export function CuentaFinancieraModal({ open, onClose, nombreInicial = 'Caja pri
         setError('El nombre de la cuenta es obligatorio.')
         return
       }
-      const crear = crearCuenta ?? ((values) => store.cuentasFinancieras.crear(values))
+      const crear = crearCuenta ?? ((values) => crearCuentaMut.mutateAsync({ id: values.id ?? crypto.randomUUID(), values }))
       const promesa = crear({
         id: crypto.randomUUID(),
         nombre: nombre.trim(),
@@ -65,7 +66,7 @@ export function CuentaFinancieraModal({ open, onClose, nombreInicial = 'Caja pri
         .then((cuenta) => onSaved?.(cuenta))
         .catch((e) => mostrarError(e instanceof Error ? e.message : 'No se pudo crear la cuenta.'))
     })
-  }, [nombre, tipo, saldoInicial, store, onClose, onSaved, guard, mostrarError, crearCuenta])
+  }, [nombre, tipo, saldoInicial, crearCuentaMut, onClose, onSaved, guard, mostrarError, crearCuenta])
 
   return (
     <Modal open={open} onClose={onClose} title="Nueva cuenta financiera">

@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Button } from "@/components/veta/button";
 import { InputField } from "@/components/veta/input-field";
-import { useDataStore, type DataStore, type Proyecto, type Cliente } from "@/lib/data";
+import type { Proyecto, Cliente } from "@/lib/data";
+import { useActualizarProyectoListaMutation } from "@/lib/data/queries/cotizador-lista-compat";
 import { usePendingGuard } from "@/lib/hooks/usePendingGuard";
 import { opcionesTipoProyectoEditable } from "@/lib/dominio/tipos-proyecto-cotizador";
 
@@ -14,11 +15,11 @@ export interface EditarProyectoModalProps {
   clientes: Cliente[];
   onClose: () => void;
   onSaved: () => void;
-  actualizarProyecto?: DataStore['proyectos']['actualizar'];
+  actualizarProyecto?: (id: string, partial: Partial<Proyecto>) => Promise<Proyecto | null>;
 }
 
 export function EditarProyectoModal({ proyecto, clientes, onClose, onSaved, actualizarProyecto }: EditarProyectoModalProps) {
-  const store = useDataStore();
+  const actualizarProyectoMut = useActualizarProyectoListaMutation();
   const { guard: guardGuardar, isPending: guardando } = usePendingGuard();
 
   const [form, setForm] = useState({
@@ -33,7 +34,7 @@ export function EditarProyectoModal({ proyecto, clientes, onClose, onSaved, actu
   const guardar = async () => {
     const nombre = form.nombreProyecto.trim()
     if (!nombre) return
-    const actualizar = actualizarProyecto ?? store.proyectos.actualizar
+    const actualizar = actualizarProyecto ?? ((id: string, partial: Partial<Proyecto>) => actualizarProyectoMut.mutateAsync({ id, partial }))
     await actualizar(proyecto.id, {
       nombreProyecto: nombre,
       clienteId: form.clienteId ? form.clienteId : null,

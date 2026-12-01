@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/veta/button'
 import { InputField } from '@/components/veta/input-field'
 import { Modal } from '@/components/veta/modal'
-import { useDataStore, type Proyecto } from '@/lib/data'
+import type { Proyecto } from '@/lib/data'
+import { useCrearProyectoFinanzasMutation } from '@/lib/data/queries/useFinanzasQueries'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 
 interface ProyectoRapidoModalProps {
@@ -23,7 +24,7 @@ interface ProyectoRapidoModalProps {
 /** Alta mínima de proyecto desde un selector (t-181). Solo el nombre es obligatorio;
  *  cliente, dirección y el resto se completan después en el proyecto. */
 export function ProyectoRapidoModal({ open, onClose, onSaved, crearProyecto }: ProyectoRapidoModalProps) {
-  const store = useDataStore()
+  const crearProyectoMut = useCrearProyectoFinanzasMutation()
   const { guard, isPending } = usePendingGuard()
   const [nombreProyecto, setNombreProyecto] = useState('')
   const [direccionObra, setDireccionObra] = useState('')
@@ -44,7 +45,7 @@ export function ProyectoRapidoModal({ open, onClose, onSaved, crearProyecto }: P
         return
       }
       try {
-        const crear = crearProyecto ?? ((values: Parameters<NonNullable<ProyectoRapidoModalProps['crearProyecto']>>[0]) => store.proyectos.crear(values))
+        const crear = crearProyecto ?? ((values: Parameters<NonNullable<ProyectoRapidoModalProps['crearProyecto']>>[0]) => crearProyectoMut.mutateAsync(values))
         const proyecto = await crear({
           nombreProyecto: nombreProyecto.trim(),
           direccionObra: direccionObra.trim() || null,
@@ -57,7 +58,7 @@ export function ProyectoRapidoModal({ open, onClose, onSaved, crearProyecto }: P
         setError(e instanceof Error ? e.message : 'No se pudo crear el proyecto.')
       }
     })
-  }, [nombreProyecto, direccionObra, store, onSaved, onClose, guard, crearProyecto])
+  }, [nombreProyecto, direccionObra, crearProyectoMut, onSaved, onClose, guard, crearProyecto])
 
   return (
     <Modal open={open} onClose={onClose} title="Nuevo proyecto">

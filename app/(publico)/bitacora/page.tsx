@@ -7,7 +7,7 @@ import { AsesoriaBoton } from '@/components/veta/asesoria-boton'
 
 // force-dynamic (bug real en Vercel, 2026-08-16, mismo motivo que app/sitemap.ts): sin esto,
 // Next prerenderiza esta página en build time con el DATA_IMPL del entorno de build — en Vercel
-// no está seteada (cae a 'mock'), y getDataStore() rechaza mock bajo VERCEL=1, tumbando el build.
+// no está seteada (cae a 'mock'), y store de datos (retirado) rechaza mock bajo VERCEL=1, tumbando el build.
 export const dynamic = 'force-dynamic'
 
 export const metadata = {

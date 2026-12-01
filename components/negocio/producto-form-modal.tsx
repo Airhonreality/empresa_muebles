@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Modal } from '@/components/veta/modal'
 import { Button } from '@/components/veta/button'
 import { EntityFields, type EntityFieldSpec } from '@/components/veta/entity-fields'
@@ -8,10 +8,11 @@ import { ImagePicker } from '@/components/veta/image-picker'
 import { FilePicker } from '@/components/veta/file-picker'
 import { ProductoFicha, type ProductoFichaData } from '@/components/veta/producto-ficha'
 import { ProveedorFormModal } from '@/components/negocio/proveedor-form-modal'
+import { useCatalogoSnapshot, useCrearProductoCatalogoMutation, useActualizarProductoCatalogoMutation, useEliminarProductoCatalogoMutation, catalogoKeys } from '@/lib/data/queries/catalogo-compat'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { masRecientePrimero } from '@/lib/data/orden'
 import {
-  useDataStore,
   type CampoPersonalizadoProducto,
-  type DataStore,
   type ProductoCatalogo,
   type Proveedor,
 } from '@/lib/data'
@@ -140,9 +141,9 @@ export interface ProductoFormModalProps {
   onSaved?: (producto: ProductoCatalogo) => void
   catalogo?: ProductoCatalogo[]
   proveedores?: Proveedor[]
-  crearProducto?: DataStore['catalogo']['crear']
-  actualizarProducto?: DataStore['catalogo']['actualizar']
-  eliminarProducto?: DataStore['catalogo']['eliminar']
+  crearProducto?: (data: Partial<Omit<ProductoCatalogo, 'id' | 'sku' | 'createdAt'>> & { descripcion: string; unidadMedida: string }) => Promise<ProductoCatalogo | null>
+  actualizarProducto?: (id: string, partial: Partial<Omit<ProductoCatalogo, 'id' | 'sku' | 'createdAt'>>) => Promise<ProductoCatalogo | null>
+  eliminarProducto?: (id: string) => Promise<boolean>
   crearProveedor?: (payload: Partial<Proveedor> & { nombre: string }) => Promise<Proveedor>
 }
 
@@ -160,12 +161,17 @@ export function ProductoFormModal({
   eliminarProducto,
   crearProveedor,
 }: ProductoFormModalProps) {
-  const store = useDataStore()
-  const productos = catalogo ?? store.catalogo.listar()
-  const listaProveedores = proveedores ?? store.proveedores.listar()
-  const crear = crearProducto ?? store.catalogo.crear
-  const actualizar = actualizarProducto ?? store.catalogo.actualizar
-  const eliminar = eliminarProducto ?? store.catalogo.eliminar
+  // Sin props, el catálogo y los proveedores vienen del snapshot del catálogo (más reciente primero).
+  const { data: catalogoSnap } = useCatalogoSnapshot()
+  useInvalidarAlCambiarTablas(catalogoKeys.all, ['productos_catalogo', 'proveedores', 'productos_tienda'])
+  const crearProductoMut = useCrearProductoCatalogoMutation()
+  const actualizarProductoMut = useActualizarProductoCatalogoMutation()
+  const eliminarProductoMut = useEliminarProductoCatalogoMutation()
+  const productos = useMemo(() => catalogo ?? masRecientePrimero(catalogoSnap?.catalogo ?? []), [catalogo, catalogoSnap])
+  const listaProveedores = useMemo(() => proveedores ?? masRecientePrimero(catalogoSnap?.proveedores ?? []), [proveedores, catalogoSnap])
+  const crear = crearProducto ?? ((data) => crearProductoMut.mutateAsync(data))
+  const actualizar = actualizarProducto ?? ((id, partial) => actualizarProductoMut.mutateAsync({ id, patch: partial }))
+  const eliminar = eliminarProducto ?? ((id) => eliminarProductoMut.mutateAsync(id))
 
   const [form, setForm] = useState<ProductoForm>(() =>
     producto

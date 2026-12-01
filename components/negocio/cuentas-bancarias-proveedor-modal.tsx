@@ -1,17 +1,19 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Modal } from '@/components/veta/modal'
 import { Button } from '@/components/veta/button'
 import { Badge } from '@/components/veta/badge'
 import {
-  useDataStore,
   type Banco,
   type Proveedor,
   type ProveedorCuentaBancaria,
   type TipoCuentaProveedor,
   type TipoLlaveProveedor,
 } from '@/lib/data'
+import { useComprasSnapshot, TABLAS_COMPRAS } from '@/lib/data/queries/useComprasQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { comprasKeys } from '@/lib/data/queries/queryKeys'
 import {
   useActualizarCuentaBancariaProveedorMutation,
   useCrearBancoMutation,
@@ -99,9 +101,18 @@ export interface CuentasBancariasProveedorModalProps {
   onClose: () => void
 }
 
+const SIN_BANCOS: Banco[] = []
+
 export function CuentasBancariasProveedorModal({ open, proveedor, onClose }: CuentasBancariasProveedorModalProps) {
-  const store = useDataStore()
-  const cuentas = store.proveedoresCuentasBancarias.porProveedor(proveedor.id)
+  const { data: snap } = useComprasSnapshot()
+  useInvalidarAlCambiarTablas(comprasKeys.snapshot, TABLAS_COMPRAS)
+  // Principal primero, luego activas primero (mismo orden que la consulta anterior).
+  const cuentas = useMemo(
+    () => (snap?.proveedoresCuentasBancarias ?? [])
+      .filter((c) => c.proveedorId === proveedor.id)
+      .sort((a, b) => Number(b.esPrincipal) - Number(a.esPrincipal) || Number(b.activa) - Number(a.activa)),
+    [snap, proveedor.id],
+  )
   const { guard, isPending } = usePendingGuard()
   const actualizarCuenta = useActualizarCuentaBancariaProveedorMutation()
   const crearBanco = useCrearBancoMutation()
@@ -120,7 +131,7 @@ export function CuentasBancariasProveedorModal({ open, proveedor, onClose }: Cue
   const [nuevoBancoNombre, setNuevoBancoNombre] = useState('')
   const [nuevoBancoCodigo, setNuevoBancoCodigo] = useState('')
 
-  const bancosStore = store.bancos.listar()
+  const bancosStore = snap?.bancos ?? SIN_BANCOS
   const bancos = [...bancosStore, ...bancosRecientes.filter((b) => !bancosStore.some((x) => x.id === b.id))]
   const bancosPorId = new Map(bancos.map((b) => [b.id, b]))
 

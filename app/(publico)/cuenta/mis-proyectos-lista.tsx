@@ -9,7 +9,7 @@ import { formatCurrency } from '@/lib/utils/format'
 import { ETIQUETA_ESTADO_PROYECTO_CUENTA as ESTADO_LABEL, TONO_ESTADO_PROYECTO_CUENTA as ESTADO_TONE } from '@/lib/dominio/estados-proyecto'
 
 // F-07 Portal Cliente — Lista de proyectos del cliente autenticado.
-// Auditoría 2026-08-15 (A5): ya no consume useDataStore() — recibe los datos ya escopados a
+// Auditoría 2026-08-15 (A5): ya no consume store de datos (retirado) — recibe los datos ya escopados a
 // este clienteId (Server Action, aislamiento R1/R26 verificado server-side) como prop desde el
 // Server Component padre.
 

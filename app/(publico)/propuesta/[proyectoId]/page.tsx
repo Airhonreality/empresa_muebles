@@ -7,7 +7,7 @@ import {
 } from '@/lib/data/actions/public'
 import { PropuestaPublicaClient } from './PropuestaPublicaClient'
 
-// Server Component (auditoría 2026-08-15, A4): antes 'use client' con useDataStore() (leía el
+// Server Component (auditoría 2026-08-15, A4): antes 'use client' con store de datos (retirado) (leía el
 // snapshot completo del ERP — de cualquier proyecto, no solo el de este link — y filtraba
 // client-side). Ahora trae solo los datos de ESTE proyecto, ya proyectados a campos públicos
 // (R2 disenio_F08_propuesta_publica.md: sin id interno/costo/margen/proveedorId del catálogo),

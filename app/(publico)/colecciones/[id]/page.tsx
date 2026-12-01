@@ -6,7 +6,7 @@ import { SITE_URL } from '@/lib/seo/jsonld';
 import { socialMeta } from '@/lib/seo/social';
 import { Button, LinkButton } from '@/components/veta/button';
 
-// Server Component (auditoría 2026-08-15, A3/B4): antes 'use client' con useDataStore() (ya no
+// Server Component (auditoría 2026-08-15, A3/B4): antes 'use client' con store de datos (retirado) (ya no
 // hidrata el árbol público). Trae el detalle ya ensamblado (producto + catálogo público + acabados
 // con muestras) por Server Action escopada — de paso conecta el JSON-LD `Product` que existía
 // calculado pero nunca se inyectaba en un <script> (B4).

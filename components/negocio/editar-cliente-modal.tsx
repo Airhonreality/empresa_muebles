@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Button } from "@/components/veta/button";
 import { EntityFields } from "@/components/veta/entity-fields";
-import { useDataStore, type Cliente } from "@/lib/data";
+import type { Cliente } from "@/lib/data";
+import { useActualizarClienteMutation } from "@/lib/data/queries/clientes-compat";
 import { usePendingGuard } from "@/lib/hooks/usePendingGuard";
 import { useToast } from "@/components/veta/toast-provider";
 import { clienteFormFields, datosClienteParaGuardar, valoresClienteDesde } from "@/lib/forms/cliente-form-spec";
@@ -19,7 +20,7 @@ export interface EditarClienteModalProps {
 }
 
 export function EditarClienteModal({ cliente, onClose, onSaved, actualizarCliente }: EditarClienteModalProps) {
-  const store = useDataStore();
+  const actualizarClienteMut = useActualizarClienteMutation();
   const { mostrarError } = useToast();
   const { guard: guardGuardar, isPending: guardando } = usePendingGuard();
 
@@ -28,7 +29,7 @@ export function EditarClienteModal({ cliente, onClose, onSaved, actualizarClient
   const guardar = async () => {
     const datos = datosClienteParaGuardar(form)
     if (!datos.nombre) return
-    const actualizar = actualizarCliente ?? store.clientes.actualizar
+    const actualizar = actualizarCliente ?? ((id: string, partial: Partial<Pick<Cliente, "nombre" | "documento" | "telefono" | "email" | "domicilio">>) => actualizarClienteMut.mutateAsync({ id, patch: partial }))
     const promesa = actualizar(cliente.id, datos)
     onClose()
     try {

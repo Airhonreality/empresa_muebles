@@ -89,7 +89,7 @@ type FormContrato = {
 export function ContratoModal({ proyecto, cliente, clientes, espacios, itemsPorEspacio, catalogo, valorTotalCotizacion, contratoExistente, hitosExistentes, onClose, onSaved }: ContratoModalProps) {
   const router = useRouter();
   // t-166: escribe por el MISMO layer que lee la pantalla (snapshot de TanStack). Antes usaba
-  // `useDataStore()` —el store global drizzle— y por eso la edición del cliente tardaba hasta
+  // `store de datos (retirado)` —el store global drizzle— y por eso la edición del cliente tardaba hasta
   // el siguiente ciclo de long-poll en verse en pantalla.
   const { store } = useCotizadorCompat();
   const productMap = useMemo(() => new Map(catalogo.map((p) => [p.id, p])), [catalogo]);
