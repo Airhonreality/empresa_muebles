@@ -10,7 +10,12 @@ import { Badge } from '@/components/veta/badge'
 import { Button, LinkButton } from '@/components/veta/button'
 import { Busqueda } from '@/components/veta/busqueda'
 import { useDataStore, type Portafolio } from '@/lib/data'
-import { useActualizarPortafolioMutation } from '@/lib/data/queries/usePortafolioQueries'
+import {
+  useActualizarPortafolioMutation,
+  useDespublicarPortafolioMutation,
+  useEliminarPortafolioMutation,
+  usePublicarPortafolioMutation,
+} from '@/lib/data/queries/usePortafolioQueries'
 import { urlsDe } from '@/lib/imagen/persistencia'
 import { TIPOS_ESPACIO, labelTipoEspacio } from '@/lib/catalogos/tipos-espacio'
 import { useSmartSearch } from '@/lib/hooks/useSmartSearch'
@@ -112,6 +117,9 @@ function TarjetaEspacioAdmin({
 
 export default function PortafolioAdminPage() {
   const store = useDataStore()
+  const { mutateAsync: publicarPortafolio } = usePublicarPortafolioMutation()
+  const { mutateAsync: despublicarPortafolio } = useDespublicarPortafolioMutation()
+  const { mutateAsync: eliminarPortafolio } = useEliminarPortafolioMutation()
   const actualizarPortafolio = useActualizarPortafolioMutation()
   const router = useRouter()
   const version = store.getVersion()
@@ -281,9 +289,9 @@ export default function PortafolioAdminPage() {
                       entrada={entrada}
                       onTogglePublicar={() => {
                         if (entrada.publicado) {
-                          void store.portafolio.despublicar(entrada.id)
+                          void despublicarPortafolio(entrada.id)
                         } else {
-                          void store.portafolio.publicar(entrada.id)
+                          void publicarPortafolio(entrada.id)
                         }
                       }}
                       onToggleDestacado={() => {
@@ -297,7 +305,7 @@ export default function PortafolioAdminPage() {
                           `¿Eliminar "${entrada.titulo}" del portafolio?\n\nEsta acción no se puede deshacer. No afecta al proyecto padre ni a sus otros espacios.`
                         )
                         if (confirma) {
-                          void store.portafolio.eliminar(entrada.id).then((ok) => { if (ok) router.refresh() })
+                          void eliminarPortafolio(entrada.id).then((ok) => { if (ok) router.refresh() })
                         }
                       }}
                     />

@@ -6,7 +6,7 @@
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useMemo, useState, type ChangeEvent } from 'react'
 import { useDataStore, type Portafolio } from '@/lib/data'
-import { useActualizarPortafolioMutation } from '@/lib/data/queries/usePortafolioQueries'
+import { useActualizarPortafolioMutation, useCrearPortafolioMutation } from '@/lib/data/queries/usePortafolioQueries'
 import { Button, LinkButton } from '@/components/veta/button'
 import { Badge } from '@/components/veta/badge'
 import { ImagePicker } from '@/components/veta/image-picker'
@@ -31,6 +31,7 @@ export default function NuevaEntradaPortafolioPage() {
   const editandoId = searchParams.get('id')
   const store = useDataStore()
   const actualizarPortafolio = useActualizarPortafolioMutation()
+  const { mutateAsync: crearPortafolio } = useCrearPortafolioMutation()
   const { guard: guardGuardar, isPending: guardando } = usePendingGuard()
 
   // Proyectos disponibles para asociar (o liberar) la entrada.
@@ -132,7 +133,7 @@ export default function NuevaEntradaPortafolioPage() {
       if (entradaEditando) {
         await actualizarPortafolio.mutateAsync({ id: entradaEditando.id, data })
       } else {
-        await store.portafolio.crear(data)
+        await crearPortafolio(data)
       }
       router.push('/erp/portafolio')
       router.refresh()

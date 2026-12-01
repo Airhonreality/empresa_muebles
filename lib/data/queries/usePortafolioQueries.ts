@@ -6,7 +6,13 @@ import {
   crearAtributoTecnicoAction,
   eliminarAtributoTecnicoAction,
 } from '../actions/atributos-tecnicos'
-import { actualizarPortafolioAction } from '../actions/portafolio'
+import {
+  actualizarPortafolioAction,
+  crearPortafolioAction,
+  despublicarPortafolioAction,
+  eliminarPortafolioAction,
+  publicarPortafolioAction,
+} from '../actions/portafolio'
 
 // Portafolio (entradas publicadas y atributos técnicos). Ninguno está en un snapshot TanStack, así que
 // no hay clave que invalidar. Las pantallas los leen del DataStore, que se refresca por NOTIFY
@@ -37,5 +43,31 @@ export function useActualizarAtributoTecnicoMutation() {
 export function useEliminarAtributoTecnicoMutation() {
   return useMutation({
     mutationFn: (id: string) => eliminarAtributoTecnicoAction(id),
+  })
+}
+
+// Lote 4.8: alta, publicación, despublicación y borrado de entradas del portafolio. Sin clave: portafolio
+// no está en un snapshot TanStack; las pantallas lo leen del DataStore, que se refresca por NOTIFY.
+export function useCrearPortafolioMutation() {
+  return useMutation({
+    mutationFn: (data: Parameters<typeof crearPortafolioAction>[0]) => crearPortafolioAction(data),
+  })
+}
+
+export function usePublicarPortafolioMutation() {
+  return useMutation({
+    mutationFn: (id: string) => publicarPortafolioAction(id),
+  })
+}
+
+export function useDespublicarPortafolioMutation() {
+  return useMutation({
+    mutationFn: (id: string) => despublicarPortafolioAction(id),
+  })
+}
+
+export function useEliminarPortafolioMutation() {
+  return useMutation({
+    mutationFn: (id: string) => eliminarPortafolioAction(id),
   })
 }

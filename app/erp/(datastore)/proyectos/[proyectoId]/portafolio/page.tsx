@@ -7,7 +7,13 @@ import { Button } from '@/components/veta/button'
 import { LinkButton } from '@/components/veta/button'
 import { ImagePicker } from '@/components/veta/image-picker'
 import { useDataStore, type Portafolio } from '@/lib/data'
-import { useActualizarPortafolioMutation } from '@/lib/data/queries/usePortafolioQueries'
+import {
+  useActualizarPortafolioMutation,
+  useCrearPortafolioMutation,
+  useDespublicarPortafolioMutation,
+  useEliminarPortafolioMutation,
+  usePublicarPortafolioMutation,
+} from '@/lib/data/queries/usePortafolioQueries'
 import { TIPOS_ESPACIO, labelTipoEspacio, nombreBaseTituloTipoEspacio } from '@/lib/catalogos/tipos-espacio'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { slugify } from '@/lib/utils/slug'
@@ -45,6 +51,7 @@ interface FormularioEntradaPortafolioProps {
 function FormularioEntradaPortafolio({ proyectoId, nombreProyectoDefault, entrada, espaciosAgrupados, onGuardado, onCancelar }: FormularioEntradaPortafolioProps) {
   const store = useDataStore()
   const actualizarPortafolio = useActualizarPortafolioMutation()
+  const { mutateAsync: crearPortafolio } = useCrearPortafolioMutation()
 
   // --- Nomenclatura automática (ley de nomenclatura pública High-Ticket):
   // `[Espacio] [Inicial]. — [Barrio]`, ej. "Cocina G. — Rosales". El título se compone en vivo
@@ -132,7 +139,7 @@ function FormularioEntradaPortafolio({ proyectoId, nombreProyectoDefault, entrad
       if (entrada) {
         await actualizarPortafolio.mutateAsync({ id: entrada.id, data })
       } else {
-        await store.portafolio.crear(data)
+        await crearPortafolio(data)
       }
       onGuardado()
     } catch (e) {
@@ -460,6 +467,9 @@ export default function ProyectoPortafolioPage() {
   const router = useRouter()
   const proyectoId = params.proyectoId as string
   const store = useDataStore()
+  const { mutateAsync: publicarPortafolio } = usePublicarPortafolioMutation()
+  const { mutateAsync: despublicarPortafolio } = useDespublicarPortafolioMutation()
+  const { mutateAsync: eliminarPortafolio } = useEliminarPortafolioMutation()
 
   const proyecto = store.proyectos.obtenerPorId(proyectoId)
 
@@ -558,7 +568,7 @@ export default function ProyectoPortafolioPage() {
                     variant="ghost"
                     size="md"
                     className="flex-1"
-                    onClick={() => void (entrada.publicado ? store.portafolio.despublicar(entrada.id) : store.portafolio.publicar(entrada.id))}
+                    onClick={() => void (entrada.publicado ? despublicarPortafolio(entrada.id) : publicarPortafolio(entrada.id))}
                   >
                     {entrada.publicado ? 'Ocultar' : 'Publicar'}
                   </Button>
@@ -572,7 +582,7 @@ export default function ProyectoPortafolioPage() {
                         `¿Eliminar "${entrada.titulo}" del portafolio?\n\nEsta acción no se puede deshacer. No afecta al proyecto (${proyecto.nombreProyecto}) ni a sus otros espacios.`
                       )
                       if (confirma) {
-                        void store.portafolio.eliminar(entrada.id).then((ok) => {
+                        void eliminarPortafolio(entrada.id).then((ok) => {
                           if (ok) router.refresh()
                         })
                       }
