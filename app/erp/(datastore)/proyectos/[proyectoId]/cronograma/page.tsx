@@ -7,6 +7,12 @@ import { Button } from '@/components/veta/button'
 import { useDataStore, type CronogramaEtapa, type CausaDesfase, type EstadoNovedadCritica, type DesenlaceCheck } from '@/lib/data'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import {
+  useActualizarEstadoNovedadMutation,
+  useCrearComunicacionMutation,
+  useCrearNovedadMutation,
+  useDecisionManualDesfaseMutation,
+} from '@/lib/data/queries/useCronogramaQueries'
+import {
   useAplicarDesfaseMutation,
   useConfirmarCheckMutation,
   useCrearCheckMutation,
@@ -44,6 +50,10 @@ export default function CronogramaPage() {
   const proyectoId = params.proyectoId as string
   const store = useDataStore()
   const aplicarDesfase = useAplicarDesfaseMutation(proyectoId)
+  const { mutateAsync: crearNovedad } = useCrearNovedadMutation()
+  const { mutateAsync: actualizarEstadoNovedad } = useActualizarEstadoNovedadMutation()
+  const { mutateAsync: crearComunicacion } = useCrearComunicacionMutation()
+  const { mutateAsync: decisionManual } = useDecisionManualDesfaseMutation()
   const crearCheck = useCrearCheckMutation()
   const confirmarCheck = useConfirmarCheckMutation()
 
@@ -154,10 +164,13 @@ export default function CronogramaPage() {
 
   const handleRegistrarNovedad = async () => {
     if (!novedadForm.descripcion.trim()) return
-    await store.novedades.crear(proyectoId, {
-      descripcion: novedadForm.descripcion,
-      fase: novedadForm.fase,
-      ventanaSlaHoras: parseNum(novedadForm.slaHoras),
+    await crearNovedad({
+      proyectoId,
+      data: {
+        descripcion: novedadForm.descripcion,
+        fase: novedadForm.fase,
+        ventanaSlaHoras: parseNum(novedadForm.slaHoras),
+      },
     })
     setMostrarFormNovedad(false)
     setNovedadForm({ descripcion: '', fase: 'compras', slaHoras: '24' })
@@ -211,8 +224,11 @@ export default function CronogramaPage() {
 
   const handleCrearComunicacion = async () => {
     if (!ultimoCheck || ultimoCheck.desenlaceFinal !== 'todo_bien') return
-    await store.comunicaciones.crear(proyectoId, {
-      contenido: 'Tu proyecto avanza según lo previsto. Continuaremos informándote sobre los próximos pasos.',
+    await crearComunicacion({
+      proyectoId,
+      data: {
+        contenido: 'Tu proyecto avanza según lo previsto. Continuaremos informándote sobre los próximos pasos.',
+      },
     })
   }
 
@@ -401,8 +417,9 @@ export default function CronogramaPage() {
                             type="button"
                             onClick={async () => {
                               if (decisionManualForm.decision.trim()) {
-                                await store.desfases.decisionManual(ultimoDesfaseAplicado.id, {
-                                  decisionManual: decisionManualForm.decision,
+                                await decisionManual({
+                                  desfaseId: ultimoDesfaseAplicado.id,
+                                  data: { decisionManual: decisionManualForm.decision },
                                 })
                                 setMostrarFormDecisionManual(false)
                                 setDecisionManualForm({ decision: '' })
@@ -571,7 +588,7 @@ export default function CronogramaPage() {
                             </button>
                             <button
                               type="button"
-                              onClick={async () => await store.novedades.actualizarEstado(novedad.id, 'resuelta')}
+                              onClick={async () => await actualizarEstadoNovedad({ id: novedad.id, estado: 'resuelta' })}
                               className="text-xs px-2 py-1 rounded border border-emerald-300 text-emerald-700 hover:bg-emerald-50 transition-colors"
                             >
                               Marcar resuelta
@@ -594,7 +611,7 @@ export default function CronogramaPage() {
                                 type="button"
                                 onClick={async () => {
                                   if (escaladoAForm.trim()) {
-                                    await store.novedades.actualizarEstado(novedad.id, 'escalada', escaladoAForm)
+                                    await actualizarEstadoNovedad({ id: novedad.id, estado: 'escalada', escaladoA: escaladoAForm })
                                     setNovedadEnEscalacion(null)
                                     setEscaladoAForm('')
                                   }
@@ -621,7 +638,7 @@ export default function CronogramaPage() {
                     {(novedad.estado === 'escalada' || novedad.estado === 'en_atencion') && (
                       <button
                         type="button"
-                        onClick={async () => await store.novedades.actualizarEstado(novedad.id, 'resuelta')}
+                        onClick={async () => await actualizarEstadoNovedad({ id: novedad.id, estado: 'resuelta' })}
                         className="text-xs px-2 py-1 rounded border border-emerald-300 text-emerald-700 hover:bg-emerald-50 transition-colors"
                       >
                         Marcar resuelta

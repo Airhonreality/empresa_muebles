@@ -154,6 +154,11 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   'actualizarEstadoHerramientaAction',
   'reponerHerramientaAction',
   'actualizarEstadoModuloAction',
+  // WS-G2-2 lote 4.5 (control de cronograma): hooks en useCronogramaQueries.ts, sin clave (novedades, comunicaciones y desfases no están en ProyectoSnapshot; DataStore por NOTIFY). Ver clasificacion-lote-4.md.
+  'crearNovedadAction',
+  'actualizarEstadoNovedadAction',
+  'crearComunicacionAction',
+  'decisionManualDesfaseAction',
 ] as const
 
 /** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
@@ -178,19 +183,16 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'guardarEspacioComoPlantillaAction',
   'eliminarPlantillaGrupoAction',
   'resetearContenidoPlantillaAction',
-  'actualizarEstadoNovedadAction',
   'actualizarEstadoPedidoWebAction',
   // WS-G2-1: 26 mutaciones restantes, único llamador vivo = adaptador legacy DataStore
   // (lib/data/drizzle-impl.ts) consumido por pantallas app/erp/(datastore)/**. Razón en
   // tests/regresion/hooks/clasificacion-lote-1.md. Requiere decisión de Supervisor (query keys + migración de pantalla).
-  'crearComunicacionAction',
   'crearContratoAction',
   'crearCronogramaAction',
   'crearCronogramaEtapaAction',
   'crearDocumentoProyectoAction',
   'crearModuloArtefactoAction',
   'crearNotaReunionAction',
-  'crearNovedadAction',
   'crearObligacionAction',
   'crearOrdenTrabajoAction',
   'crearPedidoWebAction',
@@ -200,7 +202,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'crearProductoTiendaComponenteAction',
   'crearProveedorCuentaBancariaAction',
   'crearSchemaAction',
-  'decisionManualDesfaseAction',
   'desactivarPersonaAction',
   'desasignarRolAction',
   'despublicarPortafolioAction',
