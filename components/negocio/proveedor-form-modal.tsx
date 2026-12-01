@@ -5,6 +5,7 @@ import { Modal } from '@/components/veta/modal'
 import { Button } from '@/components/veta/button'
 import { EntityFields, type EntityFieldSpec } from '@/components/veta/entity-fields'
 import { useDataStore, type Proveedor } from '@/lib/data'
+import { useActualizarProveedorMutation } from '@/lib/data/queries/catalogo-compat'
 import { CuentasBancariasProveedorModal } from '@/components/negocio/cuentas-bancarias-proveedor-modal'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 
@@ -121,6 +122,7 @@ export interface ProveedorFormModalProps {
 
 export function ProveedorFormModal({ open, onClose, proveedor, onSaved, crearProveedor }: ProveedorFormModalProps) {
   const store = useDataStore()
+  const actualizarProveedor = useActualizarProveedorMutation()
   const [form, setForm] = useState<ProveedorFormValues>(() =>
     proveedor ? formFromProveedor(proveedor) : EMPTY_FORM
   )
@@ -162,7 +164,7 @@ export function ProveedorFormModal({ open, onClose, proveedor, onSaved, crearPro
     }
 
     const resultado = proveedor
-      ? await store.proveedores.actualizar(proveedor.id, payload)
+      ? await actualizarProveedor.mutateAsync({ id: proveedor.id, data: payload })
       : await (crearProveedor ?? ((values) => store.proveedores.crear(values)))(payload)
 
     if (!resultado) {

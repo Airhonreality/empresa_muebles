@@ -6,11 +6,16 @@ import { Button } from '@/components/veta/button'
 import { Badge } from '@/components/veta/badge'
 import {
   useDataStore,
+  type Banco,
   type Proveedor,
   type ProveedorCuentaBancaria,
   type TipoCuentaProveedor,
   type TipoLlaveProveedor,
 } from '@/lib/data'
+import {
+  useActualizarCuentaBancariaProveedorMutation,
+  useCrearBancoMutation,
+} from '@/lib/data/queries/catalogo-compat'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 
 const TIPO_LABELS: Record<TipoCuentaProveedor, string> = {
@@ -96,6 +101,11 @@ export function CuentasBancariasProveedorModal({ open, proveedor, onClose }: Cue
   const store = useDataStore()
   const cuentas = store.proveedoresCuentasBancarias.porProveedor(proveedor.id)
   const { guard, isPending } = usePendingGuard()
+  const actualizarCuenta = useActualizarCuentaBancariaProveedorMutation()
+  const crearBanco = useCrearBancoMutation()
+  // Bancos creados en esta sesión: el DataStore los incorpora por NOTIFY, pero el select debe
+  // mostrar el banco nuevo en el mismo instante en que se asocia.
+  const [bancosRecientes, setBancosRecientes] = useState<Banco[]>([])
 
   const [editandoId, setEditandoId] = useState<string | null>(null)
   const [form, setForm] = useState<FormCuenta | null>(null)
@@ -106,7 +116,8 @@ export function CuentasBancariasProveedorModal({ open, proveedor, onClose }: Cue
   const [nuevoBancoNombre, setNuevoBancoNombre] = useState('')
   const [nuevoBancoCodigo, setNuevoBancoCodigo] = useState('')
 
-  const bancos = store.bancos.listar()
+  const bancosStore = store.bancos.listar()
+  const bancos = [...bancosStore, ...bancosRecientes.filter((b) => !bancosStore.some((x) => x.id === b.id))]
   const bancosPorId = new Map(bancos.map((b) => [b.id, b]))
 
   const setCampo = <K extends keyof FormCuenta>(campo: K, valor: FormCuenta[K]) => {
@@ -183,7 +194,7 @@ export function CuentasBancariasProveedorModal({ open, proveedor, onClose }: Cue
     }
 
     if (editandoId) {
-      await store.proveedoresCuentasBancarias.actualizar(editandoId, payload)
+      await actualizarCuenta.mutateAsync({ id: editandoId, data: payload })
     } else {
       await store.proveedoresCuentasBancarias.crear({ ...payload, proveedorId: proveedor.id })
     }
@@ -339,10 +350,11 @@ export function CuentasBancariasProveedorModal({ open, proveedor, onClose }: Cue
                     className="text-xs"
                     disabled={!nuevoBancoNombre.trim()}
                     onClick={async () => {
-                      const nuevo = await store.bancos.crear({
+                      const nuevo = await crearBanco.mutateAsync({
                         nombre: nuevoBancoNombre.trim(),
                         codigo: nuevoBancoCodigo.trim() || null,
                       })
+                      setBancosRecientes((prev) => [...prev, nuevo])
                       setCampo('bancoId', nuevo.id)
                       setNuevoBancoNombre('')
                       setNuevoBancoCodigo('')

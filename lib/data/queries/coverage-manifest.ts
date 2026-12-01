@@ -92,6 +92,12 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   'adjuntarFacturaCuentaCobroAction',
   'marcarPagadaCuentaCobroAction',
   'anularCuentaCobroAction',
+  // WS-G2-2 lote 2.2 (proveedores): actualizarProveedor con hook de catalogo-compat.tsx
+  // (invalidarSiempre sobre catalogoKeys.all); cuenta bancaria y banco con useMutation sin clave
+  // (ninguna lectura TanStack los contiene; el DataStore se refresca por NOTIFY).
+  'actualizarProveedorAction',
+  'actualizarProveedorCuentaBancariaAction',
+  'crearBancoAction',
 ] as const
 
 /** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
@@ -136,8 +142,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'actualizarPersonaAction',
   'actualizarPortafolioAction',
   'actualizarProductoTiendaAction',
-  'actualizarProveedorAction',
-  'actualizarProveedorCuentaBancariaAction',
   'actualizarVerificadorAction',
   'agendarCitaGarantiaAction',
   'aplicarDesfaseAction',
@@ -147,7 +151,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'crearAcabadoMuestraAction',
   'crearAtributoTecnicoAction',
   'crearBitacoraArticuloAction',
-  'crearBancoAction',
   'crearBomAction',
   'crearCambioContratoAction',
   'crearCatalogoProductoAcabadoAction',

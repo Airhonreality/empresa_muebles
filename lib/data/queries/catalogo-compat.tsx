@@ -1,13 +1,18 @@
 'use client'
 
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import {
   actualizarProductoCatalogoAction,
   crearProductoCatalogoAction,
   eliminarProductoCatalogoAction,
 } from '../actions/core'
-import { crearProveedorAction } from '../actions/f6'
+import {
+  actualizarProveedorAction,
+  actualizarProveedorCuentaBancariaAction,
+  crearBancoAction,
+  crearProveedorAction,
+} from '../actions/f6'
 import { obtenerSnapshotCatalogoAction } from '../actions/lecturas-catalogo'
 import type { DataStore, ProductoCatalogo, ProductoTienda, ProductoTiendaComponente, Proveedor } from '../contracts'
 import { upsertPorId, useMutationOptGenerico } from './factory'
@@ -111,6 +116,38 @@ export function useCrearProveedorCatalogoMutation() {
     (snap) => snap,
     (snap, row) => ({ ...snap, proveedores: upsertPorId(snap.proveedores, row) }),
   )
+}
+
+// WS-G2-2 lote 2.2 (proveedores). El proveedor sí vive en CatalogoSnapshot: se reconcilia la fila
+// devuelta y se invalida el snapshot siempre (invalidarSiempre), igual que cuentas de cobro.
+export function useActualizarProveedorMutation() {
+  return useMutationOptGenerico<
+    CatalogoSnapshot,
+    { id: string; data: Parameters<typeof actualizarProveedorAction>[1] },
+    Proveedor | null
+  >(
+    catalogoKeys.all,
+    ({ id, data }) => actualizarProveedorAction(id, data),
+    (snap) => snap,
+    (snap, row) => (row ? { ...snap, proveedores: upsertPorId(snap.proveedores, row) } : snap),
+    { invalidarSiempre: true },
+  )
+}
+
+// Cuenta bancaria del proveedor y catálogo `bancos`: ninguna lectura TanStack los contiene (no
+// están en CatalogoSnapshot), así que no hay clave de caché que invalidar. Las pantallas que los
+// listan leen del DataStore, que se refresca por NOTIFY (ambas tablas tienen trigger, migración 0030).
+export function useActualizarCuentaBancariaProveedorMutation() {
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Parameters<typeof actualizarProveedorCuentaBancariaAction>[1] }) =>
+      actualizarProveedorCuentaBancariaAction(id, data),
+  })
+}
+
+export function useCrearBancoMutation() {
+  return useMutation({
+    mutationFn: (data: Parameters<typeof crearBancoAction>[0]) => crearBancoAction(data),
+  })
 }
 
 export function CatalogoCompatProvider({ children }: { children: ReactNode }) {

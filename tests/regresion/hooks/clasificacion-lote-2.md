@@ -42,3 +42,37 @@ Decisiones:
 Nota de conteo: el bloque WS-G2-1 de `coverage-manifest.ts` contiene 25 entradas, no 26 como
 decía el encabezado de `clasificacion-lote-1.md`. La tabla de ese documento también lista 25 filas.
 Se trabaja con las 25 reales.
+
+## Lote 2.2 — proveedores (3 acciones del bloque WS-G2-1)
+
+Pantallas/componentes: `components/negocio/proveedor-form-modal.tsx` (edición de proveedor) y
+`components/negocio/cuentas-bancarias-proveedor-modal.tsx` (edición de cuenta bancaria y alta de
+banco). Ambos son componentes compartidos, no páginas: se migra la escritura y se deja la pantalla
+que los abre sin cambios.
+
+| Acción | Hook | Clave | Invalidación |
+|---|---|---|---|
+| actualizarProveedorAction | useActualizarProveedorMutation | catalogoKeys.all | invalidarSiempre (el proveedor sí está en CatalogoSnapshot) |
+| actualizarProveedorCuentaBancariaAction | useActualizarCuentaBancariaProveedorMutation | sin clave | ninguna (ver nota) |
+| crearBancoAction | useCrearBancoMutation | sin clave | ninguna (ver nota) |
+
+Decisiones:
+- Nota sobre "sin clave": cuenta bancaria y `bancos` no están en ningún snapshot TanStack. Crear una
+  clave sin lector sería plomería vacía, así que no se crea. Las listas siguen en el DataStore, que se
+  refresca por NOTIFY (ambas tablas tienen trigger en la migración 0030). Se desvía de
+  "invalidarSiempre" solo porque no hay nada que invalidar.
+- `crearBanco`: el select de cuentas debe mostrar el banco recién creado en el mismo instante, sin
+  esperar al NOTIFY. Por eso el modal conserva los bancos creados en la sesión y los fusiona con la
+  lista del DataStore.
+- Residuales del DataStore que NO son del bloque y se quedan como están: `store.proveedoresCuentasBancarias.crear`,
+  `store.proveedoresCuentasBancarias.eliminar` (en el mismo modal) y `store.proveedores.crear` (ruta
+  de alta del formulario). Se migrarían en un lote posterior si el Supervisor lo pide.
+
+## Conteos (tras lote 2.2)
+
+| Lista | Antes del lote 2.2 | Después |
+|---|---|---|
+| ACCIONES_CON_HOOK | 66 | 69 (+3) |
+| ACCIONES_SOLO_LECTURA | 3 | 3 |
+| ACCIONES_PENDIENTE_MIGRACION | 115 | 112 (-3) |
+| Total de actions reales | 184 | 184 |
