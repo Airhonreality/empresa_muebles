@@ -13,10 +13,7 @@ function fotosGuardadas(raw: unknown) {
   return sanitizarGuardadas(raw, (u) => sanitizarUrlsFotos([u])?.[0] ?? null)
 }
 import { P24, rangoInstalacionValido, dentroGarantiaContractual } from '@/lib/modules/f4f5f6/gates'
-import type {
-  OrdenTrabajo, TipoOrdenTrabajo, PedidoWeb, CitacionCalidad, Reproceso, OrigenReproceso,
-  Instalacion, ActaEntrega, CasoGarantia, CitaGarantia, EstadoProyecto,
-} from '../contracts'
+import type { PedidoWeb, CitacionCalidad, Reproceso, OrigenReproceso, Instalacion, ActaEntrega, CasoGarantia, CitaGarantia, EstadoProyecto } from '../contracts'
 import { protegerAccion } from '@/lib/auth/accion'
 
 async function setProyectoEstado(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], id: string, estado: EstadoProyecto): Promise<void> {
@@ -28,13 +25,6 @@ async function setProyectoEstado(tx: Parameters<Parameters<typeof db.transaction
   })
 }
 
-export const crearOrdenTrabajoAction = protegerAccion({ permiso: "taller:escribir" }, async function crearOrdenTrabajoAction(data: { proyectoId: string; tipo: TipoOrdenTrabajo; pedidoWebId?: string | null }): Promise<OrdenTrabajo> {
-  const [nuevo] = await db.insert(s.ordenesTrabajo).values({
-    proyectoId: data.proyectoId, pedidoWebId: data.pedidoWebId ?? null, tipo: data.tipo, estado: 'abierta',
-    codigoOrden: `OT-${Date.now()}`,
-  }).returning()
-  return nuevo as unknown as OrdenTrabajo
-});
 
 export const crearPedidoWebAction = protegerAccion({ permiso: "comercial:escribir" }, async function crearPedidoWebAction(data: { clienteId: string; totalPedido: string }): Promise<PedidoWeb> {
   const [nuevo] = await db.insert(s.pedidosWeb).values({

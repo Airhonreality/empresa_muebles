@@ -31,12 +31,7 @@ import {
   plantillaCrearSchema, plantillaActualizarSchema, plantillaItemCrearSchema,
 } from '@/lib/validacion/cotizador'
 import { guardarPlantillaCompleta, type PayloadGuardarPlantilla, type RepoPlantillas } from '../plantillas/guardado-completo'
-import type {
-  Proyecto, EstadoProyecto, Cliente, EspacioVariante, ItemVariante, EspacioArtefacto,
-  ProductoCatalogo, Parametro, Contrato, ProyectosEstadosHistorial, GrupoItem, HitoPagoInput,
-  EspacioVarianteAcabado, ContenedorDescriptivo,
-  PlantillaEspacio, PlantillaGrupo, PlantillaItem, PlantillaEspacioHidratado,
-} from '../contracts'
+import type { Proyecto, EstadoProyecto, Cliente, EspacioVariante, ItemVariante, EspacioArtefacto, ProductoCatalogo, Parametro, Contrato, GrupoItem, HitoPagoInput, EspacioVarianteAcabado, ContenedorDescriptivo, PlantillaEspacio, PlantillaGrupo, PlantillaItem, PlantillaEspacioHidratado } from '../contracts'
 // VarianteNoEliminableError vive en errors.ts (no en 'use server':
 // Next.js prohíbe exportar clases desde archivos 'use server').
 import { VarianteNoEliminableError } from '../errors'
@@ -299,10 +294,6 @@ async function siguienteCodigoCotizacion(): Promise<string> {
   return generarCodigoCotizacion(hoy, rows.length + 1)
 }
 
-export const historialEstadoAction = protegerAccion({ permiso: "proyectos:leer" }, async function historialEstadoAction(proyectoId: string): Promise<ProyectosEstadosHistorial[]> {
-  const rows = await db.select().from(s.proyectosEstadosHistorial).where(eq(s.proyectosEstadosHistorial.proyectoId, proyectoId))
-  return rows as unknown as ProyectosEstadosHistorial[]
-});
 
 export const crearClienteAction = protegerAccion({ permiso: "clientes:escribir" }, async function crearClienteAction(data: Partial<Cliente> & { nombre: string }): Promise<Cliente> {
   const validado = validarEntrada(clienteCrearSchema, data)

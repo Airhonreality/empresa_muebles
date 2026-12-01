@@ -8,11 +8,7 @@ import { calcularCajaDisponible } from '@/lib/modules/f4f5f6/gates'
 import { validarEntrada } from '@/lib/validacion/validar'
 import { cuentaFinancieraCrearSchema, movimientoEdicionSchema, movimientoManualSchema } from '@/lib/validacion/finanzas'
 import { num } from './mappers'
-import type {
-  CuentaFinanciera, ObligacionPendiente, OrigenObligacion, EstadoObligacion,
-  OrdenCompra, EstadoOrdenCompra, MovimientoFinanciero, MovimientoManualInput, MovimientoManualEdicionInput,
-  Proveedor, ProveedorCuentaBancaria, Banco,
-} from '../contracts'
+import type { CuentaFinanciera, ObligacionPendiente, EstadoObligacion, OrdenCompra, EstadoOrdenCompra, MovimientoFinanciero, MovimientoManualInput, MovimientoManualEdicionInput, Proveedor, ProveedorCuentaBancaria, Banco } from '../contracts'
 import { protegerAccion } from '@/lib/auth/accion'
 
 export const crearCuentaFinancieraAction = protegerAccion({ permiso: "finanzas:escribir" }, async function crearCuentaFinancieraAction(
@@ -166,18 +162,6 @@ export const anularMovimientoManualAction = protegerAccion({ permiso: "finanzas:
   })
 });
 
-export const crearObligacionAction = protegerAccion({ permiso: "finanzas:escribir" }, async function crearObligacionAction(data: Partial<ObligacionPendiente> & { descripcion: string; origen: OrigenObligacion; montoTotal: string; fechaVencimiento: string }): Promise<ObligacionPendiente> {
-  const [nuevo] = await db.insert(s.obligacionesPendientes).values({
-    descripcion: data.descripcion, origen: data.origen, montoTotal: data.montoTotal,
-    montoPagado: data.montoPagado ?? '0', fechaVencimiento: data.fechaVencimiento, estado: data.estado ?? 'pendiente',
-    personaId: data.personaId ?? null, clienteId: data.clienteId ?? null, proveedorId: data.proveedorId ?? null,
-    proyectoId: data.proyectoId ?? null, contratoId: data.contratoId ?? null, hitoId: data.hitoId ?? null,
-    ordenCompraId: data.ordenCompraId ?? null, baseCalculo: data.baseCalculo ?? null, porcentaje: data.porcentaje ?? null,
-    tipoComision: data.tipoComision ?? null, cantidadModulos: data.cantidadModulos ?? null, desfaseId: data.desfaseId ?? null,
-    periodicidad: data.periodicidad ?? null, deduccionDiseno3d: data.deduccionDiseno3d ?? false,
-  }).returning()
-  return nuevo as unknown as ObligacionPendiente
-});
 
 export const registrarPagoObligacionAction = protegerAccion({ permiso: "finanzas:escribir" }, async function registrarPagoObligacionAction(id: string, data: { monto: string; cuentaId: string; medioPago?: string }): Promise<ObligacionPendiente | null> {
   // t-195: monto en pesos enteros positivos; un pago que supera el saldo se rechaza con motivo

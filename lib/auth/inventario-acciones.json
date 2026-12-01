@@ -406,15 +406,6 @@
   },
   {
     "archivo": "lib/data/actions/core.ts",
-    "nombre": "historialEstadoAction",
-    "escribe": false,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "proyectos:leer",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/core.ts",
     "nombre": "listarPlantillasEspacioAction",
     "escribe": false,
     "requiere_sesion_hoy": false,
@@ -578,24 +569,6 @@
   {
     "archivo": "lib/data/actions/f3.ts",
     "nombre": "crearComunicacionAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f3.ts",
-    "nombre": "crearCronogramaAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f3.ts",
-    "nombre": "crearCronogramaEtapaAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",
@@ -789,15 +762,6 @@
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",
     "permiso": "garantia:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f5.ts",
-    "nombre": "crearOrdenTrabajoAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "taller:escribir",
     "ambigua": false
   },
   {
@@ -1001,15 +965,6 @@
   {
     "archivo": "lib/data/actions/f6.ts",
     "nombre": "crearMovimientoManualAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "finanzas:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f6.ts",
-    "nombre": "crearObligacionAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",
@@ -1334,15 +1289,6 @@
   {
     "archivo": "lib/data/actions/portafolio.ts",
     "nombre": "crearBitacoraArticuloAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "marketing:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/portafolio.ts",
-    "nombre": "crearModuloArtefactoAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",

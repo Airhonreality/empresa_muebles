@@ -1,18 +1,7 @@
 import type { FotoRaw } from '@/lib/imagen/tipos'
 // Repositorio mock en memoria. Datos reales del negocio cargados desde fixtures.
 // Todas las mutaciones son sobre el grafo en memoria; se resetean al reiniciar el servidor.
-import type {
-  DataStore, Proyecto, Cliente, EspacioVariante, ItemVariante, ProductoCatalogo, EspacioArtefacto, Parametro, Contrato, HitoPago, TransicionesProyecto, UsuarioMock, ProyectosEstadosHistorial, Cronograma, CronogramaEtapa, DesfaseCronograma, CheckProduccion, NovedadCritica, ComunicacionProgreso, SchemaProyecto, BomMaterial, Verificacion, Retoma, CambioContrato, Persona, PersonaRol, Modulo, Estimacion, LineaCronograma, EtapaCronograma, TipoGate, VeredictoGate, DesenlaceCheck, CausaDesfase, EstadoNovedadCritica, EstadoSchema, RolCanonico, OrigenBom, EstadoProyecto,
-  OrdenTrabajo, TipoOrdenTrabajo, PedidoWeb, CitacionCalidad, Reproceso, OrigenReproceso, Instalacion, ActaEntrega, CasoGarantia, CitaGarantia,
-  CuentaFinanciera, MovimientoFinanciero, MovimientoManualInput, MovimientoManualEdicionInput, ObligacionPendiente, OrigenObligacion, EstadoObligacion, Proveedor, ProveedorCuentaBancaria, Banco, OrdenCompra, EstadoOrdenCompra, RegistroGateCaja, CuentaCobroProveedor,
-  Categoria, ProductoTienda, ProductoTiendaComponente, CatalogoAcabado, CatalogoProductoAcabado, AcabadoMuestra,
-  Portafolio, ModuloArtefacto, TipoModuloArtefacto, FuenteModuloArtefacto,
-  ItemOrdenCompra, RecepcionMaterial, EstadoRecepcionMaterial, Herramienta, EstadoOperativoHerramienta,
-  DocumentoProyecto, MacroFaseProyecto, AlojadorDocumento,
-  BitacoraArticulo, Testimonio, RenderConceptual, AtributoTecnico, CatalogoEspacioArquitectonico,
-  NotaReunion, PropuestaVersion, GrupoItem, DatosContratoNuevo, DatosContratoEdicion, EspacioVarianteAcabado,
-  PlantillaEspacio, PlantillaEspacioHidratado,
-} from './contracts'
+import type { DataStore, Proyecto, Cliente, EspacioVariante, ItemVariante, ProductoCatalogo, EspacioArtefacto, Parametro, Contrato, HitoPago, TransicionesProyecto, UsuarioMock, ProyectosEstadosHistorial, Cronograma, CronogramaEtapa, DesfaseCronograma, CheckProduccion, NovedadCritica, ComunicacionProgreso, SchemaProyecto, BomMaterial, Verificacion, Retoma, CambioContrato, Persona, PersonaRol, Modulo, Estimacion, TipoGate, VeredictoGate, DesenlaceCheck, CausaDesfase, EstadoNovedadCritica, EstadoSchema, RolCanonico, OrigenBom, EstadoProyecto, OrdenTrabajo, PedidoWeb, CitacionCalidad, Reproceso, OrigenReproceso, Instalacion, ActaEntrega, CasoGarantia, CitaGarantia, CuentaFinanciera, MovimientoFinanciero, MovimientoManualInput, MovimientoManualEdicionInput, ObligacionPendiente, EstadoObligacion, Proveedor, ProveedorCuentaBancaria, Banco, OrdenCompra, EstadoOrdenCompra, RegistroGateCaja, CuentaCobroProveedor, Categoria, ProductoTienda, ProductoTiendaComponente, CatalogoAcabado, CatalogoProductoAcabado, AcabadoMuestra, Portafolio, ModuloArtefacto, ItemOrdenCompra, RecepcionMaterial, EstadoRecepcionMaterial, Herramienta, EstadoOperativoHerramienta, DocumentoProyecto, MacroFaseProyecto, AlojadorDocumento, BitacoraArticulo, Testimonio, RenderConceptual, AtributoTecnico, CatalogoEspacioArquitectonico, NotaReunion, PropuestaVersion, GrupoItem, DatosContratoNuevo, DatosContratoEdicion, EspacioVarianteAcabado, PlantillaEspacio, PlantillaEspacioHidratado } from './contracts'
 import { SHOP_CATEGORIAS } from './contracts'
 import { coincide } from '../search/normalizar'
 import { generarSkuUnico } from './skus'
@@ -916,43 +905,11 @@ export function createMockStore(): DataStore {
       obtenerPorId(id: string): Cronograma | undefined {
         return cronogramas.find(c => c.id === id)
       },
-      async crear(data: { proyectoId: string }): Promise<Cronograma> {
-        const baseSemanas = parametroNumero('base_semanas_cronograma', 4)
-        const holgura = parametroNumero('holgura_maxima_dias', 12)
-        const promesa = parametroNumero('promesa_semanas', 7)
-        const nuevo: Cronograma = {
-          id: generateId('crog'),
-          proyectoId: data.proyectoId,
-          baseSemanas,
-          holguraMaximaDias: holgura,
-          promesaSemanas: promesa,
-          fechaFijacion: new Date().toISOString().slice(0, 10),
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        }
-        cronogramas.push(nuevo)
-        notify()
-        return nuevo
-      },
     },
 
     cronogramaEtapas: {
       porCronograma(cronogramaId: string): CronogramaEtapa[] {
         return cronogramaEtapas.filter(e => e.cronogramaId === cronogramaId)
-      },
-      async crear(data: { cronogramaId: string; linea: LineaCronograma; etapa: EtapaCronograma; fechaIdeal: string; fechaReal: string; estado: string }): Promise<CronogramaEtapa> {
-        const nuevo: CronogramaEtapa = {
-          id: generateId('cet'),
-          cronogramaId: data.cronogramaId,
-          linea: data.linea,
-          etapa: data.etapa,
-          fechaIdeal: data.fechaIdeal,
-          fechaReal: data.fechaReal,
-          estado: data.estado,
-        }
-        cronogramaEtapas.push(nuevo)
-        notify()
-        return nuevo
       },
     },
 
@@ -1389,19 +1346,6 @@ export function createMockStore(): DataStore {
     ordenesTrabajo: {
       porProyecto(proyectoId: string): OrdenTrabajo[] {
         return ordenesTrabajo.filter(o => o.proyectoId === proyectoId)
-      },
-      async crear(data: { proyectoId: string; tipo: TipoOrdenTrabajo; pedidoWebId?: string | null }): Promise<OrdenTrabajo> {
-        const nuevo: OrdenTrabajo = {
-          id: generateId('ot'),
-          proyectoId: data.proyectoId,
-          pedidoWebId: data.pedidoWebId ?? null,
-          tipo: data.tipo,
-          estado: 'abierta',
-          createdAt: new Date().toISOString(),
-        }
-        ordenesTrabajo.push(nuevo)
-        notify()
-        return nuevo
       },
     },
 
@@ -1879,35 +1823,6 @@ export function createMockStore(): DataStore {
       },
       porProveedor(proveedorId: string): ObligacionPendiente[] {
         return obligacionesPendientes.filter(o => o.proveedorId === proveedorId)
-      },
-      async crear(data: Partial<ObligacionPendiente> & { descripcion: string; origen: OrigenObligacion; montoTotal: string; fechaVencimiento: string }): Promise<ObligacionPendiente> {
-        const nuevo: ObligacionPendiente = {
-          id: generateId('obl'),
-          descripcion: data.descripcion,
-          origen: data.origen,
-          montoTotal: data.montoTotal,
-          montoPagado: data.montoPagado ?? '0',
-          fechaVencimiento: data.fechaVencimiento,
-          estado: data.estado ?? 'pendiente',
-          personaId: data.personaId ?? null,
-          clienteId: data.clienteId ?? null,
-          proveedorId: data.proveedorId ?? null,
-          proyectoId: data.proyectoId ?? null,
-          contratoId: data.contratoId ?? null,
-          hitoId: data.hitoId ?? null,
-          ordenCompraId: data.ordenCompraId ?? null,
-          baseCalculo: data.baseCalculo ?? null,
-          porcentaje: data.porcentaje ?? null,
-          tipoComision: data.tipoComision ?? null,
-          cantidadModulos: data.cantidadModulos ?? null,
-          desfaseId: data.desfaseId ?? null,
-          periodicidad: data.periodicidad ?? null,
-          deduccionDiseno3d: data.deduccionDiseno3d ?? false,
-          createdAt: new Date().toISOString(),
-        }
-        obligacionesPendientes.push(nuevo)
-        notify()
-        return nuevo
       },
       async registrarPago(id: string, data: { monto: string; cuentaId: string; medioPago?: string }): Promise<ObligacionPendiente | null> {
         const idx = obligacionesPendientes.findIndex(o => o.id === id)
@@ -3044,19 +2959,6 @@ export function createMockStore(): DataStore {
     modulosArtefactos: {
       porModulo(moduloId: string): ModuloArtefacto[] {
         return modulosArtefactos.filter(m => m.moduloId === moduloId)
-      },
-      async crear(data: { moduloId: string; tipo: TipoModuloArtefacto; fuente: FuenteModuloArtefacto; url: string }): Promise<ModuloArtefacto> {
-        const nuevo: ModuloArtefacto = {
-          id: generateId('ma'),
-          moduloId: data.moduloId,
-          tipo: data.tipo,
-          fuente: data.fuente,
-          url: data.url,
-          createdAt: new Date().toISOString(),
-        }
-        modulosArtefactos.push(nuevo)
-        notify()
-        return nuevo
       },
     },
 

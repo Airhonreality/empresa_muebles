@@ -1513,18 +1513,9 @@ export interface DataStore {
   cronogramas: {
     porProyecto(proyectoId: string): Cronograma | undefined
     obtenerPorId(id: string): Cronograma | undefined
-    crear(data: { proyectoId: string }): Promise<Cronograma>
   }
   cronogramaEtapas: {
     porCronograma(cronogramaId: string): CronogramaEtapa[]
-    crear(data: {
-      cronogramaId: string
-      linea: LineaCronograma
-      etapa: EtapaCronograma
-      fechaIdeal: string
-      fechaReal: string
-      estado: string
-    }): Promise<CronogramaEtapa>
   }
   desfases: {
     porProyecto(proyectoId: string): DesfaseCronograma[]
@@ -1609,7 +1600,6 @@ export interface DataStore {
   // --- F5: Taller, calidad, instalación, entrega, garantía ---
   ordenesTrabajo: {
     porProyecto(proyectoId: string): OrdenTrabajo[]
-    crear(data: { proyectoId: string; tipo: TipoOrdenTrabajo; pedidoWebId?: string | null }): Promise<OrdenTrabajo>
   }
   pedidosWeb: {
     listar(): PedidoWeb[]
@@ -1690,7 +1680,6 @@ export interface DataStore {
     porPersona(personaId: string): ObligacionPendiente[]
     /** D-08a: saldos pendientes hacia un proveedor. */
     porProveedor(proveedorId: string): ObligacionPendiente[]
-    crear(data: Partial<ObligacionPendiente> & { descripcion: string; origen: OrigenObligacion; montoTotal: string; fechaVencimiento: string }): Promise<ObligacionPendiente>
     /** P-22 R3: movimiento + monto_pagado en la misma "transacción" (mock, sin tx real). */
     registrarPago(id: string, data: { monto: string; cuentaId: string; medioPago?: string }): Promise<ObligacionPendiente | null>
   }
@@ -1859,7 +1848,6 @@ export interface DataStore {
     }
    modulosArtefactos: {
     porModulo(moduloId: string): ModuloArtefacto[]
-    crear(data: { moduloId: string; tipo: TipoModuloArtefacto; fuente: FuenteModuloArtefacto; url: string }): Promise<ModuloArtefacto>
   }
 
   // --- F-15: Bitácora de Diseño ---

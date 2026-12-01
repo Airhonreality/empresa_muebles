@@ -4,9 +4,7 @@
 import { and, eq, count, desc } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
-import type {
-  Portafolio, Testimonio, ModuloArtefacto, TipoModuloArtefacto, FuenteModuloArtefacto, BitacoraArticulo,
-} from '../contracts'
+import type { Portafolio, Testimonio, BitacoraArticulo } from '../contracts'
 import { generarSlugPortafolioBase } from '@/lib/utils/portafolio-slug'
 import { sanitizarUrlIndividual } from '@/lib/r2/sanitize'
 import { galeriaAGuardar } from '@/lib/imagen/galerias'
@@ -124,10 +122,6 @@ export const despublicarTestimonioAction = protegerAccion({ permiso: "marketing:
   return (actualizado as unknown as Testimonio) ?? null
 });
 
-export const crearModuloArtefactoAction = protegerAccion({ permiso: "marketing:escribir" }, async function crearModuloArtefactoAction(data: { moduloId: string; tipo: TipoModuloArtefacto; fuente: FuenteModuloArtefacto; url: string }): Promise<ModuloArtefacto> {
-  const [nuevo] = await db.insert(s.modulosArtefactos).values(data).returning()
-  return nuevo as unknown as ModuloArtefacto
-});
 
 export const crearBitacoraArticuloAction = protegerAccion({ permiso: "marketing:escribir" }, async function crearBitacoraArticuloAction(data: Partial<BitacoraArticulo> & { slug: string; titulo: string; contenidoLargo: string }): Promise<BitacoraArticulo> {
   const now = new Date().toISOString()

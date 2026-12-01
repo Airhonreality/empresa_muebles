@@ -10,12 +10,7 @@ import { puedeEmitirVeredictoCalidad, transicionModuloValida } from '@/lib/modul
 import { registrarAuditLog } from '@/lib/auth/audit'
 import { sanitizarUrlsFotos } from '@/lib/r2/sanitize'
 import { fotosInternas } from '@/lib/imagen/interno'
-import type {
-  Cronograma, CronogramaEtapa, LineaCronograma, EtapaCronograma, DesfaseCronograma, CausaDesfase,
-  CheckProduccion, DesenlaceCheck, NovedadCritica, EstadoNovedadCritica, ComunicacionProgreso,
-  SchemaProyecto, EstadoSchema, BomMaterial, OrigenBom, Verificacion, TipoGate, VeredictoGate,
-  Retoma, CambioContrato, Persona, PersonaRol, RolCanonico, Modulo, EstadoProyecto,
-} from '../contracts'
+import type { DesfaseCronograma, CausaDesfase, CheckProduccion, DesenlaceCheck, NovedadCritica, EstadoNovedadCritica, ComunicacionProgreso, SchemaProyecto, EstadoSchema, BomMaterial, OrigenBom, Verificacion, TipoGate, VeredictoGate, Retoma, CambioContrato, Persona, PersonaRol, RolCanonico, Modulo, EstadoProyecto } from '../contracts'
 import { protegerAccion } from '@/lib/auth/accion'
 import { requireSesionEmpleado } from '@/lib/auth/session'
 import { autorDeDecision } from '@/lib/auth/autoria'
@@ -37,23 +32,7 @@ async function parametroNumero(tx: Tx, clave: string, fallback: number): Promise
   return Number.isFinite(n) ? n : fallback
 }
 
-export const crearCronogramaAction = protegerAccion({ permiso: "produccion:escribir" }, async function crearCronogramaAction(data: { proyectoId: string }): Promise<Cronograma> {
-  return db.transaction(async (tx) => {
-    const baseSemanas = await parametroNumero(tx, 'base_semanas_cronograma', 4)
-    const holgura = await parametroNumero(tx, 'holgura_maxima_dias', 12)
-    const promesa = await parametroNumero(tx, 'promesa_semanas', 7)
-    const [nuevo] = await tx.insert(s.cronogramas).values({
-      proyectoId: data.proyectoId, baseSemanas, holguraMaximaDias: holgura, promesaSemanas: promesa,
-      fechaFijacion: new Date().toISOString().slice(0, 10),
-    }).returning()
-    return nuevo as unknown as Cronograma
-  })
-});
 
-export const crearCronogramaEtapaAction = protegerAccion({ permiso: "produccion:escribir" }, async function crearCronogramaEtapaAction(data: { cronogramaId: string; linea: LineaCronograma; etapa: EtapaCronograma; fechaIdeal: string; fechaReal: string; estado: string }): Promise<CronogramaEtapa> {
-  const [nuevo] = await db.insert(s.cronogramaEtapas).values(data).returning()
-  return nuevo as unknown as CronogramaEtapa
-});
 
 export const aplicarDesfaseAction = protegerAccion({ permiso: "produccion:escribir" }, async function aplicarDesfaseAction(proyectoId: string, data: { causa: CausaDesfase; composicionCausal: { origen: string; aporteDias: number }[]; motivo: string; diasDesfase: number }): Promise<DesfaseCronograma | null> {
   if (!P33({ causa: data.causa, motivo: data.motivo, composicionCausal: data.composicionCausal })) return null

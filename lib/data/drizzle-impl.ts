@@ -564,21 +564,9 @@ export function createDrizzleStore(initial: StoreSnapshot): DrizzleStoreHandle {
     cronogramas: {
       porProyecto: (proyectoId) => data.cronogramas.find((c) => c.proyectoId === proyectoId),
       obtenerPorId: (id) => data.cronogramas.find((c) => c.id === id),
-      crear: async (values) => {
-        const r = await f3.crearCronogramaAction(values)
-        data = { ...data, cronogramas: upsert(data.cronogramas, r) }
-        notify()
-        return r
-      },
     },
     cronogramaEtapas: {
       porCronograma: (cronogramaId) => data.cronogramaEtapas.filter((e) => e.cronogramaId === cronogramaId),
-      crear: async (values) => {
-        const r = await f3.crearCronogramaEtapaAction(values)
-        data = { ...data, cronogramaEtapas: upsert(data.cronogramaEtapas, r) }
-        notify()
-        return r
-      },
     },
     desfases: {
       porProyecto: (proyectoId) => data.desfases.filter((d) => d.proyectoId === proyectoId),
@@ -749,12 +737,6 @@ export function createDrizzleStore(initial: StoreSnapshot): DrizzleStoreHandle {
     // --- F5: Taller, calidad, instalación, entrega, garantía ---
     ordenesTrabajo: {
       porProyecto: (proyectoId) => data.ordenesTrabajo.filter((o) => o.proyectoId === proyectoId),
-      crear: async (values) => {
-        const r = await f5.crearOrdenTrabajoAction(values)
-        data = { ...data, ordenesTrabajo: upsert(data.ordenesTrabajo, r) }
-        notify()
-        return r
-      },
     },
     pedidosWeb: {
       listar: () => masRecientePrimero(data.pedidosWeb),
@@ -1032,12 +1014,6 @@ export function createDrizzleStore(initial: StoreSnapshot): DrizzleStoreHandle {
       porProyecto: (proyectoId) => data.obligacionesPendientes.filter((o) => o.proyectoId === proyectoId),
       porPersona: (personaId) => data.obligacionesPendientes.filter((o) => o.personaId === personaId),
       porProveedor: (proveedorId) => data.obligacionesPendientes.filter((o) => o.proveedorId === proveedorId),
-      crear: async (values) => {
-        const r = await f6.crearObligacionAction(values)
-        data = { ...data, obligacionesPendientes: upsert(data.obligacionesPendientes, r) }
-        notify()
-        return r
-      },
       registrarPago: async (id, values) => {
         const r = await f6.registrarPagoObligacionAction(id, values)
         if (r) {
@@ -1478,12 +1454,6 @@ export function createDrizzleStore(initial: StoreSnapshot): DrizzleStoreHandle {
     },
     modulosArtefactos: {
       porModulo: (moduloId) => data.modulosArtefactos.filter((m) => m.moduloId === moduloId),
-      crear: async (values) => {
-        const r = await pf.crearModuloArtefactoAction(values)
-        data = { ...data, modulosArtefactos: upsert(data.modulosArtefactos, r) }
-        notify()
-        return r
-      },
     },
 
     // --- F-15: Bitácora de Diseño ---

@@ -573,21 +573,6 @@ await test('getVersion: cambia con cada mutación, no cambia con solo lecturas',
 
 // --- F3: capa de datos ---
 
-await test('f3 cronogramas: crear -> porProyecto lo incluye', async () => {
-  const store = createMockStore()
-  const p = await store.proyectos.crear({ nombreProyecto: 'F3 Proyecto', estado: 'desarrollo' })
-  const crog = await store.cronogramas.crear({ proyectoId: p.id })
-  assert.equal(store.cronogramas.porProyecto(p.id)?.id, crog.id)
-  assert.equal(store.cronogramas.obtenerPorId(crog.id)?.proyectoId, p.id)
-})
-
-await test('f3 cronograma etapas: crear -> porCronograma las lista', async () => {
-  const store = createMockStore()
-  const e = await store.cronogramaEtapas.crear({ cronogramaId: 'test-crog-999', linea: 'interna', etapa: 'compras', fechaIdeal: '2026-08-15', fechaReal: '2026-08-15', estado: 'pendiente' })
-  assert.equal(store.cronogramaEtapas.porCronograma('test-crog-999').length, 1)
-  assert.equal(store.cronogramaEtapas.porCronograma('test-crog-999')[0].id, e.id)
-})
-
 await test('f3 desfase aplicar: P33 inválido (sin motivo) no crea el desfase', async () => {
   const store = createMockStore()
   const r = await store.desfases.aplicar('mock-proj11', { causa: 'externa', composicionCausal: [{ origen: 'P', aporteDias: 1 }], motivo: '', diasDesfase: 3 })
@@ -1022,13 +1007,17 @@ await test('t-181 movimientosFinancieros.anular: revierte el saldo y conserva el
 await test('f6 obligacionesPendientes.registrarPago: mueve a parcial y luego a pagado, crea movimiento (R3)', async () => {
   const store = createMockStore()
   const cuenta = await store.cuentasFinancieras.crear({ nombre: 'Cuenta Test', tipo: 'banco', saldoActual: '5000000' })
-  const obl = await store.obligacionesPendientes.crear({ descripcion: 'Prueba', origen: 'proveedor', montoTotal: '1000000', fechaVencimiento: '2026-09-01' })
+  // Fixture pendiente (obl02, 450000): sin crear obligaciones nuevas (la alta ya no existe en el store).
+  const obl = store.obligacionesPendientes.listar().find((o) => o.estado === 'pendiente' && Number(o.montoTotal) > 0)!
+  const total = Number(obl.montoTotal)
+  const mitad = String(Math.floor(total / 2))
+  const resto = String(total - Math.floor(total / 2))
 
-  const parcial = await store.obligacionesPendientes.registrarPago(obl.id, { monto: '400000', cuentaId: cuenta.id })
+  const parcial = await store.obligacionesPendientes.registrarPago(obl.id, { monto: mitad, cuentaId: cuenta.id })
   assert.equal(parcial!.estado, 'parcial')
-  assert.equal(parcial!.montoPagado, '400000')
+  assert.equal(parcial!.montoPagado, mitad)
 
-  const pagado = await store.obligacionesPendientes.registrarPago(obl.id, { monto: '600000', cuentaId: cuenta.id })
+  const pagado = await store.obligacionesPendientes.registrarPago(obl.id, { monto: resto, cuentaId: cuenta.id })
   assert.equal(pagado!.estado, 'pagado')
   assert.equal(store.movimientosFinancieros.porCuenta(cuenta.id).length, 2)
 })
@@ -1208,14 +1197,6 @@ await test('dc1 testimonios: crear con nombreAutor -> publicados() filtra public
 
   await store.testimonios.despublicar(sinPublicar.id)
   assert.equal(store.testimonios.publicados().some(t => t.id === sinPublicar.id), false, 'despublicar lo oculta')
-})
-
-await test('f3-portafolio: modulosArtefactos round-trip por módulo', async () => {
-  const store = createMockStore()
-  const antes = store.modulosArtefactos.porModulo('mock-mod102').length
-  const art = await store.modulosArtefactos.crear({ moduloId: 'mock-mod102', tipo: 'imagen', fuente: 'dedicado_proyecto', url: 'https://x/foto.jpg' })
-  assert.equal(store.modulosArtefactos.porModulo('mock-mod102').length, antes + 1)
-  assert.equal(store.modulosArtefactos.porModulo('mock-mod102').some(m => m.id === art.id), true)
 })
 
 // --- F4: Compras (P-13/P-14/P-15) ---
