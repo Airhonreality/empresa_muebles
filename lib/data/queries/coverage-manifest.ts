@@ -174,6 +174,12 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   'publicarPortafolioAction',
   'despublicarPortafolioAction',
   'eliminarPortafolioAction',
+  // WS-G2-2 lote 4.9 (cuentas bancarias de proveedor, gates de desarrollo/calidad, pago de obligación): hooks en catalogo-compat.tsx, proyecto-compat.tsx y useFinanzasQueries.ts. Sin clave: schemas y cuentas bancarias. Con invalidación: verificaciones (detalle del proyecto) y obligaciones (snapshot de finanzas). Ver clasificacion-lote-4.md.
+  'crearProveedorCuentaBancariaAction',
+  'eliminarProveedorCuentaBancariaAction',
+  'crearSchemaAction',
+  'emitirVeredictoAction',
+  'registrarPagoObligacionAction',
 ] as const
 
 /** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
@@ -211,11 +217,7 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'crearPedidoWebAction',
   'crearProductoTiendaAction',
   'crearProductoTiendaComponenteAction',
-  'crearProveedorCuentaBancariaAction',
-  'crearSchemaAction',
   'eliminarProductoTiendaComponenteAction',
-  'eliminarProveedorCuentaBancariaAction',
-  'emitirVeredictoAction',
   'enviarActaEntregaAction',
   'fetchSnapshotAction',
   'fetchSnapshotTablesAction',
@@ -247,5 +249,4 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'previsualizarPropuestaPublicaAction',
   'programarInstalacionAction',
   'reemplazarAcabadosEspacioAction',
-  'registrarPagoObligacionAction',
 ] as const

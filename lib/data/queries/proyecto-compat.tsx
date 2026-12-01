@@ -10,6 +10,8 @@ import {
   confirmarCheckAction,
   crearBomAction,
   crearCheckAction,
+  crearSchemaAction,
+  emitirVeredictoAction,
 } from '../actions/f3'
 import { obtenerSnapshotProyectoAction } from '../actions/lecturas-proyecto'
 import type {
@@ -200,4 +202,22 @@ export function useProyectoCompat(): ProyectoCompatContexto {
   const ctx = useContext(ProyectoCompatContext)
   if (!ctx) throw new Error('useProyectoCompat debe usarse dentro de <ProyectoCompatProvider>')
   return ctx
+}
+
+// Lote 4.9 (gates de desarrollo y calidad). schemas_proyecto no está en ProyectoSnapshot: sin clave.
+// verificaciones sí está en ProyectoSnapshot: se invalida el detalle del proyecto de la llamada.
+export function useCrearSchemaMutation() {
+  return useMutation({
+    mutationFn: (proyectoId: string) => crearSchemaAction(proyectoId),
+  })
+}
+
+export function useEmitirVeredictoMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: Parameters<typeof emitirVeredictoAction>[0]) => emitirVeredictoAction(data),
+    onSettled: (_result, _err, vars) => {
+      void qc.invalidateQueries({ queryKey: proyectoKeys.detalle(vars.proyectoId) })
+    },
+  })
 }

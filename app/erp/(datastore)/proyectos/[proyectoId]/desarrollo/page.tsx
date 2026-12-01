@@ -6,7 +6,12 @@ import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { useDataStore } from '@/lib/data'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
-import { useActualizarEstadoSchemaMutation, useCrearBomMutation } from '@/lib/data/queries/proyecto-compat'
+import {
+  useActualizarEstadoSchemaMutation,
+  useCrearBomMutation,
+  useCrearSchemaMutation,
+  useEmitirVeredictoMutation,
+} from '@/lib/data/queries/proyecto-compat'
 
 export default function DesarrolloPage() {
   const params = useParams()
@@ -16,6 +21,8 @@ export default function DesarrolloPage() {
   const version = store.getVersion()
   const actualizarEstadoSchema = useActualizarEstadoSchemaMutation()
   const crearBom = useCrearBomMutation()
+  const crearSchema = useCrearSchemaMutation()
+  const emitirVeredicto = useEmitirVeredictoMutation()
 
   const proyecto = store.proyectos.obtenerPorId(proyectoId)
   const usuario = store.auth.usuarioActual()
@@ -44,7 +51,7 @@ export default function DesarrolloPage() {
   }
 
   const handleCrearSchema = async () => {
-    const nuevoSchema = await store.schemas.crear(proyectoId)
+    const nuevoSchema = await crearSchema.mutateAsync(proyectoId)
     await crearBom.mutateAsync({
       schemaId: nuevoSchema.id,
       productoId: null,
@@ -59,7 +66,7 @@ export default function DesarrolloPage() {
     if (!schemaActual || !puedeAprobar) return
     setProcesando(true)
     try {
-      await store.verificaciones.emitirVeredicto({
+      await emitirVeredicto.mutateAsync({
         proyectoId,
         tipoGate: 'schema',
         veredicto: 'aprobado',
@@ -89,7 +96,7 @@ export default function DesarrolloPage() {
     if (!schemaActual || !rechazoDiagnostico.trim()) return
     setProcesando(true)
     try {
-      await store.verificaciones.emitirVeredicto({
+      await emitirVeredicto.mutateAsync({
         proyectoId,
         tipoGate: 'schema',
         veredicto: 'rechazado',

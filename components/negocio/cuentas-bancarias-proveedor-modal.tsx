@@ -15,6 +15,8 @@ import {
 import {
   useActualizarCuentaBancariaProveedorMutation,
   useCrearBancoMutation,
+  useCrearProveedorCuentaBancariaMutation,
+  useEliminarProveedorCuentaBancariaMutation,
 } from '@/lib/data/queries/catalogo-compat'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 
@@ -103,6 +105,8 @@ export function CuentasBancariasProveedorModal({ open, proveedor, onClose }: Cue
   const { guard, isPending } = usePendingGuard()
   const actualizarCuenta = useActualizarCuentaBancariaProveedorMutation()
   const crearBanco = useCrearBancoMutation()
+  const crearCuenta = useCrearProveedorCuentaBancariaMutation()
+  const eliminarCuenta = useEliminarProveedorCuentaBancariaMutation()
   // Bancos creados en esta sesión: el DataStore los incorpora por NOTIFY, pero el select debe
   // mostrar el banco nuevo en el mismo instante en que se asocia.
   const [bancosRecientes, setBancosRecientes] = useState<Banco[]>([])
@@ -196,7 +200,7 @@ export function CuentasBancariasProveedorModal({ open, proveedor, onClose }: Cue
     if (editandoId) {
       await actualizarCuenta.mutateAsync({ id: editandoId, data: payload })
     } else {
-      await store.proveedoresCuentasBancarias.crear({ ...payload, proveedorId: proveedor.id })
+      await crearCuenta.mutateAsync({ ...payload, proveedorId: proveedor.id })
     }
 
     setError(null)
@@ -206,7 +210,7 @@ export function CuentasBancariasProveedorModal({ open, proveedor, onClose }: Cue
   const eliminar = async (cuenta: ProveedorCuentaBancaria) => {
     const nombreBanco = cuenta.bancoId ? bancosPorId.get(cuenta.bancoId)?.nombre : null
     if (!window.confirm(`¿Eliminar la cuenta "${cuenta.alias || nombreBanco || TIPO_LABELS[cuenta.tipo]}"?`)) return
-    await store.proveedoresCuentasBancarias.eliminar(cuenta.id)
+    await eliminarCuenta.mutateAsync(cuenta.id)
   }
 
   const esLlave = form?.tipo === 'nequi' || form?.tipo === 'daviplata' || form?.tipo === 'bre_b'

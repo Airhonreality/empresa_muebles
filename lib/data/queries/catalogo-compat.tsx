@@ -12,6 +12,8 @@ import {
   actualizarProveedorCuentaBancariaAction,
   crearBancoAction,
   crearProveedorAction,
+  crearProveedorCuentaBancariaAction,
+  eliminarProveedorCuentaBancariaAction,
 } from '../actions/f6'
 import { obtenerSnapshotCatalogoAction } from '../actions/lecturas-catalogo'
 import type { DataStore, ProductoCatalogo, ProductoTienda, ProductoTiendaComponente, Proveedor } from '../contracts'
@@ -189,4 +191,19 @@ export function useCatalogoCompat(): CatalogoCompatContexto {
   const ctx = useContext(CatalogoCompatContext)
   if (!ctx) throw new Error('useCatalogoCompat debe usarse dentro de <CatalogoCompatProvider>')
   return ctx
+}
+
+// Lote 4.9 (cuentas bancarias de proveedor, modal cuentas-bancarias-proveedor-modal). Ni la cuenta
+// bancaria ni la lista de cuentas están en el snapshot de catálogo: sin clave, el DataStore se
+// refresca por NOTIFY (proveedor_cuentas_bancarias tiene trigger).
+export function useCrearProveedorCuentaBancariaMutation() {
+  return useMutation({
+    mutationFn: (values: Parameters<typeof crearProveedorCuentaBancariaAction>[0]) => crearProveedorCuentaBancariaAction(values),
+  })
+}
+
+export function useEliminarProveedorCuentaBancariaMutation() {
+  return useMutation({
+    mutationFn: (id: string) => eliminarProveedorCuentaBancariaAction(id),
+  })
 }

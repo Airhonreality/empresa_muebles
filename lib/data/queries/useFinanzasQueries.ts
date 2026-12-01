@@ -8,6 +8,7 @@ import {
   crearCuentaFinancieraAction,
   crearMovimientoManualAction,
   crearProveedorAction,
+  registrarPagoObligacionAction,
 } from '@/lib/data/actions/f6'
 import { crearProyectoAction } from '@/lib/data/actions/core'
 import {
@@ -180,5 +181,17 @@ export function useActualizarParametroMutation() {
   return useMutation({
     mutationFn: ({ clave, datos }: { clave: string; datos: Parameters<typeof actualizarParametroAction>[1] }) =>
       actualizarParametroAction(clave, datos),
+  })
+}
+
+// Lote 4.9: pago de obligación (pantalla finanzas/obligaciones). Las obligaciones están en
+// FinanzasSnapshot (obligaciones): se invalida el snapshot para que el saldo y la obligación se
+// reflejen en las vistas TanStack.
+export function useRegistrarPagoObligacionMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, values }: { id: string; values: Parameters<typeof registrarPagoObligacionAction>[1] }) =>
+      registrarPagoObligacionAction(id, values),
+    onSettled: () => void qc.invalidateQueries({ queryKey: finanzasKeys.snapshot }),
   })
 }

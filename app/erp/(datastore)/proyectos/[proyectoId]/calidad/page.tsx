@@ -7,6 +7,7 @@ import { Button } from '@/components/veta/button'
 import { useDataStore, type CitacionCalidad, type Reproceso, type Verificacion } from '@/lib/data'
 import { puedeEmitirVeredictoCalidad } from '@/lib/modules/f4f5f6/gates'
 import { ETIQUETA_ESTADO_MODULO } from '@/lib/dominio/estados-taller'
+import { useEmitirVeredictoMutation } from '@/lib/data/queries/proyecto-compat'
 
 const MODULO_ESTADO_LABEL: Record<string, string> = ETIQUETA_ESTADO_MODULO
 
@@ -27,6 +28,7 @@ export default function CalidadPage() {
   const proyectoId = params.proyectoId as string
   const store = useDataStore()
   const version = store.getVersion()
+  const emitirVeredictoMut = useEmitirVeredictoMutation()
 
   const proyecto = store.proyectos.obtenerPorId(proyectoId)
   const usuario = store.auth.usuarioActual()
@@ -72,7 +74,7 @@ export default function CalidadPage() {
 
   const emitirVeredicto = async (veredicto: 'aprobado' | 'rechazado') => {
     setVeredictoError(null)
-    const resultado = await store.verificaciones.emitirVeredicto({
+    const resultado = await emitirVeredictoMut.mutateAsync({
       proyectoId,
       tipoGate: 'calidad',
       veredicto,

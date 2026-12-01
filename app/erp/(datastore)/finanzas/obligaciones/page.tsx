@@ -10,6 +10,7 @@ import { MoneyInput, parseMoney } from '@/components/veta/money-input'
 import { Modal } from '@/components/veta/modal'
 import { useDataStore, type ObligacionPendiente, type OrigenObligacion, type EstadoObligacion, type CuentaFinanciera, type Proveedor, type Cliente, type Proyecto, type Persona } from '@/lib/data'
 import { formatCurrency } from '@/lib/utils/format'
+import { useRegistrarPagoObligacionMutation } from '@/lib/data/queries/useFinanzasQueries'
 
 function formatDate(iso: string): string {
   const date = new Date(iso)
@@ -48,6 +49,7 @@ const MS_DIA = 24 * 60 * 60 * 1000
 export default function ObligacionesPage() {
   const router = useRouter()
   const store = useDataStore()
+  const { mutateAsync: registrarPagoObligacion } = useRegistrarPagoObligacionMutation()
 
   const obligacionesRaw = store.obligacionesPendientes.listar()
   const cuentas = store.cuentasFinancieras.listar()
@@ -121,14 +123,17 @@ export default function ObligacionesPage() {
     const montoNum = parseMoney(montoPago)
     if (montoNum <= 0) return
 
-    await store.obligacionesPendientes.registrarPago(obligacionAPagar.id, {
-      monto: montoPago,
-      cuentaId: cuentaPago,
-      medioPago: 'transferencia',
+    await registrarPagoObligacion({
+      id: obligacionAPagar.id,
+      values: {
+        monto: montoPago,
+        cuentaId: cuentaPago,
+        medioPago: 'transferencia',
+      },
     })
     setObligacionAPagar(null)
     setMontoPago('')
-  }, [obligacionAPagar, montoPago, cuentaPago, store])
+  }, [obligacionAPagar, montoPago, cuentaPago, registrarPagoObligacion])
 
   const saldoPendiente = (o: ObligacionPendiente): number => {
     return Math.max(0, numDe(o.montoTotal) - numDe(o.montoPagado))
