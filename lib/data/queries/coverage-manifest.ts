@@ -202,38 +202,41 @@ export const ACCIONES_SOLO_LECTURA: readonly string[] = [
   'obtenerContenedorDescriptivoGrupoAction',
   'listarPlantillasEspacioAction',
   'obtenerPlantillaEspacioAction',
+  // Lote 4 categoría d (infraestructura): hidratación y long-poll del DataStore (DataStoreProvider, hydrate.ts, longpoll.ts). Solo lectura verificada (sin insert/update/delete). Se retira con el DataStore. Ver clasificacion-lote-4.md.
+  'fetchSnapshotAction',
+  'fetchSnapshotTablesAction',
+  'fetchVersionTokenAction',
+  'longPollVersionAction',
+  // Lote 4 categoría d (lectura pública): Server Components de app/(publico) (portafolio, bitácora, home, testimonios, espacios). Ya sin useDataStore (auditoría 2026-08-15, A3). Solo lectura verificada. Ver clasificacion-lote-4.md.
+  'listarPortafolioPublicadosAction',
+  'obtenerPortafolioPorSlugAction',
+  'listarBitacoraAction',
+  'obtenerBitacoraPorSlugAction',
+  'listarTestimoniosPublicadosAction',
+  'obtenerAtributosTecnicosAction',
+  'obtenerHeroCarouselImagesAction',
+  // Lote 4 categoría d (lectura pública): colecciones y galería de espacios, Server Components de app/(publico). Ya sin useDataStore. Solo lectura verificada. Ver clasificacion-lote-4.md.
+  'listarProductosTiendaVisiblesAction',
+  'obtenerProductoTiendaConDetalleAction',
+  'obtenerGaleriaEspacioAction',
+  // Lote 4 categoría d (lectura de cuenta de cliente, propuesta pública y precio de asesoría): Server Components de app/(publico) y app/erp/vista-previa-propuesta (A4/A5, datos escopados por servidor). Ya sin useDataStore. Solo lectura verificada. Ver clasificacion-lote-4.md.
+  'obtenerPrecioAsesoria3dAction',
+  'obtenerProyectosClienteAction',
+  'obtenerProyectoClienteAction',
+  'obtenerGarantiasClienteAction',
+  'obtenerPropuestaPublicaAction',
+  'obtenerVersionPropuestaPorNumeroAction',
+  'previsualizarPropuestaPublicaAction',
 ] as const
 
+/** Deuda explícita de acciones pendientes del DataStore. Vacía desde el lote WS-G2-2 4.13 (ver
+ * tests/regresion/hooks/clasificacion-lote-4.md): cada acción quedó con hook, como solo lectura o eliminada.
+ * Si aparece una acción nueva sin hook, se registra aquí con razón técnica escrita y el criterio de
+ * clasificación de clasificacion-lote-4.md. */
 /** Todo lo demás (deuda explícita). WS-G2-0 dejó 16 entradas aquí, todas sin hook por razón
  * técnica escrita en tests/regresion/hooks/clasificacion-lote-0.md: o bien son mutaciones cuyo
  * único llamador vivo es el adaptador legacy useDataStore (lib/data/drizzle-impl.ts) o pantallas
  * con estado local sin query TanStack del dominio (plantillas), o bien requieren decisión de
  * dominio antes de cablear la invalidación. Mover una entrada de acá a ACCIONES_CON_HOOK cuando
  * su pantalla se migre a TanStack en Fase 2+. */
-export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
-  // Lote 4 (categoría c, ver clasificacion-lote-4.md): plantillas sin llamador de UI, se eliminan.
-  // WS-G2-1: 26 mutaciones restantes, único llamador vivo = adaptador legacy DataStore
-  // (lib/data/drizzle-impl.ts) consumido por pantallas app/erp/(datastore)/**. Razón en
-  // tests/regresion/hooks/clasificacion-lote-1.md. Requiere decisión de Supervisor (query keys + migración de pantalla).
-  'fetchSnapshotAction',
-  'fetchSnapshotTablesAction',
-  'fetchVersionTokenAction',
-  'listarBitacoraAction',
-  'listarPortafolioPublicadosAction',
-  'listarProductosTiendaVisiblesAction',
-  'listarTestimoniosPublicadosAction',
-  'longPollVersionAction',
-  'obtenerAtributosTecnicosAction',
-  'obtenerBitacoraPorSlugAction',
-  'obtenerGaleriaEspacioAction',
-  'obtenerGarantiasClienteAction',
-  'obtenerHeroCarouselImagesAction',
-  'obtenerPortafolioPorSlugAction',
-  'obtenerPrecioAsesoria3dAction',
-  'obtenerProductoTiendaConDetalleAction',
-  'obtenerPropuestaPublicaAction',
-  'obtenerProyectoClienteAction',
-  'obtenerProyectosClienteAction',
-  'obtenerVersionPropuestaPorNumeroAction',
-  'previsualizarPropuestaPublicaAction',
-] as const
+export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [] as const

@@ -49,7 +49,6 @@ interface FormularioEntradaPortafolioProps {
 }
 
 function FormularioEntradaPortafolio({ proyectoId, nombreProyectoDefault, entrada, espaciosAgrupados, onGuardado, onCancelar }: FormularioEntradaPortafolioProps) {
-  const store = useDataStore()
   const actualizarPortafolio = useActualizarPortafolioMutation()
   const { mutateAsync: crearPortafolio } = useCrearPortafolioMutation()
 
