@@ -1079,14 +1079,13 @@ await test('f6 proveedores + cuentasCobroProveedor: crear genera obligación ori
 
 // --- F-02: Tienda web ---
 
-await test('f2 categorias + productosTienda: crear -> visibles() solo muestra visibleEnTienda=true (R1)', async () => {
+await test('f2 productosTienda: visibles() solo muestra visibleEnTienda=true (R1)', async () => {
   const store = createMockStore()
   const catg = SHOP_CATEGORIAS.COCINAS
-  const producto = await store.productosTienda.crear({ catalogoId: 'mock-p01', categoria: catg, valorTienda: '300000', visibleEnTienda: false })
-  assert.equal(store.productosTienda.visibles().some(p => p.id === producto.id), false)
-
-  await store.productosTienda.actualizar(producto.id, { visibleEnTienda: true })
-  assert.equal(store.productosTienda.visibles().some(p => p.id === producto.id), true)
+  const oculto = await store.productosTienda.crear({ catalogoId: 'mock-p01', categoria: catg, valorTienda: '300000', visibleEnTienda: false })
+  const visible = await store.productosTienda.crear({ catalogoId: 'mock-p01', categoria: catg, valorTienda: '300000', visibleEnTienda: true })
+  assert.equal(store.productosTienda.visibles().some(p => p.id === oculto.id), false)
+  assert.equal(store.productosTienda.visibles().some(p => p.id === visible.id), true)
 })
 
 await test('p27 productosTiendaComponentes: un producto de tienda se compone de N componentes del catálogo (disenio_p27 §6.2)', async () => {
@@ -1102,16 +1101,6 @@ await test('p27 productosTiendaComponentes: un producto de tienda se compone de 
   const restantes = store.productosTiendaComponentes.porProductoTienda(producto.id)
   assert.equal(restantes.length, 1)
   assert.equal(restantes[0].id, c2.id)
-})
-
-await test('f2 catalogoAcabados + catalogoProductoAcabados + acabadosMuestras: round-trip', async () => {
-  const store = createMockStore()
-  const acabado = await store.catalogoAcabados.crear({ nombre: 'Roble oscuro' })
-  const puente = await store.catalogoProductoAcabados.crear({ productoCatalogoId: 'mock-p01', acabadoId: acabado.id, esDefault: true })
-  assert.equal(store.catalogoProductoAcabados.porProducto('mock-p01').some(c => c.id === puente.id), true)
-
-  const muestra = await store.acabadosMuestras.crear({ acabadoId: acabado.id, imagenMuestraUrl: 'https://x/img.jpg' })
-  assert.equal(store.acabadosMuestras.porAcabado(acabado.id).some(m => m.id === muestra.id), true)
 })
 
 // --- P-27: Catálogo diseño-desarrollo ---

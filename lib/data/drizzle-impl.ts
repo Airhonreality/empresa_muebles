@@ -1281,12 +1281,6 @@ export function createDrizzleStore(initial: StoreSnapshot): DrizzleStoreHandle {
     categorias: {
       listar: () => data.categorias,
       porTipo: (tipo) => data.categorias.filter((c) => c.tipo === tipo),
-      crear: async (values) => {
-        const r = await f7.crearCategoriaAction(values)
-        data = { ...data, categorias: upsert(data.categorias, r) }
-        notify()
-        return r
-      },
     },
     productosTienda: {
       listar: () => data.productosTienda,
@@ -1296,11 +1290,6 @@ export function createDrizzleStore(initial: StoreSnapshot): DrizzleStoreHandle {
         const r = await f7.crearProductoTiendaAction(values)
         data = { ...data, productosTienda: upsert(data.productosTienda, r) }
         notify()
-        return r
-      },
-      actualizar: async (id, partial) => {
-        const r = await f7.actualizarProductoTiendaAction(id, partial)
-        if (r) { data = { ...data, productosTienda: upsert(data.productosTienda, r) }; notify() }
         return r
       },
     },
@@ -1358,21 +1347,9 @@ export function createDrizzleStore(initial: StoreSnapshot): DrizzleStoreHandle {
     },
     catalogoProductoAcabados: {
       porProducto: (productoCatalogoId) => data.catalogoProductoAcabados.filter((c) => c.productoCatalogoId === productoCatalogoId),
-      crear: async (values) => {
-        const r = await f7.crearCatalogoProductoAcabadoAction(values)
-        data = { ...data, catalogoProductoAcabados: upsert(data.catalogoProductoAcabados, r) }
-        notify()
-        return r
-      },
     },
     acabadosMuestras: {
       porAcabado: (acabadoId) => data.acabadosMuestras.filter((a) => a.acabadoId === acabadoId),
-      crear: async (values) => {
-        const r = await f7.crearAcabadoMuestraAction(values)
-        data = { ...data, acabadosMuestras: upsert(data.acabadosMuestras, r) }
-        notify()
-        return r
-      },
     },
 
     // --- F-03: Portafolio de proyectos ---

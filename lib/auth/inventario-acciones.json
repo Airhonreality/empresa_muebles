@@ -1072,15 +1072,6 @@
   },
   {
     "archivo": "lib/data/actions/f7-tienda.ts",
-    "nombre": "actualizarProductoTiendaAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "tienda:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f7-tienda.ts",
     "nombre": "adjuntarFacturaCuentaCobroAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
@@ -1099,34 +1090,7 @@
   },
   {
     "archivo": "lib/data/actions/f7-tienda.ts",
-    "nombre": "crearAcabadoMuestraAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "tienda:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f7-tienda.ts",
     "nombre": "crearCatalogoAcabadoAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "tienda:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f7-tienda.ts",
-    "nombre": "crearCatalogoProductoAcabadoAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "tienda:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f7-tienda.ts",
-    "nombre": "crearCategoriaAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",

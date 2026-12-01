@@ -45,7 +45,46 @@ Cambios de comportamiento (documentados):
 
 ## Lote 3.2 — acciones sin pantalla (7)
 
-(Se completa en el commit del lote 3.2, abajo.)
+Regla del encargo: buscar referencias en `arnes/tareas/`, `arnes/planes/` y `arnes/lineas/`. Sin flujo
+planeado y sin llamador de UI, se elimina. Con flujo planeado, se conserva con hook.
+
+Llamadores de UI revisados: ninguno de las 7 acciones tiene llamador directo en `app/` ni `components/`.
+Los wrappers del DataStore solo los usaban `lib/data/drizzle-impl.ts` y las pruebas de `mock-store.test.ts`.
+Donde hay pantalla que lee el dominio (calidad, contratos, bitácora), la pantalla sigue en solo lectura.
+
+| Acción | Decisión | Evidencia |
+|---|---|---|
+| actualizarProductoTiendaAction | ELIMINADA | Sin UI. Tienda web (F-02) fuera de foco (estado.md, 2026-09-30). Sin flujo de escritura en arnes. |
+| crearAcabadoMuestraAction | ELIMINADA | Sin UI. Sin flujo planeado de muestras en arnes (las menciones de "muestras" son sobre no enviar muestras a domicilio). |
+| crearCatalogoProductoAcabadoAction | ELIMINADA | Sin UI. Puente producto-acabado de tienda sin flujo planeado en arnes. |
+| crearCategoriaAction | ELIMINADA | Sin UI ni llamador. Categorías de tienda sin flujo planeado en arnes. |
+| crearCambioContratoAction | CONSERVADA + hook | Flujo planeado: I-027 "cambio de contrato" (inventario) y t-080 (F3, planificada, E-33: desfase con causa "cambio de contrato"). Pantalla que falta: registrar cambio desde contrato/ficha. |
+| crearCitacionCalidadAction | CONSERVADA + hook | Flujo planeado: E-23 citación de calidad (t-099, P-17 Calidad; inventario). Pantalla que falta: botón citar en `proyectos/[proyectoId]/calidad` (hoy solo lee). |
+| crearBitacoraArticuloAction | CONSERVADA + hook (juicio, ver nota) | F-15 Bitácora de Diseño planeada (plan_diseno_web_publica §2.2, contenido_F15_bitacora.md) con artículos "pendientes de redacción". Pantalla que falta: editor de bitácora en el ERP. |
+
+Nota de juicio (bitácora): el arnes planea el contenido de F-15 pero no describe explícitamente un
+flujo de alta de artículos en el ERP. Se conserva porque el artículo se crea por esta acción y F-15 está
+planeada. Si el Supervisor la considera sin flujo, se elimina en un lote posterior (solo acción, hook,
+entrada del manifiesto y `bitacoraArticulos.crear` del store).
+
+Hooks (`lib/data/queries/useSinPantallaQueries.ts`):
+- useCrearCambioContratoMutation: sin clave (cambios_contrato no está en snapshot).
+- useCrearCitacionCalidadMutation: onSettled invalida `proyectoKeys.detalle(vars.proyectoId)` (citaciones
+  están en ProyectoSnapshot; mismo criterio que lote 2.5).
+- useCrearBitacoraArticuloMutation: sin clave (bitacora_articulos no está en snapshot).
+
+Eliminaciones en código (cada una con su entrada de manifiesto, wrapper y pruebas):
+- `lib/data/actions/f7-tienda.ts`: 4 exports, y los imports de tipos que quedaron sin uso.
+- `lib/data/drizzle-impl.ts`: wrappers `categorias.crear`, `productosTienda.actualizar`,
+  `catalogoProductoAcabados.crear`, `acabadosMuestras.crear`.
+- `lib/data/contracts.ts`: las 4 firmas correspondientes.
+- `lib/data/mock-store.ts`: las 4 implementaciones correspondientes.
+- `lib/auth/inventario-acciones.json`: 4 entradas quitadas.
+- `lib/data/mock-store.test.ts`: la prueba de visibilidad R1 se reescribió para no usar `actualizar`
+  (ahora crea un producto oculto y uno visible). Se eliminó la prueba de round-trip de
+  `catalogoProductoAcabados` y `acabadosMuestras` (solo probaba escrituras borradas).
+  Pruebas de `mock-store.test.ts`: 103 -> 102 (`test()` declarados). Este archivo no entra en el conteo
+  de `verify:unit` (su salida no tiene el formato que parsea `contarCasos`), por eso el total de 439 no cambia.
 
 ## Conteos (tras lote 3.1)
 
@@ -60,3 +99,12 @@ Verificación: `npx tsc --noEmit` exit 0; `npx eslint` sobre archivos tocados ex
 `npm run verify:unit` 85/85 archivos, 439 casos; `coverage.test.ts` pasa.
 Cambio requerido por el test de autorización: entrada de `lib/auth/inventario-acciones.json`
 para `obtenerSnapshotGarantiaAction` (permiso `garantia:leer`).
+
+## Conteos (tras lote 3.2)
+
+| Lista | Tras 3.1 | Después 3.2 |
+|---|---|---|
+| ACCIONES_CON_HOOK | 88 | 91 (+3 conservadas con hook) |
+| ACCIONES_SOLO_LECTURA | 3 | 3 |
+| ACCIONES_PENDIENTE_MIGRACION | 94 | 87 (-7: 4 eliminadas + 3 pasan a CON_HOOK) |
+| Total de actions reales | 185 | 181 (-4 eliminadas) |

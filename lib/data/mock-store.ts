@@ -2501,18 +2501,6 @@ export function createMockStore(): DataStore {
       porTipo(tipo: string): Categoria[] {
         return categorias.filter(c => c.tipo === tipo)
       },
-      async crear(data: { nombre: string; tipo: string; padreId?: string | null }): Promise<Categoria> {
-        const nuevo: Categoria = {
-          id: generateId('catg'),
-          nombre: data.nombre,
-          tipo: data.tipo,
-          padreId: data.padreId ?? null,
-          activo: true,
-        }
-        categorias.push(nuevo)
-        notify()
-        return nuevo
-      },
     },
 
     productosTienda: {
@@ -2544,13 +2532,6 @@ export function createMockStore(): DataStore {
         productosTienda.push(nuevo)
         notify()
         return nuevo
-      },
-      async actualizar(id: string, partial: Partial<Pick<ProductoTienda, 'descripcionDiseno' | 'imagenPrincipalUrl' | 'categoria' | 'visibleEnTienda' | 'valorTienda' | 'inventarioDisponible'>>): Promise<ProductoTienda | null> {
-        const idx = productosTienda.findIndex(p => p.id === id)
-        if (idx === -1) return null
-        productosTienda[idx] = { ...productosTienda[idx], ...partial, updatedAt: new Date().toISOString() }
-        notify()
-        return productosTienda[idx]
       },
     },
 
@@ -2651,33 +2632,11 @@ export function createMockStore(): DataStore {
       porProducto(productoCatalogoId: string): CatalogoProductoAcabado[] {
         return catalogoProductoAcabados.filter(c => c.productoCatalogoId === productoCatalogoId)
       },
-      async crear(data: { productoCatalogoId: string; acabadoId: string; esDefault?: boolean }): Promise<CatalogoProductoAcabado> {
-        const nuevo: CatalogoProductoAcabado = {
-          id: generateId('cpa'),
-          productoCatalogoId: data.productoCatalogoId,
-          acabadoId: data.acabadoId,
-          esDefault: data.esDefault ?? false,
-        }
-        catalogoProductoAcabados.push(nuevo)
-        notify()
-        return nuevo
-      },
     },
 
     acabadosMuestras: {
       porAcabado(acabadoId: string): AcabadoMuestra[] {
         return acabadosMuestras.filter(a => a.acabadoId === acabadoId)
-      },
-      async crear(data: { acabadoId: string; imagenMuestraUrl?: string | null; disponibleWeb?: boolean }): Promise<AcabadoMuestra> {
-        const nuevo: AcabadoMuestra = {
-          id: generateId('am'),
-          acabadoId: data.acabadoId,
-          imagenMuestraUrl: data.imagenMuestraUrl ?? null,
-          disponibleWeb: data.disponibleWeb ?? true,
-        }
-        acabadosMuestras.push(nuevo)
-        notify()
-        return nuevo
       },
     },
 

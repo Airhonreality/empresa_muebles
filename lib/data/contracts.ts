@@ -1773,7 +1773,6 @@ export interface DataStore {
   categorias: {
     listar(): Categoria[]
     porTipo(tipo: string): Categoria[]
-    crear(data: { nombre: string; tipo: string; padreId?: string | null }): Promise<Categoria>
   }
   productosTienda: {
     listar(): ProductoTienda[]
@@ -1781,7 +1780,6 @@ export interface DataStore {
     visibles(): ProductoTienda[]
     obtenerPorId(id: string): ProductoTienda | undefined
     crear(data: Partial<ProductoTienda> & { catalogoId: string; valorTienda: string }): Promise<ProductoTienda>
-    actualizar(id: string, partial: Partial<Pick<ProductoTienda, 'descripcionDiseno' | 'imagenPrincipalUrl' | 'categoria' | 'visibleEnTienda' | 'valorTienda' | 'inventarioDisponible'>>): Promise<ProductoTienda | null>
   }
   productosTiendaComponentes: {
     porProductoTienda(productoTiendaId: string): ProductoTiendaComponente[]
@@ -1807,11 +1805,9 @@ export interface DataStore {
   }
   catalogoProductoAcabados: {
     porProducto(productoCatalogoId: string): CatalogoProductoAcabado[]
-    crear(data: { productoCatalogoId: string; acabadoId: string; esDefault?: boolean }): Promise<CatalogoProductoAcabado>
   }
   acabadosMuestras: {
     porAcabado(acabadoId: string): AcabadoMuestra[]
-    crear(data: { acabadoId: string; imagenMuestraUrl?: string | null; disponibleWeb?: boolean }): Promise<AcabadoMuestra>
   }
 
   // --- t-147: Taxonomía orgánica de espacios (independiente de las landings) ---
