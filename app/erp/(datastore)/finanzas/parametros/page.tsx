@@ -5,6 +5,7 @@ import { Button } from "@/components/veta/button";
 import { MoneyInput } from "@/components/veta/money-input";
 import { NumberInput } from "@/components/veta/number-input";
 import { useDataStore } from "@/lib/data";
+import { useActualizarParametroMutation } from "@/lib/data/queries/useFinanzasQueries";
 import { PARAMETROS_DEFAULT, type ParametrosFinanzas, type RolJornada, type TipoCosto } from "@/lib/modules/finanzas";
 
 // Claves de parámetros en la base de datos (mock)
@@ -28,6 +29,7 @@ const PARAM_KEYS = {
 
 export default function FinanzasParametrosPage() {
   const store = useDataStore();
+  const actualizarParametro = useActualizarParametroMutation();
   
   // Cargar parámetros actuales desde el store (mock)
   const parametros = store.parametros.listar();
@@ -112,7 +114,7 @@ export default function FinanzasParametrosPage() {
         { clave: PARAM_KEYS.reduccionComisionExtremoPct, valorNumeric: gates.reduccionComisionExtremoPct },
       ];
       
-      await Promise.all(updates.map(update => store.parametros.actualizar(update.clave, update)));
+      await Promise.all(updates.map(update => actualizarParametro.mutateAsync({ clave: update.clave, datos: update })));
       
       setMensaje({ tipo: "exito", texto: "Parámetros guardados correctamente" });
      } catch {
@@ -120,7 +122,7 @@ export default function FinanzasParametrosPage() {
     } finally {
       setGuardando(false);
     }
-  }, [form, gates, store]);
+  }, [form, gates, actualizarParametro]);
 
   const handleReset = useCallback(() => {
     setForm(PARAMETROS_DEFAULT);

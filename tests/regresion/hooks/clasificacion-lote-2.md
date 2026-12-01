@@ -136,3 +136,27 @@ Residuales del DataStore fuera del bloque en estas pantallas: `store.personas.cr
 |---|---|---|
 | ACCIONES_CON_HOOK | 74 | 77 (+3) |
 | ACCIONES_PENDIENTE_MIGRACION | 107 | 104 (-3) |
+
+## Lote 2.6 — parámetros financieros y atributos técnicos (2 acciones del bloque WS-G2-1)
+
+Pantallas: `app/erp/(datastore)/finanzas/parametros/page.tsx` (guardado en lote de parámetros) y
+`app/erp/(datastore)/portafolio/atributos-tecnicos/page.tsx` (alta de atributo).
+
+| Acción | Hook | Clave | Invalidación |
+|---|---|---|---|
+| actualizarParametroAction | useActualizarParametroMutation (useFinanzasQueries.ts) | sin clave | ninguna (ver nota) |
+| crearAtributoTecnicoAction | useCrearAtributoTecnicoMutation (usePortafolioQueries.ts) | sin clave | ninguna: atributos no están en un snapshot |
+
+Nota sobre parámetros: `CotizadorSnapshot` sí contiene `parametros`, pero el cotizador se refresca por
+NOTIFY con su propio filtro de tablas (`cotizador-reactividad.ts` incluye `parametros`). Por eso el hook
+no invalida la clave del cotizador: duplicaría el refresco.
+
+Residuales del DataStore fuera del bloque: `store.atributosTecnicos.actualizar`/`eliminar` (en la
+misma pantalla) y `store.parametros.listar` (lectura, se refresca por NOTIFY).
+
+## Conteos (tras lote 2.6)
+
+| Lista | Antes | Después |
+|---|---|---|
+| ACCIONES_CON_HOOK | 77 | 79 (+2) |
+| ACCIONES_PENDIENTE_MIGRACION | 104 | 102 (-2) |

@@ -12,6 +12,7 @@ import { ImagePicker } from '@/components/veta/image-picker'
 import { useDataStore, type AtributoTecnico } from '@/lib/data'
 import { TIPOS_ESPACIO, labelTipoEspacio } from '@/lib/catalogos/tipos-espacio'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
+import { useCrearAtributoTecnicoMutation } from '@/lib/data/queries/usePortafolioQueries'
 
 function FilaAtributoTecnico({ atributo }: { atributo: AtributoTecnico }) {
   const store = useDataStore()
@@ -154,6 +155,7 @@ function FilaAtributoTecnico({ atributo }: { atributo: AtributoTecnico }) {
 
 export default function AtributosTecnicosPage() {
   const store = useDataStore()
+  const crearAtributo = useCrearAtributoTecnicoMutation()
   const version = store.getVersion()
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -176,7 +178,7 @@ export default function AtributosTecnicosPage() {
     setIsSaving(true)
     setError(null)
     try {
-      await store.atributosTecnicos.crear({ tipoEspacio, titulo, cuerpo, badge: badge || null, imagenUrl })
+      await crearAtributo.mutateAsync({ tipoEspacio, titulo, cuerpo, badge: badge || null, imagenUrl })
       setTitulo('')
       setCuerpo('')
       setBadge('')

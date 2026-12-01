@@ -111,6 +111,10 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   'actualizarPersonaAction',
   'asignarRolAction',
   'actualizarVerificadorAction',
+  // WS-G2-2 lote 2.6: parámetros (useMutation sin clave; cotizador se refresca por NOTIFY) y
+  // atributo técnico (useMutation sin clave; atributos_tecnicos no está en un snapshot).
+  'actualizarParametroAction',
+  'crearAtributoTecnicoAction',
 ] as const
 
 /** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
@@ -150,13 +154,11 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   // WS-G2-1: 26 mutaciones restantes, único llamador vivo = adaptador legacy DataStore
   // (lib/data/drizzle-impl.ts) consumido por pantallas app/erp/(datastore)/**. Razón en
   // tests/regresion/hooks/clasificacion-lote-1.md. Requiere decisión de Supervisor (query keys + migración de pantalla).
-  'actualizarParametroAction',
   'actualizarPortafolioAction',
   'actualizarProductoTiendaAction',
   'agendarCitaGarantiaAction',
   'cerrarCasoGarantiaAction',
   'crearAcabadoMuestraAction',
-  'crearAtributoTecnicoAction',
   'crearBitacoraArticuloAction',
   'crearCambioContratoAction',
   'crearCatalogoProductoAcabadoAction',

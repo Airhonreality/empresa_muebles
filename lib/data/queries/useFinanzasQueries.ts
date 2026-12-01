@@ -18,6 +18,7 @@ import {
   vincularOcCuentaCobroAction,
 } from '@/lib/data/actions/f7-tienda'
 import { obtenerSnapshotFinanzasAction } from '@/lib/data/actions/lecturas-finanzas'
+import { actualizarParametroAction } from '../actions/core'
 import type { CuentaCobroProveedor, CuentaFinanciera, MovimientoFinanciero } from '../contracts'
 import { upsertPorId, useMutationOptGenerico } from './factory'
 import {
@@ -171,4 +172,13 @@ export function useAnularCuentaCobroMutation() {
     (snap, row) => reconciliarCuentaCobro(snap, row),
     cuentasCobroOpciones,
   )
+}
+
+// Parámetros financieros (pantalla finanzas/parametros). Ninguno de ellos está en FinanzasSnapshot.
+// El cotizador sí los lee, pero se refresca por NOTIFY (cotizador-reactividad.ts incluye 'parametros').
+export function useActualizarParametroMutation() {
+  return useMutation({
+    mutationFn: ({ clave, datos }: { clave: string; datos: Parameters<typeof actualizarParametroAction>[1] }) =>
+      actualizarParametroAction(clave, datos),
+  })
 }
