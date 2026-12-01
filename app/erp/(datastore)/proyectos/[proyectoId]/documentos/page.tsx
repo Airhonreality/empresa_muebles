@@ -10,6 +10,7 @@ import { SLOT_DOCUMENTO_IMAGEN } from '@/lib/imagen/slots/internos'
 import { leerImagenes } from '@/lib/imagen/persistencia'
 import type { ImagenGuardada } from '@/lib/imagen/tipos'
 import { useDataStore, type DocumentoProyecto, type MacroFaseProyecto, type AlojadorDocumento } from '@/lib/data'
+import { useCrearDocumentoProyectoMutation, useEliminarDocumentoProyectoMutation } from '@/lib/data/queries/useDocumentosQueries'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 
 const MACRO_FASES: MacroFaseProyecto[] = ['pre_venta', 'cotizacion', 'produccion', 'instalacion', 'post_venta']
@@ -33,6 +34,8 @@ export default function DocumentosPage() {
   const router = useRouter()
   const proyectoId = params.proyectoId as string
   const store = useDataStore()
+  const { mutateAsync: crearDocumento } = useCrearDocumentoProyectoMutation()
+  const { mutateAsync: eliminarDocumento } = useEliminarDocumentoProyectoMutation()
   const version = store.getVersion()
 
   const proyecto = store.proyectos.obtenerPorId(proyectoId)
@@ -65,7 +68,7 @@ export default function DocumentosPage() {
 
   const handleSubmitImagen = async () => {
     if (imagenes.length === 0) return
-    await store.documentosProyecto.crear({
+    await crearDocumento({
       proyectoId,
       etapa,
       alojador: 'r2',
@@ -78,7 +81,7 @@ export default function DocumentosPage() {
 
   const handleSubmitDrive = async () => {
     if (!urlDrive.trim()) return
-    await store.documentosProyecto.crear({
+    await crearDocumento({
       proyectoId,
       etapa,
       alojador: 'drive_veta_erp',
@@ -91,7 +94,7 @@ export default function DocumentosPage() {
 
   const handleEliminar = async () => {
     if (!idAEliminar) return
-    await store.documentosProyecto.eliminar(idAEliminar)
+    await eliminarDocumento(idAEliminar)
     setIdAEliminar(null)
   }
 

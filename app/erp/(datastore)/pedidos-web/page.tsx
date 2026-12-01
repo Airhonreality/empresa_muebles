@@ -11,6 +11,7 @@ import { useDataStore, type PedidoWeb, type Proyecto } from '@/lib/data'
 import { coincide } from '@/lib/search/normalizar'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { parteEnteraDb } from '@/lib/utils/dinero'
+import { useActualizarEstadoPedidoWebMutation, useEngancharPedidoWebMutation } from '@/lib/data/queries/usePedidosWebQueries'
 
 const ESTADOS_PEDIDO = ['nuevo', 'enganchado', 'cancelado'] as const
 type EstadoPedido = typeof ESTADOS_PEDIDO[number]
@@ -38,6 +39,8 @@ function formatDate(iso: string): string {
 
 export default function PedidosWebPage() {
   const store = useDataStore()
+  const { mutateAsync: engancharPedido } = useEngancharPedidoWebMutation()
+  const { mutateAsync: actualizarEstadoPedido } = useActualizarEstadoPedidoWebMutation()
   const version = store.getVersion()
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -95,13 +98,13 @@ export default function PedidosWebPage() {
     if (!modalEnganchar) return
 
     if (proyectoSeleccionado) {
-      await store.pedidosWeb.enganchar(modalEnganchar.id, proyectoSeleccionado.id)
+      await engancharPedido({ id: modalEnganchar.id, proyectoId: proyectoSeleccionado.id })
     } else if (crearNuevoProyecto && nuevoProyectoNombre.trim()) {
       const nuevo = await store.proyectos.crear({
         nombreProyecto: nuevoProyectoNombre.trim(),
         clienteId: modalEnganchar.clienteId,
       })
-      await store.pedidosWeb.enganchar(modalEnganchar.id, nuevo.id)
+      await engancharPedido({ id: modalEnganchar.id, proyectoId: nuevo.id })
     }
 
     resetModalEnganchar()
@@ -118,7 +121,7 @@ export default function PedidosWebPage() {
 
   const handleCancelar = async () => {
     if (!modalCancelar || !motivoCancelacion.trim()) return
-    await store.pedidosWeb.actualizarEstado(modalCancelar.id, 'cancelado')
+    await actualizarEstadoPedido({ id: modalCancelar.id, estado: 'cancelado' })
     resetModalCancelar()
   }
 
