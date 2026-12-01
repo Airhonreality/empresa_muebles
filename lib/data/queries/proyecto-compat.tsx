@@ -1,8 +1,9 @@
 'use client'
 
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { calcularCajaDisponible } from '@/lib/modules/f4f5f6/gates'
+import { actualizarVerificadorAction } from '../actions/core'
 import {
   actualizarEstadoSchemaAction,
   aplicarDesfaseAction,
@@ -124,6 +125,19 @@ export function useActualizarEstadoSchemaMutation() {
 export function useCrearBomMutation() {
   return useMutation({
     mutationFn: (data: Parameters<typeof crearBomAction>[0]) => crearBomAction(data),
+  })
+}
+
+// Verificador del proyecto (equipo). El verificador vive en Proyecto, que está en ProyectoSnapshot:
+// la clave depende del proyecto de cada llamada, así que se invalida en onSettled con esa clave.
+export function useActualizarVerificadorMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ proyectoId, verificadorId }: { proyectoId: string; verificadorId: string }) =>
+      actualizarVerificadorAction(proyectoId, verificadorId),
+    onSettled: (_r, _e, vars) => {
+      void qc.invalidateQueries({ queryKey: proyectoKeys.detalle(vars.proyectoId) })
+    },
   })
 }
 

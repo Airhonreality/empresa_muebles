@@ -114,3 +114,25 @@ bloque: `store.schemas.crear`, `store.verificaciones.emitirVeredicto`.
 |---|---|---|
 | ACCIONES_CON_HOOK | 72 | 74 (+2) |
 | ACCIONES_PENDIENTE_MIGRACION | 109 | 107 (-2) |
+
+## Lote 2.5 — equipo (3 acciones del bloque WS-G2-1)
+
+Pantallas: `app/erp/(datastore)/equipo/page.tsx` (asignar rol y verificador) y
+`app/erp/(datastore)/equipo/[personaId]/page.tsx` (actualizar persona).
+
+| Acción | Hook | Clave | Invalidación |
+|---|---|---|---|
+| actualizarVerificadorAction | useActualizarVerificadorMutation (proyecto-compat.tsx) | proyectoKeys.detalle(proyectoId) | onSettled con la clave del proyecto de la llamada (la clave del factory es fija, no sirve aquí) |
+| actualizarPersonaAction | useActualizarPersonaMutation (useEquipoQueries.ts) | sin clave | ninguna: persona no está en un snapshot |
+| asignarRolAction | useAsignarRolMutation (useEquipoQueries.ts) | sin clave | ninguna: persona_rol no está en un snapshot |
+
+Residuales del DataStore fuera del bloque en estas pantallas: `store.personas.crear`,
+`store.personas.desactivar`, `store.personas.reactivar`, `store.personasRoles.desasignar` y
+`store.proyectos.crear`/`actualizar` (si los hay en la página).
+
+## Conteos (tras lote 2.5)
+
+| Lista | Antes | Después |
+|---|---|---|
+| ACCIONES_CON_HOOK | 74 | 77 (+3) |
+| ACCIONES_PENDIENTE_MIGRACION | 107 | 104 (-3) |

@@ -8,6 +8,8 @@ import { Busqueda } from '@/components/veta/busqueda'
 import { CopyField } from '@/components/veta/copy-field'
 import { Modal } from '@/components/veta/modal'
 import { useDataStore } from '@/lib/data'
+import { useActualizarVerificadorMutation } from '@/lib/data/queries/proyecto-compat'
+import { useAsignarRolMutation } from '@/lib/data/queries/useEquipoQueries'
 import { useSmartSearch } from '@/lib/hooks/useSmartSearch'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import {
@@ -41,6 +43,8 @@ const ROLES_TONE: Record<RolCanonico, 'info' | 'warning' | 'danger' | 'neutral'>
 
 export default function EquipoPage() {
   const store = useDataStore()
+  const asignarRol = useAsignarRolMutation()
+  const actualizarVerificador = useActualizarVerificadorMutation()
   const version = store.getVersion()
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -142,7 +146,7 @@ export default function EquipoPage() {
         email: emailTrim || null,
       })
       for (const rol of nuevoRolesInvitacion) {
-        await store.personasRoles.asignar(persona.id, rol)
+        await asignarRol.mutateAsync({ personaId: persona.id, rolId: rol })
       }
 
       if (emailTrim) {
@@ -184,7 +188,7 @@ export default function EquipoPage() {
     setProcesando(`rol:${personaId}`)
     try {
       for (const rol of nuevosRoles) {
-        await store.personasRoles.asignar(personaId, rol)
+        await asignarRol.mutateAsync({ personaId, rolId: rol })
       }
       setAsignarRolActivo(null)
       setNuevosRoles([])
@@ -640,7 +644,7 @@ export default function EquipoPage() {
                   value={proyecto.verificadorId ?? ''}
                   onChange={async (e) => {
                     const personaId = e.target.value
-                    if (personaId) await store.proyectos.actualizarVerificador(proyecto.id, personaId)
+                    if (personaId) await actualizarVerificador.mutateAsync({ proyectoId: proyecto.id, verificadorId: personaId })
                   }}
                   className="rounded border border-border-subtle bg-bg-paper px-2 py-1 text-xs text-text-heading focus:border-gold-400 focus:outline-none"
                   aria-label={`Verificador de ${proyecto.nombreProyecto}`}

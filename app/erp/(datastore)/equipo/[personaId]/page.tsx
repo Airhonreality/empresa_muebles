@@ -10,6 +10,7 @@ import { SLOT_EQUIPO_FOTO } from '@/lib/imagen/slots/internos'
 import { leerFotoEscalar } from '@/lib/imagen/persistencia'
 import type { ImagenGuardada } from '@/lib/imagen/tipos'
 import { useDataStore, type OrigenObligacion, type EstadoObligacion } from '@/lib/data'
+import { useActualizarPersonaMutation } from '@/lib/data/queries/useEquipoQueries'
 import { formatCurrency } from '@/lib/utils/format'
 
 type RolCanonico = 'admin' | 'comercial' | 'desarrollador' | 'compras' | 'taller' | 'finanzas' | 'supervisora_qa'
@@ -57,6 +58,7 @@ const ROLES_TONE: Record<RolCanonico, 'info' | 'warning' | 'danger' | 'neutral'>
 export default function PersonaPerfilPage() {
   const params = useParams()
   const store = useDataStore()
+  const actualizarPersona = useActualizarPersonaMutation()
   store.getVersion()
 
   const personaId = params.personaId as string
@@ -108,7 +110,7 @@ export default function PersonaPerfilPage() {
     setGuardando(true)
     setErrorGuardar(null)
     try {
-      const updated = await store.personas.actualizar(personaId, {
+      const updated = await actualizarPersona.mutateAsync({ id: personaId, data: {
         nombre: formData.nombre.trim(),
         documento: formData.documento.trim() || null,
         telefono: formData.telefono.trim() || null,
@@ -121,7 +123,7 @@ export default function PersonaPerfilPage() {
         referencia2Nombre: formData.referencia2Nombre.trim() || null,
         referencia2Relacion: formData.referencia2Relacion.trim() || null,
         referencia2Telefono: formData.referencia2Telefono.trim() || null,
-      })
+      } })
       if (updated) {
         setEditMode(false)
         setFormData({

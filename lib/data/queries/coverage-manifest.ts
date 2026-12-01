@@ -106,6 +106,11 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   // WS-G2-2 lote 2.4 (desarrollo): esquema y BOM con useMutation sin clave (ninguno en ProyectoSnapshot).
   'actualizarEstadoSchemaAction',
   'crearBomAction',
+  // WS-G2-2 lote 2.5 (equipo): verificador con hook que invalida proyectoKeys.detalle del proyecto
+  // afectado (onSettled); persona y rol con useMutation sin clave (ninguno en un snapshot).
+  'actualizarPersonaAction',
+  'asignarRolAction',
+  'actualizarVerificadorAction',
 ] as const
 
 /** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
@@ -146,12 +151,9 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   // (lib/data/drizzle-impl.ts) consumido por pantallas app/erp/(datastore)/**. Razón en
   // tests/regresion/hooks/clasificacion-lote-1.md. Requiere decisión de Supervisor (query keys + migración de pantalla).
   'actualizarParametroAction',
-  'actualizarPersonaAction',
   'actualizarPortafolioAction',
   'actualizarProductoTiendaAction',
-  'actualizarVerificadorAction',
   'agendarCitaGarantiaAction',
-  'asignarRolAction',
   'cerrarCasoGarantiaAction',
   'crearAcabadoMuestraAction',
   'crearAtributoTecnicoAction',
