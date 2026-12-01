@@ -3,7 +3,7 @@
 // page) respaldado EXCLUSIVAMENTE por el server-state TanStack query:
 //   - Lecturas → useCotizadorSnapshot(proyectoId) (una sola action escopada de ~10 SELECTs).
 //   - Escrituras → mutations optimistas (client uuid + idempotencia DEC-1/DEC-7/DEC-8).
-// CERO useDataStore, CERO getVersion(), CERO `fetchSnapshotAction()` en esta pantalla.
+// CERO store de datos (retirado), CERO getVersion(), CERO `fetchSnapshotAction()` en esta pantalla.
 // Las únicas escrituras fuera del snapshot que quedan en el page (eliminarProyectoAction,
 // crearNotaReunionAction) van directo a su Server Action, sin pasar por aquí.
 'use client'
@@ -52,7 +52,7 @@ import type {
   DatosContratoNuevo, DatosContratoEdicion, EspacioVarianteAcabado, ContenedorDescriptivo,
 } from '../contracts'
 
-/** API consumible por la pantalla (cliente de `useDataStore()` devenido en TanStack Query).
+/** API consumible por la pantalla (cliente de `store de datos (retirado)` devenido en TanStack Query).
  *  Solo expone los cortes que la pantalla usa; las escrituras son mutations optimistas. */
 export interface CotizadorCompatStore {
   proyectos: {

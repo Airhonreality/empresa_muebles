@@ -117,7 +117,7 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   'crearAtributoTecnicoAction',
   // WS-G2-2 lote 2.7 (portafolio): useMutation sin clave (portafolio no está en un snapshot).
   'actualizarPortafolioAction',
-  // WS-G2-2 lote 3 (garantía): pantalla ERP de garantía sin useDataStore. Escrituras con hooks de
+  // WS-G2-2 lote 3 (garantía): pantalla ERP de garantía sin store de datos (retirado). Escrituras con hooks de
   // useGarantiaQueries.ts (sin optimismo, invalidan garantiaKeys.all al asentar). Lectura del
   // snapshot escopado (obtenerSnapshotGarantiaAction, clave garantiaKeys.snapshot).
   'obtenerSnapshotGarantiaAction',
@@ -215,12 +215,10 @@ export const ACCIONES_SOLO_LECTURA: readonly string[] = [
   'obtenerContenedorDescriptivoGrupoAction',
   'listarPlantillasEspacioAction',
   'obtenerPlantillaEspacioAction',
-  // Lote 4 categoría d (infraestructura): hidratación y long-poll del DataStore (DataStoreProvider, hydrate.ts, longpoll.ts). Solo lectura verificada (sin insert/update/delete). Se retira con el DataStore. Ver clasificacion-lote-4.md.
-  'fetchSnapshotAction',
-  'fetchSnapshotTablesAction',
+  // Lote 4 categoría d (infraestructura): hidratación y long-poll del DataStore (store de datos (retirado), hydrate.ts, longpoll.ts). Solo lectura verificada (sin insert/update/delete). Se retira con el DataStore. Ver clasificacion-lote-4.md.
   'fetchVersionTokenAction',
   'longPollVersionAction',
-  // Lote 4 categoría d (lectura pública): Server Components de app/(publico) (portafolio, bitácora, home, testimonios, espacios). Ya sin useDataStore (auditoría 2026-08-15, A3). Solo lectura verificada. Ver clasificacion-lote-4.md.
+  // Lote 4 categoría d (lectura pública): Server Components de app/(publico) (portafolio, bitácora, home, testimonios, espacios). Ya sin store de datos (retirado) (auditoría 2026-08-15, A3). Solo lectura verificada. Ver clasificacion-lote-4.md.
   'listarPortafolioPublicadosAction',
   'obtenerPortafolioPorSlugAction',
   'listarBitacoraAction',
@@ -228,11 +226,11 @@ export const ACCIONES_SOLO_LECTURA: readonly string[] = [
   'listarTestimoniosPublicadosAction',
   'obtenerAtributosTecnicosAction',
   'obtenerHeroCarouselImagesAction',
-  // Lote 4 categoría d (lectura pública): colecciones y galería de espacios, Server Components de app/(publico). Ya sin useDataStore. Solo lectura verificada. Ver clasificacion-lote-4.md.
+  // Lote 4 categoría d (lectura pública): colecciones y galería de espacios, Server Components de app/(publico). Ya sin store de datos (retirado). Solo lectura verificada. Ver clasificacion-lote-4.md.
   'listarProductosTiendaVisiblesAction',
   'obtenerProductoTiendaConDetalleAction',
   'obtenerGaleriaEspacioAction',
-  // Lote 4 categoría d (lectura de cuenta de cliente, propuesta pública y precio de asesoría): Server Components de app/(publico) y app/erp/vista-previa-propuesta (A4/A5, datos escopados por servidor). Ya sin useDataStore. Solo lectura verificada. Ver clasificacion-lote-4.md.
+  // Lote 4 categoría d (lectura de cuenta de cliente, propuesta pública y precio de asesoría): Server Components de app/(publico) y app/erp/vista-previa-propuesta (A4/A5, datos escopados por servidor). Ya sin store de datos (retirado). Solo lectura verificada. Ver clasificacion-lote-4.md.
   'obtenerPrecioAsesoria3dAction',
   'obtenerProyectosClienteAction',
   'obtenerProyectoClienteAction',
@@ -248,7 +246,7 @@ export const ACCIONES_SOLO_LECTURA: readonly string[] = [
  * clasificación de clasificacion-lote-4.md. */
 /** Todo lo demás (deuda explícita). WS-G2-0 dejó 16 entradas aquí, todas sin hook por razón
  * técnica escrita en tests/regresion/hooks/clasificacion-lote-0.md: o bien son mutaciones cuyo
- * único llamador vivo es el adaptador legacy useDataStore (lib/data/drizzle-impl.ts) o pantallas
+ * único llamador vivo es el adaptador legacy store de datos (retirado) (lib/data/drizzle-impl.ts) o pantallas
  * con estado local sin query TanStack del dominio (plantillas), o bien requieren decisión de
  * dominio antes de cablear la invalidación. Mover una entrada de acá a ACCIONES_CON_HOOK cuando
  * su pantalla se migre a TanStack en Fase 2+. */

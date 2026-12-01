@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import { useQueryClient, type QueryKey } from '@tanstack/react-query'
-import { useStoreChange } from '@/lib/data/DataStoreProvider'
+import { useStoreChange } from '@/lib/data/StoreChangeProvider'
 
 /**
  * Invalida una clave de TanStack Query cuando el NOTIFY de la base toca alguna de las tablas

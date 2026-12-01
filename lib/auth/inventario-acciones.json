@@ -1044,25 +1044,7 @@
     "ambigua": false
   },
   {
-    "archivo": "lib/data/actions/hydrate.ts",
-    "nombre": "fetchSnapshotAction",
-    "escribe": false,
-    "requiere_sesion_hoy": true,
-    "clasificacion": "protegida",
-    "permiso": "erp:acceso",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/hydrate.ts",
-    "nombre": "fetchSnapshotTablesAction",
-    "escribe": false,
-    "requiere_sesion_hoy": true,
-    "clasificacion": "protegida",
-    "permiso": "erp:acceso",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/hydrate.ts",
+    "archivo": "lib/data/actions/longpoll.ts",
     "nombre": "fetchVersionTokenAction",
     "escribe": false,
     "requiere_sesion_hoy": false,

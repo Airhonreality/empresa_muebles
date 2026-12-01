@@ -1,5 +1,5 @@
 // Hooks TanStack Query de Testimonios (Fase 2, primer piloto fuera del DataStore legacy).
-// Reemplaza useDataStore()/store.testimonios.* en app/erp/portafolio/testimonios/page.tsx.
+// Reemplaza store de datos (retirado)/store.testimonios.* en app/erp/portafolio/testimonios/page.tsx.
 'use client'
 
 import { useQuery } from '@tanstack/react-query'

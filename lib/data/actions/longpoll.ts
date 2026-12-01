@@ -4,8 +4,8 @@
 // esta acción se queda esperando (acotada a MAX_WAIT_MS) hasta que el trigger SQL de
 // drizzle/v3/0004_veta_notify_trigger.sql avisa por el canal 'veta_changes', o hasta que
 // expira el tiempo máximo — lo que ocurra primero.
-import { client } from '@/lib/db/client'
-import { fetchVersionTokenAction } from './hydrate'
+import { sql } from 'drizzle-orm'
+import { client, db } from '@/lib/db/client'
 import { protegerAccion } from '@/lib/auth/accion'
 
 // Acotado con margen bajo cualquier límite de duración de función de Vercel (Hobby/Pro).
@@ -104,4 +104,28 @@ export const longPollVersionAction = protegerAccion({ permiso: "erp:acceso" }, a
         }
       })
   })
+});
+
+// Versión barata de los datos de negocio (ver el comentario de la función). Lo usa el long-poll y el
+// bus de cambios para fijar la versión de referencia.
+export const fetchVersionTokenAction = protegerAccion({ permiso: "erp:acceso" }, async function fetchVersionTokenAction(): Promise<string> {
+  // Query barata: MAX(updated_at) de proyectos (toca casi todo flujo de negocio) +
+  // COUNT(*) de un puñado de tablas de alto volumen de escritura, sumados en una
+  // sola fila. No es un hash exhaustivo de las 55 tablas (eso volvería el poll tan
+  // caro como el snapshot completo) — es suficiente para detectar "algo cambió"
+  // en la enorme mayoría de los flujos (cotizador, gates, finanzas, compras).
+  const rows = await db.execute(sql`
+    SELECT
+      (SELECT COALESCE(MAX(updated_at), '1970-01-01'::timestamptz) FROM proyectos)::text AS max_updated,
+      (
+        (SELECT COUNT(*) FROM proyectos) + (SELECT COUNT(*) FROM espacio_variantes) +
+        (SELECT COUNT(*) FROM items_variante) + (SELECT COUNT(*) FROM contratos) +
+        (SELECT COUNT(*) FROM checks_produccion) + (SELECT COUNT(*) FROM novedades_criticas) +
+        (SELECT COUNT(*) FROM schemas_proyecto) + (SELECT COUNT(*) FROM verificaciones) +
+        (SELECT COUNT(*) FROM ordenes_compra) + (SELECT COUNT(*) FROM movimientos_financieros) +
+        (SELECT COUNT(*) FROM instalaciones) + (SELECT COUNT(*) FROM casos_garantia)
+      )::text AS total
+  `)
+  const row = rows[0] as { max_updated: string; total: string } | undefined
+  return `${row?.max_updated ?? '0'}:${row?.total ?? '0'}`
 });

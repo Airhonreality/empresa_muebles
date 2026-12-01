@@ -16,7 +16,7 @@ import {
   eliminarProveedorCuentaBancariaAction,
 } from '../actions/f6'
 import { obtenerSnapshotCatalogoAction } from '../actions/lecturas-catalogo'
-import type { DataStore, ProductoCatalogo, ProductoTienda, ProductoTiendaComponente, Proveedor } from '../contracts'
+import type { ProductoCatalogo, ProductoTienda, ProductoTiendaComponente, Proveedor } from '../contracts'
 import { upsertPorId, useMutationOptGenerico } from './factory'
 import { CATALOGO_VACIO, type CatalogoSnapshot } from './catalogo-types'
 
@@ -25,9 +25,9 @@ export const catalogoKeys = { all: ['catalogo', 'snapshot'] as const } as const
 export interface CatalogoCompatStore {
   catalogo: {
     listar(): ProductoCatalogo[]
-    crear: DataStore['catalogo']['crear']
-    actualizar: DataStore['catalogo']['actualizar']
-    eliminar: DataStore['catalogo']['eliminar']
+    crear(data: Partial<Omit<ProductoCatalogo, 'id' | 'sku' | 'createdAt'>> & { descripcion: string; unidadMedida: string }): Promise<ProductoCatalogo | null>
+    actualizar(id: string, partial: Partial<Omit<ProductoCatalogo, 'id' | 'sku' | 'createdAt'>>): Promise<ProductoCatalogo | null>
+    eliminar(id: string): Promise<boolean>
   }
   productosTienda: { listar(): ProductoTienda[] }
   productosTiendaComponentes: { porProductoTienda(id: string): ProductoTiendaComponente[] }

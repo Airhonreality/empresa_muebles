@@ -1,35 +1,11 @@
-// Punto de entrada del subsistema de datos para componentes React.
-// La fábrica getDataStore() (solo DATA_IMPL=mock) vive en ./store (sin imports de React) para que
-// módulos de servidor plano (ej. lib/auth/session.ts) puedan importarla sin
-// arrastrar el hook useDataStore() de acá abajo — ver comentario en store.ts.
-// Para DATA_IMPL=drizzle, el store real vive en React Context (DataStoreProvider.tsx).
-import { useCallback, useSyncExternalStore } from 'react'
-import type { DataStore } from './contracts'
-import { useDataStoreContext } from './DataStoreProvider'
-
-export { getDataStore } from './store'
+// Punto de entrada del subsistema de datos para componentes React: tipos de dominio (contracts.ts) y
+// el bus de cambios de la base (StoreChangeProvider). Las pantallas no leen datos de un store global:
+// cada una usa consultas TanStack Query escopadas (lib/data/queries/*) y se invalida por NOTIFY.
+export { StoreChangeProvider, useStoreChange } from './StoreChangeProvider'
+export type { StoreChangeInfo } from './StoreChangeProvider'
 export { SHOP_CATEGORIAS } from './contracts'
-export { DataStoreProvider } from './DataStoreProvider'
-export { useStoreChange } from './DataStoreProvider'
-
-/**
- * Contrato de reactividad (M-07, ver arnes/lineas/ola7/tecnico/m07_capa_reactividad.md).
- * Único punto de lectura del store para componentes de app/. Lee el store desde
- * <DataStoreProvider> (Context) y se suscribe vía useSyncExternalStore: cualquier
- * mutación (desde cualquier componente, o el polling de otro usuario) re-renderiza
- * automáticamente a todos los suscriptores. Reemplaza el patrón manual
- * `useState(0) + setTrigger` que cada pantalla reinventaba por su cuenta.
- */
-export function useDataStore(): DataStore {
-  const dataStore = useDataStoreContext()
-  const subscribe = useCallback((onStoreChange: () => void) => dataStore.subscribe(onStoreChange), [dataStore])
-  const getSnapshot = useCallback(() => dataStore.getVersion(), [dataStore])
-  useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
-  return dataStore
-}
-
 export type {
-  DataStore, Proyecto, EstadoProyecto, Cliente, EspacioVariante, ItemVariante, EspacioArtefacto, ProductoCatalogo, CampoPersonalizadoProducto,
+  Proyecto, EstadoProyecto, Cliente, EspacioVariante, ItemVariante, EspacioArtefacto, ProductoCatalogo, CampoPersonalizadoProducto,
   Parametro, Contrato, HitoPago, HitoPagoInput, DatosContratoNuevo, DatosContratoEdicion, UsuarioMock, TransicionesProyecto, ProyectosEstadosHistorial,
   Cronograma, CronogramaEtapa, LineaCronograma, EtapaCronograma, DesfaseCronograma, CausaDesfase,
   CheckProduccion, DesenlaceCheck, NovedadCritica, EstadoNovedadCritica, ComunicacionProgreso,

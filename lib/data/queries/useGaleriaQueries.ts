@@ -1,5 +1,5 @@
 // Hooks TanStack Query de Galería / Renders Conceptuales (Fase 2).
-// Reemplaza useDataStore()/store.renderesConceptuales.* en app/erp/portafolio/galeria/page.tsx.
+// Reemplaza store de datos (retirado)/store.renderesConceptuales.* en app/erp/portafolio/galeria/page.tsx.
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
