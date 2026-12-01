@@ -5,7 +5,9 @@ import { useParams } from 'next/navigation'
 import { Badge } from '@/components/veta/badge'
 import { DataTable, type DataTableColumn } from '@/components/veta/data-table'
 import { Button, LinkButton } from '@/components/veta/button'
-import { useDataStore } from '@/lib/data'
+import { useComprasSnapshot, TABLAS_COMPRAS } from '@/lib/data/queries/useComprasQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { comprasKeys } from '@/lib/data/queries/queryKeys'
 import { CuentasBancariasProveedorModal } from '@/components/negocio/cuentas-bancarias-proveedor-modal'
 import { formatCurrency } from '@/lib/utils/format'
 
@@ -60,29 +62,33 @@ const ESTADO_OBLIGACION_LABELS: Record<EstadoObligacion, string> = {
 
 export default function ProveedorPerfilPage() {
   const params = useParams()
-  const store = useDataStore()
-  store.getVersion()
+  const { data: snap } = useComprasSnapshot()
+  useInvalidarAlCambiarTablas(comprasKeys.snapshot, TABLAS_COMPRAS)
 
   const proveedorId = params.proveedorId as string
   const [cuentasModalAbierto, setCuentasModalAbierto] = useState(false)
 
-  const proveedor = useMemo(() => store.proveedores.obtenerPorId(proveedorId), [store, proveedorId])
+  const proveedor = useMemo(() => snap?.proveedores.find((p) => p.id === proveedorId), [snap, proveedorId])
   const ordenesCompra = useMemo(
-    () => store.ordenesCompra.porProveedor(proveedorId),
-    [store, proveedorId]
+    () => (snap?.ordenesCompra ?? []).filter((o) => o.proveedorId === proveedorId),
+    [snap, proveedorId]
   )
   const obligacionesPendientes = useMemo(
-    () => store.obligacionesPendientes.porProveedor(proveedorId),
-    [store, proveedorId]
+    () => (snap?.obligacionesPendientes ?? []).filter((o) => o.proveedorId === proveedorId),
+    [snap, proveedorId]
   )
   const cuentasCobroProveedor = useMemo(
-    () => store.cuentasCobroProveedor.porProveedor(proveedorId),
-    [store, proveedorId]
+    () => (snap?.cuentasCobroProveedor ?? []).filter((c) => c.proveedorId === proveedorId),
+    [snap, proveedorId]
   )
-  // Sin useMemo: el store mock muta en sitio y `store` es estable; memoizar por
-  // [store, proveedorId] dejaría la lista congelada al agregar/editar cuentas.
-  const cuentasBancarias = store.proveedoresCuentasBancarias.porProveedor(proveedorId)
-  const bancosPorId = new Map(store.bancos.listar().map((b) => [b.id, b]))
+  // Mismo orden que la fachada anterior: principal primero, luego activas primero.
+  const cuentasBancarias = useMemo(
+    () => (snap?.proveedoresCuentasBancarias ?? [])
+      .filter((c) => c.proveedorId === proveedorId)
+      .sort((a, b) => Number(b.esPrincipal) - Number(a.esPrincipal) || Number(b.activa) - Number(a.activa)),
+    [snap, proveedorId]
+  )
+  const bancosPorId = useMemo(() => new Map((snap?.bancos ?? []).map((b) => [b.id, b])), [snap])
 
   if (!proveedor) {
     return (

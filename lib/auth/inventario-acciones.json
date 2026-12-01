@@ -1551,5 +1551,23 @@
     "clasificacion": "protegida",
     "permiso": "marketing:leer",
     "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-compras.ts",
+    "nombre": "obtenerSnapshotComprasAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "compras:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-sesion.ts",
+    "nombre": "obtenerUsuarioActualAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "erp:acceso",
+    "ambigua": false
   }
 ]

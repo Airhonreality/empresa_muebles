@@ -6,7 +6,10 @@ import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { DataTable, type DataTableColumn } from '@/components/veta/data-table'
 import { Modal } from '@/components/veta/modal'
-import { useDataStore, type EstadoOrdenCompra, type ItemOrdenCompra, type ProductoCatalogo } from '@/lib/data'
+import type { EstadoOrdenCompra, ItemOrdenCompra, ProductoCatalogo } from '@/lib/data'
+import { useComprasSnapshot, TABLAS_COMPRAS } from '@/lib/data/queries/useComprasQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { comprasKeys } from '@/lib/data/queries/queryKeys'
 import { derivarListaCompraSugerida } from '@/lib/modules/f4/gates'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import {
@@ -53,19 +56,22 @@ const FORM_ITEM_INICIAL: FormNuevoItemAPedido = {
   cantidad: '',
 }
 
+const SIN_PRODUCTOS: ProductoCatalogo[] = []
+
 export default function DetalleOrdenCompraPage() {
   const router = useRouter()
   const params = useParams()
   const ordenCompraId = params.ordenCompraId as string
-  const store = useDataStore()
+  const { data: snap } = useComprasSnapshot()
+  useInvalidarAlCambiarTablas(comprasKeys.snapshot, TABLAS_COMPRAS)
   const { mutateAsync: crearItemOC } = useCrearItemOrdenCompraMutation()
   const { mutateAsync: crearItemsDesdeSugeridos } = useCrearItemsOrdenCompraDesdeSugeridosMutation()
 
-  const orden = store.ordenesCompra.listar().find(o => o.id === ordenCompraId)
-  const proveedor = orden ? store.proveedores.obtenerPorId(orden.proveedorId) : undefined
-  const proyecto = orden?.proyectoId ? store.proyectos.obtenerPorId(orden.proyectoId) : undefined
-  const items = orden ? store.itemsOrdenCompra.porOrdenCompra(ordenCompraId) : []
-  const productos = store.catalogo.listar()
+  const orden = snap?.ordenesCompra.find(o => o.id === ordenCompraId)
+  const proveedor = orden ? snap?.proveedores.find(p => p.id === orden.proveedorId) : undefined
+  const proyecto = orden?.proyectoId ? snap?.proyectos.find(p => p.id === orden.proyectoId) : undefined
+  const items = orden && snap ? snap.itemsOrdenCompra.filter(i => i.ordenCompraId === ordenCompraId) : []
+  const productos = snap?.productos ?? SIN_PRODUCTOS
 
   const productoMap = (() => {
     const m = new Map<string, ProductoCatalogo>()
@@ -87,7 +93,7 @@ export default function DetalleOrdenCompraPage() {
   const handleSugerirItems = useCallback(() => {
     if (!orden?.proyectoId) return
 
-    const schemas = store.schemas.porProyecto(orden.proyectoId)
+    const schemas = (snap?.schemas ?? []).filter(s => s.proyectoId === orden.proyectoId)
     const schemaAprobado = schemas.find(s => s.estado === 'aprobado_compras')
 
     if (!schemaAprobado) {
@@ -95,13 +101,13 @@ export default function DetalleOrdenCompraPage() {
       return
     }
 
-    const bom = store.bom.porSchema(schemaAprobado.id)
+    const bom = (snap?.bom ?? []).filter(b => b.schemaId === schemaAprobado.id)
     const sugerencias = derivarListaCompraSugerida(schemaAprobado, bom)
 
     setSugeridos(sugerencias)
     setSugeridosEditables(sugerencias.map(s => ({ ...s })))
     setSugerenciasListadas(true)
-  }, [orden, store])
+  }, [orden, snap])
 
   const handleConfirmarSugeridos = useCallback(async () => {
     if (!orden || sugeridosEditables.length === 0) return

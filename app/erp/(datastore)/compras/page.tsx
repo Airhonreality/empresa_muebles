@@ -10,7 +10,11 @@ import { Modal } from '@/components/veta/modal'
 import { MoneyInput } from '@/components/veta/money-input'
 import { SmartSearch } from '@/components/veta/smart-search'
 import { ProveedorFormModal } from '@/components/negocio/proveedor-form-modal'
-import { useDataStore, type EstadoOrdenCompra, type MecanicaPagoOC, type OrdenCompra, type Proyecto, type Proveedor } from '@/lib/data'
+import type { EstadoOrdenCompra, MecanicaPagoOC, OrdenCompra, Proyecto, Proveedor, RegistroGateCaja, Verificacion } from '@/lib/data'
+import { useComprasSnapshot, TABLAS_COMPRAS } from '@/lib/data/queries/useComprasQueries'
+import { useUsuarioActual } from '@/lib/data/queries/useSesionQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { comprasKeys } from '@/lib/data/queries/queryKeys'
 import { puedeCrearOrdenCompra } from '@/lib/modules/f4/gates'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { useActualizarEstadoOrdenCompraMutation, useCrearOrdenCompraMutation } from '@/lib/data/queries/useComprasQueries'
@@ -52,6 +56,12 @@ function getEstadoBadgeTone(estado: EstadoOrdenCompra): 'neutral' | 'warning' | 
 
 const ROLES_FLUJO_APROBACION = ['admin', 'finanzas']
 
+const SIN_ORDENES: OrdenCompra[] = []
+const SIN_PROVEEDORES: Proveedor[] = []
+const SIN_PROYECTOS: Proyecto[] = []
+const SIN_REGISTROS_GATE: RegistroGateCaja[] = []
+const SIN_VERIFICACIONES: Verificacion[] = []
+
 interface FormNuevaOrden {
   proyectoId: string
   proveedorId: string
@@ -72,15 +82,16 @@ const FORM_INICIAL: FormNuevaOrden = {
 
 export default function ComprasPage() {
   const router = useRouter()
-  const store = useDataStore()
+  const { data: snap } = useComprasSnapshot()
+  useInvalidarAlCambiarTablas(comprasKeys.snapshot, TABLAS_COMPRAS)
+  const { data: usuario } = useUsuarioActual()
   const { mutateAsync: crearOrdenCompra } = useCrearOrdenCompraMutation()
   const { mutateAsync: actualizarEstadoOrden } = useActualizarEstadoOrdenCompraMutation()
 
-  const ordenes = store.ordenesCompra.listar()
-  const proveedores = store.proveedores.listar()
-  const proyectos = store.proyectos.listar()
-  const registrosGate = store.registrosGateCaja.listar()
-  const usuario = store.auth.usuarioActual()
+  const ordenes = snap?.ordenesCompra ?? SIN_ORDENES
+  const proveedores = snap?.proveedores ?? SIN_PROVEEDORES
+  const proyectos = snap?.proyectos ?? SIN_PROYECTOS
+  const registrosGate = snap?.registrosGateCaja ?? SIN_REGISTROS_GATE
 
   const proveedorMap = (() => {
     const m = new Map<string, Proveedor>()
@@ -123,7 +134,7 @@ export default function ComprasPage() {
   const [ordenACancelar, setOrdenACancelar] = useState<OrdenCompra | null>(null)
 
   const proyectoSel = formNueva.proyectoId ? proyectoMap.get(formNueva.proyectoId) ?? null : null
-  const verificacionesProyecto = formNueva.proyectoId ? store.verificaciones.porProyecto(formNueva.proyectoId) : []
+  const verificacionesProyecto = formNueva.proyectoId && snap ? snap.verificaciones.filter(v => v.proyectoId === formNueva.proyectoId) : SIN_VERIFICACIONES
   const guardCrearOk = puedeCrearOrdenCompra(proyectoSel, verificacionesProyecto)
 
   const montoNum = numDe(formNueva.montoTotal)
@@ -177,7 +188,7 @@ export default function ComprasPage() {
     setOrdenACancelar(null)
   }, [ordenACancelar, actualizarEstadoOrden])
 
-  const usuarioPuedeFlujo = ROLES_FLUJO_APROBACION.includes(usuario.rol)
+  const usuarioPuedeFlujo = usuario ? ROLES_FLUJO_APROBACION.includes(usuario.rol) : false
 
   const columnas: DataTableColumn<OrdenCompra>[] = [
     {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useMutation } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import {
   actualizarChecksRecepcionAction,
   crearItemOrdenCompraAction,
@@ -9,6 +9,9 @@ import {
 } from '../actions/f4'
 import { actualizarEstadoOrdenCompraAction, crearOrdenCompraAction } from '../actions/f6'
 import { crearReprocesoAction } from '../actions/f5'
+import { obtenerSnapshotComprasAction } from '../actions/lecturas-compras'
+import type { ComprasSnapshot } from './compras-types'
+import { comprasKeys } from './queryKeys'
 
 // Compras y recepción de material (lotes 4.2 y 4.3). Sin optimismo: las pantallas siguen leyendo
 // ordenes_compra, items_orden_compra y recepciones_material del DataStore, que se refresca por NOTIFY
@@ -63,3 +66,22 @@ export function useCrearReprocesoMutation() {
     mutationFn: (data: Parameters<typeof crearReprocesoAction>[0]) => crearReprocesoAction(data),
   })
 }
+
+// Snapshot de lectura de compras y proveedores (lote 5). Las pantallas lo invalidan por NOTIFY.
+export function useComprasSnapshot() {
+  return useQuery<ComprasSnapshot>({
+    queryKey: comprasKeys.snapshot,
+    queryFn: obtenerSnapshotComprasAction,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+    retry: 1,
+    placeholderData: keepPreviousData,
+  })
+}
+
+// Tablas que alimentan el snapshot de compras y proveedores (lecturas-compras.ts).
+export const TABLAS_COMPRAS = [
+  'ordenes_compra', 'items_orden_compra', 'proveedores', 'proveedor_cuentas_bancarias', 'bancos',
+  'cuentas_cobro_proveedor', 'obligaciones_pendientes', 'registros_gate_caja', 'proyectos',
+  'productos_catalogo', 'verificaciones', 'schemas_proyecto', 'bom_material',
+] as const

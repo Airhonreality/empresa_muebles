@@ -25,3 +25,20 @@ Cambios de comportamiento:
 2. Taller: el resumen por proyecto se calcula sobre el snapshot con los mismos filtros (módulos,
    instalaciones y casos por `proyectoId`; cliente por `id`). Sin cambio de reglas.
 3. Primera carga: la pantalla muestra vacío hasta que llega el snapshot (antes llegaba hidratado desde el layout).
+
+## Lote 5.2 (ERP, 4 pantallas)
+
+| Pantalla | Entidades que leía del DataStore | Lectura nueva (acción / clave) | Tablas NOTIFY |
+|---|---|---|---|
+| `proveedores/page.tsx` | proveedores, catalogo (productos), proveedoresCuentasBancarias | `obtenerSnapshotComprasAction` / `comprasKeys.snapshot` | proveedores, productos_catalogo, proveedor_cuentas_bancarias (y el resto de `TABLAS_COMPRAS`) |
+| `compras/proveedores/[proveedorId]/page.tsx` | proveedores, ordenesCompra, obligacionesPendientes, cuentasCobroProveedor, proveedoresCuentasBancarias, bancos | mismo snapshot | mismo conjunto |
+| `compras/page.tsx` | ordenesCompra, proveedores, proyectos, registrosGateCaja, verificaciones, auth.usuarioActual | mismo snapshot + `obtenerUsuarioActualAction` / `sesionKeys.usuario` (staleTime infinito) | mismo conjunto |
+| `compras/[ordenCompraId]/page.tsx` | ordenesCompra, proveedores, proyectos, itemsOrdenCompra, catalogo, schemas, bom | mismo snapshot | mismo conjunto |
+
+Cambios de comportamiento:
+1. `compras/page.tsx`: el botón de flujo de aprobación depende del usuario en sesión, que ahora llega
+   por una consulta. Mientras llega, el botón queda oculto (antes estaba disponible en el primer render).
+2. El snapshot ordena proyectos, órdenes, proveedores y catálogo "más reciente primero" en el servidor
+   (mismo criterio de `masRecientePrimero` que la fachada anterior).
+3. Los modales que aún escriben por el DataStore (`ProveedorFormModal`, `CuentasBancariasProveedorModal`)
+   se migran en la fase de componentes; sus cambios se reflejan por NOTIFY en estas pantallas.

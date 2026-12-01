@@ -68,3 +68,14 @@ export const tallerKeys = {
 export const atributosTecnicosKeys = {
   listado: ['atributos-tecnicos', 'listado'] as const,
 } as const
+
+// Compras y proveedores (lote 5): snapshot escopado de las pantallas de compras y proveedores.
+export const comprasKeys = {
+  all: ['compras'] as const,
+  snapshot: ['compras', 'snapshot'] as const,
+} as const
+
+// Sesión del empleado (identidad, no dato de negocio).
+export const sesionKeys = {
+  usuario: ['sesion', 'usuario'] as const,
+} as const

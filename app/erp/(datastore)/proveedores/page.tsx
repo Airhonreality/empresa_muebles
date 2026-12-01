@@ -8,7 +8,10 @@ import { DataTable, type DataTableColumn } from '@/components/veta/data-table'
 import { InputField } from '@/components/veta/input-field'
 import { ProveedorFormModal } from '@/components/negocio/proveedor-form-modal'
 import { CuentasBancariasProveedorModal } from '@/components/negocio/cuentas-bancarias-proveedor-modal'
-import { useDataStore, type Proveedor } from '@/lib/data'
+import type { Proveedor, ProductoCatalogo } from '@/lib/data'
+import { useComprasSnapshot, TABLAS_COMPRAS } from '@/lib/data/queries/useComprasQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { comprasKeys } from '@/lib/data/queries/queryKeys'
 
 function formatCOP(amount: string | null | undefined): string {
   if (!amount) return '—'
@@ -56,10 +59,14 @@ function unicos(valores: (string | null | undefined)[]): string[] {
   )
 }
 
+const SIN_PROVEEDORES: Proveedor[] = []
+const SIN_PRODUCTOS: ProductoCatalogo[] = []
+
 export default function ProveedoresPage() {
-  const store = useDataStore()
-  const proveedores = store.proveedores.listar()
-  const productos = store.catalogo.listar()
+  const { data: snap } = useComprasSnapshot()
+  useInvalidarAlCambiarTablas(comprasKeys.snapshot, TABLAS_COMPRAS)
+  const proveedores = snap?.proveedores ?? SIN_PROVEEDORES
+  const productos = snap?.productos ?? SIN_PRODUCTOS
 
   const [query, setQuery] = useState('')
   const [filtroCategoria, setFiltroCategoria] = useState('todas')
@@ -82,10 +89,8 @@ export default function ProveedoresPage() {
     return mapa
   }, [productos])
 
-  // Sin useMemo a propósito: `store` es estable y el store mock muta arrays en sitio,
-  // así que memoizar por [store] dejaría el conteo congelado tras agregar una cuenta.
   const cuentasPorProveedor = new Map<string, number>()
-  store.proveedoresCuentasBancarias.listar().forEach((c) => {
+  ;(snap?.proveedoresCuentasBancarias ?? []).forEach((c) => {
     if (!c.activa) return
     cuentasPorProveedor.set(c.proveedorId, (cuentasPorProveedor.get(c.proveedorId) ?? 0) + 1)
   })
