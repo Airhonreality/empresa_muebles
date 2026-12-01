@@ -76,3 +76,26 @@ Decisiones:
 | ACCIONES_SOLO_LECTURA | 3 | 3 |
 | ACCIONES_PENDIENTE_MIGRACION | 115 | 112 (-3) |
 | Total de actions reales | 184 | 184 |
+
+## Lote 2.3 — cronograma (3 acciones del bloque WS-G2-1)
+
+Pantalla: `app/erp/(datastore)/proyectos/[proyectoId]/cronograma/page.tsx`. Solo migran sus
+escrituras; las lecturas siguen en el DataStore (refrescadas por NOTIFY).
+
+| Acción | Hook | Clave | Invalidación |
+|---|---|---|---|
+| aplicarDesfaseAction | useAplicarDesfaseMutation(proyectoId) | proyectoKeys.detalle | invalidarSiempre (el desfase sí está en ProyectoSnapshot) |
+| crearCheckAction | useCrearCheckMutation | sin clave | ninguna (ver nota) |
+| confirmarCheckAction | useConfirmarCheckMutation | sin clave | ninguna (ver nota) |
+
+Nota: `checks_produccion` no está en ProyectoSnapshot, así que no hay clave que invalidar. Se
+mantiene la regla: no crear claves sin lector. El DataStore recibe la fila por NOTIFY.
+Residuales del DataStore que NO son del bloque y se quedan: `store.novedades.crear` y
+`store.comunicaciones.crear` en la misma pantalla.
+
+## Conteos (tras lote 2.3)
+
+| Lista | Antes | Después |
+|---|---|---|
+| ACCIONES_CON_HOOK | 69 | 72 (+3) |
+| ACCIONES_PENDIENTE_MIGRACION | 112 | 109 (-3) |

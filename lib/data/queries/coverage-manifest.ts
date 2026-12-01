@@ -98,6 +98,11 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   'actualizarProveedorAction',
   'actualizarProveedorCuentaBancariaAction',
   'crearBancoAction',
+  // WS-G2-2 lote 2.3 (cronograma): aplicarDesfase con hook sobre proyectoKeys.detalle (invalidarSiempre);
+  // check de producción con useMutation sin clave (no está en ProyectoSnapshot; DataStore por NOTIFY).
+  'aplicarDesfaseAction',
+  'confirmarCheckAction',
+  'crearCheckAction',
 ] as const
 
 /** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
@@ -144,10 +149,8 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'actualizarProductoTiendaAction',
   'actualizarVerificadorAction',
   'agendarCitaGarantiaAction',
-  'aplicarDesfaseAction',
   'asignarRolAction',
   'cerrarCasoGarantiaAction',
-  'confirmarCheckAction',
   'crearAcabadoMuestraAction',
   'crearAtributoTecnicoAction',
   'crearBitacoraArticuloAction',
@@ -155,7 +158,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'crearCambioContratoAction',
   'crearCatalogoProductoAcabadoAction',
   'crearCategoriaAction',
-  'crearCheckAction',
   'crearCitacionCalidadAction',
   'crearComunicacionAction',
   'crearContratoAction',

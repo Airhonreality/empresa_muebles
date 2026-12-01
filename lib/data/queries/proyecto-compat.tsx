@@ -1,8 +1,9 @@
 'use client'
 
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import { calcularCajaDisponible } from '@/lib/modules/f4f5f6/gates'
+import { aplicarDesfaseAction, confirmarCheckAction, crearCheckAction } from '../actions/f3'
 import { obtenerSnapshotProyectoAction } from '../actions/lecturas-proyecto'
 import type {
   ActaEntrega,
@@ -26,6 +27,7 @@ import type {
   Reproceso,
   Verificacion,
 } from '../contracts'
+import { upsertPorId, useMutationOptGenerico } from './factory'
 import { PROYECTO_VACIO, type ProyectoSnapshot } from './proyecto-types'
 import { proyectoKeys } from './queryKeys'
 
@@ -69,6 +71,38 @@ export function useProyectoSnapshot(proyectoId: string) {
     refetchOnWindowFocus: false,
     retry: 1,
     placeholderData: keepPreviousData,
+  })
+}
+
+// WS-G2-2 lote 2.3 (cronograma). El desfase sí vive en ProyectoSnapshot (`desfases`): se
+// reconcilia la fila devuelta y se invalida el snapshot del proyecto siempre (invalidarSiempre).
+export function useAplicarDesfaseMutation(proyectoId: string) {
+  return useMutationOptGenerico<
+    ProyectoSnapshot,
+    Parameters<typeof aplicarDesfaseAction>[1],
+    Awaited<ReturnType<typeof aplicarDesfaseAction>>
+  >(
+    proyectoKeys.detalle(proyectoId),
+    (data) => aplicarDesfaseAction(proyectoId, data),
+    (snap) => snap,
+    (snap, row) => (row ? { ...snap, desfases: upsertPorId(snap.desfases, row) } : snap),
+    { invalidarSiempre: true },
+  )
+}
+
+// Checks de producción: no están en ProyectoSnapshot, así que no hay clave de caché que invalidar.
+// La pantalla los lee del DataStore, que se refresca por NOTIFY (checks_produccion tiene trigger).
+export function useCrearCheckMutation() {
+  return useMutation({
+    mutationFn: ({ proyectoId, data }: { proyectoId: string; data: Parameters<typeof crearCheckAction>[1] }) =>
+      crearCheckAction(proyectoId, data),
+  })
+}
+
+export function useConfirmarCheckMutation() {
+  return useMutation({
+    mutationFn: ({ checkId, data }: { checkId: string; data: Parameters<typeof confirmarCheckAction>[1] }) =>
+      confirmarCheckAction(checkId, data),
   })
 }
 

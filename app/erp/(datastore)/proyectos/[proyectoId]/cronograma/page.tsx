@@ -6,6 +6,11 @@ import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { useDataStore, type CronogramaEtapa, type CausaDesfase, type EstadoNovedadCritica, type DesenlaceCheck } from '@/lib/data'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
+import {
+  useAplicarDesfaseMutation,
+  useConfirmarCheckMutation,
+  useCrearCheckMutation,
+} from '@/lib/data/queries/proyecto-compat'
 import { ETAPAS_CRONOGRAMA_CONTRACTUAL } from '@/lib/catalogos/etapas-cronograma'
 
 function formatDate(iso: string): string {
@@ -38,6 +43,9 @@ export default function CronogramaPage() {
   const router = useRouter()
   const proyectoId = params.proyectoId as string
   const store = useDataStore()
+  const aplicarDesfase = useAplicarDesfaseMutation(proyectoId)
+  const crearCheck = useCrearCheckMutation()
+  const confirmarCheck = useConfirmarCheckMutation()
 
   const proyecto = store.proyectos.obtenerPorId(proyectoId)
   const cronograma = proyecto ? store.cronogramas.porProyecto(proyectoId) : undefined
@@ -133,7 +141,7 @@ export default function CronogramaPage() {
 
     if (composicion.length === 0) return
 
-    await store.desfases.aplicar(proyectoId, {
+    await aplicarDesfase.mutateAsync({
       causa: desfaseForm.causa,
       motivo: desfaseForm.motivo,
       diasDesfase: parseNum(desfaseForm.diasDesfase),
@@ -156,10 +164,13 @@ export default function CronogramaPage() {
   }
 
   const handleGenerarCheck = async () => {
-    await store.checks.crear(proyectoId, {
-      ratioInsumos: parseNum(checkForm.ratioInsumos),
-      ratioPagos: parseNum(checkForm.ratioPagos),
-      ratioProduccion: parseNum(checkForm.ratioProduccion),
+    await crearCheck.mutateAsync({
+      proyectoId,
+      data: {
+        ratioInsumos: parseNum(checkForm.ratioInsumos),
+        ratioPagos: parseNum(checkForm.ratioPagos),
+        ratioProduccion: parseNum(checkForm.ratioProduccion),
+      },
     })
     setMostrarFormCheck(false)
     setCheckForm({ ratioInsumos: '0.95', ratioPagos: '0.95', ratioProduccion: '0.95' })
@@ -171,9 +182,12 @@ export default function CronogramaPage() {
 
     if (!anularSugerencia) {
       // Camino A: Confirmar sugerencia tal cual (aceptar sin fricción)
-      await store.checks.confirmar(ultimoCheck.id, {
-        desenlaceFinal: ultimoCheck.desenlaceSugerido,
-        overrideJustificacion: undefined,
+      await confirmarCheck.mutateAsync({
+        checkId: ultimoCheck.id,
+        data: {
+          desenlaceFinal: ultimoCheck.desenlaceSugerido,
+          overrideJustificacion: undefined,
+        },
       })
       setAnularSugerencia(false)
       setAnulationDesenlace(null)
@@ -182,9 +196,12 @@ export default function CronogramaPage() {
       // Camino B: Anular con selección explícita del verificador + justificación obligatoria
       if (!anulationDesenlace || !overrideJustificacion.trim()) return
 
-      await store.checks.confirmar(ultimoCheck.id, {
-        desenlaceFinal: anulationDesenlace,
-        overrideJustificacion: overrideJustificacion,
+      await confirmarCheck.mutateAsync({
+        checkId: ultimoCheck.id,
+        data: {
+          desenlaceFinal: anulationDesenlace,
+          overrideJustificacion: overrideJustificacion,
+        },
       })
       setAnularSugerencia(false)
       setAnulationDesenlace(null)
