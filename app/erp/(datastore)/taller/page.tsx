@@ -7,6 +7,7 @@ import { Busqueda } from '@/components/veta/busqueda'
 import { Modal } from '@/components/veta/modal'
 import { useDataStore, type Cliente, type Modulo, type Proyecto, type Instalacion, type CasoGarantia } from '@/lib/data'
 import { transicionModuloValida } from '@/lib/modules/f4f5f6/gates'
+import { useActualizarEstadoModuloMutation } from '@/lib/data/queries/useTallerQueries'
 import { useSmartSearch } from '@/lib/hooks/useSmartSearch'
 import { ESTADOS_MODULO, ETIQUETA_ESTADO_MODULO } from '@/lib/dominio/estados-taller'
 import { ETIQUETA_ESTADO_GARANTIA } from '@/lib/dominio/estados-garantia'
@@ -77,6 +78,7 @@ const GARANTIA_ACTIVA = new Set<EstadoGarantia>(['reportado', 'diagnosticado', '
 
 export default function TallerPage() {
   const store = useDataStore()
+  const { mutateAsync: actualizarEstadoModulo } = useActualizarEstadoModuloMutation()
   const version = store.getVersion()
   const [filtroActivo, setFiltroActivo] = useState<EstadoGate | null>(null)
   const [proyectoSeleccionado, setProyectoSeleccionado] = useState<string | null>(null)
@@ -337,7 +339,7 @@ export default function TallerPage() {
                           <Button
                             variant={estado === 'armado' ? 'primary' : 'secondary'}
                             size="md"
-                            onClick={async () => await store.modulos.actualizarEstado(modulo.id, siguiente)}
+                            onClick={async () => await actualizarEstadoModulo({ id: modulo.id, estado: siguiente })}
                           >
                             {ACCION_AVANZAR[estado]}
                           </Button>

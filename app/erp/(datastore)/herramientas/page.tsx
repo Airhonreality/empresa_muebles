@@ -14,6 +14,11 @@ import { Modal } from '@/components/veta/modal'
 import { useDataStore, type Herramienta, type EstadoOperativoHerramienta, type OrdenCompra } from '@/lib/data'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { parteEnteraDb } from '@/lib/utils/dinero'
+import {
+  useActualizarEstadoHerramientaMutation,
+  useCrearHerramientaMutation,
+  useReponerHerramientaMutation,
+} from '@/lib/data/queries/useHerramientasQueries'
 import { formatCurrency } from '@/lib/utils/format'
 import { ETIQUETA_ESTADO_HERRAMIENTA as ESTADO_LABELS } from '@/lib/dominio/estados-herramientas'
 
@@ -128,6 +133,9 @@ function AccionesHerramienta({
 
 export default function HerramientasPage() {
   const store = useDataStore()
+  const { mutateAsync: crearHerramienta } = useCrearHerramientaMutation()
+  const { mutateAsync: actualizarEstadoHerramienta } = useActualizarEstadoHerramientaMutation()
+  const { mutateAsync: reponerHerramienta } = useReponerHerramientaMutation()
   const herramientas = store.herramientas.listar()
   const proveedores = store.proveedores.listar()
   const ordenesCompra = store.ordenesCompra.listar()
@@ -168,7 +176,7 @@ export default function HerramientasPage() {
       fotos: form.fotos,
       proveedorId: form.proveedorId || null,
     }
-    const resultado = await store.herramientas.crear(payload)
+    const resultado = await crearHerramienta(payload)
     if (!resultado) {
       setForm((prev) => ({ ...prev, error: 'No se pudo crear la herramienta' }))
       return
@@ -180,7 +188,7 @@ export default function HerramientasPage() {
 
   const handleActualizarEstado = async (id: string, estado: EstadoOperativoHerramienta) => {
     setBannerError(null)
-    const resultado = await store.herramientas.actualizarEstado(id, estado)
+    const resultado = await actualizarEstadoHerramienta({ id, estado })
     if (!resultado) {
       setBannerError(`No se pudo cambiar el estado a "${ESTADO_LABELS[estado]}"`)
     }
@@ -188,7 +196,7 @@ export default function HerramientasPage() {
 
   const handleReponer = async (id: string) => {
     setBannerError(null)
-    const resultado = await store.herramientas.reponer(id)
+    const resultado = await reponerHerramienta(id)
     if (!resultado) {
       // D-05: reponer() ya no crea una OC con proveedor vacío -- si vuelve null, la causa real
       // (desde esta UI) es que la herramienta no tiene proveedor asignado, no una OC duplicada

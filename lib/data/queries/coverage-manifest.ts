@@ -149,6 +149,11 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   'crearRecepcionMaterialAction',
   'actualizarChecksRecepcionAction',
   'crearReprocesoAction',
+  // WS-G2-2 lote 4.4 (herramientas y avance de taller): hooks en useHerramientasQueries.ts y useTallerQueries.ts, sin snapshot (NOTIFY). Ver clasificacion-lote-4.md.
+  'crearHerramientaAction',
+  'actualizarEstadoHerramientaAction',
+  'reponerHerramientaAction',
+  'actualizarEstadoModuloAction',
 ] as const
 
 /** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
@@ -173,8 +178,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'guardarEspacioComoPlantillaAction',
   'eliminarPlantillaGrupoAction',
   'resetearContenidoPlantillaAction',
-  'actualizarEstadoHerramientaAction',
-  'actualizarEstadoModuloAction',
   'actualizarEstadoNovedadAction',
   'actualizarEstadoPedidoWebAction',
   // WS-G2-1: 26 mutaciones restantes, único llamador vivo = adaptador legacy DataStore
@@ -185,7 +188,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'crearCronogramaAction',
   'crearCronogramaEtapaAction',
   'crearDocumentoProyectoAction',
-  'crearHerramientaAction',
   'crearModuloArtefactoAction',
   'crearNotaReunionAction',
   'crearNovedadAction',
@@ -242,5 +244,4 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'reactivarPersonaAction',
   'reemplazarAcabadosEspacioAction',
   'registrarPagoObligacionAction',
-  'reponerHerramientaAction',
 ] as const
