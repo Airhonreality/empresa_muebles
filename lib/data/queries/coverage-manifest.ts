@@ -212,13 +212,6 @@ export const ACCIONES_SOLO_LECTURA: readonly string[] = [
  * su pantalla se migre a TanStack en Fase 2+. */
 export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   // Lote 4 (categoría c, ver clasificacion-lote-4.md): plantillas sin llamador de UI, se eliminan.
-  'crearPlantillaEspacioAction',
-  'actualizarPlantillaEspacioAction',
-  'crearPlantillaGrupoAction',
-  'crearPlantillaItemAction',
-  'guardarEspacioComoPlantillaAction',
-  'eliminarPlantillaGrupoAction',
-  'resetearContenidoPlantillaAction',
   // WS-G2-1: 26 mutaciones restantes, único llamador vivo = adaptador legacy DataStore
   // (lib/data/drizzle-impl.ts) consumido por pantallas app/erp/(datastore)/**. Razón en
   // tests/regresion/hooks/clasificacion-lote-1.md. Requiere decisión de Supervisor (query keys + migración de pantalla).

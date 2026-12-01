@@ -1444,11 +1444,8 @@ export interface DataStore {
   plantillas: {
     listar(): PlantillaEspacio[]
     obtener(id: string): PlantillaEspacioHidratado | undefined
-    crear(data: Partial<PlantillaEspacio> & { nombre: string }): Promise<PlantillaEspacio>
-    actualizar(id: string, patch: Partial<PlantillaEspacio>): Promise<PlantillaEspacio | null>
     eliminar(id: string): Promise<boolean>
     materializar(plantillaId: string, proyectoId: string): Promise<string>
-    guardarComoPlantilla(espacioId: string, nombrePlantilla: string): Promise<PlantillaEspacio>
   }
   items: {
     porVariante(varianteId: string): ItemVariante[]

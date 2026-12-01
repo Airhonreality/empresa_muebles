@@ -163,15 +163,6 @@
   },
   {
     "archivo": "lib/data/actions/core.ts",
-    "nombre": "actualizarPlantillaEspacioAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "catalogo:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/core.ts",
     "nombre": "actualizarProductoCatalogoAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
@@ -271,33 +262,6 @@
   },
   {
     "archivo": "lib/data/actions/core.ts",
-    "nombre": "crearPlantillaEspacioAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "catalogo:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/core.ts",
-    "nombre": "crearPlantillaGrupoAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "catalogo:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/core.ts",
-    "nombre": "crearPlantillaItemAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "catalogo:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/core.ts",
     "nombre": "crearProductoCatalogoAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
@@ -370,15 +334,6 @@
   },
   {
     "archivo": "lib/data/actions/core.ts",
-    "nombre": "eliminarPlantillaGrupoAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "catalogo:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/core.ts",
     "nombre": "eliminarProductoCatalogoAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
@@ -393,15 +348,6 @@
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",
     "permiso": "proyectos:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/core.ts",
-    "nombre": "guardarEspacioComoPlantillaAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "catalogo:escribir",
     "ambigua": false
   },
   {
@@ -456,15 +402,6 @@
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",
     "permiso": "proyectos:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/core.ts",
-    "nombre": "resetearContenidoPlantillaAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "catalogo:escribir",
     "ambigua": false
   },
   {

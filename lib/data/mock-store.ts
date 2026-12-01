@@ -2875,32 +2875,6 @@ export function createMockStore(): DataStore {
         if (!p) return undefined
         return { ...p, grupos: [] }
       },
-      async crear(data: Partial<PlantillaEspacio> & { nombre: string }): Promise<PlantillaEspacio> {
-        const nuevo: PlantillaEspacio = {
-          id: generateId('tpl'),
-          nombre: data.nombre,
-          tipoEspacio: data.tipoEspacio ?? '',
-          descripcion: data.descripcion ?? null,
-          icono: data.icono ?? null,
-          orden: data.orden ?? 0,
-          activa: data.activa ?? true,
-          jornadasDesarrolloTecnico: data.jornadasDesarrolloTecnico ?? '0',
-          jornadasEnsamblajeTaller: data.jornadasEnsamblajeTaller ?? '0',
-          jornadasInstalacionObra: data.jornadasInstalacionObra ?? '0',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        }
-        plantillasArr.push(nuevo)
-        notify()
-        return nuevo
-      },
-      async actualizar(id: string, patch: Partial<PlantillaEspacio>): Promise<PlantillaEspacio | null> {
-        const idx = plantillasArr.findIndex(p => p.id === id)
-        if (idx === -1) return null
-        plantillasArr[idx] = { ...plantillasArr[idx], ...patch, updatedAt: new Date().toISOString() }
-        notify()
-        return plantillasArr[idx]
-      },
       async eliminar(id: string): Promise<boolean> {
         const idx = plantillasArr.findIndex(p => p.id === id)
         if (idx === -1) return false
@@ -2910,9 +2884,6 @@ export function createMockStore(): DataStore {
       },
       async materializar(): Promise<string> {
         throw new Error('materializar no implementado en mock-store — usar server action')
-      },
-      async guardarComoPlantilla(): Promise<PlantillaEspacio> {
-        throw new Error('guardarComoPlantilla no implementado en mock-store — usar server action')
       },
     },
 
