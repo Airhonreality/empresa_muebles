@@ -10,9 +10,16 @@ import {
   crearProveedorAction,
 } from '@/lib/data/actions/f6'
 import { crearProyectoAction } from '@/lib/data/actions/core'
+import {
+  adjuntarFacturaCuentaCobroAction,
+  anularCuentaCobroAction,
+  crearCuentaCobroProveedorAction,
+  marcarPagadaCuentaCobroAction,
+  vincularOcCuentaCobroAction,
+} from '@/lib/data/actions/f7-tienda'
 import { obtenerSnapshotFinanzasAction } from '@/lib/data/actions/lecturas-finanzas'
-import type { CuentaFinanciera, MovimientoFinanciero } from '../contracts'
-import { useMutationOptGenerico } from './factory'
+import type { CuentaCobroProveedor, CuentaFinanciera, MovimientoFinanciero } from '../contracts'
+import { upsertPorId, useMutationOptGenerico } from './factory'
 import {
   actualizarMovimiento,
   agregarCuenta,
@@ -105,4 +112,63 @@ export function useAutorizarPagoCajaMutation() {
       autorizarPagoCajaAction(data),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: finanzasKeys.all }) },
   })
+}
+
+// Cuentas de cobro de proveedor (WS-G2-2). Sin optimismo: cada escritura cambia además
+// obligaciones/movimientos (crear genera una obligación; marcar pagada depende del pago), así que
+// se reconcilia la fila devuelta y se invalida el snapshot completo (invalidarSiempre).
+const cuentasCobroOpciones = { invalidarSiempre: true } as const
+
+function reconciliarCuentaCobro(snap: FinanzasSnapshot, row: CuentaCobroProveedor | null): FinanzasSnapshot {
+  return row ? { ...snap, cuentasCobro: upsertPorId(snap.cuentasCobro, row) } : snap
+}
+
+export function useCrearCuentaCobroMutation() {
+  return useMutationOptGenerico<FinanzasSnapshot, Parameters<typeof crearCuentaCobroProveedorAction>[0], CuentaCobroProveedor | null>(
+    finanzasKeys.snapshot,
+    (data) => crearCuentaCobroProveedorAction(data),
+    (snap) => snap,
+    (snap, row) => reconciliarCuentaCobro(snap, row),
+    cuentasCobroOpciones,
+  )
+}
+
+export function useVincularOcCuentaCobroMutation() {
+  return useMutationOptGenerico<FinanzasSnapshot, { id: string; ordenCompraId: string }, CuentaCobroProveedor | null>(
+    finanzasKeys.snapshot,
+    ({ id, ordenCompraId }) => vincularOcCuentaCobroAction(id, ordenCompraId),
+    (snap) => snap,
+    (snap, row) => reconciliarCuentaCobro(snap, row),
+    cuentasCobroOpciones,
+  )
+}
+
+export function useAdjuntarFacturaCuentaCobroMutation() {
+  return useMutationOptGenerico<FinanzasSnapshot, { id: string; urlDocumento: string }, CuentaCobroProveedor | null>(
+    finanzasKeys.snapshot,
+    ({ id, urlDocumento }) => adjuntarFacturaCuentaCobroAction(id, urlDocumento),
+    (snap) => snap,
+    (snap, row) => reconciliarCuentaCobro(snap, row),
+    cuentasCobroOpciones,
+  )
+}
+
+export function useMarcarPagadaCuentaCobroMutation() {
+  return useMutationOptGenerico<FinanzasSnapshot, string, CuentaCobroProveedor | null>(
+    finanzasKeys.snapshot,
+    (id) => marcarPagadaCuentaCobroAction(id),
+    (snap) => snap,
+    (snap, row) => reconciliarCuentaCobro(snap, row),
+    cuentasCobroOpciones,
+  )
+}
+
+export function useAnularCuentaCobroMutation() {
+  return useMutationOptGenerico<FinanzasSnapshot, string, CuentaCobroProveedor | null>(
+    finanzasKeys.snapshot,
+    (id) => anularCuentaCobroAction(id),
+    (snap) => snap,
+    (snap, row) => reconciliarCuentaCobro(snap, row),
+    cuentasCobroOpciones,
+  )
 }

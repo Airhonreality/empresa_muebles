@@ -85,6 +85,13 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   // useCrearAcabadoCatalogoMutation) consumidos por cotizador-compat.tsx. Sin cambio de código.
   'actualizarEstadoProyectoAction',
   'crearCatalogoAcabadoAction',
+  // WS-G2-2: cuentas de cobro de proveedor (pantalla finanzas/cuentas-cobro) con hooks de
+  // useFinanzasQueries.ts sobre finanzasKeys.snapshot, invalidarSiempre.
+  'crearCuentaCobroProveedorAction',
+  'vincularOcCuentaCobroAction',
+  'adjuntarFacturaCuentaCobroAction',
+  'marcarPagadaCuentaCobroAction',
+  'anularCuentaCobroAction',
 ] as const
 
 /** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
@@ -132,9 +139,7 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'actualizarProveedorAction',
   'actualizarProveedorCuentaBancariaAction',
   'actualizarVerificadorAction',
-  'adjuntarFacturaCuentaCobroAction',
   'agendarCitaGarantiaAction',
-  'anularCuentaCobroAction',
   'aplicarDesfaseAction',
   'asignarRolAction',
   'cerrarCasoGarantiaAction',
@@ -153,7 +158,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'crearContratoAction',
   'crearCronogramaAction',
   'crearCronogramaEtapaAction',
-  'crearCuentaCobroProveedorAction',
   'crearDocumentoProyectoAction',
   'crearHerramientaAction',
   'crearItemOrdenCompraAction',
@@ -204,7 +208,6 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'longPollVersionAction',
   'marcarFallidaInstalacionAction',
   'marcarInstaladaAction',
-  'marcarPagadaCuentaCobroAction',
   'obtenerAtributosTecnicosAction',
   'obtenerBitacoraPorSlugAction',
   'obtenerGaleriaEspacioAction',
@@ -226,5 +229,4 @@ export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
   'reponerHerramientaAction',
   'reportarCasoGarantiaAction',
   'resolverCasoGarantiaAction',
-  'vincularOcCuentaCobroAction',
 ] as const

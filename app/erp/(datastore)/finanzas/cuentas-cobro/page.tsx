@@ -8,7 +8,18 @@ import { DataTable, type DataTableColumn } from '@/components/veta/data-table'
 import { MoneyInput } from '@/components/veta/money-input'
 import { Modal } from '@/components/veta/modal'
 import { ProveedorFormModal } from '@/components/negocio/proveedor-form-modal'
-import { useDataStore, type CuentaCobroProveedor, type EstadoCuentaCobro, type Proveedor, type OrdenCompra } from '@/lib/data'
+import { useQueryClient } from '@tanstack/react-query'
+import { type CuentaCobroProveedor, type EstadoCuentaCobro, type ObligacionPendiente, type OrdenCompra } from '@/lib/data'
+import type { ProveedorLite } from '@/lib/data/queries/finanzas-types'
+import { finanzasKeys } from '@/lib/data/queries/queryKeys'
+import {
+  useAdjuntarFacturaCuentaCobroMutation,
+  useAnularCuentaCobroMutation,
+  useCrearCuentaCobroMutation,
+  useFinanzasSnapshot,
+  useMarcarPagadaCuentaCobroMutation,
+  useVincularOcCuentaCobroMutation,
+} from '@/lib/data/queries/useFinanzasQueries'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { formatCurrency } from '@/lib/utils/format'
 
@@ -39,17 +50,30 @@ function getEstadoBadgeTone(estado: EstadoCuentaCobro): 'neutral' | 'warning' | 
   }
 }
 
+// Listas vacías estables: evitan que cada render cree un array nuevo mientras el snapshot carga.
+const SIN_CUENTAS: CuentaCobroProveedor[] = []
+const SIN_PROVEEDORES: ProveedorLite[] = []
+const SIN_OCS: OrdenCompra[] = []
+const SIN_OBLIGACIONES: ObligacionPendiente[] = []
+
 export default function CuentasCobroPage() {
   const router = useRouter()
-  const store = useDataStore()
+  const qc = useQueryClient()
+  const { data: snap } = useFinanzasSnapshot()
 
-  const cuentasRaw = store.cuentasCobroProveedor.listar()
-  const proveedores = store.proveedores.listar()
-  const ordenesCompra = store.ordenesCompra.listar()
-  const obligaciones = store.obligacionesPendientes.listar()
+  const cuentasRaw = snap?.cuentasCobro ?? SIN_CUENTAS
+  const proveedores = snap?.proveedores ?? SIN_PROVEEDORES
+  const ordenesCompra = snap?.ordenesCompra ?? SIN_OCS
+  const obligaciones = snap?.obligaciones ?? SIN_OBLIGACIONES
+
+  const { mutateAsync: crearCuentaAsync } = useCrearCuentaCobroMutation()
+  const { mutateAsync: vincularOCAsync } = useVincularOcCuentaCobroMutation()
+  const { mutateAsync: adjuntarFacturaAsync } = useAdjuntarFacturaCuentaCobroMutation()
+  const { mutateAsync: marcarPagadaAsync } = useMarcarPagadaCuentaCobroMutation()
+  const { mutateAsync: anularCuentaAsync } = useAnularCuentaCobroMutation()
 
   const proveedorMap = (() => {
-    const m = new Map<string, Proveedor>()
+    const m = new Map<string, ProveedorLite>()
     proveedores.forEach(p => m.set(p.id, p))
     return m
   })()
@@ -99,7 +123,7 @@ export default function CuentasCobroPage() {
   const { guard: guardCrearCuenta, isPending: creandoCuenta } = usePendingGuard()
 
   const handleCrearCuenta = useCallback(async () => {
-    const result = await store.cuentasCobroProveedor.crear({
+    const result = await crearCuentaAsync({
       proveedorId: formCrear.proveedorId,
       concepto: formCrear.concepto,
       valor: formCrear.valor,
@@ -119,29 +143,29 @@ export default function CuentasCobroPage() {
         fechaVencimiento: '',
       })
     }
-  }, [formCrear, store])
+  }, [formCrear, crearCuentaAsync])
 
   const handleVincularOC = useCallback(async (cuentaId: string, ocId: string) => {
-    await store.cuentasCobroProveedor.vincularOC(cuentaId, ocId)
+    await vincularOCAsync({ id: cuentaId, ordenCompraId: ocId })
     setCuentaAVincular(null)
-  }, [store])
+  }, [vincularOCAsync])
 
   const handleAdjuntarFactura = useCallback(async () => {
     if (!cuentaAFactura || !urlFactura.trim()) return
-    await store.cuentasCobroProveedor.adjuntarFactura(cuentaAFactura.id, urlFactura.trim())
+    await adjuntarFacturaAsync({ id: cuentaAFactura.id, urlDocumento: urlFactura.trim() })
     setCuentaAFactura(null)
     setUrlFactura('')
-  }, [cuentaAFactura, urlFactura, store])
+  }, [cuentaAFactura, urlFactura, adjuntarFacturaAsync])
 
   const handleMarcarPagada = useCallback(async (id: string) => {
-    await store.cuentasCobroProveedor.marcarPagada(id)
-  }, [store])
+    await marcarPagadaAsync(id)
+  }, [marcarPagadaAsync])
 
   const handleAnular = useCallback(async () => {
     if (!cuentaAAnular) return
-    await store.cuentasCobroProveedor.anular(cuentaAAnular.id)
+    await anularCuentaAsync(cuentaAAnular.id)
     setCuentaAAnular(null)
-  }, [cuentaAAnular, store])
+  }, [cuentaAAnular, anularCuentaAsync])
 
   const columnas: DataTableColumn<CuentaCobroProveedor>[] = [
     {
@@ -481,7 +505,12 @@ export default function CuentasCobroPage() {
       <ProveedorFormModal
         open={proveedorModalAbierto}
         onClose={() => setProveedorModalAbierto(false)}
-        onSaved={(proveedor) => setFormCrear(prev => ({ ...prev, proveedorId: proveedor.id }))}
+        onSaved={(proveedor) => {
+          // ProveedorFormModal sigue escribiendo por DataStore: el proveedor nuevo no llega al
+          // snapshot TanStack hasta invalidarlo, si no no aparece en el selector.
+          void qc.invalidateQueries({ queryKey: finanzasKeys.all })
+          setFormCrear(prev => ({ ...prev, proveedorId: proveedor.id }))
+        }}
       />
     </div>
   )
