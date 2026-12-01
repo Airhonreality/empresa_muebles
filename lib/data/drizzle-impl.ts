@@ -1262,26 +1262,9 @@ export function createDrizzleStore(initial: StoreSnapshot): DrizzleStoreHandle {
       listar: () => data.productosTienda,
       visibles: () => data.productosTienda.filter((p) => p.visibleEnTienda),
       obtenerPorId: (id) => data.productosTienda.find((p) => p.id === id),
-      crear: async (values) => {
-        const r = await f7.crearProductoTiendaAction(values)
-        data = { ...data, productosTienda: upsert(data.productosTienda, r) }
-        notify()
-        return r
-      },
     },
     productosTiendaComponentes: {
       porProductoTienda: (productoTiendaId) => data.productosTiendaComponentes.filter((c) => c.productoTiendaId === productoTiendaId),
-      crear: async (values) => {
-        const r = await f7.crearProductoTiendaComponenteAction(values)
-        data = { ...data, productosTiendaComponentes: upsert(data.productosTiendaComponentes, r) }
-        notify()
-        return r
-      },
-      eliminar: async (id) => {
-        await f7.eliminarProductoTiendaComponenteAction(id)
-        data = { ...data, productosTiendaComponentes: removeById(data.productosTiendaComponentes, id) }
-        notify()
-      },
     },
     catalogoAcabados: {
       listar: () => data.catalogoAcabados,

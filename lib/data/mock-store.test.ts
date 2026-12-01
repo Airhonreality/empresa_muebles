@@ -5,8 +5,6 @@
 // Ejecutar: npx tsx lib/data/mock-store.test.ts
 import assert from 'node:assert/strict'
 import { createMockStore } from './mock-store'
-import { SHOP_CATEGORIAS } from '@/lib/data'
-
 let pasadas = 0
 async function test(nombre: string, fn: () => void | Promise<void>): Promise<void> {
   await fn()
@@ -1069,27 +1067,12 @@ await test('f6 proveedores + cuentasCobroProveedor: crear genera obligación ori
 // --- F-02: Tienda web ---
 
 await test('f2 productosTienda: visibles() solo muestra visibleEnTienda=true (R1)', async () => {
+  // Sin altas (el alta de productos de tienda ya no existe en el store): se verifica la regla sobre los datos de fixture.
   const store = createMockStore()
-  const catg = SHOP_CATEGORIAS.COCINAS
-  const oculto = await store.productosTienda.crear({ catalogoId: 'mock-p01', categoria: catg, valorTienda: '300000', visibleEnTienda: false })
-  const visible = await store.productosTienda.crear({ catalogoId: 'mock-p01', categoria: catg, valorTienda: '300000', visibleEnTienda: true })
-  assert.equal(store.productosTienda.visibles().some(p => p.id === oculto.id), false)
-  assert.equal(store.productosTienda.visibles().some(p => p.id === visible.id), true)
-})
-
-await test('p27 productosTiendaComponentes: un producto de tienda se compone de N componentes del catálogo (disenio_p27 §6.2)', async () => {
-  const store = createMockStore()
-  const catg = SHOP_CATEGORIAS.COMEDO
-  const producto = await store.productosTienda.crear({ catalogoId: 'mock-p01', categoria: catg, valorTienda: '500000' })
-
-  const c1 = await store.productosTiendaComponentes.crear({ productoTiendaId: producto.id, catalogoId: 'mock-p01', cantidad: '2' })
-  const c2 = await store.productosTiendaComponentes.crear({ productoTiendaId: producto.id, catalogoId: 'mock-p03', cantidad: '8' })
-  assert.equal(store.productosTiendaComponentes.porProductoTienda(producto.id).length, 2)
-
-  await store.productosTiendaComponentes.eliminar(c1.id)
-  const restantes = store.productosTiendaComponentes.porProductoTienda(producto.id)
-  assert.equal(restantes.length, 1)
-  assert.equal(restantes[0].id, c2.id)
+  const todos = store.productosTienda.listar()
+  const visibles = store.productosTienda.visibles()
+  assert.equal(visibles.length, todos.filter(p => p.visibleEnTienda).length)
+  assert.equal(visibles.every(p => p.visibleEnTienda === true), true)
 })
 
 // --- P-27: Catálogo diseño-desarrollo ---

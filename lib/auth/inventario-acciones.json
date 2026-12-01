@@ -1072,24 +1072,6 @@
   },
   {
     "archivo": "lib/data/actions/f7-tienda.ts",
-    "nombre": "crearProductoTiendaAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "tienda:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f7-tienda.ts",
-    "nombre": "crearProductoTiendaComponenteAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "tienda:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f7-tienda.ts",
     "nombre": "eliminarCatalogoAcabadoAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
@@ -1104,15 +1086,6 @@
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",
     "permiso": "proyectos:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f7-tienda.ts",
-    "nombre": "eliminarProductoTiendaComponenteAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "tienda:escribir",
     "ambigua": false
   },
   {

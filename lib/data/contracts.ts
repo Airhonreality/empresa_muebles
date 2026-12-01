@@ -1768,12 +1768,9 @@ export interface DataStore {
     /** F-02 R1: solo visibleEnTienda=true. */
     visibles(): ProductoTienda[]
     obtenerPorId(id: string): ProductoTienda | undefined
-    crear(data: Partial<ProductoTienda> & { catalogoId: string; valorTienda: string }): Promise<ProductoTienda>
   }
   productosTiendaComponentes: {
     porProductoTienda(productoTiendaId: string): ProductoTiendaComponente[]
-    crear(data: { productoTiendaId: string; catalogoId: string; cantidad: string }): Promise<ProductoTiendaComponente>
-    eliminar(id: string): Promise<void>
   }
   catalogoAcabados: {
     listar(): CatalogoAcabado[]

@@ -2,7 +2,6 @@ import type { FotoRaw } from '@/lib/imagen/tipos'
 // Repositorio mock en memoria. Datos reales del negocio cargados desde fixtures.
 // Todas las mutaciones son sobre el grafo en memoria; se resetean al reiniciar el servidor.
 import type { DataStore, Proyecto, Cliente, EspacioVariante, ItemVariante, ProductoCatalogo, EspacioArtefacto, Parametro, Contrato, HitoPago, TransicionesProyecto, UsuarioMock, ProyectosEstadosHistorial, Cronograma, CronogramaEtapa, DesfaseCronograma, CheckProduccion, NovedadCritica, ComunicacionProgreso, SchemaProyecto, BomMaterial, Verificacion, Retoma, CambioContrato, Persona, PersonaRol, Modulo, Estimacion, TipoGate, VeredictoGate, DesenlaceCheck, CausaDesfase, EstadoNovedadCritica, EstadoSchema, RolCanonico, OrigenBom, EstadoProyecto, OrdenTrabajo, PedidoWeb, CitacionCalidad, Reproceso, OrigenReproceso, Instalacion, ActaEntrega, CasoGarantia, CitaGarantia, CuentaFinanciera, MovimientoFinanciero, MovimientoManualInput, MovimientoManualEdicionInput, ObligacionPendiente, EstadoObligacion, Proveedor, ProveedorCuentaBancaria, Banco, OrdenCompra, EstadoOrdenCompra, RegistroGateCaja, CuentaCobroProveedor, Categoria, ProductoTienda, ProductoTiendaComponente, CatalogoAcabado, CatalogoProductoAcabado, AcabadoMuestra, Portafolio, ModuloArtefacto, ItemOrdenCompra, RecepcionMaterial, EstadoRecepcionMaterial, Herramienta, EstadoOperativoHerramienta, DocumentoProyecto, MacroFaseProyecto, AlojadorDocumento, BitacoraArticulo, Testimonio, RenderConceptual, AtributoTecnico, CatalogoEspacioArquitectonico, NotaReunion, PropuestaVersion, GrupoItem, DatosContratoNuevo, DatosContratoEdicion, EspacioVarianteAcabado, PlantillaEspacio, PlantillaEspacioHidratado } from './contracts'
-import { SHOP_CATEGORIAS } from './contracts'
 import { coincide } from '../search/normalizar'
 import { generarSkuUnico } from './skus'
 import { destinosProyectoValidos } from './transiciones-proyecto'
@@ -2429,50 +2428,11 @@ export function createMockStore(): DataStore {
       obtenerPorId(id: string): ProductoTienda | undefined {
         return productosTienda.find(p => p.id === id)
       },
-      async crear(data: Partial<ProductoTienda> & { catalogoId: string; valorTienda: string }): Promise<ProductoTienda> {
-        const now = new Date().toISOString()
-        const nuevo: ProductoTienda = {
-          id: generateId('pt'),
-          catalogoId: data.catalogoId,
-          descripcionDiseno: data.descripcionDiseno ?? null,
-          imagenPrincipalUrl: data.imagenPrincipalUrl ?? null,
-          categoria: data.categoria ?? SHOP_CATEGORIAS.COCINAS,
-          visibleEnTienda: data.visibleEnTienda ?? false,
-          valorTienda: data.valorTienda,
-          inventarioDisponible: data.inventarioDisponible ?? 0,
-          calificacionPromedio: data.calificacionPromedio ?? null,
-          createdAt: now,
-          updatedAt: now,
-        }
-        productosTienda.push(nuevo)
-        notify()
-        return nuevo
-      },
     },
 
     productosTiendaComponentes: {
       porProductoTienda(productoTiendaId: string): ProductoTiendaComponente[] {
         return productosTiendaComponentes.filter(c => c.productoTiendaId === productoTiendaId)
-      },
-      async crear(data: { productoTiendaId: string; catalogoId: string; cantidad: string }): Promise<ProductoTiendaComponente> {
-        const now = new Date().toISOString()
-        const nuevo: ProductoTiendaComponente = {
-          id: generateId('ptc'),
-          productoTiendaId: data.productoTiendaId,
-          catalogoId: data.catalogoId,
-          cantidad: data.cantidad,
-          createdAt: now,
-          updatedAt: now,
-        }
-        productosTiendaComponentes.push(nuevo)
-        notify()
-        return nuevo
-      },
-      async eliminar(id: string): Promise<void> {
-        const idx = productosTiendaComponentes.findIndex(c => c.id === id)
-        if (idx === -1) return
-        productosTiendaComponentes.splice(idx, 1)
-        notify()
       },
     },
 

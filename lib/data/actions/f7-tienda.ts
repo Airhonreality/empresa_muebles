@@ -7,10 +7,7 @@ import * as s from '@/lib/db/schema'
 import { sanitizarUrlIndividual } from '@/lib/r2/sanitize'
 import { imagenesDocumento } from '@/lib/imagen/interno'
 import type { FotoRaw } from '@/lib/imagen/tipos'
-import type {
-  DocumentoProyecto, MacroFaseProyecto, AlojadorDocumento, CuentaCobroProveedor,
-  ProductoTienda, ProductoTiendaComponente, CatalogoAcabado,
-} from '../contracts'
+import type { DocumentoProyecto, MacroFaseProyecto, AlojadorDocumento, CuentaCobroProveedor, CatalogoAcabado } from '../contracts'
 import { protegerAccion } from '@/lib/auth/accion'
 
 export const crearDocumentoProyectoAction = protegerAccion({ permiso: "proyectos:escribir" }, async function crearDocumentoProyectoAction(data: { proyectoId: string; etapa: MacroFaseProyecto; alojador: AlojadorDocumento; imagenes: FotoRaw[]; nombre: string }): Promise<DocumentoProyecto | null> {
@@ -76,23 +73,8 @@ export const anularCuentaCobroAction = protegerAccion({ permiso: "finanzas:escri
   return (actualizado as unknown as CuentaCobroProveedor) ?? null
 });
 
-export const crearProductoTiendaAction = protegerAccion({ permiso: "tienda:escribir" }, async function crearProductoTiendaAction(data: Partial<ProductoTienda> & { catalogoId: string; valorTienda: string }): Promise<ProductoTienda> {
-  const [nuevo] = await db.insert(s.productosTienda).values({
-    catalogoId: data.catalogoId, descripcionDiseno: data.descripcionDiseno ?? null, imagenPrincipalUrl: data.imagenPrincipalUrl ? sanitizarUrlIndividual(data.imagenPrincipalUrl) : null,
-    categoria: data.categoria ?? 'Cocinas', visibleEnTienda: data.visibleEnTienda ?? false, valorTienda: data.valorTienda,
-    inventarioDisponible: data.inventarioDisponible ?? 0, calificacionPromedio: data.calificacionPromedio != null ? String(data.calificacionPromedio) : null,
-  }).returning()
-  return { ...nuevo, calificacionPromedio: nuevo.calificacionPromedio ? Number(nuevo.calificacionPromedio) : null } as unknown as ProductoTienda
-});
 
-export const crearProductoTiendaComponenteAction = protegerAccion({ permiso: "tienda:escribir" }, async function crearProductoTiendaComponenteAction(data: { productoTiendaId: string; catalogoId: string; cantidad: string }): Promise<ProductoTiendaComponente> {
-  const [nuevo] = await db.insert(s.productosTiendaComponentes).values(data).returning()
-  return nuevo as unknown as ProductoTiendaComponente
-});
 
-export const eliminarProductoTiendaComponenteAction = protegerAccion({ permiso: "tienda:escribir" }, async function eliminarProductoTiendaComponenteAction(id: string): Promise<void> {
-  await db.delete(s.productosTiendaComponentes).where(eq(s.productosTiendaComponentes.id, id))
-});
 
 export const crearCatalogoAcabadoAction = protegerAccion({ permiso: "tienda:escribir" }, async function crearCatalogoAcabadoAction(data: Partial<CatalogoAcabado> & { nombre: string }): Promise<CatalogoAcabado> {
   const [nuevo] = await db.insert(s.catalogoAcabados).values({
