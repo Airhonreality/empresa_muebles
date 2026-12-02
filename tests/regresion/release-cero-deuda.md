@@ -11,8 +11,9 @@ Rama de integración: `release/cero-deuda` (desde `origin/dev` bd68007). **No me
 | 1 | `origin/deuda/cero` (2e8a1dc) | 7b58931 (merge) | Merge limpio. |
 | 2 | `origin/backup/feat-moneyinput-20261201` (1406f57) | 560984c (merge) | 7 conflictos, resueltos (ver §2). |
 | 3 | `origin/backup/modularizacion-base-20261201` (5dac2aa) | ab866fc (merge) | 16 conflictos, resueltos (ver §2). |
-| 4 | WIP de `/home/airhon/respaldo_main_20261201` | (sin commit) | No había piezas que portar: el WIP de plantillas ya está en la release en una versión más completa o fue retirado. |
+| 4 | WIP de `/home/airhon/respaldo_main_20261201` | (sin commit) | No había piezas que portar. |
 | 6 | WIP t-200 (fuera de alcance) | rama `feat/t200-capa-semantica-wip` (0bad446) | No integrado en release. |
+| 7 | Cierre de deuda (lote 6, ver §8) | 46e18fd..ac6ee29 | 7 commits locales, ver §8. |
 
 Ramas remotas publicadas: `release/cero-deuda` y `feat/t200-capa-semantica-wip`. Nada se empujó a `dev`.
 
@@ -26,12 +27,12 @@ Ramas remotas publicadas: `release/cero-deuda` y `feat/t200-capa-semantica-wip`.
 - `mock-store.ts` y `mock-store.test.ts`: eliminados. `errors.test.ts` conserva las pruebas puras del error tipado. Se quitó su bloque de mock.
 
 **Fase 3 (modularizacion)**
-- Cotizador (`app/erp/(modern)/cotizador/[proyectoId]/page.tsx`): se conserva la página de HEAD. Tiene los fixes DT-01 y los hooks TanStack, y la extracción de la rama reescribe el mismo bloque sin esos fixes. Se porta `d28548b` (expandir el grupo materializado desde catálogo). `060a47d` ya lo cubre la mutación TanStack de HEAD.
+- Cotizador (`app/erp/(modern)/cotizador/[proyectoId]/page.tsx`): se conserva la página de HEAD. Tiene los fixes DT-01 y los hooks TanStack, y la extracción de la rama reescribe el mismo bloque sin esos fixes. Se porta `d28548b` (expandir el grupo materializado desde catálogo). `060a47d` ya lo cubre la mutación TanStack de HEAD. **Efecto colateral:** se perdió el control "Guardar como plantilla" del cotizador (ver §8, pregunta 2).
 - Catálogo (`app/erp/(modern)/catalogo/page.tsx`): editor de plantillas = `PlantillaEstanciaModal` (EstanciaEditor), como decidió la rama en `12179a4`. Se retira `PlantillaEditorModal` (negocio y veta). `ubicacion-modales.test.ts` actualizado. El borrado de un grupo recorre sus variantes con la mutación TanStack.
 - `lib/data/actions/core.ts`: se toman las acciones de plantillas de la rama (H1–H11). **Todas** van envueltas con `protegerAccion`, con los permisos de HEAD. Se quitan `guardarPlantillaCompletaAction` y su cadena (`guardado-completo.ts`, su test y `useGuardarPlantillaCompletaMutation`). Se reinsertan `actualizarPlantillaEspacioAction` y `eliminarPlantillaGrupoAction`, que la rama usa y que faltaban tras la resolución.
-- `lib/auth/inventario-acciones.json` y `coverage-manifest.ts`: 14 acciones de plantillas registradas como deuda pendiente (sin hook TanStack, llamadas directo por el editor). Se quitan `obtenerPlantillaEspacioAction` y `guardarPlantillaCompletaAction`, que ya no existen.
+- `lib/auth/inventario-acciones.json` y `coverage-manifest.ts`: 14 acciones de plantillas registradas como deuda pendiente. Se quitan `obtenerPlantillaEspacioAction` y `guardarPlantillaCompletaAction`, que ya no existen. **Resuelto en el lote 6 (§8).**
 - `components/veta/money-input.tsx`: HEAD (coma decimal de moneyinput) más el aria-label condicional al `label` visible (886d7de).
-- `lib/data/longpoll.ts` y `app/api/reactividad/longpoll/route.ts` de la rama: no integrados (ver riesgo 2). Se conserva `lib/data/actions/longpoll.ts` de HEAD, protegido con `erp:acceso`.
+- `lib/data/longpoll.ts` de la rama: no integrado. `app/api/reactividad/longpoll/route.ts` se reescribió en el lote 6 (ver §8).
 - `lib/data/queries/queryKeys.ts`: se unen las claves de HEAD con catálogo, clientes y cotizador-lista. Los compat las importan y re-exportan.
 - `lib/data/DataStoreProvider.tsx`, `hydrate.ts`, `drizzle-impl.ts`, `mock-store.ts`, `version-token.ts`: eliminados. Confirmado con búsqueda: sin consumidores de código.
 - `package.json`: se suma `test:e2e:plantillas`.
@@ -49,35 +50,40 @@ Ramas remotas publicadas: `release/cero-deuda` y `feat/t200-capa-semantica-wip`.
 9. `0048_tokens_mcp_timestamptz.sql`
 10. `0049_plantillas_variantes_catalogo.sql` (movida desde la raíz `drizzle/v3/0039_plantillas_variantes_catalogo.sql`)
 
-Todas con `psql -v ON_ERROR_STOP=1`, exit 0, sobre `postgres:18` efímero (`veta-release-20261202105326`, destruido al final). 90 tablas. `0039_tokens_mcp.sql` y `0040` no se tocaron. `cadena-migraciones.test.ts` ok (66 archivos revisados).
+Todas con `psql -v ON_ERROR_STOP=1`, exit 0, sobre `postgres:18` efímero. 90 tablas. Se aplicaron en las dos bases efímeras de esta verificación (build y E2E), con el mismo resultado: 10 de 10 migraciones, exit 0. `0039_tokens_mcp.sql` y `0040` no se tocaron.
 
-## 4. Resultados de verificación (estado final ab866fc)
+## 4. Verificación del estado final (ac6ee29)
+
+Salidas en `/home/airhon/tools_resolucion/release_final/`.
 
 | Comando | Resultado | Log |
 |---------|-----------|-----|
-| `npx tsc --noEmit` | exit 0 | `/home/airhon/tools_resolucion/release/final_b_tsc.log` |
-| `npx eslint .` | exit 0, 0 errores, 5 warnings | `final_c_eslint.log` |
-| `npm run verify:unit` | 90/90 archivos, 436 casos OK | `final_d_verify_unit.log` |
-| `npm run test:integracion` (x2) | exit 0 ambas corridas | `final_e_integracion_1.log`, `final_e_integracion_2.log` |
-| `next build` con `DATABASE_URL` a base efímera migrada, `SESSION_SECRET=placeholder` | exit 0, solo warnings de lint | `final_f_build_1.log` |
-| `lib/auth/cobertura-acciones.test.ts` | ok, 191 acciones clasificadas | `f3_cobertura.log` |
-| `lib/data/queries/coverage.test.ts` | ok | `f3_coverage.log` |
+| `npx tsc --noEmit` | exit 0 | `a_tsc.log` |
+| `npx eslint .` | exit 0, **0 errores, 19 warnings** | `b_eslint.log` |
+| `npm run verify:unit` | exit 0, **91/91 archivos, 443 casos** | `c_verify_unit.log` |
+| `npm run test:integracion` (corrida 1) | exit 0 | `d_integracion_1.log` |
+| `npm run test:integracion` (corrida 2) | exit 0 | `d_integracion_2.log` |
+| `next build` con `DATABASE_URL` a `postgres:18` efímero migrado (baseline + 0041..0049), `SESSION_SECRET=placeholder` | exit 0 | `e_build.log` |
+| E2E `plantillas` (Playwright) contra base local efímera `muebles_test`, sembrada con `scripts/seed-test-local.ts` | **9 pasan, 1 falla** (ver §5, riesgo 5) | `e2e_plantillas_2_tras_ruta_longpoll.log` |
 
-Eslint sobre los archivos tocados por cada fase: 0 errores en todas (fase 1: 228 archivos; fase 2: 6 warnings; fase 3: 50 archivos).
+Notas de la tabla:
+- **Eslint:** 0 errores. Los 19 avisos están en `scripts/` (16) y en tres componentes ajenos a este lote (`EstanciaItemFila`, `EstanciaPresupuesto`, `dropdown-menu`). La base `46e18fd` tenía 20 avisos; no se introdujo ninguno nuevo.
+- **Integración:** en la primera pasada, la segunda corrida terminó con SIGSEGV (exit 139) en `m3-lote-concurrencia.integracion.ts`, sin mensaje de aserción. El reintento pasó. Log de la caída: `intentos_previos/d_integracion_2_intento_caido_SIGSEGV.log`. Es un fallo intermitente que queda registrado (riesgo 10).
+- **Verify unit:** durante el lote, `longpoll.test.ts` estaba dentro de `lib/data/actions/` y `cobertura-acciones.test.ts` lo cargaba como acción. Se movió a `lib/auth/longpoll-permiso.test.ts` (commit 1c5c6ac).
+- **Contenedores:** todos los Postgres efímeros de esta verificación se crearon y destruyeron. Quedó intacto el contenedor ajeno `multi_chat_gateway-postgres-1`.
 
-Los casos de unit bajaron de 443 a 436 porque se eliminaron `guardado-completo.test.ts` y el bloque de mock de `errors.test.ts`.
+## 5. Riesgos y estado
 
-## 5. Riesgos abiertos
-
-1. **Migración 0049 contra datos reales.** Tiene un CHECK (`plantilla_items_catalogo_o_referencial_check`) que puede fallar en producción si hay ítems de plantilla sin `catalogo_id` y no referenciales. La propia migración trae la query de diagnóstico. En base vacía aplica bien. **Antes de aplicarla a Neon, correr el diagnóstico.** No se aplicó a ninguna base real.
-2. **Long-poll bloquea escrituras.** HEAD mantiene el long-poll como server action protegida. Next encola las acciones en serie, así que mientras la espera de hasta 20 s está abierta, las escrituras del mismo navegador quedan detrás. La rama lo corrige (`ab4bdc3` y la ruta `app/api/reactividad/longpoll`), pero su ruta solo exige sesión, no `erp:acceso`. No la adopté para no perder la protección. Falta portar la ruta con el chequeo de permiso.
-3. **Dos caminos de editor de estancia.** El catálogo usa `EstanciaEditor` (rama). El cotizador conserva su `VarianteContenido` inline de HEAD. La extracción del cotizador de la rama (`2d54772`) no se adoptó, así que los componentes `Estancia*` del cotizador sobrantes no se usan ahí. Es duplicación, no regresión conocida.
-4. **Pruebas perdidas.** El camino de DT-09 con base real (`esViolacionDocumentoDuplicado` al crear o actualizar persona) no tiene test directo tras quitar el mock. `guardado-completo.test.ts` se eliminó con su cadena.
-5. **E2E de plantillas no ejecutado.** Quedaron `tests/e2e/plantillas.spec.ts` y el proyecto `plantillas` de Playwright. Requieren navegador y base Drizzle local, y no se corrieron.
-6. **Build sin navegador.** El build compila contra base vacía. No hay smoke test de pantallas.
-7. **Deuda registrada.** 14 acciones de plantillas sin hook TanStack (`ACCIONES_PENDIENTE_MIGRACION`, marcadas DEUDA-R).
-8. **Despliegue.** `dev` despliega a producción. La release usa `nombre_variante` y `catalogo_id` (migración 0049). Hay que aplicar 0049 en Neon, con su diagnóstico, antes de mergear a `dev`.
-9. **Archivos sin versionar del WIP de la carpeta principal.** `.infisical.json` y `runs/` (incluye datos de leads) no se versionaron. Siguen solo en la carpeta principal.
+1. **Migración 0049 contra datos reales.** Tiene un CHECK (`plantilla_items_catalogo_o_referencial_check`) que puede fallar en producción si hay ítems de plantilla sin `catalogo_id` y no referenciales. La propia migración trae la query de diagnóstico. En base vacía aplica bien. **Antes de aplicarla a Neon, correr el diagnóstico.** **Abierto:** no se aplicó a ninguna base real.
+2. **Long-poll bloquea escrituras.** **Cerrado (lote 6).** El long-poll pasó de server action a `GET /api/reactividad/longpoll`, con `erp:acceso` vía `longPollVersionAction`. Antes de este cambio, 3 de 10 casos del E2E pasaban; después, 9 de 10. Ver §8.
+3. **Dos caminos de editor de estancia.** **Documentado (lote 6).** Ambos caminos siguen vivos: catálogo → `EstanciaEditor`, cotizador → `VarianteContenido` inline. Se eliminó el código muerto (barrel `components/cotizador/index.ts`, `GrupoNodo`, `ItemRow`, `GrupoFotosUpload`, `ConvertirGrupoAProductoModal`, `GrupoItemEditor`). **Abierto:** la duplicación de lógica sigue. Unificarla cambia lo que hace el cotizador (fotos, acabados, artefactos, jornadas), así que es decisión de producto (pregunta 3).
+4. **Pruebas perdidas.** **Abierto.** El camino de DT-09 con base real (`esViolacionDocumentoDuplicado` al crear o actualizar persona) no tiene test directo tras quitar el mock. Este lote no lo tocó.
+5. **E2E de plantillas.** **Ejecutado (lote 6): 9 de 10 pasan.** El caso fallido es `e. guardar como plantilla desde el cotizador`, que busca el control "Guardar como plantilla" que la fase 3 perdió (pregunta 2). Antes del lote 6 el E2E tenía 7 fallos, y el baseline `46e18fd` tenía los mismos 7. Causa: el long-poll (riesgo 2), no los hooks de plantillas.
+6. **Build sin navegador.** **Parcial.** El build compila contra base vacía. El E2E cubre solo el proyecto `plantillas`; no hay smoke test del resto de pantallas.
+7. **Deuda registrada de plantillas.** **Cerrado (lote 6).** 13 acciones de plantillas con hook TanStack; `guardarEspacioComoPlantillaAction` eliminada con pregunta abierta (ver §8). `ACCIONES_PENDIENTE_MIGRACION` vacía.
+8. **Despliegue.** **Abierto.** `dev` despliega a producción. La release usa `nombre_variante` y `catalogo_id` (migración 0049). Hay que aplicar 0049 en Neon, con su diagnóstico, antes de mergear a `dev`.
+9. **Archivos sin versionar del WIP de la carpeta principal.** **Abierto.** `.infisical.json` y `runs/` (incluye datos de leads) no se versionaron. Siguen solo en la carpeta principal.
+10. **Caída intermitente en integración.** **Abierto.** `m3-lote-concurrencia.integracion.ts` se cayó con SIGSEGV en 1 de las 5 corridas completas de este lote (exit 139). Las otras cuatro pasaron. Hay que investigar el worker (Node/`postgres` bajo concurrencia) antes de confiar en la suite como gate.
 
 ## 6. Fuera de alcance: t-200
 
@@ -88,8 +94,42 @@ Respaldado en `feat/t200-capa-semantica-wip` (0bad446), no integrado en release:
 
 ## 7. Estado para merge a dev
 
-Técnicamente verificada en base efímera: tsc, eslint, unit, integración x2 y build. **No recomiendo mergear a `dev` todavía.** Antes falta:
+Verificado en bases efímeras: tsc, eslint (0 errores), unit (91/91), integración (2 corridas en verde tras un SIGSEGV), build, y E2E de plantillas (9/10). **No recomiendo mergear a `dev` todavía.** Antes falta:
 - Checkpoint del Supervisor (el merge a `dev` despliega a producción).
 - Diagnóstico de la migración 0049 contra datos reales (riesgo 1).
-- Decisión sobre el long-poll con chequeo de permiso (riesgo 2).
-- Ejecución del E2E de plantillas (riesgo 5).
+- Decisión sobre el control "Guardar como plantilla" (pregunta 2).
+- Decisión sobre la duplicación del editor de estancia (pregunta 3) y sobre `convertirGrupoAProductoAction` (pregunta 4).
+- Investigar la caída intermitente de integración (riesgo 10).
+
+## 8. Cierre de deuda (lote 6)
+
+Commits locales sobre `46e18fd`, uno por tema:
+
+| Commit | Tema |
+|--------|------|
+| `9b501ad` | test(seguridad): prueba de `erp:acceso` en las exportaciones reales de long-poll |
+| `19e0900` | refactor(plantillas): editor de plantilla y editor de estancia sobre hooks TanStack |
+| `84c5b9e` | chore(plantillas): retirar `guardarEspacioComoPlantillaAction`; manifiesto con 0 pendientes |
+| `e4734a7` | chore(cotizador): quitar componentes muertos del camino de editor duplicado |
+| `1c5c6ac` | test(seguridad): mover la prueba de long-poll fuera de `lib/data/actions/` |
+| `76073b3` | fix(reactividad): long-poll por GET fuera de la cola de server actions |
+| `ac6ee29` | chore(lint): ignorar salidas generadas por Playwright |
+
+Detalle por acción y por decisión en `tests/regresion/hooks/clasificacion-lote-6.md`.
+
+**Pendiente 1 (long-poll):** `longPollVersionAction` y `fetchVersionTokenAction` exigen `erp:acceso` (ya en HEAD, desde `d108edf`). La prueba `lib/auth/longpoll-permiso.test.ts` ejerce las exportaciones reales: sin sesión, `NoAutenticadoError`; con sesión de un rol sin el permiso, `NoAutorizadoError`. Además, la ruta GET nueva responde 401 sin cookie y 200 con sesión (verificado contra `next dev`). El 403 de la ruta no se probó por HTTP.
+
+**Pendiente 2 (plantillas):** 13 acciones migradas a hooks TanStack en `lib/data/queries/usePlantillasQueries.ts`, con claves `plantillasKeys` (`variantes`, `contenido`) e invalidación de `plantillasKeys.all` al asentar. Una acción eliminada (`guardarEspacioComoPlantillaAction`). Manifiesto: `CON_HOOK=153 · SOLO_LECTURA=33 · PENDIENTE=0 · total_reales=186`.
+
+**Pendiente 3 (editor duplicado):** ambos caminos siguen vivos y se documentó cada uno. Se eliminaron 5 archivos muertos. Ver §2 y §5.
+
+**Pendiente 4 (verificación):** ver §4.
+
+**Pendiente 5 (este documento):** actualizado. Push a `origin/release/cero-deuda` es fast-forward desde `46e18fd`.
+
+### Preguntas abiertas al Supervisor
+
+1. **Riesgo 8 y merge a `dev`.** Sin respuesta, la release no se mergea. Es el checkpoint existente, no decisión nueva.
+2. **"Guardar como plantilla" en el cotizador.** El control existía en `3f2cc5f` y se perdió en la integración de la fase 3. El E2E (caso e) lo espera. ¿Se restaura (botón en el cotizador + `guardarEspacioComoPlantillaAction` desde `46e18fd`) o se retira el caso e?
+3. **Duplicación del editor de estancia.** ¿Se unifica el cotizador con `EstanciaEditor` (perdiendo o portando fotos, acabados, artefactos y jornadas), o se mantienen dos caminos?
+4. **`convertirGrupoAProductoAction`.** Quedó sin UI tras eliminar `ConvertirGrupoAProductoModal` (que ya no se importaba). ¿Se vuelve a cablear en el cotizador o se retira la capacidad?

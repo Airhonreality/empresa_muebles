@@ -24,13 +24,21 @@ inventario y manifiesto.
 | `crearPlantillaItemAction` | `EstanciaPlantillaFuente` | CON_HOOK | `useCrearPlantillaItemMutation` | `plantillasKeys.all` |
 | `actualizarPlantillaItemAction` | `EstanciaPlantillaFuente` | CON_HOOK | `useActualizarPlantillaItemMutation` | `plantillasKeys.all` |
 | `eliminarPlantillaItemAction` | `EstanciaPlantillaFuente` | CON_HOOK | `useEliminarPlantillaItemMutation` | `plantillasKeys.all` |
-| `guardarEspacioComoPlantillaAction` | ninguno | ELIMINADA | — | — |
+| `guardarEspacioComoPlantillaAction` | ninguno en HEAD (`46e18fd`) | ELIMINADA, **con pregunta abierta** (ver abajo) | — | — |
 
-Motivo de la eliminación: no tiene llamador en `app/`, `components/` ni `lib/` (solo su propia definición), y no
-hay flujo de "guardar espacio como plantilla" en `arnes/tareas` ni `arnes/planes` (la búsqueda por texto
-no dio coincidencias de flujo). Se retiraron: wrapper en `lib/data/actions/core.ts`, entrada en
-`lib/auth/inventario-acciones.json` y registro en `lib/data/queries/coverage-manifest.ts`. Quedaron sin uso dos
-imports de `core.ts` (`normalizarItemParaPlantilla`, `ProyectosEstadosHistorial`) y también se quitaron.
+Motivo de la eliminación: en la release no tiene llamador en `app/`, `components/` ni `lib/`, y no hay flujo
+de "guardar espacio como plantilla" en `arnes/tareas` ni `arnes/planes`. Se retiraron: wrapper en
+`lib/data/actions/core.ts`, entrada en `lib/auth/inventario-acciones.json` y registro en
+`lib/data/queries/coverage-manifest.ts`. Quedaron sin uso dos imports de `core.ts` (`normalizarItemParaPlantilla`,
+`ProyectosEstadosHistorial`) y también se quitaron.
+
+**Corrección posterior a la eliminación:** el flujo sí existió. El botón "Guardar como plantilla" del cotizador
+(`aria-label="Guardar {espacio} como plantilla"`) está en `app/erp/(modern)/cotizador/[proyectoId]/page.tsx` de
+`3f2cc5f` (línea base de modularización). La integración de la fase 3 conservó la página de HEAD, que no lo
+tiene, así que el control se perdió en la release. La especificación `tests/e2e/plantillas.spec.ts` (caso e)
+todavía lo espera. La eliminación de la acción no quitó ninguna función visible (en HEAD ya no había UI), pero
+restaurar el flujo necesita la acción de nuevo: `git show 46e18fd:lib/data/actions/core.ts` la tiene.
+Decisión pendiente del Supervisor: restaurar el control en el cotizador o dar por retirado el caso e.
 
 Resultado del manifiesto de plantillas: `ACCIONES_PENDIENTE_MIGRACION` queda vacía. Las 13 restantes están en
 `ACCIONES_CON_HOOK`.
@@ -79,8 +87,11 @@ la prueba `lib/auth/longpoll-permiso.test.ts`, que ejerce las exportaciones real
 - sin cookie de sesión: `NoAutenticadoError`;
 - con sesión de un rol sin `erp:acceso`: `NoAutorizadoError`, antes de tocar la base.
 
-La ruta `app/api/reactividad/longpoll` de la rama `ab4bdc3` no se portó. Su versión solo exige sesión y
-queda fuera de la release (ver `tests/regresion/release-cero-deuda.md`, riesgo 2).
+Riesgo 2 (el long-poll como server action bloquea las escrituras del mismo navegador) queda cerrado con una
+ruta propia, `app/api/reactividad/longpoll/route.ts` (GET). Llama a la misma `longPollVersionAction` protegida,
+así que el permiso `erp:acceso` se exige en un solo lugar. Sin sesión responde 401 y sin permiso 403.
+`StoreChangeProvider` la consume por `fetch`. Verificado: E2E de plantillas 3/10 antes, 9/10 después.
+La ruta de la rama `ab4bdc3` solo exigía sesión; no se portó tal cual.
 
 ## 4. Conteo final del manifiesto (tras este lote)
 
