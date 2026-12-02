@@ -1,0 +1,971 @@
+diff --git a/app/erp/(modern)/catalogo/page.tsx b/app/erp/(modern)/catalogo/page.tsx
+index 4d4edca..f5cd067 100644
+--- a/app/erp/(modern)/catalogo/page.tsx
++++ b/app/erp/(modern)/catalogo/page.tsx
+@@ -1,16 +1,19 @@
+ 'use client'
+ 
+-import { useState, useCallback, useEffect } from 'react'
++import { useState, useCallback, useEffect, useMemo } from 'react'
+ import { useSearchParams } from 'next/navigation'
+ import { Suspense } from 'react'
+ import { Badge } from '@/components/veta/badge'
+ import { Button } from '@/components/veta/button'
++import { EntityHeader } from '@/components/veta/entity-header'
++import { EntityActionsBar, type EntityAction } from '@/components/veta/entity-actions-bar'
++import { BarraFiltros, FiltroChip } from '@/components/veta/filtros'
+ import { SmartSearch } from '@/components/veta/smart-search'
+ import { ProductoFormModal } from '@/components/veta/producto-form-modal'
+ import { Package } from 'lucide-react'
+ import { type ProductoCatalogo, type PlantillaEspacio } from '@/lib/data'
+ import { useCatalogoCompat } from '@/lib/data/queries/catalogo-compat'
+-import { crearPlantillaEspacioAction, eliminarPlantillaEspacioAction, listarPlantillasEspacioAction } from '@/lib/data/actions/core'
++import { eliminarPlantillaEspacioAction, listarPlantillasEspacioAction } from '@/lib/data/actions/core'
+ import { PlantillaEditorModal } from '@/components/veta/PlantillaEditorModal'
+ import { formatRelativeDate } from '@/lib/utils/format'
+ import { formatCurrency } from '@/lib/utils/format'
+@@ -21,6 +24,29 @@ function parseNum(s: string | null | undefined): number {
+   return Number.isFinite(n) ? n : 0
+ }
+ 
++/** Una plantilla = las filas con el mismo `nombre`; cada fila es una variante. */
++interface GrupoPlantilla {
++  nombre: string
++  /** Fila de referencia (la que abre el editor). */
++  representante: PlantillaEspacio
++  variantes: PlantillaEspacio[]
++}
++
++function agruparPlantillas(filas: PlantillaEspacio[]): GrupoPlantilla[] {
++  const porNombre = new Map<string, PlantillaEspacio[]>()
++  for (const f of filas) {
++    const lista = porNombre.get(f.nombre) ?? []
++    lista.push(f)
++    porNombre.set(f.nombre, lista)
++  }
++  return [...porNombre.entries()]
++    .map(([nombre, variantes]) => {
++      const ordenadas = [...variantes].sort((a, b) => a.nombreVariante.localeCompare(b.nombreVariante))
++      return { nombre, representante: ordenadas[0], variantes: ordenadas }
++    })
++    .sort((a, b) => a.nombre.localeCompare(b.nombre))
++}
++
+ function CatalogoPageContent() {
+   const { store } = useCatalogoCompat()
+   const searchParams = useSearchParams()
+@@ -40,6 +66,7 @@ function CatalogoPageContent() {
+     ])
+   )
+ 
++  const [vista, setVista] = useState<'productos' | 'plantillas'>('productos')
+   const [filtroId, setFiltroId] = useState<string | null>(null)
+   const [soloTienda, setSoloTienda] = useState(false)
+   const [modalAbierto, setModalAbierto] = useState(false)
+@@ -47,12 +74,16 @@ function CatalogoPageContent() {
+   const [proyectoOrigenId, setProyectoOrigenId] = useState<string | null>(null)
+   const [yaAbiertoDesdeLaURL, setYaAbiertoDesdeLaURL] = useState(false)
+   const [plantillas, setPlantillas] = useState<PlantillaEspacio[]>([])
++  // Editor de plantilla existente (PlantillaEditorModal). Se conserva hasta que el editor de
++  // estancia compartido (fase 2.B) lo reemplace: sin él no hay forma de editar plantillas.
+   const [plantillaEditorAbierto, setPlantillaEditorAbierto] = useState(false)
+   const [plantillaEditandoId, setPlantillaEditandoId] = useState<string | undefined>(undefined)
+ 
+   const productosVisibles = (filtroId ? productos.filter((p) => p.id === filtroId) : productos)
+     .filter((p) => !soloTienda || catalogoIdsEnTienda.has(p.id))
+ 
++  const grupos = useMemo(() => agruparPlantillas(plantillas), [plantillas])
++
+   const abrirNuevo = useCallback(() => {
+     setEditando(null)
+     setProyectoOrigenId(null)
+@@ -110,28 +141,48 @@ function CatalogoPageContent() {
+     setPlantillaEditandoId(undefined)
+   }
+ 
+-  const eliminarPlantilla = async (id: string) => {
+-    if (!window.confirm('¿Eliminar esta plantilla del catálogo? Las instancias ya creadas conservan sus datos.')) return
++  const eliminarPlantilla = async (grupo: GrupoPlantilla) => {
++    const n = grupo.variantes.length
++    const detalle = n > 1 ? ` y sus ${n} variantes` : ''
++    if (!window.confirm(`¿Eliminar la plantilla «${grupo.nombre}»${detalle} del catálogo? Las instancias ya creadas conservan sus datos.`)) return
+     try {
+-      await eliminarPlantillaEspacioAction(id)
++      for (const v of grupo.variantes) {
++        await eliminarPlantillaEspacioAction(v.id)
++      }
+       void cargarPlantillas()
+     } catch (err) {
+       console.error('No se pudo eliminar plantilla:', err)
+     }
+   }
+ 
++  // Acción del encabezado según la pestaña activa.
++  const accionesEncabezado: EntityAction[] = vista === 'productos'
++    ? [{ id: 'nuevo-producto', label: '+ Nuevo producto', variant: 'primary', onClick: abrirNuevo }]
++    : [{ id: 'nueva-plantilla', label: '+ Nueva plantilla', variant: 'primary', onClick: () => abrirEditorPlantilla() }]
++
+   return (
+     <div className="mx-auto max-w-6xl px-6 py-6">
+-      <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+-        <div>
+-          <h1 className="font-display text-2xl font-semibold text-text-heading">Catálogo</h1>
+-          <p className="text-sm text-text-muted mt-1">Productos de diseño y desarrollo — CLASE de todo el sistema</p>
+-        </div>
+-        <Button variant="primary" size="md" onClick={abrirNuevo}>
+-          + Nuevo producto
+-        </Button>
+-      </header>
++      <EntityHeader
++        variant="stacked"
++        titulo="Catálogo"
++        subtitulo="Productos de diseño y desarrollo — CLASE de todo el sistema"
++      >
++        <EntityActionsBar actions={accionesEncabezado} />
++      </EntityHeader>
++
++      <div className="mb-5">
++        <BarraFiltros etiqueta="Vista de catálogo">
++          <FiltroChip activo={vista === 'productos'} onClick={() => setVista('productos')}>
++            Productos
++          </FiltroChip>
++          <FiltroChip activo={vista === 'plantillas'} onClick={() => setVista('plantillas')}>
++            Plantillas
++          </FiltroChip>
++        </BarraFiltros>
++      </div>
+ 
++      {vista === 'productos' && (
++        <>
+       {/* Filtro (diseño §6 #2): SmartSearch filtra por descripción/SKU/tipo + toggle universo tienda */}
+       <div className="mb-4 flex flex-wrap items-end gap-2">
+         <div className="flex-1 min-w-[240px] max-w-md">
+@@ -223,60 +274,57 @@ function CatalogoPageContent() {
+           </div>
+         )}
+       </section>
++        </>
++      )}
+ 
+-      {/* Plantillas de espacio (clase/blueprint del patrón prototipo) */}
+-      <section className="mt-8">
+-        <div className="mb-4 flex items-center justify-between">
+-          <h2 className="font-semibold text-text-heading">Plantillas de espacio</h2>
+-          <Button
+-            variant="primary"
+-            size="md"
+-            onClick={() => abrirEditorPlantilla()}
+-          >
+-            + Plantilla
+-          </Button>
+-        </div>
+-        {plantillas.length === 0 ? (
+-          <p className="text-xs text-text-muted italic">No hay plantillas en el catálogo. Crea la primera con Plantilla.</p>
+-        ) : (
+-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+-            {plantillas.map((p) => (
+-              <div
+-                key={p.id}
+-                className="rounded border border-border-subtle bg-bg-paper p-3 flex flex-col justify-between"
+-              >
+-                <div>
+-                  <div className="flex items-center gap-2">
+-                    <Package size={20} className="text-lg" />
+-                    <h4 className="text-sm font-bold text-text-heading">{p.nombre}</h4>
+-                    <Badge tone={p.activa ? 'neutral' : 'info'}>{p.activa ? 'Activa' : 'Inactiva'}</Badge>
++      {vista === 'plantillas' && (
++        <section>
++          {grupos.length === 0 ? (
++            <p className="text-xs text-text-muted italic">No hay plantillas en el catálogo. Crea la primera con «+ Nueva plantilla».</p>
++          ) : (
++            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
++              {grupos.map((g) => (
++                <div
++                  key={g.nombre}
++                  className="rounded border border-border-subtle bg-bg-paper p-3 flex flex-col justify-between"
++                >
++                  <div>
++                    <div className="flex items-center gap-2">
++                      <Package size={20} className="text-lg" />
++                      <h4 className="text-sm font-bold text-text-heading">{g.nombre}</h4>
++                    </div>
++                    {g.representante.descripcion && <p className="mt-1 text-[11px] text-text-muted">{g.representante.descripcion}</p>}
++                    <p className="mt-1 text-[10px] text-text-muted font-mono">{g.representante.tipoEspacio}</p>
++                    <div className="mt-2 flex flex-wrap gap-1">
++                      {g.variantes.map((v) => (
++                        <Badge key={v.id} tone="neutral">{v.nombreVariante}</Badge>
++                      ))}
++                    </div>
++                  </div>
++                  <div className="mt-3 flex items-center gap-1">
++                    <Button
++                      variant="ghost"
++                      size="sm"
++                      onClick={() => abrirEditorPlantilla(g.representante.id)}
++                      className="text-text-muted hover:text-gold-600"
++                    >
++                      Editar
++                    </Button>
++                    <Button
++                      variant="ghost"
++                      size="sm"
++                      onClick={() => void eliminarPlantilla(g)}
++                      className="text-text-muted hover:text-red-500"
++                    >
++                      Eliminar
++                    </Button>
+                   </div>
+-                  {p.descripcion && <p className="mt-1 text-[11px] text-text-muted">{p.descripcion}</p>}
+-                  <p className="mt-1 text-[10px] text-text-muted font-mono">{p.tipoEspacio}</p>
+-                </div>
+-                <div className="flex items-center gap-1">
+-                  <Button
+-                    variant="ghost"
+-                    size="sm"
+-                    onClick={() => abrirEditorPlantilla(p.id)}
+-                    className="text-text-muted hover:text-gold-600"
+-                  >
+-                    Editar
+-                  </Button>
+-                  <Button
+-                    variant="ghost"
+-                    size="sm"
+-                    onClick={() => void eliminarPlantilla(p.id)}
+-                    className="text-text-muted hover:text-red-500"
+-                  >
+-                    Eliminar
+-                  </Button>
+                 </div>
+-              </div>
+-            ))}
+-          </div>
+-        )}
+-      </section>
++              ))}
++            </div>
++          )}
++        </section>
++      )}
+ 
+       {/* Form completo de producto (t-139/t-165): el mismo modal se reutiliza desde el
+           cotizador — crear y editar son exactamente el mismo formulario. */}
+diff --git a/app/erp/(modern)/cotizador/[proyectoId]/page.tsx b/app/erp/(modern)/cotizador/[proyectoId]/page.tsx
+index 83c43ce..b8611ac 100644
+--- a/app/erp/(modern)/cotizador/[proyectoId]/page.tsx
++++ b/app/erp/(modern)/cotizador/[proyectoId]/page.tsx
+@@ -33,7 +33,7 @@ import { ParametrosFinancierosModal } from '@/components/veta/parametros-financi
+ import { ModalPresentador } from '@/components/veta/ModalPresentador'
+ import { generarSlides, type ProductoCatalogo, type ItemVariante, type EspacioVariante, type EspacioArtefacto, type GrupoItem, type ContenedorDescriptivo } from '@/lib/data'
+ import { CotizadorCompatProvider, useCotizadorCompat, type CotizadorCompatStore } from '@/lib/data/queries/cotizador-compat'
+-import { eliminarProyectoAction, crearNotaReunionAction, duplicarGrupoAction, actualizarGrupoItemAction, obtenerContenedorDescriptivoGrupoAction, materializarPlantillaAction, listarPlantillasEspacioAction } from '@/lib/data/actions/core'
++import { eliminarProyectoAction, crearNotaReunionAction, duplicarGrupoAction, actualizarGrupoItemAction, obtenerContenedorDescriptivoGrupoAction, materializarPlantillaAction, listarPlantillasEspacioAction, guardarEspacioComoPlantillaAction } from '@/lib/data/actions/core'
+ import { PARAMETROS_DEFAULT, type ParametrosJornadas } from '@/lib/modules/finanzas'
+ import { TIPOS_ESPACIO } from '@/lib/catalogos/tipos-espacio'
+ import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
+@@ -1288,6 +1288,26 @@ function EspacioGroup({
+   const [nombreTemp, setNombreTemp] = useState(nombreEspacio)
+   const [mostrarMenuDuplicar, setMostrarMenuDuplicar] = useState(false)
+   const [eliminandoEspacio, setEliminandoEspacio] = useState(false)
++  const { mostrarError: mostrarErrorPlantilla, mostrarInfo: mostrarInfoPlantilla } = useToast()
++  const [mostrarGuardarPlantilla, setMostrarGuardarPlantilla] = useState(false)
++  const [nombrePlantillaTemp, setNombrePlantillaTemp] = useState('')
++  const [guardandoPlantilla, setGuardandoPlantilla] = useState(false)
++
++  // Copia la variante activa (grupos, subgrupos e ítems) como plantilla reutilizable.
++  const guardarComoPlantilla = async () => {
++    const nombre = nombrePlantillaTemp.trim()
++    if (!nombre || guardandoPlantilla) return
++    setGuardandoPlantilla(true)
++    try {
++      await guardarEspacioComoPlantillaAction(varianteActiva.id, nombre)
++      setMostrarGuardarPlantilla(false)
++      mostrarInfoPlantilla(`Plantilla "${nombre}" guardada.`)
++    } catch (err) {
++      mostrarErrorPlantilla(err instanceof Error ? err.message : 'No se pudo guardar la plantilla. Intenta de nuevo.')
++    } finally {
++      setGuardandoPlantilla(false)
++    }
++  }
+ 
+   // El total del header refleja siempre la variante ACTIVA (la que cuenta),
+   // no la que se estǸ mirando en ese momento �?" cambiar de tab para comparar
+@@ -1427,6 +1447,17 @@ function EspacioGroup({
+                     <path d="M2.5 4h11M6.2 4V2.6h3.6V4M3.8 4l.65 9.3h7.1L12.2 4" strokeLinecap="round" strokeLinejoin="round" />
+                     <path d="M6.6 7v4M9.4 7v4" strokeLinecap="round" />
+                   </svg>
++                </button>
++                  <button
++                    type="button"
++                    onClick={(e) => { e.stopPropagation(); setNombrePlantillaTemp(nombreEspacio); setMostrarGuardarPlantilla(true) }}
++                    className="p-1.5 rounded text-text-muted hover:text-gold-600 hover:bg-bg-alt transition-colors duration-fast"
++                    aria-label={`Guardar ${nombreEspacio} como plantilla`}
++                    title="Guardar como plantilla (copia grupos, subgrupos e ítems de la variante activa)"
++                  >
++                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
++                    <path d="M4 2.5h8a1 1 0 0 1 1 1V14l-5-3-5 3V3.5a1 1 0 0 1 1-1z" strokeLinejoin="round" />
++                  </svg>
+                 </button>
+                 </span>
+           )}
+@@ -1514,6 +1545,38 @@ function EspacioGroup({
+         </div>
+       </div>
+ 
++      <Modal
++        open={mostrarGuardarPlantilla}
++        onClose={() => { if (!guardandoPlantilla) setMostrarGuardarPlantilla(false) }}
++        title="Guardar como plantilla"
++      >
++        <form
++          className="space-y-3"
++          onSubmit={(e) => { e.preventDefault(); void guardarComoPlantilla() }}
++        >
++          <p className="text-xs text-text-muted">
++            Se copiará la variante activa de «{nombreEspacio}» (grupos, subgrupos e ítems) como una plantilla reutilizable.
++          </p>
++          <input
++            type="text"
++            autoFocus
++            value={nombrePlantillaTemp}
++            onChange={(e) => setNombrePlantillaTemp(e.target.value)}
++            placeholder="Nombre de la plantilla"
++            aria-label="Nombre de la plantilla"
++            className="w-full rounded border border-border-subtle bg-bg-paper px-3 py-2 text-sm text-text-heading focus:border-gold-400 focus:outline-none"
++          />
++          <div className="flex justify-end gap-2 pt-2 border-t border-border-subtle">
++            <Button type="button" variant="ghost" size="md" disabled={guardandoPlantilla} onClick={() => setMostrarGuardarPlantilla(false)}>
++              Cancelar
++            </Button>
++            <Button type="submit" variant="primary" size="md" disabled={!nombrePlantillaTemp.trim() || guardandoPlantilla}>
++              {guardandoPlantilla ? 'Guardando...' : 'Guardar plantilla'}
++            </Button>
++          </div>
++        </form>
++      </Modal>
++
+       {expandido && (
+         <>
+           {variantes.length > 1 && (
+diff --git a/arnes/lineas/REGISTRO_LINEAS.md b/arnes/lineas/REGISTRO_LINEAS.md
+index 6816c34..58ead21 100644
+--- a/arnes/lineas/REGISTRO_LINEAS.md
++++ b/arnes/lineas/REGISTRO_LINEAS.md
+@@ -17,3 +17,5 @@ Para abrir una línea nueva, usar `_plantilla/LEEME.md`.
+ 2. **Una línea no edita el archivo histórico de otra.** `lineas/ola7/archivo/` y `lineas/demanda/archivo/` son propiedad de su línea.
+ 3. **Una línea puede insertar trabajo en otra explícitamente**, citando el documento que lo hace (ej. `plan_estructura_sitio_publico.md` de `demanda` reserva F-09..F-13 en `ola7/pantallas/`) — nunca implícitamente.
+ 4. **El ledger (`arnes/tareas/`) es compartido.** Los IDs de tarea son un solo pool secuencial entre todas las líneas.
++
++| `modularizacion` | **Abierta 2026-11-27** — axioma fijado, auditoría en curso, sin ejecutar código | Descomposición de monstruos de código (cotizador primero) en submódulos con API pública, por clon y rama, sin cambio de comportamiento | ninguna (no toca `nucleo/` ni schema) | `lineas/modularizacion/estado_modularizacion.md` |
+diff --git a/arnes/tareas/t-200.json b/arnes/tareas/t-200.json
+index 4f4b3d8..3251be5 100644
+--- a/arnes/tareas/t-200.json
++++ b/arnes/tareas/t-200.json
+@@ -1,12 +1,11 @@
+ {
+   "id": "t-200",
+-  "titulo": "Desacoplar cargador de imágenes de la colección: capas (núcleo puro, cargador, colección, panel contextual) con diseño axiomático",
+-  "estado": "en_ejecucion",
+-  "plan_ref": "arnes/planes/plan_t-200_coleccion_imagenes.md",
+-  "depende_de": [],
++  "titulo": "Capa semántica del asistente: ids por búsqueda, listas cerradas, permisos unificados y servidor MCP",
++  "estado": "aprobado_por_delegacion",
++  "plan_ref": "arnes/planes/plan_t-200_capa_semantica.md",
++  "depende_de": ["t-198", "t-199"],
+   "checkpoint": {
+-    "requerido": true,
+-    "veredicto_humano": "aprobado",
+-    "nota": "Aprobado 2026-11-27 con ajuste D3. Ejecutado P0-P4 (ver plan sección 12). Pendiente: P5 (migrar ~14 pantallas restantes y retirar ImagePicker/hideGrid, con checkpoint por pantalla), y revisión visual del Supervisor de la propuesta pública (cambio en el sitio público)."
++    "requerido": false,
++    "nota": "El Supervisor delegó la ejecución completa y la resolución de sus preguntas al director (2026-11-27). Migración de tokens_mcp: idempotente, verificada en pruebas antes de producción."
+   }
+ }
+diff --git a/components/veta/PlantillaEditorModal.tsx b/components/veta/PlantillaEditorModal.tsx
+index e4fe343..c5b8a5b 100644
+--- a/components/veta/PlantillaEditorModal.tsx
++++ b/components/veta/PlantillaEditorModal.tsx
+@@ -328,6 +328,7 @@ export function PlantillaEditorModal({ open, onClose, plantillaId, onSave }: Pla
+         onSave({
+           id: guardada.id,
+           nombre: guardada.nombre,
++          nombreVariante: guardada.nombreVariante,
+           tipoEspacio: guardada.tipoEspacio,
+           descripcion: guardada.descripcion ?? null,
+           icono: guardada.icono ?? null,
+diff --git a/lib/data/actions/core.ts b/lib/data/actions/core.ts
+index b3300a8..e3c6215 100644
+--- a/lib/data/actions/core.ts
++++ b/lib/data/actions/core.ts
+@@ -1257,6 +1257,7 @@ export const crearPlantillaEspacioAction = protegerAccion({ permiso: "catalogo:e
+   const [nuevo] = await db.insert(s.plantillasEspacio).values({
+     id: validado.id,
+     nombre: validado.nombre,
++    nombreVariante: validado.nombreVariante ?? 'Inicial',
+     tipoEspacio: validado.tipoEspacio,
+     descripcion: validado.descripcion ?? null,
+     icono: validado.icono ?? null,
+@@ -1288,11 +1289,42 @@ export const listarPlantillasEspacioAction = protegerAccion({ permiso: "catalogo
+   return rows as unknown as PlantillaEspacio[]
+ });
+ 
++<<<<<<< Updated upstream
+ export const obtenerPlantillaEspacioAction = protegerAccion({ permiso: "catalogo:leer" }, async function obtenerPlantillaEspacioAction(id: string): Promise<PlantillaEspacioHidratado | null> {
++=======
++/** Variantes de una plantilla = filas de plantillas_espacio con el mismo `nombre` (igual que
++ *  espacio_variantes agrupa por nombre_espacio). La fila de referencia va primero. */
++export async function listarVariantesPlantillaAction(plantillaEspacioId: string): Promise<PlantillaEspacio[]> {
++  const [origen] = await db.select().from(s.plantillasEspacio).where(eq(s.plantillasEspacio.id, plantillaEspacioId))
++  if (!origen) return []
++  const rows = await db.select().from(s.plantillasEspacio).where(eq(s.plantillasEspacio.nombre, origen.nombre))
++  return (rows as unknown as PlantillaEspacio[]).sort((a, b) => {
++    if (a.id === origen.id) return -1
++    if (b.id === origen.id) return 1
++    return (a.nombreVariante ?? '').localeCompare(b.nombreVariante ?? '')
++  })
++}
++
++export async function obtenerPlantillaEspacioAction(id: string): Promise<PlantillaEspacioHidratado | null> {
++>>>>>>> Stashed changes
+   const [plantilla] = await db.select().from(s.plantillasEspacio).where(eq(s.plantillasEspacio.id, id))
+   if (!plantilla) return null
+   const grupos = await db.select().from(s.plantillaGrupos).where(eq(s.plantillaGrupos.plantillaEspacioId, id))
+-  const items = await db.select().from(s.plantillaItems).where(eq(s.plantillaItems.plantillaEspacioId, id))
++  const itemsGuardados = await db.select().from(s.plantillaItems).where(eq(s.plantillaItems.plantillaEspacioId, id))
++  // Lectura viva: nombre y precio de ítems de catálogo vienen del producto vigente, no de plantilla_items.
++  const idsCatalogo = [...new Set(itemsGuardados.flatMap((it) => (it.catalogoId ? [it.catalogoId] : [])))]
++  const productosVivos = idsCatalogo.length === 0 ? [] : await db.select({
++    id: s.productosCatalogo.id,
++    descripcion: s.productosCatalogo.descripcion,
++    precioPublico: s.productosCatalogo.precioPublico,
++  }).from(s.productosCatalogo).where(inArray(s.productosCatalogo.id, idsCatalogo))
++  const mapaProductos = new Map(productosVivos.map((p) => [p.id, p]))
++  const items = itemsGuardados.map((it) => {
++    const producto = it.catalogoId ? mapaProductos.get(it.catalogoId) : undefined
++    return producto
++      ? { ...it, nombrePersonalizado: producto.descripcion, precioUnitario: producto.precioPublico ?? '0' }
++      : it
++  })
+   const mapaGrupos = new Map<string, PlantillaGrupo & { subgrupos: PlantillaGrupo[]; items: PlantillaItem[] }>()
+   for (const g of grupos) {
+     mapaGrupos.set(g.id, { ...g, subgrupos: [], items: [] })
+@@ -1336,12 +1368,13 @@ export const crearPlantillaGrupoAction = protegerAccion({ permiso: "catalogo:esc
+ export const crearPlantillaItemAction = protegerAccion({ permiso: "catalogo:escribir" }, async function crearPlantillaItemAction(
+   plantillaEspacioId: string,
+   plantillaGrupoId: string | null,
+-  data: { nombrePersonalizado: string; cantidad?: string; precioUnitario?: string; esReferencial?: boolean; fuenteReferencial?: 'electrodomestico' | 'obra_civil' | 'servicio_tercero' | 'otro' | null; grupoReferencial?: string | null; orden?: number }
++  data: { nombrePersonalizado: string; catalogoId?: string | null; cantidad?: string; precioUnitario?: string; esReferencial?: boolean; fuenteReferencial?: 'electrodomestico' | 'obra_civil' | 'servicio_tercero' | 'otro' | null; grupoReferencial?: string | null; orden?: number }
+ ): Promise<PlantillaItem> {
+   return db.transaction(async (tx) => {
+     const validado = validarEntrada(plantillaItemCrearSchema, {
+       plantillaEspacioId,
+       plantillaGrupoId,
++      catalogoId: data.catalogoId ?? null,
+       nombrePersonalizado: data.nombrePersonalizado,
+       cantidad: data.cantidad ?? '1',
+       precioUnitario: data.precioUnitario ?? '0',
+@@ -1354,6 +1387,7 @@ export const crearPlantillaItemAction = protegerAccion({ permiso: "catalogo:escr
+       id: undefined,
+       plantillaEspacioId: validado.plantillaEspacioId,
+       plantillaGrupoId: validado.plantillaGrupoId ?? null,
++      catalogoId: validado.catalogoId ?? null,
+       nombrePersonalizado: validado.nombrePersonalizado,
+       cantidad: validado.cantidad,
+       precioUnitario: validado.precioUnitario,
+@@ -1366,149 +1400,227 @@ export const crearPlantillaItemAction = protegerAccion({ permiso: "catalogo:escr
+   })
+ });
+ 
++<<<<<<< Updated upstream
+ export const materializarPlantillaAction = protegerAccion({ permiso: "cotizador:escribir" }, async function materializarPlantillaAction(plantillaEspacioId: string, proyectoId: string): Promise<string> {
+-  return db.transaction(async (tx) => {
+-    const [plantilla] = await tx.select().from(s.plantillasEspacio).where(eq(s.plantillasEspacio.id, plantillaEspacioId))
+-    if (!plantilla) throw new Error(`Plantilla no encontrada: ${plantillaEspacioId}`)
++=======
++/** Orden de variantes: la fila de referencia primero, el resto por nombreVariante. */
++function ordenarVariantesOrigenPrimero<T extends { id: string; nombreVariante: string | null }>(origenId: string) {
++  return (a: T, b: T): number => {
++    if (a.id === origenId) return -1
++    if (b.id === origenId) return 1
++    return (a.nombreVariante ?? '').localeCompare(b.nombreVariante ?? '')
++  }
++}
+ 
+-    const grupos = await tx.select().from(s.plantillaGrupos).where(eq(s.plantillaGrupos.plantillaEspacioId, plantillaEspacioId))
+-    const items = await tx.select().from(s.plantillaItems).where(eq(s.plantillaItems.plantillaEspacioId, plantillaEspacioId))
++/** Materializa TODAS las variantes de la plantilla como variantes del mismo espacio en el proyecto
++ *  (mismo nombre_espacio). Snapshot: los ítems de catálogo toman nombre y precio vigentes del
++ *  producto en este momento; la copia no queda enlazada a la plantilla. Devuelve el id del espacio
++ *  de la variante de referencia (la que queda activa). */
++export async function materializarPlantillaAction(plantillaEspacioId: string, proyectoId: string): Promise<string> {
++>>>>>>> Stashed changes
++  return db.transaction(async (tx) => {
++    const [origen] = await tx.select().from(s.plantillasEspacio).where(eq(s.plantillasEspacio.id, plantillaEspacioId))
++    if (!origen) throw new Error(`Plantilla no encontrada: ${plantillaEspacioId}`)
++
++    const variantes = (await tx.select().from(s.plantillasEspacio).where(eq(s.plantillasEspacio.nombre, origen.nombre)))
++      .sort(ordenarVariantesOrigenPrimero(origen.id))
++
++    // Carga previa de grupos e ítems de todas las variantes para resolver catálogo en una sola consulta.
++    const datos = []
++    for (const v of variantes) {
++      const grupos = await tx.select().from(s.plantillaGrupos).where(eq(s.plantillaGrupos.plantillaEspacioId, v.id))
++      const items = await tx.select().from(s.plantillaItems).where(eq(s.plantillaItems.plantillaEspacioId, v.id))
++      datos.push({ v, grupos, items })
++    }
++    const idsCatalogo = [...new Set(datos.flatMap((d) => d.items.flatMap((it) => (it.catalogoId ? [it.catalogoId] : []))))]
++    const productos = idsCatalogo.length === 0 ? [] : await tx.select({
++      id: s.productosCatalogo.id,
++      descripcion: s.productosCatalogo.descripcion,
++      precioPublico: s.productosCatalogo.precioPublico,
++    }).from(s.productosCatalogo).where(inArray(s.productosCatalogo.id, idsCatalogo))
++    const mapaProductos = new Map(productos.map((p) => [p.id, p]))
+ 
+     const hermanos = await tx.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.proyectoId, proyectoId))
+-    const [nuevoEspacio] = await tx.insert(s.espacioVariantes).values({
+-      proyectoId,
+-      nombreEspacio: plantilla.nombre,
+-      nombreVariante: 'Inicial',
+-      tipoEspacio: plantilla.tipoEspacio,
+-      activa: true,
+-      visibleEnPropuestaPublica: true,
+-      orden: hermanos.length,
+-      jornadasDesarrolloTecnico: plantilla.jornadasDesarrolloTecnico,
+-      jornadasEnsamblajeTaller: plantilla.jornadasEnsamblajeTaller,
+-      jornadasInstalacionObra: plantilla.jornadasInstalacionObra,
+-      plantillaEspacioId,
+-    }).returning()
+-    if (!nuevoEspacio) throw new Error('No se pudo crear el espacio de destino')
++    const ordenNuevo = hermanos.length
++
++    let espacioOrigenId: string | null = null
++    for (const { v, grupos, items } of datos) {
++      const [nuevoEspacio] = await tx.insert(s.espacioVariantes).values({
++        proyectoId,
++        nombreEspacio: origen.nombre,
++        nombreVariante: v.nombreVariante,
++        tipoEspacio: v.tipoEspacio,
++        // Una sola variante activa por espacio: la de referencia.
++        activa: v.id === origen.id,
++        visibleEnPropuestaPublica: true,
++        orden: ordenNuevo,
++        jornadasDesarrolloTecnico: v.jornadasDesarrolloTecnico,
++        jornadasEnsamblajeTaller: v.jornadasEnsamblajeTaller,
++        jornadasInstalacionObra: v.jornadasInstalacionObra,
++        plantillaEspacioId: v.id,
++      }).returning()
++      if (!nuevoEspacio) throw new Error('No se pudo crear el espacio de destino')
++      if (v.id === origen.id) espacioOrigenId = nuevoEspacio.id
+ 
+-    const espacioId = nuevoEspacio.id
++      const espacioId = nuevoEspacio.id
+ 
+-    const mapaGruposOld2New = new Map<string, string>()
+-    const gruposOrdenados = [...grupos].sort((a, b) => {
+-      const depth = (g: typeof grupos[0], visited = new Set<string>()): number => {
+-        if (!g.padreId || visited.has(g.id)) return 0
+-        visited.add(g.id)
+-        const padre = grupos.find((x) => x.id === g.padreId)
+-        return padre ? 1 + depth(padre, visited) : 0
++      const mapaGruposOld2New = new Map<string, string>()
++      const gruposOrdenados = [...grupos].sort((a, b) => {
++        const depth = (g: typeof grupos[0], visited = new Set<string>()): number => {
++          if (!g.padreId || visited.has(g.id)) return 0
++          visited.add(g.id)
++          const padre = grupos.find((x) => x.id === g.padreId)
++          return padre ? 1 + depth(padre, visited) : 0
++        }
++        return depth(a) - depth(b)
++      })
++      for (const grupo of gruposOrdenados) {
++        const nuevoPadreId = grupo.padreId ? mapaGruposOld2New.get(grupo.padreId) ?? null : null
++        const [grupoNuevo] = await tx.insert(s.gruposItem).values({
++          espacioVarianteId: espacioId,
++          nombre: grupo.nombre,
++          padreId: nuevoPadreId,
++          orden: grupo.orden,
++          jornadasDesarrolloTecnico: grupo.jornadasDesarrolloTecnico,
++          jornadasEnsamblajeTaller: grupo.jornadasEnsamblajeTaller,
++          jornadasInstalacionObra: grupo.jornadasInstalacionObra,
++          estado: 'temporal',
++          productoCatalogoId: null,
++        }).returning()
++        if (grupoNuevo) mapaGruposOld2New.set(grupo.id, grupoNuevo.id)
+       }
+-      return depth(a) - depth(b)
+-    })
+-    for (const grupo of gruposOrdenados) {
+-      const nuevoPadreId = grupo.padreId ? mapaGruposOld2New.get(grupo.padreId) ?? null : null
+-      const [grupoNuevo] = await tx.insert(s.gruposItem).values({
+-        espacioVarianteId: espacioId,
+-        nombre: grupo.nombre,
+-        padreId: nuevoPadreId,
+-        orden: grupo.orden,
+-        jornadasDesarrolloTecnico: grupo.jornadasDesarrolloTecnico,
+-        jornadasEnsamblajeTaller: grupo.jornadasEnsamblajeTaller,
+-        jornadasInstalacionObra: grupo.jornadasInstalacionObra,
+-        estado: 'temporal',
+-        productoCatalogoId: null,
+-      }).returning()
+-      if (grupoNuevo) mapaGruposOld2New.set(grupo.id, grupoNuevo.id)
+-    }
+ 
+-    if (items.length > 0) {
+-      await tx.insert(s.itemsVariante).values(items.map((it) => ({
+-        id: undefined,
+-        varianteId: espacioId,
+-        catalogoId: null,
+-        nombrePersonalizado: it.nombrePersonalizado,
+-        cantidad: it.cantidad,
+-        precioUnitario: it.precioUnitario,
+-        totalLinea: null,
+-        anulado: false,
+-        esReferencial: it.esReferencial,
+-        fuenteReferencial: it.fuenteReferencial,
+-        grupoReferencial: it.grupoReferencial,
+-        comentario: null,
+-        grupoItemId: it.plantillaGrupoId ? mapaGruposOld2New.get(it.plantillaGrupoId) ?? null : null,
+-        fotoUrl: null,
+-        marca: null,
+-        referencia: null,
+-        color: null,
+-        dimensiones: null,
+-        acabado: null,
+-        espesor: null,
+-        camposPersonalizados: [],
+-        jornadasDesarrolloTecnico: '0',
+-        jornadasEnsamblajeTaller: '0',
+-        jornadasInstalacionObra: '0',
+-      })))
++      if (items.length > 0) {
++        await tx.insert(s.itemsVariante).values(items.map((it) => {
++          const producto = it.catalogoId ? mapaProductos.get(it.catalogoId) : undefined
++          if (it.catalogoId && !producto) {
++            throw new Error(`Producto de catálogo no encontrado para el ítem "${it.nombrePersonalizado}": ${it.catalogoId}`)
++          }
++          return {
++            id: undefined,
++            varianteId: espacioId,
++            catalogoId: it.catalogoId ?? null,
++            nombrePersonalizado: producto ? producto.descripcion : it.nombrePersonalizado,
++            cantidad: it.cantidad,
++            // Snapshot del precio vigente del catálogo (mismo campo que usa el cotizador: precioPublico).
++            precioUnitario: producto ? (producto.precioPublico ?? '0') : it.precioUnitario,
++            totalLinea: null,
++            anulado: false,
++            esReferencial: it.esReferencial,
++            fuenteReferencial: it.fuenteReferencial,
++            grupoReferencial: it.grupoReferencial,
++            comentario: null,
++            grupoItemId: it.plantillaGrupoId ? mapaGruposOld2New.get(it.plantillaGrupoId) ?? null : null,
++            fotoUrl: null,
++            marca: null,
++            referencia: null,
++            color: null,
++            dimensiones: null,
++            acabado: null,
++            espesor: null,
++            camposPersonalizados: [],
++            jornadasDesarrolloTecnico: '0',
++            jornadasEnsamblajeTaller: '0',
++            jornadasInstalacionObra: '0',
++          }
++        }))
++      }
+     }
+ 
+-    return espacioId
++    if (!espacioOrigenId) throw new Error('No se pudo materializar la variante de referencia')
++    return espacioOrigenId
+   })
+ });
+ 
++<<<<<<< Updated upstream
+ export const guardarEspacioComoPlantillaAction = protegerAccion({ permiso: "catalogo:escribir" }, async function guardarEspacioComoPlantillaAction(espacioId: string, nombre: string): Promise<PlantillaEspacio> {
++=======
++/** Guarda TODAS las variantes del espacio (mismo proyecto y nombre_espacio que la variante origen)
++ *  como variantes de una plantilla con el mismo nombre. Conserva catalogo_id de cada ítem; el precio
++ *  de ítems de catálogo NO se copia (la plantilla lo lee del catálogo), el de referenciales sí.
++ *  Grupos y subgrupos se remapean por variante. Los ítems anulados no se copian. */
++export async function guardarEspacioComoPlantillaAction(espacioId: string, nombre: string): Promise<PlantillaEspacio> {
++>>>>>>> Stashed changes
+   const [origen] = await db.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.id, espacioId))
+   if (!origen) throw new Error(`Espacio no encontrado: ${espacioId}`)
+ 
+-  const [plantilla] = await db.insert(s.plantillasEspacio).values({
+-    nombre: nombre,
+-    tipoEspacio: origen.tipoEspacio ?? '',
+-    orden: 0,
+-    activa: true,
+-    jornadasDesarrolloTecnico: origen.jornadasDesarrolloTecnico ?? '0',
+-    jornadasEnsamblajeTaller: origen.jornadasEnsamblajeTaller ?? '0',
+-    jornadasInstalacionObra: origen.jornadasInstalacionObra ?? '0',
+-  }).returning()
+-  if (!plantilla) throw new Error('No se pudo crear la plantilla')
+-
+   return db.transaction(async (tx) => {
+-    const grupos = await tx.select().from(s.gruposItem).where(eq(s.gruposItem.espacioVarianteId, espacioId))
+-    const items = await tx.select().from(s.itemsVariante).where(eq(s.itemsVariante.varianteId, espacioId))
+-
+-    const mapaGruposOld2New = new Map<string, string>()
+-    const gruposOrdenados = [...grupos].sort((a, b) => {
+-      const depth = (g: typeof grupos[0], visited = new Set<string>()): number => {
+-        if (!g.padreId || visited.has(g.id)) return 0
+-        visited.add(g.id)
+-        const padre = grupos.find((x) => x.id === g.padreId)
+-        return padre ? 1 + depth(padre, visited) : 0
+-      }
+-      return depth(a) - depth(b)
+-    })
+-    for (const grupo of gruposOrdenados) {
+-      const nuevoPadreId = grupo.padreId ? mapaGruposOld2New.get(grupo.padreId) ?? null : null
+-      const [grupoNuevo] = await tx.insert(s.plantillaGrupos).values({
+-        plantillaEspacioId: plantilla.id,
+-        nombre: grupo.nombre,
+-        padreId: nuevoPadreId,
+-        orden: grupo.orden,
+-        jornadasDesarrolloTecnico: grupo.jornadasDesarrolloTecnico,
+-        jornadasEnsamblajeTaller: grupo.jornadasEnsamblajeTaller,
+-        jornadasInstalacionObra: grupo.jornadasInstalacionObra,
++    const variantesEspacio = (await tx.select().from(s.espacioVariantes).where(and(
++      eq(s.espacioVariantes.proyectoId, origen.proyectoId),
++      eq(s.espacioVariantes.nombreEspacio, origen.nombreEspacio),
++    ))).sort(ordenarVariantesOrigenPrimero(origen.id))
++
++    let plantillaOrigen: PlantillaEspacio | null = null
++
++    for (const variante of variantesEspacio) {
++      const [plantilla] = await tx.insert(s.plantillasEspacio).values({
++        nombre: nombre,
++        nombreVariante: variante.nombreVariante || 'Inicial',
++        tipoEspacio: variante.tipoEspacio ?? '',
++        orden: 0,
++        activa: true,
++        jornadasDesarrolloTecnico: variante.jornadasDesarrolloTecnico ?? '0',
++        jornadasEnsamblajeTaller: variante.jornadasEnsamblajeTaller ?? '0',
++        jornadasInstalacionObra: variante.jornadasInstalacionObra ?? '0',
+       }).returning()
+-      if (grupoNuevo) mapaGruposOld2New.set(grupo.id, grupoNuevo.id)
+-    }
++      if (!plantilla) throw new Error('No se pudo crear la plantilla')
++      if (variante.id === origen.id) plantillaOrigen = plantilla as unknown as PlantillaEspacio
++
++      const grupos = await tx.select().from(s.gruposItem).where(eq(s.gruposItem.espacioVarianteId, variante.id))
++      const items = await tx.select().from(s.itemsVariante).where(and(
++        eq(s.itemsVariante.varianteId, variante.id),
++        eq(s.itemsVariante.anulado, false),
++      ))
++
++      // Un ítem sin producto de catálogo debe ser referencial con fuente (check de plantilla_items).
++      for (const it of items) {
++        if (!it.catalogoId && !(it.esReferencial && it.fuenteReferencial)) {
++          throw new Error(`El ítem "${it.nombrePersonalizado ?? ''}" no tiene producto de catálogo ni es referencial con fuente; no se puede guardar como plantilla.`)
++        }
++      }
+ 
+-    if (items.length > 0) {
+-      await tx.insert(s.plantillaItems).values(items.map((it) => ({
+-        id: undefined,
+-        plantillaEspacioId: plantilla.id,
+-        plantillaGrupoId: it.grupoItemId ? mapaGruposOld2New.get(it.grupoItemId) ?? null : null,
+-        nombrePersonalizado: it.nombrePersonalizado ?? '',
+-        cantidad: it.cantidad,
+-        precioUnitario: it.precioUnitario,
+-        esReferencial: it.esReferencial,
+-        fuenteReferencial: it.fuenteReferencial,
+-        grupoReferencial: it.grupoReferencial,
+-      })))
++      const mapaGruposOld2New = new Map<string, string>()
++      const gruposOrdenados = [...grupos].sort((a, b) => {
++        const depth = (g: typeof grupos[0], visited = new Set<string>()): number => {
++          if (!g.padreId || visited.has(g.id)) return 0
++          visited.add(g.id)
++          const padre = grupos.find((x) => x.id === g.padreId)
++          return padre ? 1 + depth(padre, visited) : 0
++        }
++        return depth(a) - depth(b)
++      })
++      for (const grupo of gruposOrdenados) {
++        const nuevoPadreId = grupo.padreId ? mapaGruposOld2New.get(grupo.padreId) ?? null : null
++        const [grupoNuevo] = await tx.insert(s.plantillaGrupos).values({
++          plantillaEspacioId: plantilla.id,
++          nombre: grupo.nombre,
++          padreId: nuevoPadreId,
++          orden: grupo.orden,
++          jornadasDesarrolloTecnico: grupo.jornadasDesarrolloTecnico,
++          jornadasEnsamblajeTaller: grupo.jornadasEnsamblajeTaller,
++          jornadasInstalacionObra: grupo.jornadasInstalacionObra,
++        }).returning()
++        if (grupoNuevo) mapaGruposOld2New.set(grupo.id, grupoNuevo.id)
++      }
++
++      if (items.length > 0) {
++        await tx.insert(s.plantillaItems).values(items.map((it) => ({
++          id: undefined,
++          plantillaEspacioId: plantilla.id,
++          plantillaGrupoId: it.grupoItemId ? mapaGruposOld2New.get(it.grupoItemId) ?? null : null,
++          catalogoId: it.catalogoId ?? null,
++          nombrePersonalizado: it.nombrePersonalizado ?? '',
++          cantidad: it.cantidad,
++          precioUnitario: it.catalogoId ? '0' : it.precioUnitario,
++          esReferencial: it.esReferencial,
++          fuenteReferencial: it.fuenteReferencial,
++          grupoReferencial: it.grupoReferencial,
++        })))
++      }
+     }
+ 
+-    return plantilla as unknown as PlantillaEspacio
++    if (!plantillaOrigen) throw new Error('No se pudo crear la plantilla de la variante origen')
++    return plantillaOrigen
+   })
+ });
+ 
+diff --git a/lib/data/contracts.ts b/lib/data/contracts.ts
+index c541362..4fe56bb 100644
+--- a/lib/data/contracts.ts
++++ b/lib/data/contracts.ts
+@@ -264,6 +264,8 @@ export interface GrupoItem {
+ export interface PlantillaEspacio {
+   id: string
+   nombre: string
++  /** Variante de la plantilla (igual que EspacioVariante.nombreVariante). Filas con el mismo `nombre` son variantes de una misma plantilla. */
++  nombreVariante: string
+   tipoEspacio: string
+   descripcion: string | null
+   icono: string | null
+@@ -295,6 +297,8 @@ export interface PlantillaItem {
+   id: string
+   plantillaEspacioId: string
+   plantillaGrupoId: string | null
++  /** Producto de catálogo vinculado. Si no es null, nombre y precio se leen vivos del producto. */
++  catalogoId: string | null
+   nombrePersonalizado: string
+   cantidad: string
+   precioUnitario: string
+@@ -1441,6 +1445,8 @@ export interface DataStore {
+     crear(data: Partial<PlantillaEspacio> & { nombre: string }): Promise<PlantillaEspacio>
+     actualizar(id: string, patch: Partial<PlantillaEspacio>): Promise<PlantillaEspacio | null>
+     eliminar(id: string): Promise<boolean>
++    /** Todas las variantes (filas con el mismo `nombre`) de la plantilla dada; la fila de referencia va primero. */
++    listarVariantes(plantillaId: string): Promise<PlantillaEspacio[]>
+     materializar(plantillaId: string, proyectoId: string): Promise<string>
+     guardarComoPlantilla(espacioId: string, nombrePlantilla: string): Promise<PlantillaEspacio>
+   }
+diff --git a/lib/data/drizzle-impl.ts b/lib/data/drizzle-impl.ts
+index 25e3732..d07719d 100644
+--- a/lib/data/drizzle-impl.ts
++++ b/lib/data/drizzle-impl.ts
+@@ -440,6 +440,7 @@ export function createDrizzleStore(initial: StoreSnapshot): DrizzleStoreHandle {
+         }
+         return ok
+       },
++      listarVariantes: (plantillaId) => core.listarVariantesPlantillaAction(plantillaId),
+       materializar: async (plantillaId, proyectoId) => {
+         const espacioId = await core.materializarPlantillaAction(plantillaId, proyectoId)
+         // La instancia nueva llega al siguiente ciclo de polling; no se inserta en cache aquí
+diff --git a/lib/data/mock-store.ts b/lib/data/mock-store.ts
+index 4b0739b..8130994 100644
+--- a/lib/data/mock-store.ts
++++ b/lib/data/mock-store.ts
+@@ -3045,6 +3045,7 @@ export function createMockStore(): DataStore {
+         const nuevo: PlantillaEspacio = {
+           id: generateId('tpl'),
+           nombre: data.nombre,
++          nombreVariante: data.nombreVariante ?? 'Inicial',
+           tipoEspacio: data.tipoEspacio ?? '',
+           descripcion: data.descripcion ?? null,
+           icono: data.icono ?? null,
+@@ -3074,6 +3075,19 @@ export function createMockStore(): DataStore {
+         notify()
+         return true
+       },
++      async listarVariantes(plantillaId: string): Promise<PlantillaEspacio[]> {
++        // Mismo criterio que el servidor (listarVariantesPlantillaAction): filas con el mismo `nombre`,
++        // fila de referencia primero, resto por nombreVariante.
++        const origen = plantillasArr.find(p => p.id === plantillaId)
++        if (!origen) return []
++        return plantillasArr
++          .filter(p => p.nombre === origen.nombre)
++          .sort((a, b) => {
++            if (a.id === origen.id) return -1
++            if (b.id === origen.id) return 1
++            return a.nombreVariante.localeCompare(b.nombreVariante)
++          })
++      },
+       async materializar(_plantillaId: string, _proyectoId: string): Promise<string> {
+         throw new Error('materializar no implementado en mock-store — usar server action')
+       },
+diff --git a/lib/db/schema.ts b/lib/db/schema.ts
+index a35a90e..e21f2c4 100644
+--- a/lib/db/schema.ts
++++ b/lib/db/schema.ts
+@@ -287,12 +287,14 @@ export const espacioVariantes = pgTable("espacio_variantes", {
+ 	}
+ });
+ 
+-// ⚠️ PENDIENTE CHECKPOINT Supervisor (Solución 1 — Patrón Prototipo): tablas nuevas de catálogo
+-// de plantillas. No se aplica la migración hasta que el Supervisor apruebe el schema (AGENTS.md).
++// Solución 1 — Patrón Prototipo: tablas de catálogo de plantillas. Una fila de plantillas_espacio
++// es UNA variante; las variantes de una misma plantilla comparten `nombre` (igual que
++// espacio_variantes comparte nombre_espacio). Aprobado por Supervisor (2026-11).
+ 
+ export const plantillasEspacio = pgTable("plantillas_espacio", {
+ 	id: uuid().defaultRandom().primaryKey().notNull(),
+ 	nombre: text("nombre").notNull(),
++	nombreVariante: text("nombre_variante").default('Inicial').notNull(),
+ 	tipoEspacio: text("tipo_espacio").notNull(),
+ 	descripcion: text(),
+ 	icono: text(),
+@@ -335,6 +337,10 @@ export const plantillaItems = pgTable("plantilla_items", {
+ 	id: uuid().defaultRandom().primaryKey().notNull(),
+ 	plantillaEspacioId: uuid("plantilla_espacio_id").notNull(),
+ 	plantillaGrupoId: uuid("plantilla_grupo_id"),
++	// Ítem de catálogo: el nombre y el precio se leen VIVOS de productos_catalogo al consultar la
++	// plantilla. Ítems referenciales (electrodoméstico, obra civil, servicio, otro) pueden no tener
++	// producto; en ese caso llevan fuente_referencial y precio propio (ver check abajo).
++	catalogoId: uuid("catalogo_id"),
+ 	nombrePersonalizado: text("nombre_personalizado").notNull(),
+ 	cantidad: numeric({ precision: 10, scale: 2 }).default('1').notNull(),
+ 	precioUnitario: numeric("precio_unitario", { precision: 14, scale: 2 }).default('0').notNull(),
+@@ -356,6 +362,14 @@ export const plantillaItems = pgTable("plantilla_items", {
+ 			foreignColumns: [plantillaGrupos.id],
+ 			name: "plantilla_items_plantilla_grupo_id_plantilla_grupos_id_fk"
+ 		}),
++		plantillaItemsCatalogoIdFk: foreignKey({
++			columns: [table.catalogoId],
++			foreignColumns: [productosCatalogo.id],
++			name: "plantilla_items_catalogo_id_productos_catalogo_id_fk"
++		}),
++		plantillaItemsCatalogoOReferencialCheck: check("plantilla_items_catalogo_o_referencial_check", sql`
++			${table.catalogoId} IS NOT NULL OR (${table.esReferencial} = true AND ${table.fuenteReferencial} IS NOT NULL)
++		`),
+ 	}
+ });
+ 
+diff --git a/lib/validacion/cotizador.ts b/lib/validacion/cotizador.ts
+index 1ce48e3..4b048bf 100644
+--- a/lib/validacion/cotizador.ts
++++ b/lib/validacion/cotizador.ts
+@@ -184,6 +184,7 @@ export type ClienteActualizarInput = z.infer<typeof clienteActualizarSchema>
+ export const plantillaCrearSchema = z.object({
+   id: idNoVacio.optional(),
+   nombre: z.string().trim().min(1, 'no puede estar vacío'),
++  nombreVariante: z.string().trim().min(1, 'no puede estar vacío').optional(),
+   tipoEspacio: idNoVacio,
+   descripcion: textoOpcional,
+   icono: textoOpcional,
+@@ -197,6 +198,7 @@ export type PlantillaCrearInput = z.infer<typeof plantillaCrearSchema>
+ 
+ export const plantillaActualizarSchema = z.object({
+   nombre: z.string().trim().min(1, 'no puede estar vacío').optional(),
++  nombreVariante: z.string().trim().min(1, 'no puede estar vacío').optional(),
+   tipoEspacio: idNoVacio.optional(),
+   descripcion: textoOpcional,
+   icono: textoOpcional,
+@@ -224,6 +226,7 @@ export const plantillaItemCrearSchema = z.object({
+   id: idNoVacio.optional(),
+   plantillaEspacioId: idNoVacio,
+   plantillaGrupoId: textoOpcional,
++  catalogoId: textoOpcional,
+   nombrePersonalizado: z.string().trim().min(1, 'no puede estar vacío'),
+   cantidad: numeroDecimalTexto.optional(),
+   precioUnitario: montoCopTexto.optional(),

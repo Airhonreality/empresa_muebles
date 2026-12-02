@@ -1,12 +1,11 @@
 {
   "id": "t-200",
-  "titulo": "Desacoplar cargador de imágenes de la colección: capas (núcleo puro, cargador, colección, panel contextual) con diseño axiomático",
-  "estado": "en_ejecucion",
-  "plan_ref": "arnes/planes/plan_t-200_coleccion_imagenes.md",
-  "depende_de": [],
+  "titulo": "Capa semántica del asistente: ids por búsqueda, listas cerradas, permisos unificados y servidor MCP",
+  "estado": "aprobado_por_delegacion",
+  "plan_ref": "arnes/planes/plan_t-200_capa_semantica.md",
+  "depende_de": ["t-198", "t-199"],
   "checkpoint": {
-    "requerido": true,
-    "veredicto_humano": "aprobado",
-    "nota": "Aprobado 2026-11-27 con ajuste D3. Ejecutado P0-P4 (ver plan sección 12). Pendiente: P5 (migrar ~14 pantallas restantes y retirar ImagePicker/hideGrid, con checkpoint por pantalla), y revisión visual del Supervisor de la propuesta pública (cambio en el sitio público)."
+    "requerido": false,
+    "nota": "El Supervisor delegó la ejecución completa y la resolución de sus preguntas al director (2026-11-27). Migración de tokens_mcp: idempotente, verificada en pruebas antes de producción."
   }
 }
