@@ -199,6 +199,11 @@ export const emitirVeredictoAction = protegerAccion({ permiso: "produccion:escri
   })
 });
 
+/** Descripción del cambio de contrato que abre una anomalía de retoma. Es la misma constante para escribirlo y para
+ * deduplicar: no se busca por subcadena (antes `includes('Retoma')` no coincidía con el texto en minúscula y cada
+ * guardado con anomalía duplicaba el cambio). */
+export const DESCRIPCION_ANOMALIA_RETOMA = 'Anomalía detectada en retoma de medidas'
+
 export const guardarRetomaAction = protegerAccion({ permiso: "produccion:escribir" }, async function guardarRetomaAction(proyectoId: string, data: { medidas?: Record<string, unknown>; fotos?: string[]; anomaliaDetectada?: boolean }): Promise<Retoma> {
   return db.transaction(async (tx) => {
     const [existente] = await tx.select().from(s.retomas).where(eq(s.retomas.proyectoId, proyectoId))
@@ -218,10 +223,10 @@ export const guardarRetomaAction = protegerAccion({ permiso: "produccion:escribi
     }
     if (anomalia) {
       const cambiosExistentes = await tx.select().from(s.cambiosContrato).where(eq(s.cambiosContrato.proyectoId, proyectoId))
-      const yaExiste = cambiosExistentes.some(c => c.descripcion.includes('Retoma'))
+      const yaExiste = cambiosExistentes.some(c => c.descripcion === DESCRIPCION_ANOMALIA_RETOMA)
       if (!yaExiste) {
         await tx.insert(s.cambiosContrato).values({
-          proyectoId, tipoCambio: 'cambio', descripcion: 'Anomalía detectada en retoma de medidas', disparaDesfase: true,
+          proyectoId, tipoCambio: 'cambio', descripcion: DESCRIPCION_ANOMALIA_RETOMA, disparaDesfase: true,
         })
       }
     }

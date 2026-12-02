@@ -10,9 +10,8 @@ import { crearBaseEfimera, verificarUrlSegura } from './base-efimera'
 import { SEMBRADO, sembrar } from './m2-datos'
 import { prepararAcciones, type AccionesPrueba } from './acciones-prueba'
 
-// Fecha de citación en formato día (YYYY-MM-DD). P24 compara `creado_en >= citacion.fecha` como TEXTO: con un
-// instante ISO (con "T") una verificación del mismo día, cuyo creado_en lleva espacio, sale menor y el gate falla.
-// Hallazgo registrado en tests/regresion/restauracion-reglas.md; la prueba usa el formato día que admite el campo.
+// Fecha de citación en formato día (YYYY-MM-DD). P24 compara ambas fechas como instante (ver gates.ts), así que el
+// formato día sigue siendo válido aquí. Las pruebas unitarias cubren el caso de texto (ISO con "T" vs creado_en de Postgres).
 const FECHA_CITACION = new Date().toISOString().slice(0, 10)
 
 let pasadas = 0
@@ -257,9 +256,7 @@ async function main() {
     })
 
     // ── Retoma de medidas: una anomalía abre un cambio de contrato que dispara desfase (E-16) ──
-    // HALLAZGO (no fijado por la prueba): la deduplicación de guardarRetomaAction busca `descripcion.includes('Retoma')`
-    // con mayúscula, y la descripción guardada es 'Anomalía detectada en retoma de medidas' (minúscula). Por eso cada
-    // guardado con anomalía agrega otro cambio de contrato. Ver tests/regresion/restauracion-reglas.md.
+    // La deduplicación de guardarRetomaAction compara la descripción con DESCRIPCION_ANOMALIA_RETOMA (ver la prueba siguiente).
     await caso('guardar una retoma con anomalía abre un cambio de contrato que dispara desfase (E-16)', async () => {
       const p = await proyectoEn('en_contrato')
       const r1 = await f3.guardarRetomaAction(p, { medidas: { m1: { alto: 100 } }, anomaliaDetectada: true })
@@ -267,6 +264,14 @@ async function main() {
       const cambios = await raw<{ dispara_desfase: boolean }[]>`SELECT dispara_desfase FROM cambios_contrato WHERE proyecto_id = ${p}`
       assert.ok(cambios.length >= 1, 'la anomalía abre un cambio de contrato')
       assert.ok(cambios.every((c) => c.dispara_desfase === true), 'el cambio de contrato dispara desfase')
+    })
+
+    await caso('guardar dos veces la misma retoma con anomalía deja un solo cambio de contrato (E-16)', async () => {
+      const p = await proyectoEn('en_contrato')
+      await f3.guardarRetomaAction(p, { medidas: { m1: { alto: 100 } }, anomaliaDetectada: true })
+      await f3.guardarRetomaAction(p, { medidas: { m1: { alto: 101 } }, anomaliaDetectada: true })
+      const cambios = await raw<{ descripcion: string }[]>`SELECT descripcion FROM cambios_contrato WHERE proyecto_id = ${p}`
+      assert.equal(cambios.length, 1, 'el segundo guardado no duplica el cambio de contrato')
     })
 
     // ── Pedidos web: enganche a producción sin duplicar (E-44) ──
