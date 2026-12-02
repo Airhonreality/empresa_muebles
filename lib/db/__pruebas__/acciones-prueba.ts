@@ -32,6 +32,8 @@ export interface AccionesPrueba {
 export async function prepararAcciones(url: string): Promise<AccionesPrueba> {
   verificarUrlSegura(url)
   process.env.DATABASE_URL = url
+  // exigirVerificadorValido y otras validaciones consultan la base solo con DATA_IMPL=drizzle.
+  process.env.DATA_IMPL = 'drizzle'
   process.env.SESSION_SECRET ??= randomBytes(32).toString('hex')
   const rutaSesion = require.resolve('../../auth/session')
   // eslint-disable-next-line @typescript-eslint/no-require-imports
