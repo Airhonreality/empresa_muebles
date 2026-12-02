@@ -24,6 +24,8 @@ export interface AccionesPrueba {
   f4: typeof import('../../data/actions/f4')
   f5: typeof import('../../data/actions/f5')
   f6: typeof import('../../data/actions/f6')
+  /** Cuentas de cobro de proveedor y documentos (lib/data/actions/f7-tienda.ts). */
+  f7: typeof import('../../data/actions/f7-tienda')
   /** Cierra el pool del cliente `db` para que el proceso termine. */
   cerrar: () => Promise<void>
 }
@@ -46,5 +48,6 @@ export async function prepararAcciones(url: string): Promise<AccionesPrueba> {
   const f4 = await import('../../data/actions/f4')
   const f5 = await import('../../data/actions/f5')
   const f6 = await import('../../data/actions/f6')
-  return { core, f3, f4, f5, f6, cerrar: () => dbClient.client.end() }
+  const f7 = await import('../../data/actions/f7-tienda')
+  return { core, f3, f4, f5, f6, f7, cerrar: () => dbClient.client.end() }
 }
