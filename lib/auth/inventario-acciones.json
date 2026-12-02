@@ -1728,14 +1728,5 @@
     "clasificacion": "protegida",
     "permiso": "catalogo:escribir",
     "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/core.ts",
-    "nombre": "guardarEspacioComoPlantillaAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "catalogo:escribir",
-    "ambigua": false
   }
 ]

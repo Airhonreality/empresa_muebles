@@ -194,6 +194,20 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   // WS-G2-2 lote 4.12 categoría e (flujo planeado sin pantalla): crearPedidoWebAction (checkout de cliente, t-015) en usePedidosWebQueries.ts; guardarRetomaAction (retoma de medidas, logica_de_negocio.md) en useDesarrolloQueries.ts. Hooks sin pantalla, documentados en clasificacion-lote-4.md.
   'crearPedidoWebAction',
   'guardarRetomaAction',
+  // DEUDA-R cerrada (lote 6): plantillas de espacio. Lecturas y escrituras con hook en usePlantillasQueries.ts.
+  'actualizarCabeceraPlantillaAction',
+  'actualizarPlantillaEspacioAction',
+  'actualizarPlantillaGrupoAction',
+  'actualizarPlantillaItemAction',
+  'crearPlantillaEspacioAction',
+  'crearPlantillaGrupoAction',
+  'crearPlantillaItemAction',
+  'crearVariantePlantillaAction',
+  'eliminarPlantillaGrupoAction',
+  'eliminarPlantillaItemAction',
+  'eliminarPlantillaVarianteAction',
+  'listarContenidoPlantillaAction',
+  'listarVariantesPlantillaAction',
 ] as const
 
 /** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
@@ -249,21 +263,4 @@ export const ACCIONES_SOLO_LECTURA: readonly string[] = [
  * con estado local sin query TanStack del dominio (plantillas), o bien requieren decisión de
  * dominio antes de cablear la invalidación. Mover una entrada de acá a ACCIONES_CON_HOOK cuando
  * su pantalla se migre a TanStack en Fase 2+. */
-export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
-  // DEUDA-R (2026-11-30): acciones de plantillas sin hook TanStack; las llaman directo los componentes del editor
-  // (EstanciaEditor, usePlantillaEstanciaModal, EstanciaPlantillaFuente). Pasar a hook al migrar el editor.
-  'actualizarCabeceraPlantillaAction',
-  'actualizarPlantillaEspacioAction',
-  'actualizarPlantillaGrupoAction',
-  'actualizarPlantillaItemAction',
-  'crearPlantillaEspacioAction',
-  'crearPlantillaGrupoAction',
-  'crearPlantillaItemAction',
-  'crearVariantePlantillaAction',
-  'eliminarPlantillaGrupoAction',
-  'eliminarPlantillaItemAction',
-  'eliminarPlantillaVarianteAction',
-  'guardarEspacioComoPlantillaAction',
-  'listarContenidoPlantillaAction',
-  'listarVariantesPlantillaAction',
-] as const
+export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [] as const
