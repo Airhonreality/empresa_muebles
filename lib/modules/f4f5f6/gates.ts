@@ -11,6 +11,13 @@ function numDe(s: string | null | undefined): number {
 
 const MS_DIA = 24 * 60 * 60 * 1000
 
+/** Instante (ms desde epoch) de una fecha: acepta ISO con "T" y zona, el formato de Postgres ("YYYY-MM-DD HH:MM:SS+00")
+ * y YYYY-MM-DD (medianoche UTC). Devuelve null si no es interpretable, para que la comparación falle cerrada. */
+function instanteDe(fecha: string): number | null {
+  const t = Date.parse(fecha)
+  return Number.isNaN(t) ? null : t
+}
+
 /** P-16 R2/CA-3: la fila del taller solo avanza en la secuencia por_armar→en_armado→armado→en_calidad, un paso a la vez. */
 const ORDEN_MODULO = ['por_armar', 'en_armado', 'armado', 'en_calidad'] as const
 
@@ -34,7 +41,7 @@ export function puedeEmitirVeredictoCalidad(
 
 /** P-17 predicado P24: `proyectos.estado='armado' ∧ ∃ citacion con estado='citada' ∧
  * ∃ verificaciones.tipo_gate='calidad' con veredicto='aprobado' ∧ verificador_id = proyectos.verificador_id
- * ∧ creado_en ≥ citacion.fecha`. Usado como guard de "Iniciar instalación" en P-18 R2. */
+ * ∧ creado_en ≥ citacion.fecha`. Ambas fechas se comparan como instante, nunca como texto. Usado como guard de "Iniciar instalación" en P-18 R2. */
 export function P24(
   proyecto: Pick<Proyecto, 'estado' | 'verificadorId'>,
   citaciones: Pick<CitacionCalidad, 'estado' | 'fecha'>[],
@@ -43,12 +50,13 @@ export function P24(
   if (proyecto.estado !== 'armado') return false
   const citacion = citaciones.find((c) => c.estado === 'citada')
   if (!citacion) return false
-  return verificaciones.some((v) =>
-    v.tipoGate === 'calidad' &&
-    v.veredicto === 'aprobado' &&
-    v.verificadorId === proyecto.verificadorId &&
-    v.creadoEn >= citacion.fecha
-  )
+  const instanteCitacion = instanteDe(citacion.fecha)
+  if (instanteCitacion === null) return false
+  return verificaciones.some((v) => {
+    if (v.tipoGate !== 'calidad' || v.veredicto !== 'aprobado' || v.verificadorId !== proyecto.verificadorId) return false
+    const instanteVerificacion = instanteDe(v.creadoEn)
+    return instanteVerificacion !== null && instanteVerificacion >= instanteCitacion
+  })
 }
 
 /** P-18 R1/R40/CA-2: rango de instalación ≤5 días. */
