@@ -1,0 +1,48 @@
+// SOLO PRUEBAS. Carga las Server Actions reales de lib/data/actions/* contra una base efímera.
+//
+// Las acciones usan el cliente `db` de lib/db/client.ts (que se construye al importarse con DATABASE_URL) y
+// `protegerAccion` (que lee la sesión de la cookie). Este helper: 1) apunta DATABASE_URL a la base efímera,
+// 2) reemplaza la sesión de empleado por una fija de administrador (mismo mecanismo que n1-propuesta-publica),
+// 3) importa las acciones después de eso, para que el cliente y la protección queden ya apuntados.
+// Nunca se usa contra producción: quien lo llama pasa una URL que ya pasó verificarUrlSegura.
+import { randomBytes } from 'node:crypto'
+import { verificarUrlSegura } from './base-efimera'
+import { SEMBRADO } from './m2-datos'
+
+export const SESION_PRUEBA = {
+  usuarioId: SEMBRADO.usuario,
+  personaId: null,
+  nombre: 'Prueba reglas',
+  email: 'm2-admin@prueba.test',
+  rol: 'admin' as const,
+}
+
+export interface AccionesPrueba {
+  /** Módulo de acciones de cotizador (lib/data/actions/core.ts). */
+  core: typeof import('../../data/actions/core')
+  f3: typeof import('../../data/actions/f3')
+  f4: typeof import('../../data/actions/f4')
+  f5: typeof import('../../data/actions/f5')
+  f6: typeof import('../../data/actions/f6')
+  /** Cierra el pool del cliente `db` para que el proceso termine. */
+  cerrar: () => Promise<void>
+}
+
+/** Apunta el proceso a la base efímera y carga las acciones reales. Llamar una sola vez por proceso. */
+export async function prepararAcciones(url: string): Promise<AccionesPrueba> {
+  verificarUrlSegura(url)
+  process.env.DATABASE_URL = url
+  process.env.SESSION_SECRET ??= randomBytes(32).toString('hex')
+  const rutaSesion = require.resolve('../../auth/session')
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const sesionReal = require(rutaSesion) as Record<string, unknown>
+  require.cache[rutaSesion]!.exports = { ...sesionReal, requireSesionEmpleado: async () => SESION_PRUEBA }
+
+  const dbClient = await import('../client')
+  const core = await import('../../data/actions/core')
+  const f3 = await import('../../data/actions/f3')
+  const f4 = await import('../../data/actions/f4')
+  const f5 = await import('../../data/actions/f5')
+  const f6 = await import('../../data/actions/f6')
+  return { core, f3, f4, f5, f6, cerrar: () => dbClient.client.end() }
+}
