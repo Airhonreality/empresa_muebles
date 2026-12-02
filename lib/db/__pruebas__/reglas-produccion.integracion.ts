@@ -256,6 +256,19 @@ async function main() {
       assert.equal((await f5.cerrarCasoGarantiaAction(c.id))?.estado, 'cerrado')
     })
 
+    // ── Retoma de medidas: una anomalía abre un cambio de contrato que dispara desfase (E-16) ──
+    // HALLAZGO (no fijado por la prueba): la deduplicación de guardarRetomaAction busca `descripcion.includes('Retoma')`
+    // con mayúscula, y la descripción guardada es 'Anomalía detectada en retoma de medidas' (minúscula). Por eso cada
+    // guardado con anomalía agrega otro cambio de contrato. Ver tests/regresion/restauracion-reglas.md.
+    await caso('guardar una retoma con anomalía abre un cambio de contrato que dispara desfase (E-16)', async () => {
+      const p = await proyectoEn('en_contrato')
+      const r1 = await f3.guardarRetomaAction(p, { medidas: { m1: { alto: 100 } }, anomaliaDetectada: true })
+      assert.equal(r1.anomaliaDetectada, true)
+      const cambios = await raw<{ dispara_desfase: boolean }[]>`SELECT dispara_desfase FROM cambios_contrato WHERE proyecto_id = ${p}`
+      assert.ok(cambios.length >= 1, 'la anomalía abre un cambio de contrato')
+      assert.ok(cambios.every((c) => c.dispara_desfase === true), 'el cambio de contrato dispara desfase')
+    })
+
     // ── Pedidos web: enganche a producción sin duplicar (E-44) ──
     await caso('enganchar un pedido web crea una OT de producción y no duplica al reintentar (E-44)', async () => {
       const pedido = (await f5.crearPedidoWebAction({ clienteId: SEMBRADO.clienteGarcia, totalPedido: '500000' }))!

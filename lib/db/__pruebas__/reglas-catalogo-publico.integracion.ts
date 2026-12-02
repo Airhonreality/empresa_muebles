@@ -73,6 +73,12 @@ async function main() {
       assert.equal(fila.anulado, true)
     })
 
+    await caso('la ficha técnica solo guarda URLs de R2; una URL externa se descarta (ley R2)', async () => {
+      const r2 = 'https://pub-ce098e41ccfb4f699b43c40e3e668d44.r2.dev/catalogo/ficha-prueba.pdf'
+      const p = await productoBase('Con ficha', { fichaTecnicaUrls: ['https://ejemplo.com/ficha.pdf', r2] })
+      assert.deepEqual(p.fichaTecnicaUrls, [r2])
+    })
+
     // ── Acabados: no se elimina lo que está en uso (FK) ──
     await caso('un acabado en uso en un espacio no se puede eliminar; uno libre sí', async () => {
       const [enUso, libre] = await raw<{ id: string }[]>`INSERT INTO catalogo_acabados (nombre) VALUES ('Nogal en uso'), ('Sin usar') RETURNING id`
