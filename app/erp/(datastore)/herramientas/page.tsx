@@ -6,19 +6,24 @@ import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { InputField } from '@/components/veta/input-field'
 import { MoneyInput } from '@/components/veta/money-input'
-import { ImagePicker } from '@/components/veta/image-picker'
+import { SlotImagen } from '@/components/imagen/slot-imagen'
+import { SLOT_HERRAMIENTA_FOTO } from '@/lib/imagen/slots/internos'
+import { leerFotoEscalar } from '@/lib/imagen/persistencia'
+import type { ImagenGuardada } from '@/lib/imagen/tipos'
 import { Modal } from '@/components/veta/modal'
-import { useDataStore, type Herramienta, type EstadoOperativoHerramienta, type OrdenCompra } from '@/lib/data'
+import type { Herramienta, EstadoOperativoHerramienta, OrdenCompra, Proveedor } from '@/lib/data'
+import { useHerramientasSnapshot } from '@/lib/data/queries/useHerramientasQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { herramientasKeys } from '@/lib/data/queries/queryKeys'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { parteEnteraDb } from '@/lib/utils/dinero'
+import {
+  useActualizarEstadoHerramientaMutation,
+  useCrearHerramientaMutation,
+  useReponerHerramientaMutation,
+} from '@/lib/data/queries/useHerramientasQueries'
 import { formatCurrency } from '@/lib/utils/format'
-
-const ESTADO_LABELS: Record<EstadoOperativoHerramienta, string> = {
-  operativa: 'Operativa',
-  reparacion: 'En reparación',
-  fuera_servicio: 'Fuera de servicio',
-  necesita_reposicion: 'Necesita reposición',
-}
+import { ETIQUETA_ESTADO_HERRAMIENTA as ESTADO_LABELS } from '@/lib/dominio/estados-herramientas'
 
 const ESTADO_TONES: Record<EstadoOperativoHerramienta, 'neutral' | 'info' | 'warning' | 'danger'> = {
   operativa: 'info',
@@ -38,7 +43,7 @@ function BadgeEstadoHerramienta({ estado }: { estado: EstadoOperativoHerramienta
 interface HerramientaForm {
   nombre: string
   valor: string
-  fotoUrl: string[]
+  fotos: ImagenGuardada[]
   proveedorId: string
   error: string | null
 }
@@ -46,7 +51,7 @@ interface HerramientaForm {
 const EMPTY_FORM: HerramientaForm = {
   nombre: '',
   valor: '',
-  fotoUrl: [],
+  fotos: [],
   proveedorId: '',
   error: null,
 }
@@ -76,7 +81,7 @@ function AccionesHerramienta({
       // capturada por uno u otro (violación de Axioma 1, Independencia).
       acciones.push(
         { label: 'Enviar a reparación', estado: 'reparacion', variant: 'secondary' },
-        { label: 'Necesita reposición', estado: 'necesita_reposicion', variant: 'ghost' },
+        { label: ESTADO_LABELS.necesita_reposicion, estado: 'necesita_reposicion', variant: 'ghost' },
       )
       break
     case 'reparacion':
@@ -85,12 +90,12 @@ function AccionesHerramienta({
       acciones.push(
         { label: 'Reparación exitosa', estado: 'operativa', variant: 'primary' },
         { label: 'Reparación fallida', estado: 'fuera_servicio', variant: 'destructive' },
-        { label: 'Necesita reposición', estado: 'necesita_reposicion', variant: 'ghost' },
+        { label: ESTADO_LABELS.necesita_reposicion, estado: 'necesita_reposicion', variant: 'ghost' },
       )
       break
     case 'fuera_servicio':
       acciones.push(
-        { label: 'Necesita reposición', estado: 'necesita_reposicion', variant: 'ghost' },
+        { label: ESTADO_LABELS.necesita_reposicion, estado: 'necesita_reposicion', variant: 'ghost' },
       )
       break
     case 'necesita_reposicion':
@@ -117,7 +122,7 @@ function AccionesHerramienta({
           onClick={() => onReponer(herramienta.id)}
           className="text-xs px-2 text-amber-700 hover:bg-amber-50"
         >
-          Necesita reposición
+          {ESTADO_LABELS.necesita_reposicion}
         </Button>
       )}
       {ocRepo && (
@@ -129,11 +134,19 @@ function AccionesHerramienta({
   )
 }
 
+const SIN_HERRAMIENTAS: Herramienta[] = []
+const SIN_PROVEEDORES: Proveedor[] = []
+const SIN_ORDENES: OrdenCompra[] = []
+
 export default function HerramientasPage() {
-  const store = useDataStore()
-  const herramientas = store.herramientas.listar()
-  const proveedores = store.proveedores.listar()
-  const ordenesCompra = store.ordenesCompra.listar()
+  const { data: snap } = useHerramientasSnapshot()
+  useInvalidarAlCambiarTablas(herramientasKeys.snapshot, ['herramientas', 'proveedores', 'ordenes_compra'])
+  const { mutateAsync: crearHerramienta } = useCrearHerramientaMutation()
+  const { mutateAsync: actualizarEstadoHerramienta } = useActualizarEstadoHerramientaMutation()
+  const { mutateAsync: reponerHerramienta } = useReponerHerramientaMutation()
+  const herramientas: Herramienta[] = snap?.herramientas ?? SIN_HERRAMIENTAS
+  const proveedores = snap?.proveedores ?? SIN_PROVEEDORES
+  const ordenesCompra: OrdenCompra[] = snap?.ordenesCompra ?? SIN_ORDENES
 
   const [filtroEstado, setFiltroEstado] = useState<EstadoOperativoHerramienta | 'todos'>('todos')
   const [modalAbierto, setModalAbierto] = useState(false)
@@ -168,10 +181,10 @@ export default function HerramientasPage() {
     const payload = {
       nombre: form.nombre.trim(),
       valor: parteEnteraDb(form.valor),
-      fotoUrl: form.fotoUrl[0] ?? null,
+      fotos: form.fotos,
       proveedorId: form.proveedorId || null,
     }
-    const resultado = await store.herramientas.crear(payload)
+    const resultado = await crearHerramienta(payload)
     if (!resultado) {
       setForm((prev) => ({ ...prev, error: 'No se pudo crear la herramienta' }))
       return
@@ -183,7 +196,7 @@ export default function HerramientasPage() {
 
   const handleActualizarEstado = async (id: string, estado: EstadoOperativoHerramienta) => {
     setBannerError(null)
-    const resultado = await store.herramientas.actualizarEstado(id, estado)
+    const resultado = await actualizarEstadoHerramienta({ id, estado })
     if (!resultado) {
       setBannerError(`No se pudo cambiar el estado a "${ESTADO_LABELS[estado]}"`)
     }
@@ -191,7 +204,7 @@ export default function HerramientasPage() {
 
   const handleReponer = async (id: string) => {
     setBannerError(null)
-    const resultado = await store.herramientas.reponer(id)
+    const resultado = await reponerHerramienta(id)
     if (!resultado) {
       // D-05: reponer() ya no crea una OC con proveedor vacío -- si vuelve null, la causa real
       // (desde esta UI) es que la herramienta no tiene proveedor asignado, no una OC duplicada
@@ -234,7 +247,7 @@ export default function HerramientasPage() {
           <option value="operativa">Operativa</option>
           <option value="reparacion">En reparación</option>
           <option value="fuera_servicio">Fuera de servicio</option>
-          <option value="necesita_reposicion">Necesita reposición</option>
+          <option value="necesita_reposicion">{ESTADO_LABELS.necesita_reposicion}</option>
         </select>
         <span className="ml-auto text-sm text-text-muted">
           {herramientasFiltradas.length} de {herramientas.length}
@@ -268,9 +281,9 @@ export default function HerramientasPage() {
                     }`}
                   >
                     <span className="flex justify-center">
-                      {h.fotoUrl ? (
+                      {leerFotoEscalar(h.fotos)[0] ? (
                         <span className="relative block h-12 w-12 overflow-hidden rounded-sm border border-border-subtle">
-                          <Image src={h.fotoUrl} alt={h.nombre} fill className="object-cover" />
+                          <Image src={leerFotoEscalar(h.fotos)[0].url} alt={leerFotoEscalar(h.fotos)[0].alt ?? h.nombre} fill className="object-cover" />
                         </span>
                       ) : (
                         <div className="h-12 w-12 rounded-sm border border-border-subtle bg-bg-paper flex items-center justify-center text-xs text-text-muted">
@@ -312,12 +325,10 @@ export default function HerramientasPage() {
             onChange={(v) => handleChange('valor', v)}
             aria-label="Valor en COP"
           />
-          <ImagePicker
-            label="Foto"
-            value={form.fotoUrl}
-            onChange={(v) => handleChange('fotoUrl', v)}
-            multiple={false}
-            uploadToR2
+          <SlotImagen
+            slot={SLOT_HERRAMIENTA_FOTO}
+            value={form.fotos}
+            onChange={(v: ImagenGuardada[]) => handleChange('fotos', v)}
             r2Prefix="herramientas"
           />
           <label className="flex flex-col gap-1">

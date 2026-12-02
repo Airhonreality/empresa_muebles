@@ -1,35 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Fraunces, Inter, IBM_Plex_Mono, Teachers } from "next/font/google";
 import { AttributionTracker } from "@/components/analytics/AttributionTracker";
 import { ClarityAnalytics } from "@/components/analytics/ClarityAnalytics";
 import { GoogleTagAnalytics } from "@/components/analytics/GoogleTagAnalytics";
 import "./globals.css";
-
-const fraunces = Fraunces({
-  variable: "--font-fraunces",
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600"],
-  style: ["normal", "italic"],
-});
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const plexMono = IBM_Plex_Mono({
-  variable: "--font-plex-mono",
-  subsets: ["latin"],
-  weight: ["400", "500"],
-});
-
-const teachers = Teachers({
-  variable: "--font-teachers",
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600", "700"],
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://www.vetadorada.co"),
@@ -55,7 +29,7 @@ export default function RootLayout({
     <html
       lang="es"
       data-scroll-behavior="smooth"
-      className={`${fraunces.variable} ${inter.variable} ${plexMono.variable} ${teachers.variable} h-full antialiased`}
+      className="h-full antialiased"
     >
       <head>
         <link rel="icon" href="/favicon.ico" />

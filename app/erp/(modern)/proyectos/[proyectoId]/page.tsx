@@ -23,6 +23,17 @@ import {
 } from '@/lib/data'
 import { useProyectoCompat } from '@/lib/data/queries/proyecto-compat'
 import { formatCurrency } from '@/lib/utils/format'
+import { urlsDe } from '@/lib/imagen/persistencia'
+import { ETIQUETA_ESTADO_MODULO, ETIQUETA_ESTADO_INSTALACION } from '@/lib/dominio/estados-taller'
+
+// Etiquetas de módulo: las cuatro de taller más dos estados propios de la ficha de proyecto.
+const MODULO_ESTADO_LABEL: Record<string, string> = {
+  ...ETIQUETA_ESTADO_MODULO,
+  aprobado: 'Aprobado',
+  en_instal: 'En instalación',
+}
+
+const INSTALACION_ESTADO_LABEL: Record<string, string> = ETIQUETA_ESTADO_INSTALACION
 
 function formatDate(iso: string): string {
   const date = new Date(iso)
@@ -297,22 +308,6 @@ const ORIGEN_REPROCESO_LABEL: Record<string, string> = {
   recepcion: 'Recepción',
 }
 
-const MODULO_ESTADO_LABEL: Record<string, string> = {
-  por_armar: 'Por armar',
-  en_armado: 'En armado',
-  armado: 'Armado',
-  en_calidad: 'En calidad',
-  aprobado: 'Aprobado',
-  en_instal: 'En instalación',
-}
-
-const INSTALACION_ESTADO_LABEL: Record<string, string> = {
-  programada: 'Programada',
-  en_curso: 'En curso',
-  instalada: 'Instalada',
-  fallida: 'Fallida',
-}
-
 const ARTEFACTO_TIPO_LABEL: Record<string, string> = {
   imagen: 'Imagen',
   plano_armado: 'Plano de armado',
@@ -514,9 +509,9 @@ function EspacioDetalle({
                 </div>
                 {a.ubicacion && <p className="text-text-heading">{a.ubicacion}</p>}
                 {a.descripcion && <p className="mt-0.5 text-xs text-text-muted">{a.descripcion}</p>}
-                {(a.fotoUrls.length > 0 || a.archivosUrls.length > 0) && (
+                {(urlsDe(a.fotoUrls).length > 0 || a.archivosUrls.length > 0) && (
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {a.fotoUrls.map((url, i) => (
+                    {urlsDe(a.fotoUrls).map((url, i) => (
                       // eslint-disable-next-line @next/next/no-img-element -- galería de URLs R2 de largo variable
                       <img
                         key={`${url}-${i}`}

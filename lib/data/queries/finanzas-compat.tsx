@@ -65,6 +65,9 @@ const VACIO: FinanzasSnapshot = {
   proveedores: [],
   proyectos: [],
   registrosGate: [],
+  clientes: [],
+  personas: [],
+  parametros: [],
 }
 
 interface FinanzasCompatContexto {

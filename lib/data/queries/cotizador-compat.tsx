@@ -3,7 +3,7 @@
 // page) respaldado EXCLUSIVAMENTE por el server-state TanStack query:
 //   - Lecturas → useCotizadorSnapshot(proyectoId) (una sola action escopada de ~10 SELECTs).
 //   - Escrituras → mutations optimistas (client uuid + idempotencia DEC-1/DEC-7/DEC-8).
-// CERO useDataStore, CERO getVersion(), CERO `fetchSnapshotAction()` en esta pantalla.
+// CERO store de datos (retirado), CERO getVersion(), CERO `fetchSnapshotAction()` en esta pantalla.
 // Las únicas escrituras fuera del snapshot que quedan en el page (eliminarProyectoAction,
 // crearNotaReunionAction) van directo a su Server Action, sin pasar por aquí.
 'use client'
@@ -39,16 +39,20 @@ import {
   useActualizarProductoCatalogoMutation,
   useEliminarProductoCatalogoMutation,
   useCrearProveedorCotizadorMutation,
+  useDuplicarGrupoMutation,
+  useConvertirGrupoAProductoMutation,
+  useActualizarContenedorDescriptivoGrupoMutation,
+  useMaterializarPlantillaMutation,
 } from './useCotizadorQueries'
 import type { InputArtefactoOptimista, InputEspacioOptimista, InputItemOptimista } from './optimistic'
 import { registrarAccionDeshacer, patchInverso } from './historial-deshacer'
 import type {
   CatalogoAcabado, Cliente, Contrato, EspacioArtefacto, EspacioVariante,
   GrupoItem, HitoPago, ItemVariante, Parametro, ProductoCatalogo, Proyecto, Proveedor,
-  DatosContratoNuevo, DatosContratoEdicion, EspacioVarianteAcabado,
+  DatosContratoNuevo, DatosContratoEdicion, EspacioVarianteAcabado, ContenedorDescriptivo,
 } from '../contracts'
 
-/** API consumible por la pantalla (cliente de `useDataStore()` devenido en TanStack Query).
+/** API consumible por la pantalla (cliente de `store de datos (retirado)` devenido en TanStack Query).
  *  Solo expone los cortes que la pantalla usa; las escrituras son mutations optimistas. */
 export interface CotizadorCompatStore {
   proyectos: {
@@ -83,6 +87,8 @@ export interface CotizadorCompatStore {
     eliminar(id: string): Promise<boolean>
     duplicar(id: string, opciones: { vacio: boolean; nuevoNombreEspacio?: string }): Promise<EspacioVariante | null>
     marcarActiva(id: string): Promise<EspacioVariante | null>
+    /** WS-G2-0: materializa una plantilla de espacio en este proyecto (materializarPlantillaAction). Devuelve el id del espacio creado. */
+    materializarPlantilla(plantillaEspacioId: string): Promise<string>
     actualizarJornadas(id: string, jornadas: { jornadasDesarrolloTecnico: string; jornadasEnsamblajeTaller: string; jornadasInstalacionObra: string }): Promise<EspacioVariante | null>
   }
   items: {
@@ -103,6 +109,12 @@ export interface CotizadorCompatStore {
     crear(espacioVarianteId: string, nombre: string, padreId?: string | null): Promise<GrupoItem>
     actualizar(id: string, cambios: Partial<Pick<GrupoItem, 'nombre' | 'padreId' | 'orden'>>): Promise<GrupoItem | null>
     eliminar(id: string): Promise<boolean>
+    /** WS-G2-0: clona el grupo con sus ítems (duplicarGrupoAction). */
+    duplicar(id: string): Promise<GrupoItem | null>
+    /** WS-G2-0: convierte el grupo en producto compuesto de catálogo (convertirGrupoAProductoAction). */
+    convertirAProducto(id: string, datos: Parameters<typeof import('@/lib/data/actions/core').convertirGrupoAProductoAction>[1]): Promise<ProductoCatalogo | null>
+    /** WS-G2-0: escribe la descripción/fotos del contenedor descriptivo del grupo. */
+    actualizarContenedorDescriptivo(id: string, cambios: Partial<Pick<ContenedorDescriptivo, 'descripcion' | 'fotosEspacio' | 'fotosDisenio' | 'fotosReferencia'>>): Promise<ContenedorDescriptivo | null>
   }
   // --- Acabados asociados a un espacio de cotización (t-172, 2026-09-30) ---
   espacioVarianteAcabados: {
@@ -180,6 +192,10 @@ export function CotizadorCompatProvider({ proyectoId, children }: { proyectoId: 
   const actualizarProductoCatalogo = useActualizarProductoCatalogoMutation(proyectoId)
   const eliminarProductoCatalogo = useEliminarProductoCatalogoMutation(proyectoId)
   const crearProveedorCotizador = useCrearProveedorCotizadorMutation(proyectoId)
+  const duplicarGrupo = useDuplicarGrupoMutation(proyectoId)
+  const convertirGrupoAProducto = useConvertirGrupoAProductoMutation(proyectoId)
+  const actualizarContenedorDescriptivo = useActualizarContenedorDescriptivoGrupoMutation(proyectoId)
+  const materializarPlantilla = useMaterializarPlantillaMutation(proyectoId)
 
   const value = useMemo<CotizadorCompatContexto>(() => {
     const d = data ?? {
@@ -214,6 +230,7 @@ export function CotizadorCompatProvider({ proyectoId, children }: { proyectoId: 
           eliminar: (id) => eliminarEspacio.mutateAsync({ id }),
           duplicar: (id, opciones) => duplicarEspacio.mutateAsync({ id, opciones }),
           marcarActiva: (id) => marcarEspacioActiva.mutateAsync({ id }),
+          materializarPlantilla: (plantillaEspacioId) => materializarPlantilla.mutateAsync({ plantillaEspacioId }),
           actualizarJornadas: (id, jornadas) => actualizarJornadas.mutateAsync({ id, jornadas }),
         },
         items: {
@@ -274,6 +291,9 @@ export function CotizadorCompatProvider({ proyectoId, children }: { proyectoId: 
           crear: (espacioVarianteId, nombre, padreId) => crearGrupoItem.mutateAsync({ espacioVarianteId, nombre, padreId: padreId ?? null }),
           actualizar: (id, cambios) => actualizarGrupoItem.mutateAsync({ id, cambios }),
           eliminar: (id) => eliminarGrupoItem.mutateAsync({ id }),
+          duplicar: (id) => duplicarGrupo.mutateAsync({ id }),
+          convertirAProducto: (id, datos) => convertirGrupoAProducto.mutateAsync({ id, datos }),
+          actualizarContenedorDescriptivo: (id, cambios) => actualizarContenedorDescriptivo.mutateAsync({ id, cambios }),
         },
         espacioVarianteAcabados: {
           porEspacio: (espacioVarianteId) => d.espacioVarianteAcabados.filter((a) => a.espacioVarianteId === espacioVarianteId),
@@ -309,6 +329,7 @@ export function CotizadorCompatProvider({ proyectoId, children }: { proyectoId: 
     actualizarJornadas, duplicarEspacio, actualizarParametrosFinancieros, actualizarEstadoProyecto,
     crearArtefacto, actualizarArtefacto,
     crearGrupoItem, actualizarGrupoItem, eliminarGrupoItem,
+    duplicarGrupo, convertirGrupoAProducto, actualizarContenedorDescriptivo, materializarPlantilla,
     reemplazarAcabadosEspacio, crearAcabadoCatalogo,
     actualizarCliente, crearCliente, vincularClienteProyecto, crearContrato, actualizarContrato, actualizarProyecto,
     crearProductoCatalogo, actualizarProductoCatalogo, eliminarProductoCatalogo, crearProveedorCotizador,

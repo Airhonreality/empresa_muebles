@@ -10,6 +10,7 @@ import {
   construirUrlWhatsApp,
   generarRefLead,
 } from "@/lib/leads/ref";
+import { EMISOR } from "@/lib/negocio/emisor";
 import { protegerAccion } from "@/lib/auth/accion";
 
 export interface SubmitLeadInput {
@@ -59,7 +60,7 @@ const submitLeadSchema = z.object({
   utmContent: z.string().trim().max(200).optional(),
 });
 
-const WHATSAPP_NUMBER = "573025922101";
+const WHATSAPP_NUMBER = EMISOR.telefono.whatsapp;
 
 /**
  * Server Action para guardar un lead con atribución completa (GCLID/GBRAID/WBRAID),

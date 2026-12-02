@@ -5,15 +5,17 @@ import { eq } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
 import { sanitizarUrlIndividual } from '@/lib/r2/sanitize'
-import type {
-  DocumentoProyecto, MacroFaseProyecto, AlojadorDocumento, CuentaCobroProveedor,
-  Categoria, ProductoTienda, ProductoTiendaComponente, CatalogoAcabado, CatalogoProductoAcabado, AcabadoMuestra,
-} from '../contracts'
+import { imagenesDocumento } from '@/lib/imagen/interno'
+import type { FotoRaw } from '@/lib/imagen/tipos'
+import type { DocumentoProyecto, MacroFaseProyecto, AlojadorDocumento, CuentaCobroProveedor, CatalogoAcabado } from '../contracts'
 import { protegerAccion } from '@/lib/auth/accion'
 
-export const crearDocumentoProyectoAction = protegerAccion({ permiso: "proyectos:escribir" }, async function crearDocumentoProyectoAction(data: { proyectoId: string; etapa: MacroFaseProyecto; alojador: AlojadorDocumento; url: string; nombre: string }): Promise<DocumentoProyecto | null> {
-  if (!data.url || data.url.trim().length === 0) return null
-  const [nuevo] = await db.insert(s.documentosProyecto).values(data).returning()
+export const crearDocumentoProyectoAction = protegerAccion({ permiso: "proyectos:escribir" }, async function crearDocumentoProyectoAction(data: { proyectoId: string; etapa: MacroFaseProyecto; alojador: AlojadorDocumento; imagenes: FotoRaw[]; nombre: string }): Promise<DocumentoProyecto | null> {
+  const imagenes = imagenesDocumento(data.alojador, data.imagenes)
+  if (imagenes.length === 0) return null
+  const [nuevo] = await db.insert(s.documentosProyecto).values({
+    proyectoId: data.proyectoId, etapa: data.etapa, alojador: data.alojador, imagenes, nombre: data.nombre,
+  }).returning()
   return nuevo as unknown as DocumentoProyecto
 });
 
@@ -71,36 +73,8 @@ export const anularCuentaCobroAction = protegerAccion({ permiso: "finanzas:escri
   return (actualizado as unknown as CuentaCobroProveedor) ?? null
 });
 
-export const crearCategoriaAction = protegerAccion({ permiso: "tienda:escribir" }, async function crearCategoriaAction(data: { nombre: string; tipo: string; padreId?: string | null }): Promise<Categoria> {
-  const [nuevo] = await db.insert(s.categorias).values({ nombre: data.nombre, tipo: data.tipo, padreId: data.padreId ?? null, activo: true }).returning()
-  return nuevo as unknown as Categoria
-});
 
-export const crearProductoTiendaAction = protegerAccion({ permiso: "tienda:escribir" }, async function crearProductoTiendaAction(data: Partial<ProductoTienda> & { catalogoId: string; valorTienda: string }): Promise<ProductoTienda> {
-  const [nuevo] = await db.insert(s.productosTienda).values({
-    catalogoId: data.catalogoId, descripcionDiseno: data.descripcionDiseno ?? null, imagenPrincipalUrl: data.imagenPrincipalUrl ? sanitizarUrlIndividual(data.imagenPrincipalUrl) : null,
-    categoria: data.categoria ?? 'Cocinas', visibleEnTienda: data.visibleEnTienda ?? false, valorTienda: data.valorTienda,
-    inventarioDisponible: data.inventarioDisponible ?? 0, calificacionPromedio: data.calificacionPromedio != null ? String(data.calificacionPromedio) : null,
-  }).returning()
-  return { ...nuevo, calificacionPromedio: nuevo.calificacionPromedio ? Number(nuevo.calificacionPromedio) : null } as unknown as ProductoTienda
-});
 
-export const actualizarProductoTiendaAction = protegerAccion({ permiso: "tienda:escribir" }, async function actualizarProductoTiendaAction(id: string, partial: Partial<Pick<ProductoTienda, 'descripcionDiseno' | 'imagenPrincipalUrl' | 'categoria' | 'visibleEnTienda' | 'valorTienda' | 'inventarioDisponible'>>): Promise<ProductoTienda | null> {
-  const seguro = { ...partial };
-  if (seguro.imagenPrincipalUrl !== undefined) seguro.imagenPrincipalUrl = sanitizarUrlIndividual(seguro.imagenPrincipalUrl);
-  const [actualizado] = await db.update(s.productosTienda).set({ ...seguro, updatedAt: new Date().toISOString() }).where(eq(s.productosTienda.id, id)).returning()
-  if (!actualizado) return null
-  return { ...actualizado, calificacionPromedio: actualizado.calificacionPromedio ? Number(actualizado.calificacionPromedio) : null } as unknown as ProductoTienda
-});
-
-export const crearProductoTiendaComponenteAction = protegerAccion({ permiso: "tienda:escribir" }, async function crearProductoTiendaComponenteAction(data: { productoTiendaId: string; catalogoId: string; cantidad: string }): Promise<ProductoTiendaComponente> {
-  const [nuevo] = await db.insert(s.productosTiendaComponentes).values(data).returning()
-  return nuevo as unknown as ProductoTiendaComponente
-});
-
-export const eliminarProductoTiendaComponenteAction = protegerAccion({ permiso: "tienda:escribir" }, async function eliminarProductoTiendaComponenteAction(id: string): Promise<void> {
-  await db.delete(s.productosTiendaComponentes).where(eq(s.productosTiendaComponentes.id, id))
-});
 
 export const crearCatalogoAcabadoAction = protegerAccion({ permiso: "tienda:escribir" }, async function crearCatalogoAcabadoAction(data: Partial<CatalogoAcabado> & { nombre: string }): Promise<CatalogoAcabado> {
   const [nuevo] = await db.insert(s.catalogoAcabados).values({
@@ -133,16 +107,3 @@ export const eliminarCatalogoAcabadoAction = protegerAccion({ permiso: "tienda:e
   }
 });
 
-export const crearCatalogoProductoAcabadoAction = protegerAccion({ permiso: "tienda:escribir" }, async function crearCatalogoProductoAcabadoAction(data: { productoCatalogoId: string; acabadoId: string; esDefault?: boolean }): Promise<CatalogoProductoAcabado> {
-  const [nuevo] = await db.insert(s.catalogoProductoAcabados).values({
-    productoCatalogoId: data.productoCatalogoId, acabadoId: data.acabadoId, esDefault: data.esDefault ?? false,
-  }).returning()
-  return nuevo as unknown as CatalogoProductoAcabado
-});
-
-export const crearAcabadoMuestraAction = protegerAccion({ permiso: "tienda:escribir" }, async function crearAcabadoMuestraAction(data: { acabadoId: string; imagenMuestraUrl?: string | null; disponibleWeb?: boolean }): Promise<AcabadoMuestra> {
-  const [nuevo] = await db.insert(s.acabadosMuestras).values({
-    acabadoId: data.acabadoId, imagenMuestraUrl: data.imagenMuestraUrl ? sanitizarUrlIndividual(data.imagenMuestraUrl) : null, disponibleWeb: data.disponibleWeb ?? true,
-  }).returning()
-  return nuevo as unknown as AcabadoMuestra
-});

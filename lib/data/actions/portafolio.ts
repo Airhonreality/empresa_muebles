@@ -4,26 +4,20 @@
 import { and, eq, count, desc } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
-import type {
-  Portafolio, Testimonio, ModuloArtefacto, TipoModuloArtefacto, FuenteModuloArtefacto, BitacoraArticulo,
-} from '../contracts'
+import type { Portafolio, Testimonio, BitacoraArticulo } from '../contracts'
 import { generarSlugPortafolioBase } from '@/lib/utils/portafolio-slug'
-import { sanitizarUrlIndividual, sanitizarUrlsFotos } from '@/lib/r2/sanitize'
+import { sanitizarUrlIndividual } from '@/lib/r2/sanitize'
+import { galeriaAGuardar } from '@/lib/imagen/galerias'
 import { protegerAccion } from '@/lib/auth/accion'
 
 // Lectura server-side para páginas públicas (SSR/generateMetadata) que corren fuera de
-// <DataStoreProvider> (no hay React ni useDataStore() disponible ahí). Réplica del patrón
+// <store de datos (retirado)> (no hay React ni store de datos (retirado) disponible ahí). Réplica del patrón
 // dual DATA_IMPL de lib/auth/session.ts: drizzle consulta directo, mock usa el singleton
-// getDataStore() (server-only, no el hook de React) — t-133/t-134.
+// store de datos (retirado) (server-only, no el hook de React) — t-133/t-134.
 // Solo devuelve entradas publicado = true: un slug de borrador no se sirve en la página pública.
 export const obtenerPortafolioPorSlugAction = protegerAccion({ publica: true, motivo: "Página pública /portafolio/[slug] (generateMetadata). Solo publicado=true." }, async function obtenerPortafolioPorSlugAction(slug: string): Promise<Portafolio | null> {
-  if ((process.env.DATA_IMPL ?? 'mock') === 'drizzle') {
-    const [row] = await db.select().from(s.portafolio).where(and(eq(s.portafolio.slug, slug), eq(s.portafolio.publicado, true))).limit(1)
-    return (row as unknown as Portafolio) ?? null
-  }
-  const { getDataStore } = await import('@/lib/data/store')
-  const store = getDataStore()
-  return store.portafolio.listar().find((p) => p.slug === slug && p.publicado === true) ?? null
+  const [row] = await db.select().from(s.portafolio).where(and(eq(s.portafolio.slug, slug), eq(s.portafolio.publicado, true))).limit(1)
+  return (row as unknown as Portafolio) ?? null
 });
 
 // El slug ya NO lo escribe el humano (hallazgo 2026-08-21: un slug tipeado a mano rompió la
@@ -50,7 +44,7 @@ export const crearPortafolioAction = protegerAccion({ permiso: "marketing:escrib
       proyectoId: data.proyectoId, titulo: data.titulo, descripcionComercial: data.descripcionComercial ?? null,
       categoriaEspacio: data.categoriaEspacio, espacioVarianteId: data.espacioVarianteId ?? null, materialesDestacados: data.materialesDestacados ?? [],
       precioReferencial: data.precioReferencial ?? null, imagenPortafolioUrl: data.imagenPortafolioUrl ? sanitizarUrlIndividual(data.imagenPortafolioUrl) : null,
-      galeriaPortafolioUrl: sanitizarUrlsFotos(data.galeriaPortafolioUrl) ?? [], barrio: data.barrio ?? null, tipoProyecto: data.tipoProyecto ?? null,
+      galeriaPortafolioUrl: galeriaAGuardar(data.galeriaPortafolioUrl), barrio: data.barrio ?? null, tipoProyecto: data.tipoProyecto ?? null,
       publicado: data.publicado ?? false, destacado: data.destacado ?? false, orden, slug,
     }).returning()
     return nuevo as unknown as Portafolio
@@ -66,7 +60,7 @@ export const actualizarPortafolioAction = protegerAccion({ permiso: "marketing:e
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { slug: _slugIgnorado, ...seguro } = partial as typeof partial & { slug?: string }
   if (seguro.imagenPortafolioUrl !== undefined) seguro.imagenPortafolioUrl = sanitizarUrlIndividual(seguro.imagenPortafolioUrl)
-  if (seguro.galeriaPortafolioUrl !== undefined) seguro.galeriaPortafolioUrl = sanitizarUrlsFotos(seguro.galeriaPortafolioUrl) ?? []
+  if (seguro.galeriaPortafolioUrl !== undefined) seguro.galeriaPortafolioUrl = galeriaAGuardar(seguro.galeriaPortafolioUrl)
   const [actualizado] = await db.update(s.portafolio).set({ ...seguro, updatedAt: new Date().toISOString() }).where(eq(s.portafolio.id, id)).returning()
   return (actualizado as unknown as Portafolio) ?? null
 });
@@ -123,10 +117,6 @@ export const despublicarTestimonioAction = protegerAccion({ permiso: "marketing:
   return (actualizado as unknown as Testimonio) ?? null
 });
 
-export const crearModuloArtefactoAction = protegerAccion({ permiso: "marketing:escribir" }, async function crearModuloArtefactoAction(data: { moduloId: string; tipo: TipoModuloArtefacto; fuente: FuenteModuloArtefacto; url: string }): Promise<ModuloArtefacto> {
-  const [nuevo] = await db.insert(s.modulosArtefactos).values(data).returning()
-  return nuevo as unknown as ModuloArtefacto
-});
 
 export const crearBitacoraArticuloAction = protegerAccion({ permiso: "marketing:escribir" }, async function crearBitacoraArticuloAction(data: Partial<BitacoraArticulo> & { slug: string; titulo: string; contenidoLargo: string }): Promise<BitacoraArticulo> {
   const now = new Date().toISOString()
@@ -141,25 +131,12 @@ export const crearBitacoraArticuloAction = protegerAccion({ permiso: "marketing:
 
 // Solo artículos publicado = true (mismo criterio en la página, el sitemap y llms.txt).
 export const obtenerBitacoraPorSlugAction = protegerAccion({ publica: true, motivo: "Página pública /bitacora/[slug]. Solo publicado=true." }, async function obtenerBitacoraPorSlugAction(slug: string): Promise<BitacoraArticulo | null> {
-  if ((process.env.DATA_IMPL ?? 'mock') === 'drizzle') {
-    const [row] = await db.select().from(s.bitacoraArticulos).where(and(eq(s.bitacoraArticulos.slug, slug), eq(s.bitacoraArticulos.publicado, true))).limit(1)
-    return (row as unknown as BitacoraArticulo) ?? null
-  }
-  const { getDataStore } = await import('@/lib/data/store')
-  const store = getDataStore()
-  // Asumiendo que el store tiene la colección de bitacora (si no, fallará de forma limpia)
-  if (!store.bitacoraArticulos) return null
-  return store.bitacoraArticulos.listar().find((p) => p.slug === slug && p.publicado === true) ?? null
+  const [row] = await db.select().from(s.bitacoraArticulos).where(and(eq(s.bitacoraArticulos.slug, slug), eq(s.bitacoraArticulos.publicado, true))).limit(1)
+  return (row as unknown as BitacoraArticulo) ?? null
 });
 
 export const listarBitacoraAction = protegerAccion({ publica: true, motivo: "Sitemap/llms/bitacora públicos. Solo publicado=true." }, async function listarBitacoraAction(): Promise<BitacoraArticulo[]> {
-  if ((process.env.DATA_IMPL ?? 'mock') === 'drizzle') {
-    const rows = await db.select().from(s.bitacoraArticulos).where(eq(s.bitacoraArticulos.publicado, true)).orderBy(s.bitacoraArticulos.fechaPublicacion)
-    return rows as unknown as BitacoraArticulo[]
-  }
-  const { getDataStore } = await import('@/lib/data/store')
-  const store = getDataStore()
-  if (!store.bitacoraArticulos) return []
-  return store.bitacoraArticulos.listar().filter((a) => a.publicado === true)
+  const rows = await db.select().from(s.bitacoraArticulos).where(eq(s.bitacoraArticulos.publicado, true)).orderBy(s.bitacoraArticulos.fechaPublicacion)
+  return rows as unknown as BitacoraArticulo[]
 });
 

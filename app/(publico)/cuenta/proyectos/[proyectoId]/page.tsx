@@ -5,7 +5,7 @@ import { ProyectoDetalleCliente } from './proyecto-detalle-cliente'
 
 // F-07 Portal Cliente — Detalle de proyecto.
 // Server Component: valida sesión + ownership, luego renderiza componente hijo.
-// Auditoría 2026-08-15 (A5): antes usaba getDataStore() (el singleton mock-only) para el chequeo
+// Auditoría 2026-08-15 (A5): antes usaba store de datos (retirado) (el singleton mock-only) para el chequeo
 // de ownership — lanza a propósito bajo DATA_IMPL=drizzle (lib/data/store.ts), así que esta ruta
 // crasheaba con datos reales. obtenerProyectoClienteAction ya verifica ownership server-side
 // (defensa en profundidad) y funciona en ambos DATA_IMPL.

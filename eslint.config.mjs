@@ -34,6 +34,18 @@ const eslintConfig = [
       }],
     },
   },
+  {
+    // Scripts operativos de un solo uso (migraciones de datos, diagnósticos, utilidades Notion).
+    // Son CommonJS a propósito (se ejecutan con node directo) y no forman parte de la app.
+    // Se relajan solo estas tres reglas, en esta carpeta. Registrado como deuda en
+    // arnes/planes/deuda_tecnica_2026-11-30.md.
+    files: ["scripts/**/*.{ts,js}", "tools/**/*.{ts,js}"],
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
+      "@typescript-eslint/no-explicit-any": "off",
+      "prefer-const": "warn",
+    },
+  },
 ];
 
 export default eslintConfig;

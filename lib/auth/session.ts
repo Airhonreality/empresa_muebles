@@ -3,18 +3,10 @@
 // 2026-08-09: la sesión NO depende del eje mock/Drizzle (a diferencia de los
 // datos) y sobrevive la migración F10-E sin reescribirse.
 //
-// Este módulo vive en lib/auth/, no en app/: puede usar getDataStore() directo
-// (no el hook useDataStore(), que requiere React) sin violar la regla de
-// "no getDataStore() en app/".
+// Este módulo vive en lib/auth/ y es server-only: el login del cliente consulta la tabla de clientes
+// directo con Drizzle (lib/db/client).
 import { cookies } from 'next/headers'
 import { getIronSession, type SessionOptions } from 'iron-session'
-// Importa desde lib/data/store (no lib/data/index) a propósito: index.ts
-// también define useDataStore() (hook de React), y Next marca cualquier
-// archivo que lo toque como "necesita 'use client'" apenas se lo importa
-// desde una cadena server-only como esta. Ver comentario en lib/data/store.ts.
-// getDataStore() solo sirve para DATA_IMPL=mock (lanza si es drizzle) — para
-// drizzle, login() consulta clientes directo con Drizzle acá abajo.
-import { getDataStore } from '@/lib/data/store'
 import { eq } from 'drizzle-orm'
 import { randomBytes } from 'crypto'
 // contracts.ts es solo tipos (sin React) — importarlo acá no arrastra el
@@ -65,10 +57,9 @@ export interface LoginResult {
 }
 
 /**
- * Login del portal cliente: email + documento contra lib/data
- * (getDataStore().clientes.listar()). Comparación simple sin hash —
- * prototipo de acceso, no producción real; Cliente no tiene campo de
- * contraseña y esta función no le agrega uno.
+ * Login del portal cliente: email + documento contra la tabla de clientes. Comparación simple sin
+ * hash — prototipo de acceso, no producción real; Cliente no tiene campo de contraseña y esta
+ * función no le agrega uno.
  */
 export async function login(email: string, documento: string): Promise<LoginResult> {
   const emailNorm = email.trim().toLowerCase()
@@ -77,21 +68,10 @@ export async function login(email: string, documento: string): Promise<LoginResu
     return { ok: false }
   }
 
-  let cliente: { id: string } | undefined
-
-  if ((process.env.DATA_IMPL ?? 'mock') === 'drizzle') {
-    // DATA_IMPL=drizzle: consulta directa (login corre server-only, no hay boundary de navegador
-    // que evitar acá) — getDataStore() no sirve para drizzle, ver comentario de arriba.
-    const { db } = await import('@/lib/db/client')
-    const { clientes } = await import('@/lib/db/schema')
-    const candidatos = await db.select().from(clientes).where(eq(clientes.documento, documentoNorm))
-    cliente = candidatos.find((c) => c.email?.trim().toLowerCase() === emailNorm)
-  } else {
-    const store = getDataStore()
-    cliente = store.clientes
-      .listar()
-      .find((c) => c.email?.trim().toLowerCase() === emailNorm && c.documento?.trim() === documentoNorm)
-  }
+  const { db } = await import('@/lib/db/client')
+  const { clientes } = await import('@/lib/db/schema')
+  const candidatos = await db.select().from(clientes).where(eq(clientes.documento, documentoNorm))
+  const cliente = candidatos.find((c) => c.email?.trim().toLowerCase() === emailNorm)
 
   if (!cliente) {
     return { ok: false }

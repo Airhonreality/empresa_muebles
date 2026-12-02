@@ -6,63 +6,74 @@ import { Button } from '@/components/veta/button'
 import { SlotImagen } from '@/components/imagen/slot-imagen'
 import type { ImagenGuardada } from '@/lib/imagen/tipos'
 import { SLOT_GARANTIA_FOTOS } from '@/lib/imagen/slots/internos'
-import { useDataStore, type CasoGarantia, type EstadoCasoGarantia } from '@/lib/data'
+import type { CasoGarantia, CitaGarantia, EstadoCasoGarantia } from '@/lib/data'
+import { ESTADOS_GARANTIA, ETIQUETA_ESTADO_GARANTIA as ETIQUETA_ESTADO, TONO_ESTADO_GARANTIA as BADGE_TONE } from '@/lib/dominio/estados-garantia'
+import { GarantiaSnapBridge } from '@/lib/data/queries/GarantiaSnapBridge'
+import {
+  useAgendarCitaGarantiaMutation,
+  useCerrarCasoGarantiaMutation,
+  useCrearOrdenReparacionMutation,
+  useDiagnosticarCasoGarantiaMutation,
+  useDispararReprocesoGarantiaMutation,
+  useGarantiaSnapshot,
+  useReportarCasoGarantiaMutation,
+  useResolverCasoGarantiaMutation,
+} from '@/lib/data/queries/useGarantiaQueries'
 
-const ESTADOS: EstadoCasoGarantia[] = ['reportado', 'diagnosticado', 'en_reparacion', 'resuelto', 'cerrado']
+const ESTADOS: EstadoCasoGarantia[] = [...ESTADOS_GARANTIA]
 
-const ETIQUETA_ESTADO: Record<EstadoCasoGarantia, string> = {
-  reportado: 'Reportado',
-  diagnosticado: 'Diagnosticado',
-  en_reparacion: 'En reparación',
-  resuelto: 'Resuelto',
-  cerrado: 'Cerrado',
-}
-
-const BADGE_TONE: Record<EstadoCasoGarantia, 'neutral' | 'warning' | 'info' | 'danger'> = {
-  reportado: 'warning',
-  diagnosticado: 'info',
-  en_reparacion: 'warning',
-  resuelto: 'info',
-  cerrado: 'neutral',
-}
+const SIN_PROYECTOS: never[] = []
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('es-CO', { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 export default function GarantiaPage() {
-  const store = useDataStore()
-  const version = store.getVersion()
+  const { data: snap } = useGarantiaSnapshot()
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const proyectos = useMemo(() => store.proyectos.listar(), [store, version])
+  const reportarMut = useReportarCasoGarantiaMutation()
+  const diagnosticarMut = useDiagnosticarCasoGarantiaMutation()
+  const crearOrdenMut = useCrearOrdenReparacionMutation()
+  const dispararReprocesoMut = useDispararReprocesoGarantiaMutation()
+  const resolverMut = useResolverCasoGarantiaMutation()
+  const cerrarMut = useCerrarCasoGarantiaMutation()
+  const agendarMut = useAgendarCitaGarantiaMutation()
+
+  const proyectos = snap?.proyectos ?? SIN_PROYECTOS
 
   const casos = useMemo(() => {
-    const resultado: CasoGarantia[] = []
-    proyectos.forEach(p => {
-      store.casosGarantia.porProyecto(p.id).forEach(caso => resultado.push(caso))
-    })
+    const idsProyectos = new Set(proyectos.map(p => p.id))
+    const resultado: CasoGarantia[] = (snap?.casos ?? []).filter(c => idsProyectos.has(c.proyectoId))
     return resultado.sort((a, b) => b.fechaReporte.localeCompare(a.fechaReporte))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [proyectos, store, version])
+  }, [snap, proyectos])
 
-  const modulosPorId = useMemo(() => {
-    const map = new Map<string, { nombre: string; proyectoId: string }>()
-    proyectos.forEach(p => {
-      store.modulos.porProyecto(p.id).forEach(m => map.set(m.id, { nombre: m.nombre, proyectoId: m.id }))
+  const clientesPorId = useMemo(() => {
+    const map = new Map<string, { nombre: string }>()
+    snap?.clientes.forEach(c => map.set(c.id, { nombre: c.nombre }))
+    return map
+  }, [snap])
+
+  const citasPorCaso = useMemo(() => {
+    const map = new Map<string, CitaGarantia[]>()
+    snap?.citas.forEach(cita => {
+      const lista = map.get(cita.casoId) ?? []
+      lista.push(cita)
+      map.set(cita.casoId, lista)
     })
     return map
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [proyectos, store, version])
+  }, [snap])
+
+  const modulosPorId = useMemo(() => {
+    const map = new Map<string, { nombre: string }>()
+    snap?.modulos.forEach(m => map.set(m.id, { nombre: m.nombre }))
+    return map
+  }, [snap])
 
   const otGarantiaPorProyecto = useMemo(() => {
     const map = new Map<string, number>()
-    proyectos.forEach(p => {
-      map.set(p.id, store.ordenesTrabajo.porProyecto(p.id).filter(o => o.tipo === 'garantia').length)
-    })
+    snap?.ordenesGarantia.forEach(o => map.set(o.proyectoId, (map.get(o.proyectoId) ?? 0) + 1))
     return map
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [proyectos, store, version])
+  }, [snap])
 
   const [mostrarFormReporte, setMostrarFormReporte] = useState(false)
   const [reporteProyectoId, setReporteProyectoId] = useState('')
@@ -77,7 +88,7 @@ export default function GarantiaPage() {
 
   const proyectosEntregados = proyectos.filter(p => p.estado === 'entregado')
   const proyectoReporte = proyectosEntregados.find(p => p.id === reporteProyectoId)
-  const modulosReporte = proyectoReporte ? store.modulos.porProyecto(proyectoReporte.id) : []
+  const modulosReporte = proyectoReporte ? (snap?.modulos ?? []).filter(m => m.proyectoId === proyectoReporte.id) : []
 
   const casosPorEstado = useMemo(() => {
     const map = new Map<EstadoCasoGarantia, CasoGarantia[]>()
@@ -102,7 +113,7 @@ export default function GarantiaPage() {
       setReporteError('Máximo 5 fotos por caso (R4).')
       return
     }
-    const resultado = await store.casosGarantia.reportar({
+    const resultado = await reportarMut.mutateAsync({
       proyectoId: reporteProyectoId,
       moduloId: reporteModuloId || null,
       clienteId: proyectoReporte?.clienteId ?? null,
@@ -122,6 +133,7 @@ export default function GarantiaPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-6 py-6">
+      <GarantiaSnapBridge />
       <header className="mb-8">
         <h1 className="font-display text-3xl font-semibold text-text-heading">Garantía — Gestión ERP</h1>
         <p className="text-sm text-text-muted mt-2">
@@ -225,9 +237,10 @@ export default function GarantiaPage() {
                   ) : (
                     casosEstado.map(caso => {
                       const proyecto = proyectos.find(p => p.id === caso.proyectoId)
-                      const cliente = caso.clienteId ? store.clientes.obtenerPorId(caso.clienteId) : undefined
+                      const cliente = caso.clienteId ? clientesPorId.get(caso.clienteId) : undefined
                       const modulo = caso.moduloId ? modulosPorId.get(caso.moduloId) : undefined
-                      const citas = store.citasGarantia.porCaso(caso.id)
+                      const citas = citasPorCaso.get(caso.id) ?? []
+                      const otGarantia = otGarantiaPorProyecto.get(caso.proyectoId) ?? 0
                       return (
                         <div key={caso.id} className="rounded border border-border-subtle bg-bg-raised p-3 space-y-2">
                           <div className="flex items-start justify-between gap-2">
@@ -275,9 +288,9 @@ export default function GarantiaPage() {
                             </div>
                           )}
 
-                          {otGarantiaPorProyecto.get(caso.proyectoId)! > 0 && (
+                          {otGarantia > 0 && (
                             <p className="text-xs text-text-muted">
-                              Órdenes de reparación del proyecto: {otGarantiaPorProyecto.get(caso.proyectoId)}
+                              Órdenes de reparación del proyecto: {otGarantia}
                             </p>
                           )}
 
@@ -297,7 +310,7 @@ export default function GarantiaPage() {
                                     variant="secondary"
                                     size="md"
                                     disabled={!((visitaFechas[caso.id] ?? '').trim())}
-                                    onClick={async () => await store.citasGarantia.agendar({
+                                    onClick={async () => await agendarMut.mutateAsync({
                                       casoId: caso.id,
                                       proyectoId: caso.proyectoId,
                                       fecha: new Date(`${visitaFechas[caso.id]}T09:00:00`).toISOString(),
@@ -320,7 +333,7 @@ export default function GarantiaPage() {
                                   size="md"
                                   disabled={!((diagnosticoDrafts[caso.id] ?? '').trim())}
                                   onClick={async () => {
-                                    await store.casosGarantia.diagnosticar(caso.id, (diagnosticoDrafts[caso.id] ?? '').trim())
+                                    await diagnosticarMut.mutateAsync({ id: caso.id, diagnostico: (diagnosticoDrafts[caso.id] ?? '').trim() })
                                     setDiagnosticoDrafts(prev => ({ ...prev, [caso.id]: '' }))
                                   }}
                                 >
@@ -332,7 +345,7 @@ export default function GarantiaPage() {
 
                           {caso.estado === 'diagnosticado' && (
                             <div className="space-y-2 pt-1 border-t border-border-subtle">
-                              <Button variant="primary" size="md" onClick={async () => await store.casosGarantia.crearOrdenReparacion(caso.id)}>
+                              <Button variant="primary" size="md" onClick={async () => await crearOrdenMut.mutateAsync(caso.id)}>
                                 Crear orden de reparación
                               </Button>
                               {!caso.dentroGarantiaContractual && (
@@ -345,7 +358,7 @@ export default function GarantiaPage() {
                                 size="md"
                                 disabled={!caso.dentroGarantiaContractual}
                                 title={!caso.dentroGarantiaContractual ? 'Fuera de garantía contractual' : undefined}
-                                onClick={async () => await store.casosGarantia.dispararReproceso(caso.id)}
+                                onClick={async () => await dispararReprocesoMut.mutateAsync(caso.id)}
                               >
                                 Disparar reproceso
                               </Button>
@@ -366,7 +379,7 @@ export default function GarantiaPage() {
                                 size="md"
                                 disabled={!((solucionDrafts[caso.id] ?? '').trim())}
                                 onClick={async () => {
-                                  await store.casosGarantia.resolver(caso.id, (solucionDrafts[caso.id] ?? '').trim())
+                                  await resolverMut.mutateAsync({ id: caso.id, solucionAplicada: (solucionDrafts[caso.id] ?? '').trim() })
                                   setSolucionDrafts(prev => ({ ...prev, [caso.id]: '' }))
                                 }}
                               >
@@ -377,7 +390,7 @@ export default function GarantiaPage() {
 
                           {caso.estado === 'resuelto' && (
                             <div className="pt-1 border-t border-border-subtle">
-                              <Button variant="secondary" size="md" onClick={async () => await store.casosGarantia.cerrar(caso.id)}>
+                              <Button variant="secondary" size="md" onClick={async () => await cerrarMut.mutateAsync(caso.id)}>
                                 Cerrar caso
                               </Button>
                             </div>

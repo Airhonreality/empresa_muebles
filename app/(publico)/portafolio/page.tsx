@@ -4,7 +4,7 @@ import { SITE_URL } from '@/lib/seo/jsonld';
 import { socialMeta } from '@/lib/seo/social';
 import { PortafolioListaClient } from './PortafolioListaClient';
 
-// Server Component (auditoría 2026-08-15, A3): antes 'use client' con useDataStore() (ya no
+// Server Component (auditoría 2026-08-15, A3): antes 'use client' con store de datos (retirado) (ya no
 // hidrata el árbol público, ver app/layout.tsx). Trae los proyectos publicados por Server Action
 // escopada y delega toda la interactividad (hover, scroll loop) a PortafolioListaClient.
 export const dynamic = 'force-dynamic';

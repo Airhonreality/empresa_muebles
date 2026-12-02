@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { urlsDe } from '@/lib/imagen/persistencia';
+import { imagenesJsonLdPortafolio } from '@/lib/imagen/galerias';
 import { LinkButton } from '@/components/veta/button';
 import { obtenerPortafolioPorSlugAction } from '@/lib/data/actions/portafolio';
 import { SITE_URL } from '@/lib/seo/jsonld';
@@ -10,7 +11,7 @@ import { PortafolioDetalleClient } from './PortafolioDetalleClient';
 // (bots de WhatsApp/Facebook/etc. no ejecutan JS, así que la versión 'use client'
 // anterior nunca les servía imagen/título/descripción del proyecto). La consulta a
 // datos ocurre siempre server-side vía obtenerPortafolioPorSlugAction (soporta
-// DATA_IMPL=mock y drizzle), sin depender de useDataStore()/<DataStoreProvider>.
+// DATA_IMPL=mock y drizzle), sin depender de store de datos (retirado)/<store de datos (retirado)>.
 // force-dynamic evita que `next build` intente resolver datos reales en tiempo de
 // build (mismo problema documentado en AGENTS.md para /colecciones, /portafolio).
 export const dynamic = 'force-dynamic';
@@ -64,7 +65,7 @@ export default async function PortafolioDetallePage({ params }: RouteParams) {
   // JSON-LD CreativeWork + ImageObject + BreadcrumbList (plan_seo_2026.md §2, auditoría SEO
   // 2026-08-19 checklist #7). Sin precios (precio_referencial no se publica), sin dirección
   // exacta — barrio sí (es contenido público del portafolio, I-049).
-  const imagenes = [proyecto.imagenPortafolioUrl, ...urlsDe(proyecto.galeriaPortafolioUrl)].filter(Boolean) as string[];
+  const imagenes = imagenesJsonLdPortafolio(proyecto.imagenPortafolioUrl, proyecto.galeriaPortafolioUrl);
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [

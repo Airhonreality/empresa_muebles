@@ -4,58 +4,14 @@ import Link from 'next/link'
 import { Badge } from '@/components/veta/badge'
 import { LinkButton, buttonClassName } from '@/components/veta/button'
 import { LogoutButton } from '@/components/veta/logout-button'
-import type { EstadoProyecto } from '@/lib/data'
 import type { ProyectosClienteData } from '@/lib/data/actions/public'
 import { formatCurrency } from '@/lib/utils/format'
+import { ETIQUETA_ESTADO_PROYECTO_CUENTA as ESTADO_LABEL, TONO_ESTADO_PROYECTO_CUENTA as ESTADO_TONE } from '@/lib/dominio/estados-proyecto'
 
 // F-07 Portal Cliente — Lista de proyectos del cliente autenticado.
-// Auditoría 2026-08-15 (A5): ya no consume useDataStore() — recibe los datos ya escopados a
+// Auditoría 2026-08-15 (A5): ya no consume store de datos (retirado) — recibe los datos ya escopados a
 // este clienteId (Server Action, aislamiento R1/R26 verificado server-side) como prop desde el
 // Server Component padre.
-
-const ESTADO_LABEL: Record<EstadoProyecto, string> = {
-  borrador: 'Borrador',
-  en_revision: 'En revisión',
-  cotizado: 'En diseño',
-  negociacion: 'Negociación',
-  en_contrato: 'En contrato',
-  desarrollo: 'Desarrollo',
-  aprobado_compras: 'Aprobado compras',
-  armado: 'En taller',
-  verificado: 'Verificado',
-  en_instalacion: 'En instalación',
-  instalado: 'Instalado',
-  entregado: 'Entregado',
-  perdida: 'Perdida',
-  cancelada: 'Cancelada',
-  activa: 'Activa',
-  enviada: 'Enviada',
-  pre_produccion: 'Pre-producción',
-  produccion: 'Producción',
-  retoma: 'Retoma',
-}
-
-const ESTADO_TONE: Record<EstadoProyecto, 'neutral' | 'info' | 'warning' | 'danger'> = {
-  borrador: 'neutral',
-  en_revision: 'neutral',
-  cotizado: 'info',
-  negociacion: 'info',
-  en_contrato: 'info',
-  desarrollo: 'info',
-  aprobado_compras: 'info',
-  armado: 'warning',
-  verificado: 'warning',
-  en_instalacion: 'warning',
-  instalado: 'info',
-  entregado: 'info',
-  perdida: 'danger',
-  cancelada: 'danger',
-  activa: 'info',
-  enviada: 'info',
-  pre_produccion: 'info',
-  produccion: 'warning',
-  retoma: 'warning',
-}
 
 function parseNum(s: string | null | undefined): number {
   const n = Number(s)

@@ -4,18 +4,19 @@ import { useMemo, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
-import { useDataStore, type CitacionCalidad, type Reproceso, type Verificacion } from '@/lib/data'
+import type { CitacionCalidad, Reproceso, Verificacion } from '@/lib/data'
+import { useCalidadSnapshot, TABLAS_CALIDAD } from '@/lib/data/queries/useProyectoDetalleQueries'
+import { useUsuarioActual } from '@/lib/data/queries/useSesionQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { calidadKeys } from '@/lib/data/queries/queryKeys'
 import { puedeEmitirVeredictoCalidad } from '@/lib/modules/f4f5f6/gates'
+import { ETIQUETA_ESTADO_MODULO } from '@/lib/dominio/estados-taller'
+import { useEmitirVeredictoMutation } from '@/lib/data/queries/proyecto-compat'
+
+const MODULO_ESTADO_LABEL: Record<string, string> = ETIQUETA_ESTADO_MODULO
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('es-CO', { year: 'numeric', month: 'short', day: 'numeric' })
-}
-
-const MODULO_ESTADO_LABEL: Record<string, string> = {
-  por_armar: 'Por armar',
-  en_armado: 'En armado',
-  armado: 'Armado',
-  en_calidad: 'En calidad',
 }
 
 function moduloBadgeTone(estado: string): 'neutral' | 'warning' | 'info' | 'danger' {
@@ -29,19 +30,17 @@ export default function CalidadPage() {
   const params = useParams()
   const router = useRouter()
   const proyectoId = params.proyectoId as string
-  const store = useDataStore()
-  const version = store.getVersion()
+  const emitirVeredictoMut = useEmitirVeredictoMutation()
+  const { data: snap } = useCalidadSnapshot(proyectoId)
+  useInvalidarAlCambiarTablas(calidadKeys.detalle(proyectoId), TABLAS_CALIDAD)
+  const { data: usuario } = useUsuarioActual()
+  const usuarioId = usuario?.id ?? ''
 
-  const proyecto = store.proyectos.obtenerPorId(proyectoId)
-  const usuario = store.auth.usuarioActual()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const citaciones = useMemo(() => proyecto ? store.citacionesCalidad.porProyecto(proyectoId) : [], [proyectoId, store, version])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const modulos = useMemo(() => proyecto ? store.modulos.porProyecto(proyectoId) : [], [proyectoId, store, version])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const verificaciones = useMemo(() => proyecto ? store.verificaciones.porProyecto(proyectoId) : [], [proyectoId, store, version])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const reprocesos = useMemo(() => proyecto ? store.reprocesos.porProyecto(proyectoId) : [], [proyectoId, store, version])
+  const proyecto = snap?.proyecto ?? null
+  const citaciones = useMemo(() => (proyecto ? snap?.citaciones ?? [] : []), [proyecto, snap])
+  const modulos = useMemo(() => (proyecto ? snap?.modulos ?? [] : []), [proyecto, snap])
+  const verificaciones = useMemo(() => (proyecto ? snap?.verificaciones ?? [] : []), [proyecto, snap])
+  const reprocesos = useMemo(() => (proyecto ? snap?.reprocesos ?? [] : []), [proyecto, snap])
 
   const [veredictoError, setVeredictoError] = useState<string | null>(null)
 
@@ -53,6 +52,14 @@ export default function CalidadPage() {
   const ultimoVeredicto: Verificacion | undefined = verificacionesCalidad[0]
   const reprocesosCalidad: Reproceso[] = reprocesos.filter(r => r.origen === 'calidad')
 
+  if (!snap) {
+    return (
+      <div className="mx-auto max-w-4xl px-6 py-16 text-center">
+        <p className="text-text-muted">Cargando proyecto…</p>
+      </div>
+    )
+  }
+
   if (!proyecto) {
     return (
       <div className="mx-auto max-w-4xl px-6 py-16 text-center">
@@ -61,11 +68,11 @@ export default function CalidadPage() {
     )
   }
 
-  const puedeVeredicto = puedeEmitirVeredictoCalidad(proyecto, citaciones, usuario.id)
+  const puedeVeredicto = puedeEmitirVeredictoCalidad(proyecto, citaciones, usuarioId)
   const veredictoYaEmitido = verificacionesCalidad.length > 0
 
   const razonVeredictoDeshabilitado = (): string | null => {
-    if (!proyecto.verificadorId || proyecto.verificadorId !== usuario.id) {
+    if (!proyecto.verificadorId || proyecto.verificadorId !== usuarioId) {
       return 'Solo el comercial vendedor del proyecto (verificador) puede emitir el veredicto de calidad.'
     }
     if (!citacionPendiente) {
@@ -76,11 +83,11 @@ export default function CalidadPage() {
 
   const emitirVeredicto = async (veredicto: 'aprobado' | 'rechazado') => {
     setVeredictoError(null)
-    const resultado = await store.verificaciones.emitirVeredicto({
+    const resultado = await emitirVeredictoMut.mutateAsync({
       proyectoId,
       tipoGate: 'calidad',
       veredicto,
-      verificadorId: usuario.id,
+      verificadorId: usuarioId,
     })
     if (!resultado) {
       setVeredictoError('No se pudo emitir el veredicto: verificá que el proyecto esté armado y con una citación de calidad activa.')

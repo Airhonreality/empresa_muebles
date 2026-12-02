@@ -1,5 +1,5 @@
 // Hooks TanStack Query de Catálogo de Espacios Arquitectónicos (Fase 2).
-// Reemplaza useDataStore()/store.catalogosEspaciosArquitectonicos.* en
+// Reemplaza store de datos (retirado)/store.catalogosEspaciosArquitectonicos.* en
 // app/erp/catalogos/espacios-arquitectonicos/page.tsx.
 'use client'
 

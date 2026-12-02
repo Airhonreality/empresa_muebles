@@ -7,10 +7,14 @@ import { Busqueda } from '@/components/veta/busqueda'
 import { DataTable, type DataTableColumn } from '@/components/veta/data-table'
 import { Modal } from '@/components/veta/modal'
 import { SmartSearch } from '@/components/veta/smart-search'
-import { useDataStore, type PedidoWeb, type Proyecto } from '@/lib/data'
+import type { Cliente, PedidoWeb, Proyecto } from '@/lib/data'
+import { useCrearProyectoDesdePedidoMutation, usePedidosWebSnapshot, TABLAS_PEDIDOS_WEB } from '@/lib/data/queries/usePedidosWebQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { pedidosWebKeys } from '@/lib/data/queries/queryKeys'
 import { coincide } from '@/lib/search/normalizar'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { parteEnteraDb } from '@/lib/utils/dinero'
+import { useActualizarEstadoPedidoWebMutation, useEngancharPedidoWebMutation } from '@/lib/data/queries/usePedidosWebQueries'
 
 const ESTADOS_PEDIDO = ['nuevo', 'enganchado', 'cancelado'] as const
 type EstadoPedido = typeof ESTADOS_PEDIDO[number]
@@ -36,18 +40,19 @@ function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('es-CO', { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
+const SIN_PEDIDOS: PedidoWeb[] = []
+const SIN_CLIENTES: Cliente[] = []
+const SIN_PROYECTOS: Proyecto[] = []
+
 export default function PedidosWebPage() {
-  const store = useDataStore()
-  const version = store.getVersion()
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const pedidos = useMemo(() => store.pedidosWeb.listar(), [store, version])
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const clientes = useMemo(() => store.clientes.listar(), [store, version])
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const proyectos = useMemo(() => store.proyectos.listar(), [store, version])
+  const { data: snap } = usePedidosWebSnapshot()
+  useInvalidarAlCambiarTablas(pedidosWebKeys.snapshot, TABLAS_PEDIDOS_WEB)
+  const { mutateAsync: crearProyectoPedido } = useCrearProyectoDesdePedidoMutation()
+  const { mutateAsync: engancharPedido } = useEngancharPedidoWebMutation()
+  const { mutateAsync: actualizarEstadoPedido } = useActualizarEstadoPedidoWebMutation()
+  const pedidos = useMemo<PedidoWeb[]>(() => snap?.pedidos ?? SIN_PEDIDOS, [snap])
+  const clientes = useMemo(() => snap?.clientes ?? SIN_CLIENTES, [snap])
+  const proyectos = useMemo<Proyecto[]>(() => snap?.proyectos ?? SIN_PROYECTOS, [snap])
 
   const clienteMap = useMemo(() => {
     const map = new Map<string, string>()
@@ -95,13 +100,13 @@ export default function PedidosWebPage() {
     if (!modalEnganchar) return
 
     if (proyectoSeleccionado) {
-      await store.pedidosWeb.enganchar(modalEnganchar.id, proyectoSeleccionado.id)
+      await engancharPedido({ id: modalEnganchar.id, proyectoId: proyectoSeleccionado.id })
     } else if (crearNuevoProyecto && nuevoProyectoNombre.trim()) {
-      const nuevo = await store.proyectos.crear({
+      const nuevo = await crearProyectoPedido({
         nombreProyecto: nuevoProyectoNombre.trim(),
         clienteId: modalEnganchar.clienteId,
       })
-      await store.pedidosWeb.enganchar(modalEnganchar.id, nuevo.id)
+      await engancharPedido({ id: modalEnganchar.id, proyectoId: nuevo.id })
     }
 
     resetModalEnganchar()
@@ -118,7 +123,7 @@ export default function PedidosWebPage() {
 
   const handleCancelar = async () => {
     if (!modalCancelar || !motivoCancelacion.trim()) return
-    await store.pedidosWeb.actualizarEstado(modalCancelar.id, 'cancelado')
+    await actualizarEstadoPedido({ id: modalCancelar.id, estado: 'cancelado' })
     resetModalCancelar()
   }
 

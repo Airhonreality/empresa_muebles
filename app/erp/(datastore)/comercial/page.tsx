@@ -4,9 +4,15 @@ import { useMemo, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/veta/button'
 import { Busqueda } from '@/components/veta/busqueda'
-import { useDataStore, type Proyecto, type Cliente, type TransicionesProyecto } from '@/lib/data'
+import type { Proyecto, Cliente, TransicionesProyecto } from '@/lib/data'
+import { useComercialSnapshot, useActualizarEstadoComercialMutation, TABLAS_COMERCIAL } from '@/lib/data/queries/useComercialQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { comercialKeys } from '@/lib/data/queries/queryKeys'
+import type { ComercialSnapshot } from '@/lib/data/queries/comercial-types'
 import { useSmartSearch } from '@/lib/hooks/useSmartSearch'
-import { esTransicionValidaMacroFase } from '@/lib/data/transiciones-proyecto'
+import { esTransicionValidaMacroFase, TRANSICIONES_PROYECTO_DEFAULT } from '@/lib/data/transiciones-proyecto'
+import { ETIQUETA_ESTADO_PROYECTO_ERP as ESTADO_LABELS } from '@/lib/dominio/estados-proyecto'
+import { ETIQUETA_TIPO_PROYECTO as TIPO_PROYECTO_LABEL } from '@/lib/dominio/tipos-proyecto-cotizador'
 
 // Estados del proyecto
 type EstadoProyecto = 'activa' | 'enviada' | 'negociacion' | 'en_contrato' | 'retoma' | 'pre_produccion' | 'produccion' | 'entregado' | 'perdida' | 'cancelada';
@@ -27,27 +33,8 @@ const COLUMNAS_KANBAN: ColumnaKanban[] = [
   { keys: ['perdida', 'cancelada'], label: 'Archivo', color: 'gray', editable: false },
 ]
 
-const ESTADO_LABELS: Record<string, string> = {
-  activa: 'Lead',
-  enviada: 'Propuesta',
-  negociacion: 'En Negociación',
-  en_contrato: 'En Contrato',
-  retoma: 'Retoma de Medidas',
-  pre_produccion: 'Pre-Producción',
-  produccion: 'Producción',
-  entregado: 'Entregado',
-  perdida: 'Perdida',
-  cancelada: 'Cancelada',
-}
-
 // Label natural de tipoProyecto (H07 + POC-12). "Proyecto a medida"/"Servicio técnico" son
 // labels nuevos propuestos por disenio_p01 §v3.1, pendientes de agregar a glosario_h07.md.
-const TIPO_PROYECTO_LABEL: Record<string, string> = {
-  producto_fijo: 'Producto fijo',
-  proyecto_a_medida: 'Proyecto a medida',
-  personalizado: 'Proyecto a medida',
-  servicio_tecnico: 'Servicio técnico',
-}
 
 // Color del punto de estado (badge minimalista v3.2) — reusa el mapeo ya vigente por
 // columna en COLUMNAS_KANBAN, no la paleta amber/blue/orange/violet/green/muted del §2
@@ -111,7 +98,9 @@ function ProjectCard({
 
   const estadoActual = proyecto.estado as EstadoProyecto;
   // Destinos permitidos: solo los que define el parámetro transiciones_proyecto, filtrados por macro-fase
-  const estadosPosibles = (transiciones[estadoActual] ?? []).filter(destino =>
+  // Mismo criterio que el cotizador: el parámetro manda; si no trae ese estado, cae al default.
+  // Un [] explícito (estado terminal) se respeta porque ?? solo actúa sobre undefined.
+  const estadosPosibles = (transiciones[estadoActual] ?? TRANSICIONES_PROYECTO_DEFAULT[estadoActual] ?? []).filter(destino =>
     esTransicionValidaMacroFase(estadoActual, destino)
   );
 
@@ -276,16 +265,21 @@ function ProjectCard({
   )
 }
 
+const SIN_PROYECTOS: Proyecto[] = []
+const SIN_CLIENTES: Cliente[] = []
+const SIN_TRANSICIONES: TransicionesProyecto = {}
+const SIN_ESPACIOS: ComercialSnapshot['espacios'] = []
+
 export default function KanbanComercialPage() {
   const router = useRouter()
-  const store = useDataStore()
-  const version = store.getVersion()
+  const { data: snap } = useComercialSnapshot()
+  useInvalidarAlCambiarTablas(comercialKeys.snapshot, TABLAS_COMERCIAL)
+  const { mutateAsync: actualizarEstadoProyecto } = useActualizarEstadoComercialMutation()
 
-  const proyectos = store.proyectos.listar()
-  const clientes = store.clientes.listar()
-  const transiciones = store.parametros.transicionesProyecto()
-  const espaciosTodos = store.espacios
-  const itemsTodos = store.items
+  const proyectos = snap?.proyectos ?? SIN_PROYECTOS
+  const clientes = snap?.clientes ?? SIN_CLIENTES
+  const transiciones: TransicionesProyecto = snap?.transicionesProyecto ?? SIN_TRANSICIONES
+  const espaciosTodos = snap?.espacios ?? SIN_ESPACIOS
 
   const clienteMap = useMemo(() => {
     const m = new Map<string, Cliente>()
@@ -318,17 +312,26 @@ export default function KanbanComercialPage() {
     return proyectosBuscados.filter((p) => p.tipoProyecto === filtroTipo)
   }, [proyectosBuscados, filtroTipo])
 
+  // Conteo de ítems vigentes (no anulados) por variante, una sola pasada sobre el snapshot.
+  const itemsPorVariante = useMemo(() => {
+    const m = new Map<string, number>()
+    ;(snap?.items ?? []).forEach((i) => {
+      if (i.anulado) return
+      m.set(i.varianteId, (m.get(i.varianteId) ?? 0) + 1)
+    })
+    return m
+  }, [snap])
+
   const projectStats = useMemo(() => {
     const stats = new Map<string, { items: number; espacios: number; espaciosActivos: number }>()
     proyectos.forEach((p) => {
-      const esp = espaciosTodos.porProyecto(p.id)
-      const itCnt = esp.reduce((sum, e) => sum + itemsTodos.porVariante(e.id).length, 0)
+      const esp = espaciosTodos.filter((e) => e.proyectoId === p.id)
+      const itCnt = esp.reduce((sum, e) => sum + (itemsPorVariante.get(e.id) ?? 0), 0)
       const activos = esp.filter((e) => e.activa).length
       stats.set(p.id, { items: itCnt, espacios: esp.length, espaciosActivos: activos })
     })
     return stats
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [proyectos, version])
+  }, [proyectos, espaciosTodos, itemsPorVariante])
 
    const columnData = useMemo(() => {
      const map = new Map<string, Proyecto[]>()
@@ -341,11 +344,10 @@ export default function KanbanComercialPage() {
        if (arr) arr.push(p)
      })
       return map
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [proyectosFiltrados, version])
+  }, [proyectosFiltrados])
 
   const handleTransition = async (proyectoId: string, nuevoEstado: EstadoProyecto) => {
-    await store.proyectos.actualizarEstado(proyectoId, nuevoEstado)
+    await actualizarEstadoProyecto({ id: proyectoId, estado: nuevoEstado })
   }
 
   return (

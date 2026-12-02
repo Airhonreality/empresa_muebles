@@ -4,15 +4,19 @@ import { useMemo, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
-import { useDataStore, type EstadoInstalacion, type Instalacion } from '@/lib/data'
+import type { EstadoInstalacion, Instalacion } from '@/lib/data'
+import { useProyectoSnapshot } from '@/lib/data/queries/proyecto-compat'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { TABLAS_PROYECTO_SNAPSHOT } from '@/lib/data/queries/ProyectoSnapBridge'
+import { proyectoKeys } from '@/lib/data/queries/queryKeys'
+import {
+  useIniciarInstalacionMutation,
+  useMarcarFallidaInstalacionMutation,
+  useMarcarInstaladaMutation,
+  useProgramarInstalacionMutation,
+} from '@/lib/data/queries/useInstalacionQueries'
 import { P24, rangoInstalacionValido } from '@/lib/modules/f4f5f6/gates'
-
-const ETIQUETA_ESTADO: Record<EstadoInstalacion, string> = {
-  programada: 'Programada',
-  en_curso: 'En curso',
-  instalada: 'Instalada',
-  fallida: 'Fallida',
-}
+import { ETIQUETA_ESTADO_INSTALACION as ETIQUETA_ESTADO } from '@/lib/dominio/estados-taller'
 
 const BADGE_TONE: Record<EstadoInstalacion, 'neutral' | 'warning' | 'info' | 'danger'> = {
   programada: 'neutral',
@@ -25,21 +29,26 @@ export default function InstalacionPage() {
   const params = useParams()
   const router = useRouter()
   const proyectoId = params.proyectoId as string
-  const store = useDataStore()
-  const version = store.getVersion()
+  const { data: snap } = useProyectoSnapshot(proyectoId)
+  useInvalidarAlCambiarTablas(proyectoKeys.detalle(proyectoId), TABLAS_PROYECTO_SNAPSHOT)
+  const programarInstalacion = useProgramarInstalacionMutation()
+  const iniciarInstalacion = useIniciarInstalacionMutation()
+  const marcarInstalada = useMarcarInstaladaMutation()
+  const marcarFallidaInstalacion = useMarcarFallidaInstalacionMutation()
 
-  const proyecto = store.proyectos.obtenerPorId(proyectoId)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const instalaciones = useMemo(() => proyecto ? store.instalaciones.porProyecto(proyectoId) : [], [proyectoId, store, version])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const citaciones = useMemo(() => proyecto ? store.citacionesCalidad.porProyecto(proyectoId) : [], [proyectoId, store, version])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const verificaciones = useMemo(() => proyecto ? store.verificaciones.porProyecto(proyectoId) : [], [proyectoId, store, version])
+  const proyecto = snap?.proyecto ?? null
+  const instalaciones = useMemo(() => proyecto ? snap?.instalaciones ?? [] : [], [proyecto, snap])
+  const citaciones = useMemo(() => proyecto ? snap?.citaciones ?? [] : [], [proyecto, snap])
+  const verificaciones = useMemo(() => proyecto ? snap?.verificaciones ?? [] : [], [proyecto, snap])
 
   const [fechaInicio, setFechaInicio] = useState('')
   const [fechaFin, setFechaFin] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const [fallidaMotivos, setFallidaMotivos] = useState<Record<string, string>>({})
+
+  if (!snap) {
+    return <div className="mx-auto max-w-6xl px-6 py-6"><p className="text-text-muted">Cargando proyecto…</p></div>
+  }
 
   if (!proyecto) {
     return (
@@ -61,7 +70,7 @@ export default function InstalacionPage() {
       setFormError('El rango de instalación no puede superar 5 días (R40).')
       return
     }
-    const resultado = await store.instalaciones.programar({ proyectoId, rangoFechaInicio: fechaInicio, rangoFechaFin: fechaFin })
+    const resultado = await programarInstalacion.mutateAsync({ proyectoId, rangoFechaInicio: fechaInicio, rangoFechaFin: fechaFin })
     if (!resultado) {
       setFormError('No se pudo programar la instalación. Verificá el rango de fechas.')
       return
@@ -71,7 +80,7 @@ export default function InstalacionPage() {
   }
 
   const handleIniciar = async (instalacion: Instalacion) => {
-    const resultado = await store.instalaciones.iniciar(instalacion.id)
+    const resultado = await iniciarInstalacion.mutateAsync({ id: instalacion.id, proyectoId })
     if (!resultado) {
       setFormError('No se pudo iniciar la instalación: el gate de calidad (E-24) debe estar aprobado para este proyecto.')
     }
@@ -80,7 +89,7 @@ export default function InstalacionPage() {
   const handleMarcarFallida = async (instalacion: Instalacion) => {
     const motivo = (fallidaMotivos[instalacion.id] ?? '').trim()
     if (!motivo) return
-    await store.instalaciones.marcarFallida(instalacion.id, motivo)
+    await marcarFallidaInstalacion.mutateAsync({ id: instalacion.id, motivo, proyectoId })
     setFallidaMotivos(prev => ({ ...prev, [instalacion.id]: '' }))
   }
 
@@ -187,7 +196,7 @@ export default function InstalacionPage() {
                 {instalacion.estado === 'en_curso' && (
                   <div className="space-y-2">
                     <div className="flex gap-2">
-                      <Button variant="primary" size="md" onClick={async () => await store.instalaciones.marcarInstalada(instalacion.id)}>
+                      <Button variant="primary" size="md" onClick={async () => await marcarInstalada.mutateAsync({ id: instalacion.id, proyectoId })}>
                         Marcar instalada
                       </Button>
                     </div>

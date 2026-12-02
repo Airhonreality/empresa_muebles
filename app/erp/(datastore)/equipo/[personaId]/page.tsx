@@ -5,8 +5,15 @@ import { useParams } from 'next/navigation'
 import { Badge } from '@/components/veta/badge'
 import { DataTable, type DataTableColumn } from '@/components/veta/data-table'
 import { Button, LinkButton } from '@/components/veta/button'
-import { ImagePicker } from '@/components/veta/image-picker'
-import { useDataStore, type OrigenObligacion, type EstadoObligacion } from '@/lib/data'
+import { SlotImagen } from '@/components/imagen/slot-imagen'
+import { SLOT_EQUIPO_FOTO } from '@/lib/imagen/slots/internos'
+import { leerFotoEscalar } from '@/lib/imagen/persistencia'
+import type { ImagenGuardada } from '@/lib/imagen/tipos'
+import type { OrigenObligacion, EstadoObligacion } from '@/lib/data'
+import { useActualizarPersonaMutation, useEquipoSnapshot, TABLAS_EQUIPO } from '@/lib/data/queries/useEquipoQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { equipoKeys } from '@/lib/data/queries/queryKeys'
+import type { EquipoSnapshot } from '@/lib/data/queries/equipo-types'
 import { formatCurrency } from '@/lib/utils/format'
 
 type RolCanonico = 'admin' | 'comercial' | 'desarrollador' | 'compras' | 'taller' | 'finanzas' | 'supervisora_qa'
@@ -53,19 +60,33 @@ const ROLES_TONE: Record<RolCanonico, 'info' | 'warning' | 'danger' | 'neutral'>
 
 export default function PersonaPerfilPage() {
   const params = useParams()
-  const store = useDataStore()
-  store.getVersion()
-
   const personaId = params.personaId as string
+  const { data: snap } = useEquipoSnapshot()
+  useInvalidarAlCambiarTablas(equipoKeys.snapshot, TABLAS_EQUIPO)
 
-  const persona = useMemo(() => store.personas.obtenerPorId(personaId), [store, personaId])
-  const rolesActuales = useMemo(() => {
-    const todos = store.personasRoles.activos()
-    return todos.filter(pr => pr.personaId === personaId)
-  }, [store, personaId])
+  // El formulario de la ficha se inicializa con la persona: no se monta hasta tener el snapshot,
+  // así no aparece vacío ni como "no encontrada" mientras carga.
+  if (!snap) {
+    return (
+      <div className="mx-auto max-w-4xl px-6 py-6">
+        <p className="text-text-muted">Cargando persona…</p>
+      </div>
+    )
+  }
+  return <PersonaPerfilContenido personaId={personaId} snap={snap} />
+}
+
+function PersonaPerfilContenido({ personaId, snap }: { personaId: string; snap: EquipoSnapshot }) {
+  const actualizarPersona = useActualizarPersonaMutation()
+
+  const persona = useMemo(() => snap.personas.find(p => p.id === personaId), [snap, personaId])
+  const rolesActuales = useMemo(
+    () => snap.personasRoles.filter(pr => pr.activo && pr.personaId === personaId),
+    [snap, personaId]
+  )
   const obligacionesPendientes = useMemo(
-    () => store.obligacionesPendientes.porPersona(personaId),
-    [store, personaId]
+    () => snap.obligacionesPendientes.filter(o => o.personaId === personaId),
+    [snap, personaId]
   )
 
   const [editMode, setEditMode] = useState(false)
@@ -74,7 +95,7 @@ export default function PersonaPerfilPage() {
     documento: persona?.documento || '',
     telefono: persona?.telefono || '',
     email: persona?.email || '',
-    fotoUrl: persona?.fotoUrl ? [persona.fotoUrl] : [],
+    fotos: leerFotoEscalar(persona?.fotos),
     direccion: persona?.direccion || '',
     referencia1Nombre: persona?.referencia1Nombre || '',
     referencia1Relacion: persona?.referencia1Relacion || '',
@@ -99,16 +120,18 @@ export default function PersonaPerfilPage() {
     )
   }
 
+  const fotoPersona = leerFotoEscalar(persona.fotos)[0]
+
   const handleGuardar = async () => {
     setGuardando(true)
     setErrorGuardar(null)
     try {
-      const updated = await store.personas.actualizar(personaId, {
+      const updated = await actualizarPersona.mutateAsync({ id: personaId, data: {
         nombre: formData.nombre.trim(),
         documento: formData.documento.trim() || null,
         telefono: formData.telefono.trim() || null,
         email: formData.email.trim() || null,
-        fotoUrl: formData.fotoUrl[0] || null,
+        fotos: formData.fotos,
         direccion: formData.direccion.trim() || null,
         referencia1Nombre: formData.referencia1Nombre.trim() || null,
         referencia1Relacion: formData.referencia1Relacion.trim() || null,
@@ -116,7 +139,7 @@ export default function PersonaPerfilPage() {
         referencia2Nombre: formData.referencia2Nombre.trim() || null,
         referencia2Relacion: formData.referencia2Relacion.trim() || null,
         referencia2Telefono: formData.referencia2Telefono.trim() || null,
-      })
+      } })
       if (updated) {
         setEditMode(false)
         setFormData({
@@ -124,7 +147,7 @@ export default function PersonaPerfilPage() {
           documento: updated.documento || '',
           telefono: updated.telefono || '',
           email: updated.email || '',
-          fotoUrl: updated.fotoUrl ? [updated.fotoUrl] : [],
+          fotos: leerFotoEscalar(updated.fotos),
           direccion: updated.direccion || '',
           referencia1Nombre: updated.referencia1Nombre || '',
           referencia1Relacion: updated.referencia1Relacion || '',
@@ -209,7 +232,7 @@ export default function PersonaPerfilPage() {
                 documento: persona.documento || '',
                 telefono: persona.telefono || '',
                 email: persona.email || '',
-                fotoUrl: persona.fotoUrl ? [persona.fotoUrl] : [],
+                fotos: leerFotoEscalar(persona.fotos),
                 direccion: persona.direccion || '',
                 referencia1Nombre: persona.referencia1Nombre || '',
                 referencia1Relacion: persona.referencia1Relacion || '',
@@ -235,12 +258,10 @@ export default function PersonaPerfilPage() {
           {editMode ? (
             <div className="space-y-4">
               {/* Foto */}
-              <ImagePicker
-                label="Foto de perfil"
-                value={formData.fotoUrl}
-                onChange={(v) => setFormData({ ...formData, fotoUrl: v })}
-                multiple={false}
-                uploadToR2
+              <SlotImagen
+                slot={SLOT_EQUIPO_FOTO}
+                value={formData.fotos}
+                onChange={(v: ImagenGuardada[]) => setFormData({ ...formData, fotos: v })}
                 r2Prefix="equipo"
               />
 
@@ -329,12 +350,12 @@ export default function PersonaPerfilPage() {
           ) : (
             <div className="space-y-4">
               {/* Foto en vista lectura */}
-              {persona.fotoUrl && (
+              {fotoPersona && (
                 <div className="flex justify-center mb-4">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={persona.fotoUrl}
-                    alt={persona.nombre}
+                    src={fotoPersona.url}
+                    alt={fotoPersona.alt ?? persona.nombre}
                     className="h-32 w-32 rounded-full border-4 border-gold-200 object-cover"
                   />
                 </div>

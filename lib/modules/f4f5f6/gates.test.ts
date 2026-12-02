@@ -67,6 +67,35 @@ test('P24: rechaza si la verificación es anterior a la citación', () => {
   assert.equal(P24({ estado: 'armado', verificadorId: 'p02' }, citaciones, [verifCalidad({ creadoEn: '2026-08-01T00:00:00.000Z' })]), false)
 })
 
+test('P24: pasa con fecha ISO completa del mismo día (formato de Postgres con espacio y zona)', () => {
+  // Así llega creado_en desde la base: "YYYY-MM-DD HH:MM:SS.ffffff+00". Como texto, con la citación en ISO ("T"),
+  // el mismo día salía menor y el gate fallaba.
+  const citaciones = [{ estado: 'citada', fecha: '2026-08-09T10:00:00.000Z' }]
+  assert.equal(P24({ estado: 'armado', verificadorId: 'p02' }, citaciones, [verifCalidad({ creadoEn: '2026-08-09 15:30:00.123456+00' })]), true)
+})
+
+test('P24: pasa con dos instantes ISO del mismo día en distinta zona horaria', () => {
+  const citaciones = [{ estado: 'citada', fecha: '2026-08-09T15:00:00.000Z' }]
+  // 10:00 en UTC-05 es 15:00Z: el mismo instante, por tanto no anterior.
+  assert.equal(P24({ estado: 'armado', verificadorId: 'p02' }, citaciones, [verifCalidad({ creadoEn: '2026-08-09T10:00:00.000-05:00' })]), true)
+})
+
+test('P24: rechaza con verificación ISO del mismo día pero anterior a la citación', () => {
+  const citaciones = [{ estado: 'citada', fecha: '2026-08-09T10:00:00.000Z' }]
+  assert.equal(P24({ estado: 'armado', verificadorId: 'p02' }, citaciones, [verifCalidad({ creadoEn: '2026-08-09 09:59:59.999999+00' })]), false)
+})
+
+test('P24: mantiene el resultado con fechas YYYY-MM-DD (día contra día)', () => {
+  assert.equal(P24({ estado: 'armado', verificadorId: 'p02' }, [{ estado: 'citada', fecha: '2026-08-09' }], [verifCalidad({ creadoEn: '2026-08-10' })]), true)
+  assert.equal(P24({ estado: 'armado', verificadorId: 'p02' }, [{ estado: 'citada', fecha: '2026-08-09' }], [verifCalidad({ creadoEn: '2026-08-09' })]), true)
+  assert.equal(P24({ estado: 'armado', verificadorId: 'p02' }, [{ estado: 'citada', fecha: '2026-08-09' }], [verifCalidad({ creadoEn: '2026-08-08' })]), false)
+})
+
+test('P24: rechaza si alguna fecha no se puede interpretar (no pasa por accidente)', () => {
+  assert.equal(P24({ estado: 'armado', verificadorId: 'p02' }, [{ estado: 'citada', fecha: 'no-es-fecha' }], [verifCalidad()]), false)
+  assert.equal(P24({ estado: 'armado', verificadorId: 'p02' }, [{ estado: 'citada', fecha: '2026-08-09' }], [verifCalidad({ creadoEn: 'basura' })]), false)
+})
+
 test('rangoInstalacionValido: acepta rangos de hasta 5 días', () => {
   assert.equal(rangoInstalacionValido('2026-08-10', '2026-08-15'), true)
   assert.equal(rangoInstalacionValido('2026-08-10', '2026-08-10'), true)

@@ -35,6 +35,9 @@ const base: FinanzasSnapshot = {
   proveedores: [],
   proyectos: [],
   registrosGate: [],
+  clientes: [],
+  personas: [],
+  parametros: [],
 }
 
 const saldo = (snap: FinanzasSnapshot): number => Number(snap.cuentas[0].saldoActual)

@@ -7,7 +7,14 @@ import { Button } from '@/components/veta/button'
 import { Busqueda } from '@/components/veta/busqueda'
 import { CopyField } from '@/components/veta/copy-field'
 import { Modal } from '@/components/veta/modal'
-import { useDataStore } from '@/lib/data'
+import { useActualizarVerificadorMutation } from '@/lib/data/queries/proyecto-compat'
+import {
+  useAsignarRolMutation,
+  useCrearPersonaMutation,
+  useDesactivarPersonaMutation,
+  useDesasignarRolMutation,
+  useReactivarPersonaMutation,
+} from '@/lib/data/queries/useEquipoQueries'
 import { useSmartSearch } from '@/lib/hooks/useSmartSearch'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import {
@@ -15,7 +22,10 @@ import {
   listarEstadoCuentasAction,
 } from '@/lib/auth/actions'
 import type { EstadoCuentaEmpleado } from '@/lib/auth/session'
-import type { PersonaRol, Persona } from '@/lib/data'
+import type { PersonaRol, Persona, Proyecto } from '@/lib/data'
+import { useEquipoSnapshot, TABLAS_EQUIPO } from '@/lib/data/queries/useEquipoQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { equipoKeys } from '@/lib/data/queries/queryKeys'
 
 type RolCanonico = 'admin' | 'comercial' | 'desarrollador' | 'compras' | 'taller' | 'finanzas' | 'supervisora_qa'
 
@@ -39,16 +49,22 @@ const ROLES_TONE: Record<RolCanonico, 'info' | 'warning' | 'danger' | 'neutral'>
   supervisora_qa: 'danger',
 }
 
-export default function EquipoPage() {
-  const store = useDataStore()
-  const version = store.getVersion()
+const SIN_ROLES: PersonaRol[] = []
+const SIN_PERSONAS: Persona[] = []
+const SIN_PROYECTOS: Proyecto[] = []
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const personasRolesActivos = useMemo(() => store.personasRoles.activos(), [store, version])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const personas = useMemo(() => store.personas.listar(), [store, version])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const proyectos = useMemo(() => store.proyectos.listar(), [store, version])
+export default function EquipoPage() {
+  const { data: snap } = useEquipoSnapshot()
+  useInvalidarAlCambiarTablas(equipoKeys.snapshot, TABLAS_EQUIPO)
+  const asignarRol = useAsignarRolMutation()
+  const crearPersona = useCrearPersonaMutation()
+  const desactivarPersona = useDesactivarPersonaMutation()
+  const reactivarPersona = useReactivarPersonaMutation()
+  const desasignarRol = useDesasignarRolMutation()
+  const actualizarVerificador = useActualizarVerificadorMutation()
+  const personasRolesActivos = useMemo(() => (snap?.personasRoles ?? SIN_ROLES).filter(pr => pr.activo), [snap])
+  const personas = useMemo(() => snap?.personas ?? SIN_PERSONAS, [snap])
+  const proyectos = useMemo<Proyecto[]>(() => snap?.proyectos ?? SIN_PROYECTOS, [snap])
 
   const [nuevoNombre, setNuevoNombre] = useState('')
   const [nuevoEmail, setNuevoEmail] = useState('')
@@ -137,12 +153,12 @@ export default function EquipoPage() {
     setErrorCrear(null)
     try {
       const emailTrim = nuevoEmail.trim()
-      const persona = await store.personas.crear({
+      const persona = await crearPersona.mutateAsync({
         nombre: nombreTrim,
         email: emailTrim || null,
       })
       for (const rol of nuevoRolesInvitacion) {
-        await store.personasRoles.asignar(persona.id, rol)
+        await asignarRol.mutateAsync({ personaId: persona.id, rolId: rol })
       }
 
       if (emailTrim) {
@@ -184,7 +200,7 @@ export default function EquipoPage() {
     setProcesando(`rol:${personaId}`)
     try {
       for (const rol of nuevosRoles) {
-        await store.personasRoles.asignar(personaId, rol)
+        await asignarRol.mutateAsync({ personaId, rolId: rol })
       }
       setAsignarRolActivo(null)
       setNuevosRoles([])
@@ -198,7 +214,7 @@ export default function EquipoPage() {
     const { personaId, rolId } = confirmQuitarRol
     setProcesando(`quitar:${personaId}:${rolId}`)
     try {
-      await store.personasRoles.desasignar(personaId, rolId)
+      await desasignarRol.mutateAsync({ personaId, rolId })
     } finally {
       setProcesando(null)
       setConfirmQuitarRol(null)
@@ -209,7 +225,7 @@ export default function EquipoPage() {
     if (!confirmDesactivar) return
     setProcesando(`desactivar:${confirmDesactivar.id}`)
     try {
-      await store.personas.desactivar(confirmDesactivar.id)
+      await desactivarPersona.mutateAsync(confirmDesactivar.id)
     } finally {
       setProcesando(null)
       setConfirmDesactivar(null)
@@ -219,7 +235,7 @@ export default function EquipoPage() {
   const handleReactivar = async (id: string) => {
     setProcesando(`reactivar:${id}`)
     try {
-      await store.personas.reactivar(id)
+      await reactivarPersona.mutateAsync(id)
     } finally {
       setProcesando(null)
     }
@@ -640,7 +656,7 @@ export default function EquipoPage() {
                   value={proyecto.verificadorId ?? ''}
                   onChange={async (e) => {
                     const personaId = e.target.value
-                    if (personaId) await store.proyectos.actualizarVerificador(proyecto.id, personaId)
+                    if (personaId) await actualizarVerificador.mutateAsync({ proyectoId: proyecto.id, verificadorId: personaId })
                   }}
                   className="rounded border border-border-subtle bg-bg-paper px-2 py-1 text-xs text-text-heading focus:border-gold-400 focus:outline-none"
                   aria-label={`Verificador de ${proyecto.nombreProyecto}`}

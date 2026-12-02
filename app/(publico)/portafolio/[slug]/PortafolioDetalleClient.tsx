@@ -1,6 +1,6 @@
 'use client';
 
-import { urlsDe } from '@/lib/imagen/persistencia';
+import { fotosPublicasPortafolio } from '@/lib/imagen/galerias';
 import { useState, useEffect, useCallback } from 'react';
 import { AsesoriaBoton } from '@/components/veta/asesoria-boton'
 import Image from 'next/image';
@@ -96,14 +96,11 @@ function GalleryOverlay({
 // --- Componente Principal: The Split Monolith Refinado ---
 export function PortafolioDetalleClient({ proyecto }: { proyecto: Portafolio }) {
   
-  // Deduplicación estricta de URLs
-  const urlsUnicas = Array.from(new Set([
-    proyecto.imagenPortafolioUrl,
-    ...urlsDe(proyecto.galeriaPortafolioUrl)
-  ].filter(Boolean) as string[]));
+  // Deduplicación estricta de URLs. El alt guardado en la galería (WS-D) gana sobre el por defecto.
+  const fotosPublicas = fotosPublicasPortafolio(proyecto.imagenPortafolioUrl, proyecto.galeriaPortafolioUrl);
 
-  const imagenes = urlsUnicas.length > 0
-    ? urlsUnicas.map((url, idx) => ({ url, alt: `${proyecto.titulo} - Foto ${idx + 1}` }))
+  const imagenes = fotosPublicas.length > 0
+    ? fotosPublicas.map((f, idx) => ({ url: f.url, alt: f.alt ?? `${proyecto.titulo} - Foto ${idx + 1}` }))
     : [{ url: '/placeholder-portafolio.jpg', alt: proyecto.titulo }];
 
   const categoriaLabel = proyecto.categoriaEspacio?.replace(/_/g, ' ') || 'Proyecto';

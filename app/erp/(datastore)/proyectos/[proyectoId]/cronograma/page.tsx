@@ -4,8 +4,23 @@ import { useState, useCallback } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
-import { useDataStore, type CronogramaEtapa, type CausaDesfase, type EstadoNovedadCritica, type DesenlaceCheck } from '@/lib/data'
+import type { CronogramaEtapa, CausaDesfase, EstadoNovedadCritica, DesenlaceCheck } from '@/lib/data'
+import { useProyectoSnapshot } from '@/lib/data/queries/proyecto-compat'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { TABLAS_PROYECTO_SNAPSHOT } from '@/lib/data/queries/ProyectoSnapBridge'
+import { proyectoKeys } from '@/lib/data/queries/queryKeys'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
+import {
+  useActualizarEstadoNovedadMutation,
+  useCrearComunicacionMutation,
+  useCrearNovedadMutation,
+  useDecisionManualDesfaseMutation,
+} from '@/lib/data/queries/useCronogramaQueries'
+import {
+  useAplicarDesfaseMutation,
+  useConfirmarCheckMutation,
+  useCrearCheckMutation,
+} from '@/lib/data/queries/proyecto-compat'
 import { ETAPAS_CRONOGRAMA_CONTRACTUAL } from '@/lib/catalogos/etapas-cronograma'
 
 function formatDate(iso: string): string {
@@ -37,17 +52,25 @@ export default function CronogramaPage() {
   const params = useParams()
   const router = useRouter()
   const proyectoId = params.proyectoId as string
-  const store = useDataStore()
+  const { data: snap } = useProyectoSnapshot(proyectoId)
+  useInvalidarAlCambiarTablas(proyectoKeys.detalle(proyectoId), TABLAS_PROYECTO_SNAPSHOT)
+  const aplicarDesfase = useAplicarDesfaseMutation(proyectoId)
+  const { mutateAsync: crearNovedad } = useCrearNovedadMutation()
+  const { mutateAsync: actualizarEstadoNovedad } = useActualizarEstadoNovedadMutation()
+  const { mutateAsync: crearComunicacion } = useCrearComunicacionMutation()
+  const { mutateAsync: decisionManual } = useDecisionManualDesfaseMutation()
+  const crearCheck = useCrearCheckMutation()
+  const confirmarCheck = useConfirmarCheckMutation()
 
-  const proyecto = store.proyectos.obtenerPorId(proyectoId)
-  const cronograma = proyecto ? store.cronogramas.porProyecto(proyectoId) : undefined
-  const etapas = cronograma ? store.cronogramaEtapas.porCronograma(cronograma.id) : []
-  const desfases = proyecto ? store.desfases.porProyecto(proyectoId) : []
+  const proyecto = snap?.proyecto ?? null
+  const cronograma = proyecto ? snap?.cronograma ?? undefined : undefined
+  const etapas = cronograma ? snap?.cronogramaEtapas ?? [] : []
+  const desfases = proyecto ? snap?.desfases ?? [] : []
   const desfasesAplicados = desfases.filter(d => d.aplicado)
   const ultimoDesfaseAplicado = desfasesAplicados.length > 0 ? desfasesAplicados[desfasesAplicados.length - 1] : null
-  const checks = proyecto ? store.checks.porProyecto(proyectoId) : []
-  const novedades = proyecto ? store.novedades.porProyecto(proyectoId) : []
-  const comunicaciones = proyecto ? store.comunicaciones.porProyecto(proyectoId) : []
+  const checks = proyecto ? snap?.checks ?? [] : []
+  const novedades = proyecto ? snap?.novedades ?? [] : []
+  const comunicaciones = proyecto ? snap?.comunicaciones ?? [] : []
 
   // Derivados directos: arreglos pequeños (mock), no ameritan useMemo — y
   // memoizar sobre una referencia que ya cambia cada render (etapas/checks/
@@ -107,6 +130,10 @@ export default function CronogramaPage() {
   const { guard: guardGenerarCheck, isPending: generandoCheck } = usePendingGuard()
   const { guard: guardCrearComunicacion, isPending: creandoComunicacion } = usePendingGuard()
 
+  if (!snap) {
+    return <div className="mx-auto max-w-6xl px-6 py-6"><p className="text-text-muted">Cargando proyecto…</p></div>
+  }
+
   if (!proyecto) {
     return (
       <div className="mx-auto max-w-4xl px-6 py-16 text-center">
@@ -133,7 +160,7 @@ export default function CronogramaPage() {
 
     if (composicion.length === 0) return
 
-    await store.desfases.aplicar(proyectoId, {
+    await aplicarDesfase.mutateAsync({
       causa: desfaseForm.causa,
       motivo: desfaseForm.motivo,
       diasDesfase: parseNum(desfaseForm.diasDesfase),
@@ -146,20 +173,26 @@ export default function CronogramaPage() {
 
   const handleRegistrarNovedad = async () => {
     if (!novedadForm.descripcion.trim()) return
-    await store.novedades.crear(proyectoId, {
-      descripcion: novedadForm.descripcion,
-      fase: novedadForm.fase,
-      ventanaSlaHoras: parseNum(novedadForm.slaHoras),
+    await crearNovedad({
+      proyectoId,
+      data: {
+        descripcion: novedadForm.descripcion,
+        fase: novedadForm.fase,
+        ventanaSlaHoras: parseNum(novedadForm.slaHoras),
+      },
     })
     setMostrarFormNovedad(false)
     setNovedadForm({ descripcion: '', fase: 'compras', slaHoras: '24' })
   }
 
   const handleGenerarCheck = async () => {
-    await store.checks.crear(proyectoId, {
-      ratioInsumos: parseNum(checkForm.ratioInsumos),
-      ratioPagos: parseNum(checkForm.ratioPagos),
-      ratioProduccion: parseNum(checkForm.ratioProduccion),
+    await crearCheck.mutateAsync({
+      proyectoId,
+      data: {
+        ratioInsumos: parseNum(checkForm.ratioInsumos),
+        ratioPagos: parseNum(checkForm.ratioPagos),
+        ratioProduccion: parseNum(checkForm.ratioProduccion),
+      },
     })
     setMostrarFormCheck(false)
     setCheckForm({ ratioInsumos: '0.95', ratioPagos: '0.95', ratioProduccion: '0.95' })
@@ -171,9 +204,12 @@ export default function CronogramaPage() {
 
     if (!anularSugerencia) {
       // Camino A: Confirmar sugerencia tal cual (aceptar sin fricción)
-      await store.checks.confirmar(ultimoCheck.id, {
-        desenlaceFinal: ultimoCheck.desenlaceSugerido,
-        overrideJustificacion: undefined,
+      await confirmarCheck.mutateAsync({
+        checkId: ultimoCheck.id,
+        data: {
+          desenlaceFinal: ultimoCheck.desenlaceSugerido,
+          overrideJustificacion: undefined,
+        },
       })
       setAnularSugerencia(false)
       setAnulationDesenlace(null)
@@ -182,9 +218,12 @@ export default function CronogramaPage() {
       // Camino B: Anular con selección explícita del verificador + justificación obligatoria
       if (!anulationDesenlace || !overrideJustificacion.trim()) return
 
-      await store.checks.confirmar(ultimoCheck.id, {
-        desenlaceFinal: anulationDesenlace,
-        overrideJustificacion: overrideJustificacion,
+      await confirmarCheck.mutateAsync({
+        checkId: ultimoCheck.id,
+        data: {
+          desenlaceFinal: anulationDesenlace,
+          overrideJustificacion: overrideJustificacion,
+        },
       })
       setAnularSugerencia(false)
       setAnulationDesenlace(null)
@@ -194,8 +233,11 @@ export default function CronogramaPage() {
 
   const handleCrearComunicacion = async () => {
     if (!ultimoCheck || ultimoCheck.desenlaceFinal !== 'todo_bien') return
-    await store.comunicaciones.crear(proyectoId, {
-      contenido: 'Tu proyecto avanza según lo previsto. Continuaremos informándote sobre los próximos pasos.',
+    await crearComunicacion({
+      proyectoId,
+      data: {
+        contenido: 'Tu proyecto avanza según lo previsto. Continuaremos informándote sobre los próximos pasos.',
+      },
     })
   }
 
@@ -384,8 +426,9 @@ export default function CronogramaPage() {
                             type="button"
                             onClick={async () => {
                               if (decisionManualForm.decision.trim()) {
-                                await store.desfases.decisionManual(ultimoDesfaseAplicado.id, {
-                                  decisionManual: decisionManualForm.decision,
+                                await decisionManual({
+                                  desfaseId: ultimoDesfaseAplicado.id,
+                                  data: { decisionManual: decisionManualForm.decision },
                                 })
                                 setMostrarFormDecisionManual(false)
                                 setDecisionManualForm({ decision: '' })
@@ -554,7 +597,7 @@ export default function CronogramaPage() {
                             </button>
                             <button
                               type="button"
-                              onClick={async () => await store.novedades.actualizarEstado(novedad.id, 'resuelta')}
+                              onClick={async () => await actualizarEstadoNovedad({ id: novedad.id, estado: 'resuelta' })}
                               className="text-xs px-2 py-1 rounded border border-emerald-300 text-emerald-700 hover:bg-emerald-50 transition-colors"
                             >
                               Marcar resuelta
@@ -577,7 +620,7 @@ export default function CronogramaPage() {
                                 type="button"
                                 onClick={async () => {
                                   if (escaladoAForm.trim()) {
-                                    await store.novedades.actualizarEstado(novedad.id, 'escalada', escaladoAForm)
+                                    await actualizarEstadoNovedad({ id: novedad.id, estado: 'escalada', escaladoA: escaladoAForm })
                                     setNovedadEnEscalacion(null)
                                     setEscaladoAForm('')
                                   }
@@ -604,7 +647,7 @@ export default function CronogramaPage() {
                     {(novedad.estado === 'escalada' || novedad.estado === 'en_atencion') && (
                       <button
                         type="button"
-                        onClick={async () => await store.novedades.actualizarEstado(novedad.id, 'resuelta')}
+                        onClick={async () => await actualizarEstadoNovedad({ id: novedad.id, estado: 'resuelta' })}
                         className="text-xs px-2 py-1 rounded border border-emerald-300 text-emerald-700 hover:bg-emerald-50 transition-colors"
                       >
                         Marcar resuelta

@@ -1,3 +1,5 @@
+import { EMISOR } from '@/lib/negocio/emisor';
+
 export interface ContactoCanal {
   clave: 'general' | 'pisos';
   telefono: string; // E.164 para tel:
@@ -8,8 +10,8 @@ export interface ContactoCanal {
 export const WHATSAPP_CANALES: Record<string, ContactoCanal> = {
   general: {
     clave: 'general',
-    telefono: '+573025922101',
-    whatsapp: '573025922101',
+    telefono: EMISOR.telefono.e164,
+    whatsapp: EMISOR.telefono.whatsapp,
   },
   pisos: {
     clave: 'pisos',

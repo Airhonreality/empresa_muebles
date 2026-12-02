@@ -163,15 +163,6 @@
   },
   {
     "archivo": "lib/data/actions/core.ts",
-    "nombre": "actualizarPlantillaEspacioAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "catalogo:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/core.ts",
     "nombre": "actualizarProductoCatalogoAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
@@ -271,33 +262,6 @@
   },
   {
     "archivo": "lib/data/actions/core.ts",
-    "nombre": "crearPlantillaEspacioAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "catalogo:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/core.ts",
-    "nombre": "crearPlantillaGrupoAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "catalogo:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/core.ts",
-    "nombre": "crearPlantillaItemAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "catalogo:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/core.ts",
     "nombre": "crearProductoCatalogoAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
@@ -370,15 +334,6 @@
   },
   {
     "archivo": "lib/data/actions/core.ts",
-    "nombre": "eliminarPlantillaGrupoAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "catalogo:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/core.ts",
     "nombre": "eliminarProductoCatalogoAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
@@ -393,24 +348,6 @@
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",
     "permiso": "proyectos:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/core.ts",
-    "nombre": "guardarEspacioComoPlantillaAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "catalogo:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/core.ts",
-    "nombre": "historialEstadoAction",
-    "escribe": false,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "proyectos:leer",
     "ambigua": false
   },
   {
@@ -469,7 +406,7 @@
   },
   {
     "archivo": "lib/data/actions/core.ts",
-    "nombre": "resetearContenidoPlantillaAction",
+    "nombre": "guardarPlantillaCompletaAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",
@@ -569,24 +506,6 @@
   {
     "archivo": "lib/data/actions/f3.ts",
     "nombre": "crearComunicacionAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f3.ts",
-    "nombre": "crearCronogramaAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f3.ts",
-    "nombre": "crearCronogramaEtapaAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",
@@ -780,15 +699,6 @@
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",
     "permiso": "garantia:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f5.ts",
-    "nombre": "crearOrdenTrabajoAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "taller:escribir",
     "ambigua": false
   },
   {
@@ -1000,15 +910,6 @@
   },
   {
     "archivo": "lib/data/actions/f6.ts",
-    "nombre": "crearObligacionAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "finanzas:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f6.ts",
     "nombre": "crearOrdenCompraAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
@@ -1063,15 +964,6 @@
   },
   {
     "archivo": "lib/data/actions/f7-tienda.ts",
-    "nombre": "actualizarProductoTiendaAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "tienda:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f7-tienda.ts",
     "nombre": "adjuntarFacturaCuentaCobroAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
@@ -1090,34 +982,7 @@
   },
   {
     "archivo": "lib/data/actions/f7-tienda.ts",
-    "nombre": "crearAcabadoMuestraAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "tienda:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f7-tienda.ts",
     "nombre": "crearCatalogoAcabadoAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "tienda:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f7-tienda.ts",
-    "nombre": "crearCatalogoProductoAcabadoAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "tienda:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f7-tienda.ts",
-    "nombre": "crearCategoriaAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",
@@ -1144,24 +1009,6 @@
   },
   {
     "archivo": "lib/data/actions/f7-tienda.ts",
-    "nombre": "crearProductoTiendaAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "tienda:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f7-tienda.ts",
-    "nombre": "crearProductoTiendaComponenteAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "tienda:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f7-tienda.ts",
     "nombre": "eliminarCatalogoAcabadoAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
@@ -1176,15 +1023,6 @@
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",
     "permiso": "proyectos:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f7-tienda.ts",
-    "nombre": "eliminarProductoTiendaComponenteAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "tienda:escribir",
     "ambigua": false
   },
   {
@@ -1206,25 +1044,7 @@
     "ambigua": false
   },
   {
-    "archivo": "lib/data/actions/hydrate.ts",
-    "nombre": "fetchSnapshotAction",
-    "escribe": false,
-    "requiere_sesion_hoy": true,
-    "clasificacion": "protegida",
-    "permiso": "erp:acceso",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/hydrate.ts",
-    "nombre": "fetchSnapshotTablesAction",
-    "escribe": false,
-    "requiere_sesion_hoy": true,
-    "clasificacion": "protegida",
-    "permiso": "erp:acceso",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/hydrate.ts",
+    "archivo": "lib/data/actions/longpoll.ts",
     "nombre": "fetchVersionTokenAction",
     "escribe": false,
     "requiere_sesion_hoy": false,
@@ -1314,6 +1134,15 @@
     "ambigua": false
   },
   {
+    "archivo": "lib/data/actions/lecturas-garantia.ts",
+    "nombre": "obtenerSnapshotGarantiaAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "garantia:leer",
+    "ambigua": false
+  },
+  {
     "archivo": "lib/data/actions/lecturas-proyecto.ts",
     "nombre": "obtenerSnapshotProyectoAction",
     "escribe": false,
@@ -1352,15 +1181,6 @@
   {
     "archivo": "lib/data/actions/portafolio.ts",
     "nombre": "crearBitacoraArticuloAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "marketing:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/portafolio.ts",
-    "nombre": "crearModuloArtefactoAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",
@@ -1676,6 +1496,114 @@
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",
     "permiso": "marketing:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-catalogo.ts",
+    "nombre": "obtenerAcabadosCatalogoAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "catalogo:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-herramientas.ts",
+    "nombre": "obtenerSnapshotHerramientasAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "taller:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-taller.ts",
+    "nombre": "obtenerSnapshotTallerAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "taller:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/atributos-tecnicos.ts",
+    "nombre": "obtenerAtributosTecnicosAdminAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "marketing:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-compras.ts",
+    "nombre": "obtenerSnapshotComprasAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "compras:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-sesion.ts",
+    "nombre": "obtenerUsuarioActualAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "erp:acceso",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-equipo.ts",
+    "nombre": "obtenerSnapshotEquipoAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "equipo:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-portafolio.ts",
+    "nombre": "obtenerSnapshotPortafolioAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "marketing:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-pedidos-web.ts",
+    "nombre": "obtenerSnapshotPedidosWebAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "comercial:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-comercial.ts",
+    "nombre": "obtenerSnapshotComercialAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "comercial:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-proyecto-detalle.ts",
+    "nombre": "obtenerSnapshotCalidadAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "produccion:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/lecturas-proyecto-detalle.ts",
+    "nombre": "obtenerSnapshotDesarrolloAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "produccion:leer",
     "ambigua": false
   }
 ]

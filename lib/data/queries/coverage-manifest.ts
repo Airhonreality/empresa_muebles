@@ -6,11 +6,15 @@
 // registrar) o si una entrada de alguna lista ya no corresponde a ninguna action real (nombre
 // obsoleto tras un rename/eliminación).
 //
-// Dos listas nada más, a propósito (no tres): no adivinamos desde el nombre si una action es
-// "de solo lectura para un Server Component, nunca necesita hook" — eso requiere mirar sus
-// call sites reales, y adivinar mal sería exactamente el punto ciego que este gate existe para
-// evitar. Esa distinción se decide acción por acción cuando le toque su turno en Fase 2+, con
-// evidencia real de dónde se usa; hasta entonces vive en PENDIENTE_MIGRACION.
+// Tres listas. Cada action real está en exactamente una:
+//   - ACCIONES_CON_HOOK: mutaciones con hook TanStack real de invalidación.
+//   - ACCIONES_SOLO_LECTURA (WS-G2-0): consultas sin efecto de escritura. Criterio: el cuerpo de
+//     la action solo lee (select), nunca insert/update/delete ni transacción de escritura. Lo
+//     verifica coverage.test.ts leyendo el código fuente, no por el nombre. No necesitan hook de
+//     invalidación porque no cambian nada que el cache deba reflejar.
+//   - ACCIONES_PENDIENTE_MIGRACION: deuda explícita. Cada entrada debe tener razón técnica escrita.
+// No adivinamos desde el nombre si una action es de solo lectura (ej. "obtener*"): se clasifica
+// leyendo su cuerpo, con evidencia en tests/regresion/hooks/clasificacion-lote-0.md.
 
 /** Actions que ya tienen un hook TanStack Query real (con o sin optimismo) en
  * lib/data/queries/useCotizadorQueries.ts. Fase 0 (2026-09-11): cotizador completo + versiones
@@ -70,127 +74,180 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   'crearMovimientoManualAction',
   'crearProveedorAction',
   'crearProyectoAction',
-] as const
-
-/** Todo lo demás: 126 actions (estado 2026-09-11) que hoy o bien las consume una pantalla
- * `useDataStore()` legacy, o bien las consume un Server Component (RSC) sin necesidad de hook,
- * o bien son plumbing del propio DataStore que se retira en la fase final — sin diferenciar
- * todavía cuál es cuál (ver nota de arriba). Mover una entrada de acá a ACCIONES_CON_HOOK
- * cuando su pantalla se migre en Fase 2+; si una entrada resulta ser RSC-only o plumbing a
- * eliminar (nunca va a tener hook), documentarlo ahí mismo en el PR que la mueva, no acá. */
-export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
-  'actualizarAtributoTecnicoAction',
-  'actualizarCatalogoAcabadoAction',
-  'actualizarChecksRecepcionAction',
+  // WS-G2-0: mutaciones de grupo/contenedor (cotizador) y contrato, cableadas con hook en
+  // useCotizadorQueries.ts (encolarCotizador + invalidación de cotizadorKeys.detalle).
   'actualizarContratoAction',
-  'actualizarEstadoHerramientaAction',
-  'actualizarEstadoModuloAction',
-  'actualizarEstadoNovedadAction',
-  'actualizarEstadoOrdenCompraAction',
-  'actualizarEstadoPedidoWebAction',
+  'duplicarGrupoAction',
+  'convertirGrupoAProductoAction',
+  'actualizarContenedorDescriptivoGrupoAction',
+  'materializarPlantillaAction',
+  // WS-G2-1: hooks ya existentes en useCotizadorQueries.ts (useActualizarEstadoProyectoMutation,
+  // useCrearAcabadoCatalogoMutation) consumidos por cotizador-compat.tsx. Sin cambio de código.
   'actualizarEstadoProyectoAction',
-  'actualizarEstadoSchemaAction',
-  'actualizarParametroAction',
-  'actualizarPersonaAction',
-  'actualizarPortafolioAction',
-  'actualizarProductoTiendaAction',
+  'crearCatalogoAcabadoAction',
+  // WS-G2-2: cuentas de cobro de proveedor (pantalla finanzas/cuentas-cobro) con hooks de
+  // useFinanzasQueries.ts sobre finanzasKeys.snapshot, invalidarSiempre.
+  'crearCuentaCobroProveedorAction',
+  'vincularOcCuentaCobroAction',
+  'adjuntarFacturaCuentaCobroAction',
+  'marcarPagadaCuentaCobroAction',
+  'anularCuentaCobroAction',
+  // WS-G2-2 lote 2.2 (proveedores): actualizarProveedor con hook de catalogo-compat.tsx
+  // (invalidarSiempre sobre catalogoKeys.all); cuenta bancaria y banco con useMutation sin clave
+  // (ninguna lectura TanStack los contiene; el DataStore se refresca por NOTIFY).
   'actualizarProveedorAction',
   'actualizarProveedorCuentaBancariaAction',
-  'actualizarVerificadorAction',
-  'adjuntarFacturaCuentaCobroAction',
-  'agendarCitaGarantiaAction',
-  'anularCuentaCobroAction',
-  'aplicarDesfaseAction',
-  'asignarRolAction',
-  'cerrarCasoGarantiaAction',
-  'confirmarCheckAction',
-  'crearAcabadoMuestraAction',
-  'crearAtributoTecnicoAction',
-  'crearBitacoraArticuloAction',
   'crearBancoAction',
-  'crearBomAction',
-  'crearCambioContratoAction',
-  'crearCatalogoAcabadoAction',
-  'crearCatalogoProductoAcabadoAction',
-  'crearCategoriaAction',
+  // WS-G2-2 lote 2.3 (cronograma): aplicarDesfase con hook sobre proyectoKeys.detalle (invalidarSiempre);
+  // check de producción con useMutation sin clave (no está en ProyectoSnapshot; DataStore por NOTIFY).
+  'aplicarDesfaseAction',
+  'confirmarCheckAction',
   'crearCheckAction',
+  // WS-G2-2 lote 2.4 (desarrollo): esquema y BOM con useMutation sin clave (ninguno en ProyectoSnapshot).
+  'actualizarEstadoSchemaAction',
+  'crearBomAction',
+  // WS-G2-2 lote 2.5 (equipo): verificador con hook que invalida proyectoKeys.detalle del proyecto
+  // afectado (onSettled); persona y rol con useMutation sin clave (ninguno en un snapshot).
+  'actualizarPersonaAction',
+  'asignarRolAction',
+  'actualizarVerificadorAction',
+  // WS-G2-2 lote 2.6: parámetros (useMutation sin clave; cotizador se refresca por NOTIFY) y
+  // atributo técnico (useMutation sin clave; atributos_tecnicos no está en un snapshot).
+  'actualizarParametroAction',
+  'crearAtributoTecnicoAction',
+  // WS-G2-2 lote 2.7 (portafolio): useMutation sin clave (portafolio no está en un snapshot).
+  'actualizarPortafolioAction',
+  // WS-G2-2 lote 3 (garantía): pantalla ERP de garantía sin store de datos (retirado). Escrituras con hooks de
+  // useGarantiaQueries.ts (sin optimismo, invalidan garantiaKeys.all al asentar). Lectura del
+  // snapshot escopado (obtenerSnapshotGarantiaAction, clave garantiaKeys.snapshot).
+  'obtenerSnapshotGarantiaAction',
+  'reportarCasoGarantiaAction',
+  'diagnosticarCasoGarantiaAction',
+  'crearOrdenReparacionAction',
+  'dispararReprocesoGarantiaAction',
+  'resolverCasoGarantiaAction',
+  'cerrarCasoGarantiaAction',
+  'agendarCitaGarantiaAction',
+  // WS-G2-2 lote 3.2 (acciones sin pantalla, hook sin pantalla todavía; ver clasificacion-lote-3.md):
+  // flujo planeado en arnes/ pero sin UI que las llame. Hooks en useSinPantallaQueries.ts.
+  'crearCambioContratoAction',
   'crearCitacionCalidadAction',
-  'crearComunicacionAction',
-  'crearContratoAction',
-  'crearCronogramaAction',
-  'crearCronogramaEtapaAction',
-  'crearCuentaCobroProveedorAction',
-  'crearDocumentoProyectoAction',
-  'crearHerramientaAction',
+  'crearBitacoraArticuloAction',
+  // WS-G2-2 lote 4.1 (plantillas, atributos y acabados admin): hooks en usePlantillasQueries.ts, usePortafolioQueries.ts y useCatalogoAcabadosQueries.ts, sin snapshot (NOTIFY). Ver clasificacion-lote-4.md.
+  'guardarPlantillaCompletaAction',
+  'eliminarPlantillaEspacioAction',
+  'actualizarAtributoTecnicoAction',
+  'eliminarAtributoTecnicoAction',
+  'actualizarCatalogoAcabadoAction',
+  'eliminarCatalogoAcabadoAction',
+  // WS-G2-2 lote 4.2 (compras): hooks en useComprasQueries.ts, sin snapshot (NOTIFY). Pantallas compras/ y compras/[ordenCompraId]/ siguen leyendo el DataStore. Ver clasificacion-lote-4.md.
+  'crearOrdenCompraAction',
+  'actualizarEstadoOrdenCompraAction',
   'crearItemOrdenCompraAction',
   'crearItemsOrdenCompraDesdeSugeridosAction',
-  'crearModuloArtefactoAction',
-  'crearNotaReunionAction',
-  'crearNovedadAction',
-  'crearObligacionAction',
-  'crearOrdenCompraAction',
-  'crearOrdenReparacionAction',
-  'crearOrdenTrabajoAction',
-  'crearPedidoWebAction',
-  'crearPersonaAction',
-  'crearPortafolioAction',
-  'crearProductoTiendaAction',
-  'crearProductoTiendaComponenteAction',
-  'crearProveedorCuentaBancariaAction',
+  // WS-G2-2 lote 4.3 (recepción de material y reproceso): hooks en useComprasQueries.ts, sin snapshot (NOTIFY). Ver clasificacion-lote-4.md.
   'crearRecepcionMaterialAction',
+  'actualizarChecksRecepcionAction',
   'crearReprocesoAction',
-  'crearSchemaAction',
+  // WS-G2-2 lote 4.4 (herramientas y avance de taller): hooks en useHerramientasQueries.ts y useTallerQueries.ts, sin snapshot (NOTIFY). Ver clasificacion-lote-4.md.
+  'crearHerramientaAction',
+  'actualizarEstadoHerramientaAction',
+  'reponerHerramientaAction',
+  'actualizarEstadoModuloAction',
+  // WS-G2-2 lote 4.5 (control de cronograma): hooks en useCronogramaQueries.ts, sin clave (novedades, comunicaciones y desfases no están en ProyectoSnapshot; DataStore por NOTIFY). Ver clasificacion-lote-4.md.
+  'crearNovedadAction',
+  'actualizarEstadoNovedadAction',
+  'crearComunicacionAction',
   'decisionManualDesfaseAction',
-  'desactivarPersonaAction',
-  'desasignarRolAction',
-  'despublicarPortafolioAction',
-  'diagnosticarCasoGarantiaAction',
-  'dispararReprocesoGarantiaAction',
-  'eliminarAtributoTecnicoAction',
-  'eliminarCatalogoAcabadoAction',
-  'eliminarDocumentoProyectoAction',
-  'eliminarPortafolioAction',
-  'eliminarProductoTiendaComponenteAction',
-  'eliminarProveedorCuentaBancariaAction',
-  'emitirVeredictoAction',
+  // WS-G2-2 lote 4.6 (pedidos web y documentos de proyecto): hooks en usePedidosWebQueries.ts y useDocumentosQueries.ts, sin clave (DataStore por NOTIFY). Ver clasificacion-lote-4.md.
   'engancharPedidoWebAction',
-  'enviarActaEntregaAction',
-  'fetchSnapshotAction',
-  'fetchSnapshotTablesAction',
-  'fetchVersionTokenAction',
-  'firmarActaEntregaAction',
+  'actualizarEstadoPedidoWebAction',
+  'crearDocumentoProyectoAction',
+  'eliminarDocumentoProyectoAction',
+  // WS-G2-2 lote 4.7 (equipo: personas y roles): hooks en useEquipoQueries.ts, sin clave (personas y personas_roles no están en un snapshot). Ver clasificacion-lote-4.md.
+  'crearPersonaAction',
+  'desactivarPersonaAction',
+  'reactivarPersonaAction',
+  'desasignarRolAction',
+  // WS-G2-2 lote 4.8 (portafolio): hooks en usePortafolioQueries.ts, sin clave (portafolio no está en un snapshot; DataStore por NOTIFY). Ver clasificacion-lote-4.md.
+  'crearPortafolioAction',
+  'publicarPortafolioAction',
+  'despublicarPortafolioAction',
+  'eliminarPortafolioAction',
+  // WS-G2-2 lote 4.9 (cuentas bancarias de proveedor, gates de desarrollo/calidad, pago de obligación): hooks en catalogo-compat.tsx, proyecto-compat.tsx y useFinanzasQueries.ts. Sin clave: schemas y cuentas bancarias. Con invalidación: verificaciones (detalle del proyecto) y obligaciones (snapshot de finanzas). Ver clasificacion-lote-4.md.
+  'crearProveedorCuentaBancariaAction',
+  'eliminarProveedorCuentaBancariaAction',
+  'crearSchemaAction',
+  'emitirVeredictoAction',
+  'registrarPagoObligacionAction',
+  // WS-G2-2 lote 4.10-4.11 (entrega e instalación): hooks en useEntregaQueries.ts y useInstalacionQueries.ts. Instalaciones invalidan el detalle del proyecto (ProyectoSnapshot); actas de entrega sin clave. Ver clasificacion-lote-4.md.
   'generarActaEntregaAction',
-  'guardarRetomaAction',
-  'historialEstadoAction',
+  'enviarActaEntregaAction',
+  'firmarActaEntregaAction',
+  'programarInstalacionAction',
   'iniciarInstalacionAction',
-  'listarBitacoraAction',
-  'listarPortafolioPublicadosAction',
-  'listarProductosTiendaVisiblesAction',
-  'listarTestimoniosPublicadosAction',
-  'longPollVersionAction',
-  'marcarFallidaInstalacionAction',
   'marcarInstaladaAction',
-  'marcarPagadaCuentaCobroAction',
-  'obtenerAtributosTecnicosAction',
-  'obtenerBitacoraPorSlugAction',
-  'obtenerGaleriaEspacioAction',
-  'obtenerGarantiasClienteAction',
-  'obtenerHeroCarouselImagesAction',
+  'marcarFallidaInstalacionAction',
+  // WS-G2-2 lote 4.12 (cotizador): crearNotaReunionAction con hook nuevo en useCotizadorQueries.ts (sin clave, presentación). crearContratoAction y reemplazarAcabadosEspacioAction ya tenían hook (useCrearContratoMutation y useReemplazarAcabadosEspacioMutation, vía outbox y cotizador-compat); se reclasifican. Ver clasificacion-lote-4.md.
+  'crearNotaReunionAction',
+  'crearContratoAction',
+  'reemplazarAcabadosEspacioAction',
+  // WS-G2-2 lote 4.12 categoría e (flujo planeado sin pantalla): crearPedidoWebAction (checkout de cliente, t-015) en usePedidosWebQueries.ts; guardarRetomaAction (retoma de medidas, logica_de_negocio.md) en useDesarrolloQueries.ts. Hooks sin pantalla, documentados en clasificacion-lote-4.md.
+  'crearPedidoWebAction',
+  'guardarRetomaAction',
+] as const
+
+/** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
+export const ACCIONES_SOLO_LECTURA: readonly string[] = [
+  // WS-G2-2 lote 5: snapshots de lectura de pantallas del ERP (sin escritura).
+  'obtenerSnapshotComprasAction',
+  'obtenerUsuarioActualAction',
+  'obtenerSnapshotEquipoAction',
+  'obtenerSnapshotPortafolioAction',
+  'obtenerSnapshotPedidosWebAction',
+  'obtenerSnapshotComercialAction',
+  'obtenerSnapshotCalidadAction',
+  'obtenerSnapshotDesarrolloAction',
+  'obtenerAcabadosCatalogoAction',
+  'obtenerSnapshotHerramientasAction',
+  'obtenerSnapshotTallerAction',
+  'obtenerAtributosTecnicosAdminAction',
+  'obtenerContenedorDescriptivoGrupoAction',
+  'listarPlantillasEspacioAction',
+  'obtenerPlantillaEspacioAction',
+  // Lote 4 categoría d (infraestructura): hidratación y long-poll del DataStore (store de datos (retirado), hydrate.ts, longpoll.ts). Solo lectura verificada (sin insert/update/delete). Se retira con el DataStore. Ver clasificacion-lote-4.md.
+  'fetchVersionTokenAction',
+  'longPollVersionAction',
+  // Lote 4 categoría d (lectura pública): Server Components de app/(publico) (portafolio, bitácora, home, testimonios, espacios). Ya sin store de datos (retirado) (auditoría 2026-08-15, A3). Solo lectura verificada. Ver clasificacion-lote-4.md.
+  'listarPortafolioPublicadosAction',
   'obtenerPortafolioPorSlugAction',
-  'obtenerPrecioAsesoria3dAction',
+  'listarBitacoraAction',
+  'obtenerBitacoraPorSlugAction',
+  'listarTestimoniosPublicadosAction',
+  'obtenerAtributosTecnicosAction',
+  'obtenerHeroCarouselImagesAction',
+  // Lote 4 categoría d (lectura pública): colecciones y galería de espacios, Server Components de app/(publico). Ya sin store de datos (retirado). Solo lectura verificada. Ver clasificacion-lote-4.md.
+  'listarProductosTiendaVisiblesAction',
   'obtenerProductoTiendaConDetalleAction',
-  'obtenerPropuestaPublicaAction',
-  'obtenerProyectoClienteAction',
+  'obtenerGaleriaEspacioAction',
+  // Lote 4 categoría d (lectura de cuenta de cliente, propuesta pública y precio de asesoría): Server Components de app/(publico) y app/erp/vista-previa-propuesta (A4/A5, datos escopados por servidor). Ya sin store de datos (retirado). Solo lectura verificada. Ver clasificacion-lote-4.md.
+  'obtenerPrecioAsesoria3dAction',
   'obtenerProyectosClienteAction',
+  'obtenerProyectoClienteAction',
+  'obtenerGarantiasClienteAction',
+  'obtenerPropuestaPublicaAction',
   'obtenerVersionPropuestaPorNumeroAction',
   'previsualizarPropuestaPublicaAction',
-  'programarInstalacionAction',
-  'publicarPortafolioAction',
-  'reactivarPersonaAction',
-  'reemplazarAcabadosEspacioAction',
-  'registrarPagoObligacionAction',
-  'reponerHerramientaAction',
-  'reportarCasoGarantiaAction',
-  'resolverCasoGarantiaAction',
-  'vincularOcCuentaCobroAction',
 ] as const
+
+/** Deuda explícita de acciones pendientes del DataStore. Vacía desde el lote WS-G2-2 4.13 (ver
+ * tests/regresion/hooks/clasificacion-lote-4.md): cada acción quedó con hook, como solo lectura o eliminada.
+ * Si aparece una acción nueva sin hook, se registra aquí con razón técnica escrita y el criterio de
+ * clasificación de clasificacion-lote-4.md. */
+/** Todo lo demás (deuda explícita). WS-G2-0 dejó 16 entradas aquí, todas sin hook por razón
+ * técnica escrita en tests/regresion/hooks/clasificacion-lote-0.md: o bien son mutaciones cuyo
+ * único llamador vivo es el adaptador legacy store de datos (retirado) (lib/data/drizzle-impl.ts) o pantallas
+ * con estado local sin query TanStack del dominio (plantillas), o bien requieren decisión de
+ * dominio antes de cablear la invalidación. Mover una entrada de acá a ACCIONES_CON_HOOK cuando
+ * su pantalla se migre a TanStack en Fase 2+. */
+export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [] as const

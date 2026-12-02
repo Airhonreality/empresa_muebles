@@ -1,6 +1,7 @@
 'use client'
 
 import { useParams } from 'next/navigation'
+import Image from 'next/image'
 import { CotizadorCompatProvider, useCotizadorCompat } from '@/lib/data/queries/cotizador-compat'
 import { Button } from '@/components/veta/button'
 import { MarkdownContent } from '@/components/veta/markdown-content'
@@ -10,6 +11,7 @@ import { lineaObjetoItem } from '@/lib/data/contrato-items'
 import type { EspacioVariante } from '@/lib/data/contracts'
 import { repartirHitos } from '@/lib/dinero/calculo'
 import { MESES_ES } from '@/lib/catalogos/meses'
+import { EMISOR } from '@/lib/negocio/emisor'
 
 // Plantilla del contrato de fabricación e instalación (t-163, 2026-09-14).
 // Adaptada de la plantilla del sistema legacy (`legacy-agnostic-backup:
@@ -303,12 +305,12 @@ function ContratoPrintInner({ proyectoId }: { proyectoId: string }) {
             <tr>
               <td className="col-title">EL CONTRATISTA:</td>
               <td>
-                <strong>Hermanos García González S.A.S</strong><br />
-                NIT: 901421357-9<br />
-                Domicilio Principal: Cra 72a 71a 57, Bogotá D.C., Colombia<br />
-                Representante Legal: Airhon Javier García Rozo<br />
-                C.C. No. 123.350.6023<br />
-                Correo: Vetadeoro.co@gmail.com | Teléfono: 302 5922101
+                <strong>{EMISOR.razonSocial}</strong><br />
+                NIT: {EMISOR.nit}<br />
+                Domicilio Principal: {EMISOR.domicilio}<br />
+                Representante Legal: {EMISOR.repLegal}<br />
+                C.C. No. {EMISOR.cc}<br />
+                Correo: {EMISOR.email} | Teléfono: {EMISOR.telefono.legal}
               </td>
             </tr>
           </tbody>
@@ -341,7 +343,7 @@ function ContratoPrintInner({ proyectoId }: { proyectoId: string }) {
                 {(bloque.espacio.fotosDisenio ?? []).length > 0 && (
                   <div className="objeto-espacio-fotos">
                     {(bloque.espacio.fotosDisenio ?? []).map((url, i) => (
-                      <img key={i} src={url} alt="" className="objeto-espacio-foto" />
+                      <Image key={i} src={url} alt="" width={130} height={72} unoptimized loading="eager" className="objeto-espacio-foto" />
                     ))}
                   </div>
                 )}
@@ -624,7 +626,7 @@ function ContratoPrintInner({ proyectoId }: { proyectoId: string }) {
 
         <div className="clausula-header">{ord('PAGOS')}. CONDICIONES DE PAGO</div>
         <p>
-          El valor total del presente contrato asciende a la suma de <strong>{fmtCOP(totalNeto)}</strong> (<em>{numeroALetras(totalNeto)}</em>), pagaderos a la cuenta autorizada de Hermanos García González S.A.S bajo los siguientes hitos de avance:
+          El valor total del presente contrato asciende a la suma de <strong>{fmtCOP(totalNeto)}</strong> (<em>{numeroALetras(totalNeto)}</em>), pagaderos a la cuenta autorizada de {EMISOR.razonSocial} bajo los siguientes hitos de avance:
         </p>
 
         {/* t-177: declaración, NO cálculo. El total de arriba YA trae el IVA si el proyecto lo
@@ -686,10 +688,10 @@ function ContratoPrintInner({ proyectoId }: { proyectoId: string }) {
           Los pagos deberán ser transferidos directamente a la cuenta corporativa oficial del contratista:
         </p>
         <p>
-          <strong>Entidad Bancaria:</strong> Bancolombia<br />
-          <strong>Tipo de Cuenta:</strong> Cuenta de Ahorros<br />
-          <strong>Número de Cuenta:</strong> 62700003257<br />
-          <strong>Titular:</strong> Hermanos García González S.A.S (NIT: 901421357-9)
+          <strong>Entidad Bancaria:</strong> {EMISOR.banco}<br />
+          <strong>Tipo de Cuenta:</strong> {EMISOR.tipoCuenta}<br />
+          <strong>Número de Cuenta:</strong> {EMISOR.numeroCuenta}<br />
+          <strong>Titular:</strong> {EMISOR.razonSocial} (NIT: {EMISOR.nit})
         </p>
 
         <div className="signatures-section">
@@ -705,12 +707,12 @@ function ContratoPrintInner({ proyectoId }: { proyectoId: string }) {
             <div className="signature-title">EL CONTRATISTA</div>
             <br /><br /><br />
             <span className="firma-wrap">
-              <img src="/firma_representante.png" alt="Firma" className="firma-img" />
+              <Image src="/firma_representante.png" alt="Firma" width={932} height={323} unoptimized loading="eager" className="firma-img" />
               Firma: ___________________________
             </span><br />
-            Nombre: Airhon Javier García Rozo<br />
-            Representante Legal - Hermanos García González S.A.S<br />
-            C.C. No. 123.350.6023
+            Nombre: {EMISOR.repLegal}<br />
+            Representante Legal - {EMISOR.razonSocial}<br />
+            C.C. No. {EMISOR.cc}
           </div>
         </div>
       </div>

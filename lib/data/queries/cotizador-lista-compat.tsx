@@ -9,7 +9,7 @@ import {
   eliminarProyectoAction,
 } from '../actions/core'
 import { obtenerSnapshotCotizadorListaAction } from '../actions/lecturas-cotizador-lista'
-import type { Cliente, DataStore, Proyecto } from '../contracts'
+import type { Cliente, Proyecto } from '../contracts'
 import { upsertPorId, useMutationOptGenerico } from './factory'
 import { COTIZADOR_LISTA_VACIO, type CotizadorListaSnapshot } from './cotizador-lista-types'
 
@@ -18,13 +18,13 @@ export const cotizadorListaKeys = { all: ['cotizador-lista'] as const } as const
 export interface CotizadorListaCompatStore {
   proyectos: {
     listar(): Proyecto[]
-    crear: DataStore['proyectos']['crear']
-    actualizar: DataStore['proyectos']['actualizar']
-    eliminar: DataStore['proyectos']['eliminar']
+    crear(data: Partial<Proyecto> & { nombreProyecto: string }): Promise<Proyecto>
+    actualizar(id: string, partial: Partial<Proyecto>): Promise<Proyecto | null>
+    eliminar(id: string): Promise<boolean>
   }
   clientes: {
     listar(): Cliente[]
-    crear: DataStore['clientes']['crear']
+    crear(data: Partial<Cliente> & { nombre: string }): Promise<Cliente>
   }
   getVersion(): number
 }

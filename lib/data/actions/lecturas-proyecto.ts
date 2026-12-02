@@ -5,6 +5,7 @@ import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
 import { PROYECTO_VACIO, type ProyectoSnapshot } from '../queries/proyecto-types'
 import { protegerAccion } from '@/lib/auth/accion'
+import { num, numOrNull } from './mappers'
 
 export const obtenerSnapshotProyectoAction = protegerAccion({ permiso: "proyectos:leer" }, async function obtenerSnapshotProyectoAction(proyectoId: string): Promise<ProyectoSnapshot> {
   const [proyecto] = await db.select().from(s.proyectos).where(eq(s.proyectos.id, proyectoId))
@@ -30,6 +31,10 @@ export const obtenerSnapshotProyectoAction = protegerAccion({ permiso: "proyecto
     notas,
     catalogo,
     cuentas,
+    checks,
+    novedades,
+    comunicaciones,
+    documentos,
   ] = await Promise.all([
     db.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.proyectoId, proyectoId)),
     db.select().from(s.modulos).where(eq(s.modulos.proyectoId, proyectoId)),
@@ -46,6 +51,10 @@ export const obtenerSnapshotProyectoAction = protegerAccion({ permiso: "proyecto
     db.select().from(s.notasReunion).where(eq(s.notasReunion.proyectoId, proyectoId)),
     db.select().from(s.productosCatalogo),
     db.select().from(s.cuentasFinancieras),
+    db.select().from(s.checksProduccion).where(eq(s.checksProduccion.proyectoId, proyectoId)),
+    db.select().from(s.novedadesCriticas).where(eq(s.novedadesCriticas.proyectoId, proyectoId)),
+    db.select().from(s.comunicacionesProgreso).where(eq(s.comunicacionesProgreso.proyectoId, proyectoId)),
+    db.select().from(s.documentosProyecto).where(eq(s.documentosProyecto.proyectoId, proyectoId)),
   ])
 
   const espacioIds = espacios.map((e) => e.id)
@@ -89,5 +98,15 @@ export const obtenerSnapshotProyectoAction = protegerAccion({ permiso: "proyecto
     modulosArtefactos: modulosArtefactos as unknown as ProyectoSnapshot['modulosArtefactos'],
     catalogo: catalogo as unknown as ProyectoSnapshot['catalogo'],
     cuentas: cuentas as unknown as ProyectoSnapshot['cuentas'],
+    checks: checks.map((c) => ({
+      ...c,
+      ratioInsumos: num(c.ratioInsumos),
+      ratioPagos: num(c.ratioPagos),
+      ratioProduccion: num(c.ratioProduccion),
+      comisionesReducidasPct: numOrNull(c.comisionesReducidasPct),
+    })) as unknown as ProyectoSnapshot['checks'],
+    novedades: novedades as unknown as ProyectoSnapshot['novedades'],
+    comunicaciones: comunicaciones as unknown as ProyectoSnapshot['comunicaciones'],
+    documentos: documentos as unknown as ProyectoSnapshot['documentos'],
   }
 });

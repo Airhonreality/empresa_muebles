@@ -3,29 +3,13 @@
 import { useMemo } from 'react'
 import Link from 'next/link'
 import { Badge } from '@/components/veta/badge'
-import { ReportarGarantiaModal } from '@/components/veta/reportar-garantia-modal'
-import type { EstadoCasoGarantia } from '@/lib/data'
+import { ReportarGarantiaModal } from '@/components/negocio/reportar-garantia-modal'
 import type { GarantiasClienteData } from '@/lib/data/actions/public'
+import { ETIQUETA_ESTADO_GARANTIA as ESTADO_LABEL, TONO_ESTADO_GARANTIA as ESTADO_TONE } from '@/lib/dominio/estados-garantia'
 
 // F-07 Portal Cliente — Historial de garantías del cliente.
-// Auditoría 2026-08-15 (A5): ya no consume useDataStore() — recibe los datos ya escopados a
+// Auditoría 2026-08-15 (A5): ya no consume store de datos (retirado) — recibe los datos ya escopados a
 // este clienteId como prop desde el Server Component padre.
-
-const ESTADO_LABEL: Record<EstadoCasoGarantia, string> = {
-  reportado: 'Reportado',
-  diagnosticado: 'Diagnosticado',
-  en_reparacion: 'En reparación',
-  resuelto: 'Resuelto',
-  cerrado: 'Cerrado',
-}
-
-const ESTADO_TONE: Record<EstadoCasoGarantia, 'neutral' | 'info' | 'warning' | 'danger'> = {
-  reportado: 'warning',
-  diagnosticado: 'info',
-  en_reparacion: 'warning',
-  resuelto: 'info',
-  cerrado: 'neutral',
-}
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -37,7 +21,7 @@ interface GarantiaHistorialClienteProps {
 }
 
 export function GarantiaHistorialCliente({ clienteId, data }: GarantiaHistorialClienteProps) {
-  const { casos, proyectos } = data
+  const { casos, proyectos, modulos } = data
 
   const proyectoMap = useMemo(() => {
     const map = new Map<string, string>()
@@ -62,7 +46,7 @@ export function GarantiaHistorialCliente({ clienteId, data }: GarantiaHistorialC
           <p className="text-sm text-text-muted mt-1">Historial de reportes de garantía</p>
         </div>
         {proyectosEntregados.length > 0 && (
-          <ReportarGarantiaModal clienteId={clienteId} proyectos={proyectosEntregados} />
+          <ReportarGarantiaModal clienteId={clienteId} proyectos={proyectosEntregados} modulos={modulos} />
         )}
       </header>
 

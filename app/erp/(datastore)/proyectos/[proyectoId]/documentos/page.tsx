@@ -5,8 +5,16 @@ import { useParams, useRouter } from 'next/navigation'
 import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { Modal } from '@/components/veta/modal'
-import { ImagePicker } from '@/components/veta/image-picker'
-import { useDataStore, type DocumentoProyecto, type MacroFaseProyecto, type AlojadorDocumento } from '@/lib/data'
+import { SlotImagen } from '@/components/imagen/slot-imagen'
+import { SLOT_DOCUMENTO_IMAGEN } from '@/lib/imagen/slots/internos'
+import { leerImagenes } from '@/lib/imagen/persistencia'
+import type { ImagenGuardada } from '@/lib/imagen/tipos'
+import type { DocumentoProyecto, MacroFaseProyecto, AlojadorDocumento } from '@/lib/data'
+import { useProyectoSnapshot } from '@/lib/data/queries/proyecto-compat'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { TABLAS_PROYECTO_SNAPSHOT } from '@/lib/data/queries/ProyectoSnapBridge'
+import { proyectoKeys } from '@/lib/data/queries/queryKeys'
+import { useCrearDocumentoProyectoMutation, useEliminarDocumentoProyectoMutation } from '@/lib/data/queries/useDocumentosQueries'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 
 const MACRO_FASES: MacroFaseProyecto[] = ['pre_venta', 'cotizacion', 'produccion', 'instalacion', 'post_venta']
@@ -29,23 +37,28 @@ export default function DocumentosPage() {
   const params = useParams()
   const router = useRouter()
   const proyectoId = params.proyectoId as string
-  const store = useDataStore()
-  const version = store.getVersion()
+  const { data: snap } = useProyectoSnapshot(proyectoId)
+  useInvalidarAlCambiarTablas(proyectoKeys.detalle(proyectoId), TABLAS_PROYECTO_SNAPSHOT)
+  const { mutateAsync: crearDocumento } = useCrearDocumentoProyectoMutation()
+  const { mutateAsync: eliminarDocumento } = useEliminarDocumentoProyectoMutation()
 
-  const proyecto = store.proyectos.obtenerPorId(proyectoId)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const documentos = useMemo(() => proyecto ? store.documentosProyecto.porProyecto(proyectoId) : [], [proyectoId, store, version])
+  const proyecto = snap?.proyecto ?? null
+  const documentos = useMemo<DocumentoProyecto[]>(() => proyecto ? snap?.documentos ?? [] : [], [proyecto, snap])
 
   const [modalAbierto, setModalAbierto] = useState(false)
   const [tab, setTab] = useState<Tab>('imagen')
   const [etapa, setEtapa] = useState<MacroFaseProyecto>('pre_venta')
   const [nombre, setNombre] = useState('')
-  const [imagenes, setImagenes] = useState<string[]>([])
+  const [imagenes, setImagenes] = useState<ImagenGuardada[]>([])
   const [urlDrive, setUrlDrive] = useState('')
   const [idAEliminar, setIdAEliminar] = useState<string | null>(null)
 
   const { guard: guardSubmitImagen, isPending: guardandoImagen } = usePendingGuard()
   const { guard: guardSubmitDrive, isPending: guardandoDrive } = usePendingGuard()
+
+  if (!snap) {
+    return <div className="mx-auto max-w-6xl px-6 py-6"><p className="text-text-muted">Cargando proyecto…</p></div>
+  }
 
   if (!proyecto) {
     return (
@@ -62,11 +75,11 @@ export default function DocumentosPage() {
 
   const handleSubmitImagen = async () => {
     if (imagenes.length === 0) return
-    await store.documentosProyecto.crear({
+    await crearDocumento({
       proyectoId,
       etapa,
       alojador: 'r2',
-      url: imagenes[0],
+      imagenes: imagenes.slice(0, 1),
       nombre: nombre || `Imagen ${ETAPA_LABELS[etapa]}`,
     })
     resetForm()
@@ -75,11 +88,11 @@ export default function DocumentosPage() {
 
   const handleSubmitDrive = async () => {
     if (!urlDrive.trim()) return
-    await store.documentosProyecto.crear({
+    await crearDocumento({
       proyectoId,
       etapa,
       alojador: 'drive_veta_erp',
-      url: urlDrive.trim(),
+      imagenes: [{ url: urlDrive.trim() }],
       nombre: nombre || `Enlace Drive ${ETAPA_LABELS[etapa]}`,
     })
     resetForm()
@@ -88,7 +101,7 @@ export default function DocumentosPage() {
 
   const handleEliminar = async () => {
     if (!idAEliminar) return
-    await store.documentosProyecto.eliminar(idAEliminar)
+    await eliminarDocumento(idAEliminar)
     setIdAEliminar(null)
   }
 
@@ -142,7 +155,7 @@ export default function DocumentosPage() {
                       {doc.alojador === 'r2' ? (
                         <div className="aspect-video bg-bg-paper">
                           {/* eslint-disable-next-line @next/next/no-img-element -- URL mock/blob: temporal, no asset estático optimizable */}
-                          <img src={doc.url} alt={doc.nombre} className="h-full w-full object-cover" />
+                          <img src={leerImagenes(doc.imagenes)[0]?.url ?? ''} alt={leerImagenes(doc.imagenes)[0]?.alt ?? doc.nombre} className="h-full w-full object-cover" />
                         </div>
                       ) : (
                         <div className="aspect-video flex items-center justify-center bg-bg-paper">
@@ -230,12 +243,10 @@ export default function DocumentosPage() {
 
           {tab === 'imagen' ? (
             <div className="space-y-3">
-              <ImagePicker
-                label="Subir imagen"
+              <SlotImagen
+                slot={SLOT_DOCUMENTO_IMAGEN}
                 value={imagenes}
                 onChange={setImagenes}
-                multiple={false}
-                uploadToR2
                 r2Prefix="documentos"
               />
               <div className="flex justify-end pt-2">

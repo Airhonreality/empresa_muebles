@@ -7,6 +7,7 @@ import { Briefcase, Calculator, BarChart3, Menu } from 'lucide-react'
 import { ErpSidebar } from '@/components/veta/erp-sidebar'
 import { ErpMobileMenu } from '@/components/veta/erp-mobile-menu'
 import { MobileDockSlotProvider } from '@/components/veta/mobile-dock'
+import { EMISOR } from '@/lib/negocio/emisor'
 
 export function ErpShell({ children, usuario }: { children: React.ReactNode; usuario: { nombre: string; rol: string } | null }) {
   // /erp/login y /erp/login/activar (D-08b, F10 2026-08-15) son las únicas
@@ -62,7 +63,7 @@ export function ErpShell({ children, usuario }: { children: React.ReactNode; usu
           {/* Footer */}
           <footer className="border-t border-border-subtle bg-bg-paper hidden md:block print:hidden">
             <div className="mx-auto px-6 py-4 text-center text-xs text-text-muted">
-              ERP Hermanos García González S.A.S. · Datos de prueba
+              ERP {EMISOR.razonSocial}. · Datos de prueba
             </div>
           </footer>
         </div>

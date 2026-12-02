@@ -2,29 +2,18 @@
 
 import { useEffect, useRef } from 'react'
 import { useParams, useSearchParams } from 'next/navigation'
+import Image from 'next/image'
 import { CotizadorCompatProvider, useCotizadorCompat } from '@/lib/data/queries/cotizador-compat'
 import { Button } from '@/components/veta/button'
 import { numeroALetrasPesos } from '@/lib/utils/numero-a-letras'
 import { repartirHitos } from '@/lib/dinero/calculo'
 import { MESES_ES } from '@/lib/catalogos/meses'
+import { EMISOR } from '@/lib/negocio/emisor'
 
 // Cuenta de cobro estándar Colombia (t-163 / t-178), mismo pipeline que el contrato:
 // página imprimible + window.print(), NO PDF binario. Se eliminó el generador
 // @pdfme/generator de este flujo porque fallaba en runtime (basePdf null y el
 // plugin de tipo 'html' no existe).
-
-const EMISOR = {
-  nombre: 'Hermanos García González S.A.S',
-  nit: '901421357-9',
-  domicilio: 'Cra 72a 71a 57, Bogotá D.C., Colombia',
-  repLegal: 'Airhon Javier García Rozo',
-  cc: '123.350.6023',
-  email: 'Vetadeoro.co@gmail.com',
-  telefono: '302 5922101',
-  banco: 'Bancolombia',
-  tipoCuenta: 'Cuenta de Ahorros',
-  numeroCuenta: '62700003257',
-}
 
 function parseNum(s: string | null | undefined): number {
   const n = Number(s)
@@ -149,12 +138,12 @@ function CuentaCobroPrintInner({ proyectoId }: { proyectoId: string }) {
       <div className="cuenta-print">
         <div className="cuenta-brand">
           <div>
-            <h1>{EMISOR.nombre}</h1>
+            <h1>{EMISOR.razonSocial}</h1>
             <p className="cuenta-subtitle">Veta Dorada®</p>
             <div className="cuenta-contact">
               NIT: {EMISOR.nit}<br />
               Domicilio: {EMISOR.domicilio}<br />
-              {EMISOR.email} | {EMISOR.telefono}
+              {EMISOR.email} | {EMISOR.telefono.legal}
             </div>
           </div>
           <div className="cuenta-meta">
@@ -171,10 +160,10 @@ function CuentaCobroPrintInner({ proyectoId }: { proyectoId: string }) {
         <div className="cuenta-partes">
           <div className="cuenta-parte">
             <h4>Emitido por</h4>
-            <p><strong>{EMISOR.nombre}</strong></p>
+            <p><strong>{EMISOR.razonSocial}</strong></p>
             <p>NIT: {EMISOR.nit}</p>
             <p>{EMISOR.domicilio}</p>
-            <p>{EMISOR.email} | {EMISOR.telefono}</p>
+            <p>{EMISOR.email} | {EMISOR.telefono.legal}</p>
             <p>Representante Legal: {EMISOR.repLegal}<br />C.C. No. {EMISOR.cc}</p>
           </div>
           <div className="cuenta-parte">
@@ -205,7 +194,7 @@ function CuentaCobroPrintInner({ proyectoId }: { proyectoId: string }) {
             <strong>Valor en letras:</strong> {valorLetras}
           </div>
           <div className="cuenta-valor-pie">
-            Pagaderos a la cuenta autorizada de {EMISOR.nombre} (NIT: {EMISOR.nit})
+            Pagaderos a la cuenta autorizada de {EMISOR.razonSocial} (NIT: {EMISOR.nit})
           </div>
         </div>
 
@@ -215,7 +204,7 @@ function CuentaCobroPrintInner({ proyectoId }: { proyectoId: string }) {
             <p><strong>Entidad Bancaria:</strong> {EMISOR.banco}</p>
             <p><strong>Tipo de Cuenta:</strong> {EMISOR.tipoCuenta}</p>
             <p><strong>Número de Cuenta:</strong> {EMISOR.numeroCuenta}</p>
-            <p><strong>Titular:</strong> {EMISOR.nombre} (NIT: {EMISOR.nit})</p>
+            <p><strong>Titular:</strong> {EMISOR.razonSocial} (NIT: {EMISOR.nit})</p>
           </div>
         </div>
 
@@ -233,19 +222,19 @@ function CuentaCobroPrintInner({ proyectoId }: { proyectoId: string }) {
             <div className="cuenta-firma-title">El Contratista</div>
             <div className="cuenta-firma-line" />
             <span className="cuenta-firma-wrap">
-              <img src="/firma_representante.png" alt="Firma" className="cuenta-firma-img" />
+              <Image src="/firma_representante.png" alt="Firma" width={932} height={323} unoptimized loading="eager" className="cuenta-firma-img" />
               Firma: ______________________
             </span>
             <div className="cuenta-firma-datos">
               <strong>Nombre: {EMISOR.repLegal}</strong><br />
-              Representante Legal - {EMISOR.nombre}<br />
+              Representante Legal - {EMISOR.razonSocial}<br />
               C.C. No. {EMISOR.cc}
             </div>
           </div>
         </div>
 
         <div className="cuenta-pie">
-          {EMISOR.nombre} · NIT {EMISOR.nit} · {EMISOR.domicilio}<br />
+          {EMISOR.razonSocial} · NIT {EMISOR.nit} · {EMISOR.domicilio}<br />
           Veta Dorada® es marca comercial registrada. Documento generado electrónicamente.
         </div>
       </div>

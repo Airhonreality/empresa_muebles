@@ -6,12 +6,13 @@ import { Suspense } from 'react'
 import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { SmartSearch } from '@/components/veta/smart-search'
-import { ProductoFormModal } from '@/components/veta/producto-form-modal'
+import { ProductoFormModal } from '@/components/negocio/producto-form-modal'
 import { Package } from 'lucide-react'
 import { type ProductoCatalogo, type PlantillaEspacio } from '@/lib/data'
 import { useCatalogoCompat } from '@/lib/data/queries/catalogo-compat'
-import { crearPlantillaEspacioAction, eliminarPlantillaEspacioAction, listarPlantillasEspacioAction } from '@/lib/data/actions/core'
-import { PlantillaEditorModal } from '@/components/veta/PlantillaEditorModal'
+import { listarPlantillasEspacioAction } from '@/lib/data/actions/core'
+import { useEliminarPlantillaEspacioMutation } from '@/lib/data/queries/usePlantillasQueries'
+import { PlantillaEditorModal } from '@/components/negocio/PlantillaEditorModal'
 import { formatRelativeDate } from '@/lib/utils/format'
 import { formatCurrency } from '@/lib/utils/format'
 
@@ -23,6 +24,7 @@ function parseNum(s: string | null | undefined): number {
 
 function CatalogoPageContent() {
   const { store } = useCatalogoCompat()
+  const eliminarPlantillaMut = useEliminarPlantillaEspacioMutation()
   const searchParams = useSearchParams()
   const productos = store.catalogo.listar()
 
@@ -113,7 +115,7 @@ function CatalogoPageContent() {
   const eliminarPlantilla = async (id: string) => {
     if (!window.confirm('¿Eliminar esta plantilla del catálogo? Las instancias ya creadas conservan sus datos.')) return
     try {
-      await eliminarPlantillaEspacioAction(id)
+      await eliminarPlantillaMut.mutateAsync(id)
       void cargarPlantillas()
     } catch (err) {
       console.error('No se pudo eliminar plantilla:', err)

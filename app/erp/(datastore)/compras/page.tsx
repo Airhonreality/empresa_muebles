@@ -9,10 +9,15 @@ import { DataTable, type DataTableColumn } from '@/components/veta/data-table'
 import { Modal } from '@/components/veta/modal'
 import { MoneyInput } from '@/components/veta/money-input'
 import { SmartSearch } from '@/components/veta/smart-search'
-import { ProveedorFormModal } from '@/components/veta/proveedor-form-modal'
-import { useDataStore, type EstadoOrdenCompra, type MecanicaPagoOC, type OrdenCompra, type Proyecto, type Proveedor } from '@/lib/data'
+import { ProveedorFormModal } from '@/components/negocio/proveedor-form-modal'
+import type { EstadoOrdenCompra, MecanicaPagoOC, OrdenCompra, Proyecto, Proveedor, RegistroGateCaja, Verificacion } from '@/lib/data'
+import { useComprasSnapshot, TABLAS_COMPRAS } from '@/lib/data/queries/useComprasQueries'
+import { useUsuarioActual } from '@/lib/data/queries/useSesionQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { comprasKeys } from '@/lib/data/queries/queryKeys'
 import { puedeCrearOrdenCompra } from '@/lib/modules/f4/gates'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
+import { useActualizarEstadoOrdenCompraMutation, useCrearOrdenCompraMutation } from '@/lib/data/queries/useComprasQueries'
 import { formatCurrency } from '@/lib/utils/format'
 
 function numDe(s: string | null | undefined): number {
@@ -51,6 +56,12 @@ function getEstadoBadgeTone(estado: EstadoOrdenCompra): 'neutral' | 'warning' | 
 
 const ROLES_FLUJO_APROBACION = ['admin', 'finanzas']
 
+const SIN_ORDENES: OrdenCompra[] = []
+const SIN_PROVEEDORES: Proveedor[] = []
+const SIN_PROYECTOS: Proyecto[] = []
+const SIN_REGISTROS_GATE: RegistroGateCaja[] = []
+const SIN_VERIFICACIONES: Verificacion[] = []
+
 interface FormNuevaOrden {
   proyectoId: string
   proveedorId: string
@@ -71,13 +82,16 @@ const FORM_INICIAL: FormNuevaOrden = {
 
 export default function ComprasPage() {
   const router = useRouter()
-  const store = useDataStore()
+  const { data: snap } = useComprasSnapshot()
+  useInvalidarAlCambiarTablas(comprasKeys.snapshot, TABLAS_COMPRAS)
+  const { data: usuario } = useUsuarioActual()
+  const { mutateAsync: crearOrdenCompra } = useCrearOrdenCompraMutation()
+  const { mutateAsync: actualizarEstadoOrden } = useActualizarEstadoOrdenCompraMutation()
 
-  const ordenes = store.ordenesCompra.listar()
-  const proveedores = store.proveedores.listar()
-  const proyectos = store.proyectos.listar()
-  const registrosGate = store.registrosGateCaja.listar()
-  const usuario = store.auth.usuarioActual()
+  const ordenes = snap?.ordenesCompra ?? SIN_ORDENES
+  const proveedores = snap?.proveedores ?? SIN_PROVEEDORES
+  const proyectos = snap?.proyectos ?? SIN_PROYECTOS
+  const registrosGate = snap?.registrosGateCaja ?? SIN_REGISTROS_GATE
 
   const proveedorMap = (() => {
     const m = new Map<string, Proveedor>()
@@ -120,7 +134,7 @@ export default function ComprasPage() {
   const [ordenACancelar, setOrdenACancelar] = useState<OrdenCompra | null>(null)
 
   const proyectoSel = formNueva.proyectoId ? proyectoMap.get(formNueva.proyectoId) ?? null : null
-  const verificacionesProyecto = formNueva.proyectoId ? store.verificaciones.porProyecto(formNueva.proyectoId) : []
+  const verificacionesProyecto = formNueva.proyectoId && snap ? snap.verificaciones.filter(v => v.proyectoId === formNueva.proyectoId) : SIN_VERIFICACIONES
   const guardCrearOk = puedeCrearOrdenCompra(proyectoSel, verificacionesProyecto)
 
   const montoNum = numDe(formNueva.montoTotal)
@@ -139,7 +153,7 @@ export default function ComprasPage() {
 
   const handleCrearOrden = useCallback(async () => {
     if (!puedeCrear) return
-    const result = await store.ordenesCompra.crear({
+    const result = await crearOrdenCompra({
       proveedorId: formNueva.proveedorId,
       proyectoId: formNueva.proyectoId || null,
       montoTotal: formNueva.montoTotal,
@@ -151,30 +165,30 @@ export default function ComprasPage() {
       setMostrarCrear(false)
       setFormNueva(FORM_INICIAL)
     }
-  }, [formNueva, puedeCrear, store])
+  }, [formNueva, puedeCrear, crearOrdenCompra])
 
   const handleAprobar = useCallback(async (orden: OrdenCompra) => {
-    await store.ordenesCompra.actualizarEstado(orden.id, 'aprobada')
-  }, [store])
+    await actualizarEstadoOrden({ id: orden.id, estado: 'aprobada' })
+  }, [actualizarEstadoOrden])
 
   const handleEnviarAPago = useCallback(async (orden: OrdenCompra) => {
-    await store.ordenesCompra.actualizarEstado(orden.id, 'en_pago')
-  }, [store])
+    await actualizarEstadoOrden({ id: orden.id, estado: 'en_pago' })
+  }, [actualizarEstadoOrden])
 
   const handleRechazar = useCallback(async () => {
     if (!ordenARechazar || !motivoRechazo.trim()) return
-    await store.ordenesCompra.actualizarEstado(ordenARechazar.id, 'rechazada')
+    await actualizarEstadoOrden({ id: ordenARechazar.id, estado: 'rechazada' })
     setOrdenARechazar(null)
     setMotivoRechazo('')
-  }, [ordenARechazar, motivoRechazo, store])
+  }, [ordenARechazar, motivoRechazo, actualizarEstadoOrden])
 
   const handleCancelar = useCallback(async () => {
     if (!ordenACancelar) return
-    await store.ordenesCompra.actualizarEstado(ordenACancelar.id, 'cancelada')
+    await actualizarEstadoOrden({ id: ordenACancelar.id, estado: 'cancelada' })
     setOrdenACancelar(null)
-  }, [ordenACancelar, store])
+  }, [ordenACancelar, actualizarEstadoOrden])
 
-  const usuarioPuedeFlujo = ROLES_FLUJO_APROBACION.includes(usuario.rol)
+  const usuarioPuedeFlujo = usuario ? ROLES_FLUJO_APROBACION.includes(usuario.rol) : false
 
   const columnas: DataTableColumn<OrdenCompra>[] = [
     {

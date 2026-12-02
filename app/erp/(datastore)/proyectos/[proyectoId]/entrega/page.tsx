@@ -8,7 +8,16 @@ import { SlotImagen } from '@/components/imagen/slot-imagen'
 import { urlsDe } from '@/lib/imagen/persistencia'
 import type { ImagenGuardada } from '@/lib/imagen/tipos'
 import { SLOT_ENTREGA_FOTOS } from '@/lib/imagen/slots/internos'
-import { useDataStore, type EstadoActaEntrega } from '@/lib/data'
+import type { EstadoActaEntrega } from '@/lib/data'
+import { useProyectoSnapshot } from '@/lib/data/queries/proyecto-compat'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { TABLAS_PROYECTO_SNAPSHOT } from '@/lib/data/queries/ProyectoSnapBridge'
+import { proyectoKeys } from '@/lib/data/queries/queryKeys'
+import {
+  useEnviarActaEntregaMutation,
+  useFirmarActaEntregaMutation,
+  useGenerarActaEntregaMutation,
+} from '@/lib/data/queries/useEntregaQueries'
 
 const ETIQUETA_ESTADO: Record<EstadoActaEntrega, string> = {
   generada: 'Generada',
@@ -26,19 +35,24 @@ export default function EntregaPage() {
   const params = useParams()
   const router = useRouter()
   const proyectoId = params.proyectoId as string
-  const store = useDataStore()
-  const version = store.getVersion()
+  const { data: snap } = useProyectoSnapshot(proyectoId)
+  useInvalidarAlCambiarTablas(proyectoKeys.detalle(proyectoId), TABLAS_PROYECTO_SNAPSHOT)
+  const generarActa = useGenerarActaEntregaMutation()
+  const enviarActa = useEnviarActaEntregaMutation()
+  const firmarActa = useFirmarActaEntregaMutation()
 
-  const proyecto = store.proyectos.obtenerPorId(proyectoId)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const instalaciones = useMemo(() => proyecto ? store.instalaciones.porProyecto(proyectoId) : [], [proyectoId, store, version])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const acta = useMemo(() => proyecto ? store.actasEntrega.porProyecto(proyectoId) : undefined, [proyectoId, store, version])
+  const proyecto = snap?.proyecto ?? null
+  const instalaciones = useMemo(() => proyecto ? snap?.instalaciones ?? [] : [], [proyecto, snap])
+  const acta = useMemo(() => proyecto ? snap?.acta ?? undefined : undefined, [proyecto, snap])
 
   const [holgura, setHolgura] = useState('12')
   const [observaciones, setObservaciones] = useState('')
   const [fotos, setFotos] = useState<ImagenGuardada[]>([])
   const [error, setError] = useState<string | null>(null)
+
+  if (!snap) {
+    return <div className="mx-auto max-w-6xl px-6 py-6"><p className="text-text-muted">Cargando proyecto…</p></div>
+  }
 
   if (!proyecto) {
     return (
@@ -66,10 +80,13 @@ export default function EntregaPage() {
       setError('La holgura operativa debe ser un número mayor a 0 días.')
       return
     }
-    const resultado = await store.actasEntrega.generar(proyectoId, {
-      holguraOperativaDias: holguraDias,
-      fotos,
-      observaciones: observaciones.trim() || null,
+    const resultado = await generarActa.mutateAsync({
+      proyectoId,
+      data: {
+        holguraOperativaDias: holguraDias,
+        fotos,
+        observaciones: observaciones.trim() || null,
+      },
     })
     if (!resultado) {
       setError('No se pudo generar el acta: se requiere una instalación "Instalada" previa.')
@@ -198,7 +215,7 @@ export default function EntregaPage() {
 
             {acta.estado === 'generada' && (
               <div className="pt-1">
-                <Button variant="primary" size="md" onClick={async () => await store.actasEntrega.enviar(acta.id)}>
+                <Button variant="primary" size="md" onClick={async () => await enviarActa.mutateAsync(acta.id)}>
                   Enviar al cliente
                 </Button>
               </div>
@@ -209,7 +226,7 @@ export default function EntregaPage() {
                 <p className="text-xs text-text-muted">
                   Firma digital diferida (compartida con E-13): por ahora se registra manualmente.
                 </p>
-                <Button variant="primary" size="md" onClick={async () => await store.actasEntrega.firmar(acta.id)}>
+                <Button variant="primary" size="md" onClick={async () => await firmarActa.mutateAsync(acta.id)}>
                   Registrar como firmada
                 </Button>
               </div>

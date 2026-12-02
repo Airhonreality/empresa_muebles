@@ -9,12 +9,21 @@ import { useMemo, useState } from 'react'
 import { Badge } from '@/components/veta/badge'
 import { Button, LinkButton } from '@/components/veta/button'
 import { ImagePicker } from '@/components/veta/image-picker'
-import { useDataStore, type AtributoTecnico } from '@/lib/data'
+import type { AtributoTecnico } from '@/lib/data'
+import { useAtributosTecnicosAdminQuery } from '@/lib/data/queries/usePortafolioQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { atributosTecnicosKeys } from '@/lib/data/queries/queryKeys'
 import { TIPOS_ESPACIO, labelTipoEspacio } from '@/lib/catalogos/tipos-espacio'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
+import {
+  useActualizarAtributoTecnicoMutation,
+  useCrearAtributoTecnicoMutation,
+  useEliminarAtributoTecnicoMutation,
+} from '@/lib/data/queries/usePortafolioQueries'
 
 function FilaAtributoTecnico({ atributo }: { atributo: AtributoTecnico }) {
-  const store = useDataStore()
+  const actualizarAtributo = useActualizarAtributoTecnicoMutation()
+  const eliminarAtributo = useEliminarAtributoTecnicoMutation()
   const [editando, setEditando] = useState(false)
   const [titulo, setTitulo] = useState(atributo.titulo)
   const [cuerpo, setCuerpo] = useState(atributo.cuerpo)
@@ -26,19 +35,19 @@ function FilaAtributoTecnico({ atributo }: { atributo: AtributoTecnico }) {
   const commitOrden = () => {
     const valor = parseInt(ordenInput, 10)
     if (!isNaN(valor) && valor !== atributo.orden) {
-      void store.atributosTecnicos.actualizar(atributo.id, { orden: valor })
+      void actualizarAtributo.mutateAsync({ id: atributo.id, partial: { orden: valor } })
     } else {
       setOrdenInput(String(atributo.orden))
     }
   }
 
   const handleGuardar = async () => {
-    await store.atributosTecnicos.actualizar(atributo.id, {
+    await actualizarAtributo.mutateAsync({ id: atributo.id, partial: {
       titulo,
       cuerpo,
       badge: badge || null,
       imagenUrl: imagenUrl || null,
-    })
+    } })
     setEditando(false)
   }
 
@@ -134,7 +143,7 @@ function FilaAtributoTecnico({ atributo }: { atributo: AtributoTecnico }) {
             variant="ghost"
             size="md"
             className="h-7 px-2 text-xs"
-            onClick={() => void store.atributosTecnicos.actualizar(atributo.id, { visible: !atributo.visible })}
+            onClick={() => void actualizarAtributo.mutateAsync({ id: atributo.id, partial: { visible: !atributo.visible } })}
           >
             {atributo.visible ? 'Ocultar' : 'Mostrar'}
           </Button>
@@ -142,7 +151,7 @@ function FilaAtributoTecnico({ atributo }: { atributo: AtributoTecnico }) {
             variant="ghost"
             size="md"
             className="h-7 px-2 text-xs text-red-600"
-            onClick={() => void store.atributosTecnicos.eliminar(atributo.id)}
+            onClick={() => void eliminarAtributo.mutateAsync(atributo.id)}
           >
             Eliminar
           </Button>
@@ -153,11 +162,10 @@ function FilaAtributoTecnico({ atributo }: { atributo: AtributoTecnico }) {
 }
 
 export default function AtributosTecnicosPage() {
-  const store = useDataStore()
-  const version = store.getVersion()
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const atributos = useMemo(() => store.atributosTecnicos.listar(), [store, version])
+  const crearAtributo = useCrearAtributoTecnicoMutation()
+  const { data: atributosData } = useAtributosTecnicosAdminQuery()
+  useInvalidarAlCambiarTablas(atributosTecnicosKeys.listado, ['atributos_tecnicos'])
+  const atributos = useMemo<AtributoTecnico[]>(() => atributosData ?? [], [atributosData])
 
   const [tipoEspacio, setTipoEspacio] = useState('')
   const [titulo, setTitulo] = useState('')
@@ -176,7 +184,7 @@ export default function AtributosTecnicosPage() {
     setIsSaving(true)
     setError(null)
     try {
-      await store.atributosTecnicos.crear({ tipoEspacio, titulo, cuerpo, badge: badge || null, imagenUrl })
+      await crearAtributo.mutateAsync({ tipoEspacio, titulo, cuerpo, badge: badge || null, imagenUrl })
       setTitulo('')
       setCuerpo('')
       setBadge('')

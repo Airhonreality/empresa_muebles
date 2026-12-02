@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useCallback } from "react";
+import Image from "next/image";
 import { Button } from "@/components/veta/button";
 import { MarkdownContent } from "@/components/veta/markdown-content";
 import { InputField } from "@/components/veta/input-field";
@@ -88,7 +89,7 @@ type FormContrato = {
 export function ContratoModal({ proyecto, cliente, clientes, espacios, itemsPorEspacio, catalogo, valorTotalCotizacion, contratoExistente, hitosExistentes, onClose, onSaved }: ContratoModalProps) {
   const router = useRouter();
   // t-166: escribe por el MISMO layer que lee la pantalla (snapshot de TanStack). Antes usaba
-  // `useDataStore()` —el store global drizzle— y por eso la edición del cliente tardaba hasta
+  // `store de datos (retirado)` —el store global drizzle— y por eso la edición del cliente tardaba hasta
   // el siguiente ciclo de long-poll en verse en pantalla.
   const { store } = useCotizadorCompat();
   const productMap = useMemo(() => new Map(catalogo.map((p) => [p.id, p])), [catalogo]);
@@ -682,10 +683,14 @@ export function ContratoModal({ proyecto, cliente, clientes, espacios, itemsPorE
                     {(bloque.espacio.fotosDisenio ?? []).length > 0 && (
                       <div className="mt-1 flex flex-wrap gap-2">
                         {(bloque.espacio.fotosDisenio ?? []).map((url, i) => (
-                          <img
+                          <Image
                             key={i}
                             src={url}
                             alt=""
+                            width={80}
+                            height={48}
+                            unoptimized
+                            loading="eager"
                             className="h-12 w-auto max-w-[80px] rounded-sm border border-border-subtle object-cover"
                           />
                         ))}

@@ -6,7 +6,7 @@ import type { ProductoTienda } from '@/lib/data';
 import { SITE_URL } from '@/lib/seo/jsonld';
 import { socialMeta } from '@/lib/seo/social';
 
-// Server Component (auditoría 2026-08-15, A3): antes 'use client' con useDataStore(), que ya no
+// Server Component (auditoría 2026-08-15, A3): antes 'use client' con store de datos (retirado), que ya no
 // hidrata el árbol público (ver app/layout.tsx) — trae los productos visibles por Server Action
 // escopada (lib/data/actions/public.ts) en vez del snapshot completo del ERP.
 export const dynamic = 'force-dynamic';

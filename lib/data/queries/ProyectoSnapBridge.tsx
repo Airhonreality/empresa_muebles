@@ -5,7 +5,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useStoreChange } from '@/lib/data'
 import { proyectoKeys } from './queryKeys'
 
-const TABLAS_PROYECTO = new Set<string>([
+// Tablas que alimentan el snapshot de la ficha de proyecto (lecturas-proyecto.ts). Exportado para que las
+// pantallas de ciclo de producción que no montan este bridge invaliden el mismo snapshot.
+export const TABLAS_PROYECTO_SNAPSHOT = [
   'proyectos',
   'clientes',
   'espacio_variantes',
@@ -27,7 +29,13 @@ const TABLAS_PROYECTO = new Set<string>([
   'modulos_artefactos',
   'productos_catalogo',
   'cuentas_financieras',
-])
+  'checks_produccion',
+  'novedades_criticas',
+  'comunicaciones_progreso',
+  'documentos_proyecto',
+] as const
+
+const TABLAS_PROYECTO = new Set<string>(TABLAS_PROYECTO_SNAPSHOT)
 
 export function ProyectoSnapBridge({ proyectoId }: { proyectoId: string }) {
   const qc = useQueryClient()

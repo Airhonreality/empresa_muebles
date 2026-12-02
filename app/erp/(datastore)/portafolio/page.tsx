@@ -9,7 +9,17 @@ import { useRouter } from 'next/navigation'
 import { Badge } from '@/components/veta/badge'
 import { Button, LinkButton } from '@/components/veta/button'
 import { Busqueda } from '@/components/veta/busqueda'
-import { useDataStore, type Portafolio } from '@/lib/data'
+import type { Portafolio, Proyecto } from '@/lib/data'
+import { usePortafolioSnapshot, TABLAS_PORTAFOLIO } from '@/lib/data/queries/usePortafolioQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { portafolioKeys } from '@/lib/data/queries/queryKeys'
+import {
+  useActualizarPortafolioMutation,
+  useDespublicarPortafolioMutation,
+  useEliminarPortafolioMutation,
+  usePublicarPortafolioMutation,
+} from '@/lib/data/queries/usePortafolioQueries'
+import { urlsDe } from '@/lib/imagen/persistencia'
 import { TIPOS_ESPACIO, labelTipoEspacio } from '@/lib/catalogos/tipos-espacio'
 import { useSmartSearch } from '@/lib/hooks/useSmartSearch'
 
@@ -38,7 +48,7 @@ function TarjetaEspacioAdmin({
   onEliminar: () => void
 }) {
   const [ordenInput, setOrdenInput] = useState(String(entrada.orden))
-  const imagenUrl = entrada.imagenPortafolioUrl || entrada.galeriaPortafolioUrl[0]
+  const imagenUrl = entrada.imagenPortafolioUrl || urlsDe(entrada.galeriaPortafolioUrl)[0]
   const [confirmandoEliminar, setConfirmandoEliminar] = useState(false)
 
   const commitOrden = () => {
@@ -108,15 +118,19 @@ function TarjetaEspacioAdmin({
   )
 }
 
-export default function PortafolioAdminPage() {
-  const store = useDataStore()
-  const router = useRouter()
-  const version = store.getVersion()
+const SIN_ENTRADAS: Portafolio[] = []
+const SIN_PROYECTOS: Proyecto[] = []
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const entradas = useMemo(() => store.portafolio.listar(), [store, version])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const proyectos = useMemo(() => store.proyectos.listar(), [store, version])
+export default function PortafolioAdminPage() {
+  const { data: snap } = usePortafolioSnapshot()
+  useInvalidarAlCambiarTablas(portafolioKeys.snapshot, TABLAS_PORTAFOLIO)
+  const { mutateAsync: publicarPortafolio } = usePublicarPortafolioMutation()
+  const { mutateAsync: despublicarPortafolio } = useDespublicarPortafolioMutation()
+  const { mutateAsync: eliminarPortafolio } = useEliminarPortafolioMutation()
+  const actualizarPortafolio = useActualizarPortafolioMutation()
+  const router = useRouter()
+  const entradas = useMemo<Portafolio[]>(() => snap?.portafolio ?? SIN_ENTRADAS, [snap])
+  const proyectos = useMemo(() => snap?.proyectos ?? SIN_PROYECTOS, [snap])
 
   const proyectoNombreMap = useMemo(() => {
     const map = new Map<string, string>()
@@ -278,23 +292,23 @@ export default function PortafolioAdminPage() {
                       entrada={entrada}
                       onTogglePublicar={() => {
                         if (entrada.publicado) {
-                          void store.portafolio.despublicar(entrada.id)
+                          void despublicarPortafolio(entrada.id)
                         } else {
-                          void store.portafolio.publicar(entrada.id)
+                          void publicarPortafolio(entrada.id)
                         }
                       }}
                       onToggleDestacado={() => {
-                        void store.portafolio.actualizar(entrada.id, { destacado: !entrada.destacado })
+                        void actualizarPortafolio.mutateAsync({ id: entrada.id, data: { destacado: !entrada.destacado } })
                       }}
                       onChangeOrden={(nuevoOrden) => {
-                        void store.portafolio.actualizar(entrada.id, { orden: nuevoOrden })
+                        void actualizarPortafolio.mutateAsync({ id: entrada.id, data: { orden: nuevoOrden } })
                       }}
                       onEliminar={() => {
                         const confirma = window.confirm(
                           `¿Eliminar "${entrada.titulo}" del portafolio?\n\nEsta acción no se puede deshacer. No afecta al proyecto padre ni a sus otros espacios.`
                         )
                         if (confirma) {
-                          void store.portafolio.eliminar(entrada.id).then((ok) => { if (ok) router.refresh() })
+                          void eliminarPortafolio(entrada.id).then((ok) => { if (ok) router.refresh() })
                         }
                       }}
                     />

@@ -5,31 +5,31 @@ import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { Busqueda } from '@/components/veta/busqueda'
 import { Modal } from '@/components/veta/modal'
-import { useDataStore, type Cliente, type Modulo, type Proyecto, type Instalacion, type CasoGarantia } from '@/lib/data'
+import type { Cliente, Modulo, Proyecto, Instalacion, CasoGarantia } from '@/lib/data'
+import { useTallerSnapshot, useActualizarEstadoModuloMutation } from '@/lib/data/queries/useTallerQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { tallerKeys } from '@/lib/data/queries/queryKeys'
 import { transicionModuloValida } from '@/lib/modules/f4f5f6/gates'
 import { useSmartSearch } from '@/lib/hooks/useSmartSearch'
+import { ESTADOS_MODULO, ETIQUETA_ESTADO_MODULO } from '@/lib/dominio/estados-taller'
+import { ETIQUETA_ESTADO_GARANTIA } from '@/lib/dominio/estados-garantia'
 
-const ESTADOS_MODULO = ['por_armar', 'en_armado', 'armado', 'en_calidad'] as const
 type EstadoModulo = (typeof ESTADOS_MODULO)[number]
 type EstadoInstalacion = 'programada' | 'en_curso' | 'instalada' | 'fallida'
 type EstadoGarantia = 'reportado' | 'diagnosticado' | 'en_reparacion' | 'resuelto' | 'cerrado'
 
 type EstadoGate = EstadoModulo | EstadoInstalacion | EstadoGarantia | 'instalacion' | 'garantia'
 
+// Gate de taller: módulo y garantía vienen de sus módulos de dominio; el resto son las
+// etiquetas propias del gate (instalación y "Garantía" como tarjeta de caso).
 const ETIQUETA_ESTADO: Record<EstadoGate, string> = {
-  por_armar: 'Por armar',
-  en_armado: 'En armado',
-  armado: 'Armado',
-  en_calidad: 'En calidad',
+  ...ETIQUETA_ESTADO_MODULO,
   programada: 'Instalación',
   en_curso: 'En curso',
   instalada: 'Instalada',
   fallida: 'Fallida',
+  ...ETIQUETA_ESTADO_GARANTIA,
   reportado: 'Garantía',
-  diagnosticado: 'Diagnosticado',
-  en_reparacion: 'En reparación',
-  resuelto: 'Resuelto',
-  cerrado: 'Cerrado',
   instalacion: 'Instalación',
   garantia: 'Garantía',
 }
@@ -79,20 +79,22 @@ const INSTALACION_ACTIVA = new Set<EstadoInstalacion>(['programada', 'en_curso']
 const GARANTIA_ACTIVA = new Set<EstadoGarantia>(['reportado', 'diagnosticado', 'en_reparacion'])
 
 export default function TallerPage() {
-  const store = useDataStore()
-  const version = store.getVersion()
+  const { data: snap } = useTallerSnapshot()
+  useInvalidarAlCambiarTablas(tallerKeys.snapshot, ['proyectos', 'clientes', 'modulos', 'instalaciones', 'casos_garantia'])
+  const { mutateAsync: actualizarEstadoModulo } = useActualizarEstadoModuloMutation()
   const [filtroActivo, setFiltroActivo] = useState<EstadoGate | null>(null)
   const [proyectoSeleccionado, setProyectoSeleccionado] = useState<string | null>(null)
 
   // Agregar datos por proyecto
   const resumenPorProyecto = useMemo(() => {
     const resultado: ResumenProyecto[] = []
-    store.proyectos.listar().forEach(proyecto => {
-      const cliente = proyecto.clienteId ? store.clientes.obtenerPorId(proyecto.clienteId) : undefined
-      const modulos = store.modulos.porProyecto(proyecto.id)
+    if (!snap) return resultado
+    snap.proyectos.forEach(proyecto => {
+      const cliente = proyecto.clienteId ? snap.clientes.find(c => c.id === proyecto.clienteId) : undefined
+      const modulos = snap.modulos.filter(m => m.proyectoId === proyecto.id)
       const modulosTaller = modulos.filter(m => ESTADOS_MODULO.includes(m.estado as EstadoModulo))
-      const instalaciones = store.instalaciones.porProyecto(proyecto.id)
-      const casosGarantia = store.casosGarantia.porProyecto(proyecto.id)
+      const instalaciones = snap.instalaciones.filter(i => i.proyectoId === proyecto.id)
+      const casosGarantia = snap.casosGarantia.filter(c => c.proyectoId === proyecto.id)
 
       // Solo entra a la fila del taller si tiene trabajo pendiente en alguno de los 3 frentes --
       // modulosTaller ya está filtrado a estados activos; instalaciones/casosGarantia se validan
@@ -113,8 +115,7 @@ export default function TallerPage() {
       }
     })
     return resultado
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store, version])
+  }, [snap])
 
   // Contar totales por gate
   const totalesPorGate = useMemo(() => {
@@ -340,7 +341,7 @@ export default function TallerPage() {
                           <Button
                             variant={estado === 'armado' ? 'primary' : 'secondary'}
                             size="md"
-                            onClick={async () => await store.modulos.actualizarEstado(modulo.id, siguiente)}
+                            onClick={async () => await actualizarEstadoModulo({ id: modulo.id, estado: siguiente })}
                           >
                             {ACCION_AVANZAR[estado]}
                           </Button>

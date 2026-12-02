@@ -358,7 +358,7 @@ export interface InputArtefactoOptimista {
   tipoSpecifique?: string | null
   ubicacion?: string | null
   descripcion?: string | null
-  fotoUrls?: string[]
+  fotoUrls?: EspacioArtefacto['fotoUrls']
   archivosUrls?: string[]
   requiereVerificacion?: boolean
 }

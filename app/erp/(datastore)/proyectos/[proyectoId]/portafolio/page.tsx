@@ -6,10 +6,22 @@ import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { LinkButton } from '@/components/veta/button'
 import { ImagePicker } from '@/components/veta/image-picker'
-import { useDataStore, type Portafolio } from '@/lib/data'
+import type { Portafolio, EspacioVariante } from '@/lib/data'
+import { usePortafolioSnapshot, TABLAS_PORTAFOLIO } from '@/lib/data/queries/usePortafolioQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { portafolioKeys } from '@/lib/data/queries/queryKeys'
+import {
+  useActualizarPortafolioMutation,
+  useCrearPortafolioMutation,
+  useDespublicarPortafolioMutation,
+  useEliminarPortafolioMutation,
+  usePublicarPortafolioMutation,
+} from '@/lib/data/queries/usePortafolioQueries'
 import { TIPOS_ESPACIO, labelTipoEspacio, nombreBaseTituloTipoEspacio } from '@/lib/catalogos/tipos-espacio'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { slugify } from '@/lib/utils/slug'
+import { urlsDe } from '@/lib/imagen/persistencia'
+import { conservarAtributos } from '@/lib/imagen/galerias'
 import { TIPOS_PROYECTO } from '@/lib/catalogos/tipos-proyecto'
 
 // --- Helpers de nomenclatura (ley de nomenclatura pública High-Ticket):
@@ -40,7 +52,8 @@ interface FormularioEntradaPortafolioProps {
 }
 
 function FormularioEntradaPortafolio({ proyectoId, nombreProyectoDefault, entrada, espaciosAgrupados, onGuardado, onCancelar }: FormularioEntradaPortafolioProps) {
-  const store = useDataStore()
+  const actualizarPortafolio = useActualizarPortafolioMutation()
+  const { mutateAsync: crearPortafolio } = useCrearPortafolioMutation()
 
   // --- Nomenclatura automática (ley de nomenclatura pública High-Ticket):
   // `[Espacio] [Inicial]. — [Barrio]`, ej. "Cocina G. — Rosales". El título se compone en vivo
@@ -63,7 +76,7 @@ function FormularioEntradaPortafolio({ proyectoId, nombreProyectoDefault, entrad
     barrio: entrada?.barrio ?? '',
     tipoProyecto: entrada?.tipoProyecto ?? '',
     imagenPortafolioUrl: entrada?.imagenPortafolioUrl ?? '',
-    galeriaPortafolioUrl: entrada?.galeriaPortafolioUrl ?? [],
+    galeriaPortafolioUrl: urlsDe(entrada?.galeriaPortafolioUrl),
     publicado: entrada?.publicado ?? false,
     destacado: entrada?.destacado ?? false,
     orden: entrada?.orden ?? 0,
@@ -118,7 +131,7 @@ function FormularioEntradaPortafolio({ proyectoId, nombreProyectoDefault, entrad
         materialesDestacados: materiales,
         precioReferencial: form.precioReferencial || null,
         imagenPortafolioUrl: form.imagenPortafolioUrl || null,
-        galeriaPortafolioUrl: form.galeriaPortafolioUrl,
+        galeriaPortafolioUrl: conservarAtributos(form.galeriaPortafolioUrl, entrada?.galeriaPortafolioUrl),
         barrio: form.barrio || null,
         tipoProyecto: form.tipoProyecto || null,
         publicado: form.publicado,
@@ -126,9 +139,9 @@ function FormularioEntradaPortafolio({ proyectoId, nombreProyectoDefault, entrad
         orden: form.orden,
       }
       if (entrada) {
-        await store.portafolio.actualizar(entrada.id, data)
+        await actualizarPortafolio.mutateAsync({ id: entrada.id, data })
       } else {
-        await store.portafolio.crear(data)
+        await crearPortafolio(data)
       }
       onGuardado()
     } catch (e) {
@@ -455,20 +468,23 @@ export default function ProyectoPortafolioPage() {
   const params = useParams()
   const router = useRouter()
   const proyectoId = params.proyectoId as string
-  const store = useDataStore()
+  const { data: snap } = usePortafolioSnapshot()
+  useInvalidarAlCambiarTablas(portafolioKeys.snapshot, TABLAS_PORTAFOLIO)
+  const { mutateAsync: publicarPortafolio } = usePublicarPortafolioMutation()
+  const { mutateAsync: despublicarPortafolio } = useDespublicarPortafolioMutation()
+  const { mutateAsync: eliminarPortafolio } = useEliminarPortafolioMutation()
 
-  const proyecto = store.proyectos.obtenerPorId(proyectoId)
+  const proyecto = snap?.proyectos.find((p) => p.id === proyectoId)
 
   // Un proyecto puede tener varios tipos de espacio (cocina + closet + ...) — cada uno con su
   // propia galería curada de portafolio. La tabla nunca tuvo restricción de unicidad por
   // proyectoId; el límite de "una sola entrada" era solo de esta pantalla (2026-08-25).
-  // useDataStore() ya suscribe este componente a los cambios del store (useSyncExternalStore) —
-  // no hace falta memoizar este filtro, son pocas entradas por proyecto.
-  const entradasProyecto = store.portafolio.listar()
+  // Son pocas entradas por proyecto: no hace falta memoizar este filtro.
+  const entradasProyecto = (snap?.portafolio ?? [])
     .filter((p) => p.proyectoId === proyectoId)
     .sort((a, b) => a.orden - b.orden)
 
-  const espaciosProyecto = store.espacios.porProyecto(proyectoId)
+  const espaciosProyecto: EspacioVariante[] = (snap?.espacios ?? []).filter((e) => e.proyectoId === proyectoId)
   const espaciosAgrupados = Array.from(
     espaciosProyecto.reduce((mapa, e) => {
       const actual = mapa.get(e.nombreEspacio)
@@ -522,7 +538,7 @@ export default function ProyectoPortafolioPage() {
           </div>
         )}
         {entradasProyecto.map((entrada) => {
-          const imagenUrl = entrada.imagenPortafolioUrl || entrada.galeriaPortafolioUrl[0]
+          const imagenUrl = entrada.imagenPortafolioUrl || urlsDe(entrada.galeriaPortafolioUrl)[0]
           return (
             <div key={entrada.id} className="flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-bg-raised shadow-sm transition-shadow hover:shadow-md">
               <div className="relative h-48 w-full bg-bg-paper">
@@ -554,7 +570,7 @@ export default function ProyectoPortafolioPage() {
                     variant="ghost"
                     size="md"
                     className="flex-1"
-                    onClick={() => void (entrada.publicado ? store.portafolio.despublicar(entrada.id) : store.portafolio.publicar(entrada.id))}
+                    onClick={() => void (entrada.publicado ? despublicarPortafolio(entrada.id) : publicarPortafolio(entrada.id))}
                   >
                     {entrada.publicado ? 'Ocultar' : 'Publicar'}
                   </Button>
@@ -568,7 +584,7 @@ export default function ProyectoPortafolioPage() {
                         `¿Eliminar "${entrada.titulo}" del portafolio?\n\nEsta acción no se puede deshacer. No afecta al proyecto (${proyecto.nombreProyecto}) ni a sus otros espacios.`
                       )
                       if (confirma) {
-                        void store.portafolio.eliminar(entrada.id).then((ok) => {
+                        void eliminarPortafolio(entrada.id).then((ok) => {
                           if (ok) router.refresh()
                         })
                       }

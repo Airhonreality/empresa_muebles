@@ -1,0 +1,306 @@
+// Reglas de negocio del cotizador que cubría el mock-store antes del lote 5.8 (ver tests/regresion/restauracion-reglas.md).
+// Se ejercitan las Server Actions reales (lib/data/actions/core.ts) contra una base efímera de Postgres.
+// Correr: npm run test:integracion (lo orquesta scripts/test-integracion.ts).
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import postgres from 'postgres'
+import { crearBaseEfimera, verificarUrlSegura } from './base-efimera'
+import { SEMBRADO, sembrar } from './m2-datos'
+import { prepararAcciones, type AccionesPrueba } from './acciones-prueba'
+
+let pasadas = 0
+async function caso(nombre: string, fn: () => Promise<void>): Promise<void> {
+  await fn()
+  pasadas++
+  console.log(`ok   ${nombre}`)
+}
+
+async function main() {
+  const base = await crearBaseEfimera('reglascot')
+  const raw = postgres(verificarUrlSegura(base.url), { prepare: false, max: 1 })
+  let acciones: AccionesPrueba | null = null
+  try {
+    await sembrar(raw)
+    acciones = await prepararAcciones(base.url)
+    const { core } = acciones
+
+    const nuevoProyecto = (nombre: string) => core.crearProyectoAction({ nombreProyecto: nombre, clienteId: SEMBRADO.clienteGarcia })
+    const nuevoEspacio = (proyectoId: string, nombreEspacio: string) => core.crearEspacioAction({ proyectoId, nombreEspacio })
+    // La tabla de historial guarda estadoAnterior/estadoNuevo en camelCase (sin nombre explícito en el esquema).
+    const historial = async (proyectoId: string) =>
+      raw<{ estadoAnterior: string; estadoNuevo: string }[]>`SELECT "estadoAnterior", "estadoNuevo" FROM proyectos_estados_historial WHERE proyecto_id = ${proyectoId} ORDER BY created_at`
+    const estadoDe = async (proyectoId: string) =>
+      (await raw<{ estado: string }[]>`SELECT estado FROM proyectos WHERE id = ${proyectoId}`)[0]?.estado
+
+    // ── Matriz de transiciones del proyecto (actualizarEstadoProyectoAction) ──
+    await caso('transición válida activa -> enviada: cambia el estado y deja una fila de historial', async () => {
+      const p = await nuevoProyecto('Transición válida')
+      const r = await core.actualizarEstadoProyectoAction(p.id, 'enviada')
+      assert.equal(r?.estado, 'enviada')
+      assert.equal(await estadoDe(p.id), 'enviada')
+      assert.deepEqual((await historial(p.id)).map((h) => [h.estadoAnterior, h.estadoNuevo]), [['activa', 'enviada']])
+    })
+
+    await caso('transición inválida activa -> entregado: devuelve null, no cambia estado ni historial', async () => {
+      const p = await nuevoProyecto('Transición inválida')
+      assert.equal(await core.actualizarEstadoProyectoAction(p.id, 'entregado'), null)
+      assert.equal(await estadoDe(p.id), 'activa')
+      assert.equal((await historial(p.id)).length, 0)
+    })
+
+    await caso('retrocesos de columna del kanban son válidos (enviada->activa, en_contrato->negociacion, produccion->pre_produccion)', async () => {
+      const a = await nuevoProyecto('Retroceso A')
+      await core.actualizarEstadoProyectoAction(a.id, 'enviada')
+      assert.equal((await core.actualizarEstadoProyectoAction(a.id, 'activa'))?.estado, 'activa')
+
+      const b = await nuevoProyecto('Retroceso B')
+      await core.actualizarEstadoProyectoAction(b.id, 'enviada')
+      await core.actualizarEstadoProyectoAction(b.id, 'en_contrato')
+      assert.equal((await core.actualizarEstadoProyectoAction(b.id, 'negociacion'))?.estado, 'negociacion')
+
+      const c = await nuevoProyecto('Retroceso C')
+      await core.actualizarEstadoProyectoAction(c.id, 'enviada')
+      await core.actualizarEstadoProyectoAction(c.id, 'en_contrato')
+      await core.actualizarEstadoProyectoAction(c.id, 'pre_produccion')
+      await core.actualizarEstadoProyectoAction(c.id, 'produccion')
+      assert.equal((await core.actualizarEstadoProyectoAction(c.id, 'pre_produccion'))?.estado, 'pre_produccion')
+    })
+
+    await caso('parámetro transiciones_proyecto roto: cae a la matriz por defecto y el proyecto no queda congelado', async () => {
+      await raw`INSERT INTO parametros (clave, tipo, valor_texto) VALUES ('transiciones_proyecto', 'texto', 'no-es-json')`
+      const p = await nuevoProyecto('Parámetro roto')
+      assert.equal((await core.actualizarEstadoProyectoAction(p.id, 'enviada'))?.estado, 'enviada')
+      await raw`DELETE FROM parametros WHERE clave = 'transiciones_proyecto'`
+    })
+
+    // ── Eliminación de cotizaciones (eliminarProyectoAction) ──
+    await caso('eliminar un lead (activa) sin compromisos: borra proyecto, espacios, ítems e historial', async () => {
+      const p = await nuevoProyecto('A eliminar')
+      const esp = await nuevoEspacio(p.id, 'Cocina')
+      await core.crearItemAction({ varianteId: esp.id, catalogoId: null, cantidad: '1', precioUnitario: '1000', nombrePersonalizado: 'Mueble X' })
+      await core.actualizarEstadoProyectoAction(p.id, 'enviada')
+      await core.actualizarEstadoProyectoAction(p.id, 'activa')
+
+      assert.equal(await core.eliminarProyectoAction(p.id), true)
+      const [{ n: proyectos }] = await raw<{ n: number }[]>`SELECT count(*)::int AS n FROM proyectos WHERE id = ${p.id}`
+      const [{ n: espacios }] = await raw<{ n: number }[]>`SELECT count(*)::int AS n FROM espacio_variantes WHERE proyecto_id = ${p.id}`
+      const [{ n: items }] = await raw<{ n: number }[]>`SELECT count(*)::int AS n FROM items_variante WHERE variante_id = ${esp.id}`
+      assert.deepEqual([proyectos, espacios, items], [0, 0, 0], 'no quedan filas huérfanas')
+      assert.equal((await historial(p.id)).length, 0)
+    })
+
+    await caso('eliminar un proyecto que ya no es activa: se rechaza sin tocar nada', async () => {
+      const p = await nuevoProyecto('No eliminar')
+      await core.actualizarEstadoProyectoAction(p.id, 'enviada')
+      assert.equal(await core.eliminarProyectoAction(p.id), false)
+      assert.equal(await estadoDe(p.id), 'enviada')
+    })
+
+    await caso('eliminar un proyecto activa con contrato: se rechaza', async () => {
+      const p = await nuevoProyecto('Con contrato')
+      await core.crearContratoAction({ proyectoId: p.id, codigoContrato: 'CTR-ELIM-1', valorTotal: '1000000', hitos: [] })
+      assert.equal(await core.eliminarProyectoAction(p.id), false)
+      assert.equal(await estadoDe(p.id), 'activa')
+    })
+
+    await caso('eliminar un proyecto inexistente devuelve false', async () => {
+      assert.equal(await core.eliminarProyectoAction(randomUUID()), false)
+    })
+
+    // ── Parámetros financieros y edición de datos maestros ──
+    await caso('parámetros financieros: IVA persiste y el porcentaje se acota a [0, 100]', async () => {
+      const p = await nuevoProyecto('IVA')
+      const r = await core.actualizarParametrosFinancierosAction(p.id, { aplicaIva: true, porcentajeIva: '19' })
+      assert.equal(r?.aplicaIva, true)
+      // porcentaje_iva es numeric(5,2): Postgres devuelve el texto con dos decimales ('19.00').
+      assert.equal(Number(r?.porcentajeIva), 19)
+      const tope = await core.actualizarParametrosFinancierosAction(p.id, { porcentajeIva: '150' })
+      assert.equal(Number(tope?.porcentajeIva), 100, 'un IVA fuera de rango se acota en el servidor (overflow numeric en producción)')
+    })
+
+    await caso('cambio de un monto del proyecto deja auditoría antes/después; repetir el mismo valor no audita', async () => {
+      const p = await nuevoProyecto('Auditoría de montos')
+      await core.actualizarParametrosFinancierosAction(p.id, { costosOperativos: '500000' })
+      const filas = () => raw<{ accion: string; cambios_json: Record<string, { antes: string | null; despues: string }> }[]>`
+        SELECT accion, cambios_json FROM audit_logs WHERE entidad_id = ${p.id} AND accion = 'actualizar_montos_proyecto'`
+      let audit = await filas()
+      assert.equal(audit.length, 1)
+      assert.equal(audit[0].cambios_json.costosOperativos.despues, '500000')
+      await core.actualizarParametrosFinancierosAction(p.id, { costosOperativos: '500000' })
+      audit = await filas()
+      assert.equal(audit.length, 1, 'sin cambio real de monto no hay fila de auditoría nueva')
+    })
+
+    await caso('editar datos maestros (actualizarProyectoAction) no toca el estado', async () => {
+      const p = await nuevoProyecto('Nombre Viejo')
+      const r = await core.actualizarProyectoAction(p.id, { nombreProyecto: 'Nombre Nuevo', diasEntregaEstimados: 45 })
+      assert.equal(r?.nombreProyecto, 'Nombre Nuevo')
+      assert.equal(r?.diasEntregaEstimados, 45)
+      assert.equal(r?.estado, 'activa', 'el estado solo cambia por la matriz de transiciones')
+    })
+
+    // ── Espacios: variantes y grupos (duplicar, marcar activa, idempotencia DEC-7) ──
+    await caso('duplicar en blanco dentro del mismo espacio: la variante nueva no nace activa y la original sigue activa', async () => {
+      const p = await nuevoProyecto('Duplicar blanco')
+      const orig = await nuevoEspacio(p.id, 'Cocina')
+      const copia = await core.duplicarEspacioAction(orig.id, { vacio: true })
+      assert.equal(copia?.activa, false)
+      const [origenFila] = await raw<{ activa: boolean }[]>`SELECT activa FROM espacio_variantes WHERE id = ${orig.id}`
+      assert.equal(origenFila.activa, true)
+    })
+
+    await caso('duplicar como grupo nuevo (nuevoNombreEspacio) crea un espacio independiente y activo', async () => {
+      const p = await nuevoProyecto('Grupo nuevo')
+      const orig = await nuevoEspacio(p.id, 'Cocina')
+      const grupo = await core.duplicarEspacioAction(orig.id, { vacio: true, nuevoNombreEspacio: 'Cocina (copia)' })
+      assert.equal(grupo?.nombreEspacio, 'Cocina (copia)')
+      assert.equal(grupo?.activa, true)
+    })
+
+    await caso('duplicar clonado copia los ítems de la variante con ids independientes', async () => {
+      const p = await nuevoProyecto('Duplicar clonado')
+      const orig = await nuevoEspacio(p.id, 'Cocina')
+      await core.crearItemAction({ varianteId: orig.id, catalogoId: null, cantidad: '2', precioUnitario: '1000' })
+      await core.crearItemAction({ varianteId: orig.id, catalogoId: null, cantidad: '1', precioUnitario: '500' })
+      const copia = await core.duplicarEspacioAction(orig.id, { vacio: false })
+      assert.ok(copia)
+      const clonados = await raw<{ id: string }[]>`SELECT id FROM items_variante WHERE variante_id = ${copia!.id}`
+      const originales = await raw<{ id: string }[]>`SELECT id FROM items_variante WHERE variante_id = ${orig.id}`
+      assert.equal(clonados.length, 2, 'se clonan los ítems de la variante origen')
+      assert.equal(clonados.filter((c) => originales.some((o) => o.id === c.id)).length, 0, 'los clones no comparten id con el origen')
+    })
+
+    await caso('marcarActiva: activa la variante objetivo y desactiva a las demás del mismo espacio', async () => {
+      const p = await nuevoProyecto('Marcar activa')
+      const a = await nuevoEspacio(p.id, 'Baño')
+      const b = (await core.duplicarEspacioAction(a.id, { vacio: true }))!
+      assert.equal(b.activa, false)
+      await core.marcarActivaEspacioAction(b.id)
+      const filas = await raw<{ id: string; activa: boolean }[]>`SELECT id, activa FROM espacio_variantes WHERE proyecto_id = ${p.id} AND nombre_espacio = 'Baño'`
+      assert.equal(filas.find((f) => f.id === a.id)?.activa, false)
+      assert.equal(filas.find((f) => f.id === b.id)?.activa, true)
+    })
+
+    await caso('crear espacio con el mismo id dos veces (DEC-7) deja una sola fila', async () => {
+      const p = await nuevoProyecto('Idempotencia espacio')
+      const id = randomUUID()
+      const a = await core.crearEspacioAction({ id, proyectoId: p.id, nombreEspacio: 'Cocina' })
+      const b = await core.crearEspacioAction({ id, proyectoId: p.id, nombreEspacio: 'Cocina' })
+      assert.equal(a.id, id)
+      assert.equal(b.id, id)
+      const [{ n }] = await raw<{ n: number }[]>`SELECT count(*)::int AS n FROM espacio_variantes WHERE id = ${id}`
+      assert.equal(n, 1)
+    })
+
+    // ── Ítems: total de línea, idempotencia (DEC-1), borrado con y sin contrato ──
+    await caso('totalLinea = cantidad x precio al crear y se re-deriva al cambiar la cantidad', async () => {
+      const p = await nuevoProyecto('Total de línea')
+      const esp = await nuevoEspacio(p.id, 'Cocina')
+      const item = await core.crearItemAction({ varianteId: esp.id, catalogoId: null, cantidad: '3', precioUnitario: '450000' })
+      assert.equal(Number(item.totalLinea), 1350000)
+      const actualizado = await core.actualizarItemAction(item.id, { cantidad: '5' })
+      assert.equal(Number(actualizado?.totalLinea), 2250000)
+    })
+
+    await caso('crear ítem con el mismo id dos veces (DEC-1) no sobrescribe ni duplica la línea', async () => {
+      const p = await nuevoProyecto('Idempotencia ítem')
+      const esp = await nuevoEspacio(p.id, 'Cocina')
+      const id = randomUUID()
+      const a = await core.crearItemAction({ id, varianteId: esp.id, catalogoId: null, cantidad: '1', precioUnitario: '1000' })
+      const b = await core.crearItemAction({ id, varianteId: esp.id, catalogoId: null, cantidad: '2', precioUnitario: '1000' })
+      assert.equal(a.id, id)
+      assert.equal(Number(b.cantidad), 1, 'el reintento devuelve la fila existente')
+      const [{ n }] = await raw<{ n: number }[]>`SELECT count(*)::int AS n FROM items_variante WHERE variante_id = ${esp.id}`
+      assert.equal(n, 1)
+    })
+
+    await caso('eliminar ítem en borrador lo borra; con contrato emitido queda anulado (trazabilidad)', async () => {
+      const p = await nuevoProyecto('Borrado de ítems')
+      const esp = await nuevoEspacio(p.id, 'Cocina')
+      const enBorrador = await core.crearItemAction({ varianteId: esp.id, catalogoId: null, cantidad: '1', precioUnitario: '1000' })
+      assert.equal(await core.eliminarItemAction(enBorrador.id), true)
+      const [{ n: borrados }] = await raw<{ n: number }[]>`SELECT count(*)::int AS n FROM items_variante WHERE id = ${enBorrador.id}`
+      assert.equal(borrados, 0)
+
+      const conContrato = await nuevoProyecto('Con contrato con ítems')
+      const espC = await nuevoEspacio(conContrato.id, 'Cocina')
+      const item = await core.crearItemAction({ varianteId: espC.id, catalogoId: null, cantidad: '1', precioUnitario: '1000' })
+      await core.crearContratoAction({ proyectoId: conContrato.id, codigoContrato: 'CTR-ITEM-1', valorTotal: '1000', hitos: [] })
+      assert.equal(await core.eliminarItemAction(item.id), true)
+      const [fila] = await raw<{ anulado: boolean }[]>`SELECT anulado FROM items_variante WHERE id = ${item.id}`
+      assert.equal(fila?.anulado, true)
+    })
+
+    // ── Acabados por espacio (reemplazo completo, no acumulado) ──
+    await caso('reemplazarAcabadosEspacio: crea los acabados en orden y una segunda llamada reemplaza por completo', async () => {
+      const [a, b] = await raw<{ id: string }[]>`INSERT INTO catalogo_acabados (nombre) VALUES ('Blanco ártico'), ('Roble') RETURNING id`
+      const p = await nuevoProyecto('Acabados')
+      const esp = await nuevoEspacio(p.id, 'Cocina')
+      const primera = await core.reemplazarAcabadosEspacioAction(esp.id, [
+        { acabadoId: a.id, descripcionUso: 'Fachadas módulo superior' },
+        { acabadoId: b.id, descripcionUso: 'Mesón de isla' },
+      ])
+      assert.equal(primera.length, 2)
+      const leidos = await raw<{ acabado_id: string; descripcion_uso: string; orden: number }[]>`
+        SELECT acabado_id, descripcion_uso, orden FROM espacio_variante_acabados WHERE espacio_variante_id = ${esp.id} ORDER BY orden`
+      assert.deepEqual(leidos.map((l) => [l.acabado_id, l.descripcion_uso, l.orden]), [[a.id, 'Fachadas módulo superior', 0], [b.id, 'Mesón de isla', 1]])
+
+      await core.reemplazarAcabadosEspacioAction(esp.id, [{ acabadoId: a.id, descripcionUso: 'Solo fachadas ahora' }])
+      const tras = await raw<{ descripcion_uso: string }[]>`SELECT descripcion_uso FROM espacio_variante_acabados WHERE espacio_variante_id = ${esp.id}`
+      assert.deepEqual(tras.map((t) => t.descripcion_uso), ['Solo fachadas ahora'], 'no acumula')
+    })
+
+    // ── Contratos y plan de pagos (crear/actualizarContratoAction) ──
+    await caso('actualizar contrato: edita el encabezado y reemplaza el plan de pagos en la misma fila', async () => {
+      const p = await nuevoProyecto('Contrato editable')
+      const c = await core.crearContratoAction({
+        proyectoId: p.id, codigoContrato: 'CTR-EDIT-1', valorTotal: '1000', plazoEjecucionTexto: '4 a 5',
+        hitos: [{ tipo: 'percentage', monto: '50', razon: 'Anticipo' }, { tipo: 'percentage', monto: '50', razon: 'Entrega' }],
+      })
+      const act = await core.actualizarContratoAction(c.id, {
+        valorTotal: '1500', plazoEjecucionTexto: '6 a 7',
+        hitos: [{ tipo: 'percentage', monto: '100', razon: 'Pago único' }],
+      })
+      assert.equal(act?.id, c.id, 'misma fila: no se crea otro contrato')
+      assert.equal(Number(act?.valorTotal), 1500)
+      assert.equal(act?.plazoEjecucionTexto, '6 a 7')
+      const hitos = await raw<{ orden: number; razon: string }[]>`SELECT orden, razon FROM hitos_pago WHERE contrato_id = ${c.id} ORDER BY orden`
+      assert.deepEqual(hitos.map((h) => [h.orden, h.razon]), [[1, 'Pago único']])
+    })
+
+    await caso('quitar un hito del medio del plan de pagos renumera los siguientes sin huecos', async () => {
+      const p = await nuevoProyecto('Renumeración')
+      const c = await core.crearContratoAction({
+        proyectoId: p.id, codigoContrato: 'CTR-RENUM-1', valorTotal: '1000',
+        hitos: [{ tipo: 'percentage', monto: '30', razon: 'A' }, { tipo: 'percentage', monto: '30', razon: 'B' }, { tipo: 'percentage', monto: '40', razon: 'C' }],
+      })
+      await core.actualizarContratoAction(c.id, {
+        valorTotal: '1000',
+        hitos: [{ tipo: 'percentage', monto: '60', razon: 'A' }, { tipo: 'percentage', monto: '40', razon: 'C' }],
+      })
+      const hitos = await raw<{ orden: number; razon: string }[]>`SELECT orden, razon FROM hitos_pago WHERE contrato_id = ${c.id} ORDER BY orden`
+      assert.deepEqual(hitos.map((h) => [h.orden, h.razon]), [[1, 'A'], [2, 'C']])
+    })
+
+    await caso('actualizar contrato sin `hitos` no toca el plan de pagos; id inexistente devuelve null', async () => {
+      const p = await nuevoProyecto('Sin hitos en edición')
+      const c = await core.crearContratoAction({ proyectoId: p.id, codigoContrato: 'CTR-NOH-1', valorTotal: '1000', hitos: [{ tipo: 'percentage', monto: '100', razon: 'Único' }] })
+      const act = await core.actualizarContratoAction(c.id, { valorTotal: '2000' })
+      assert.equal(Number(act?.valorTotal), 2000)
+      const [{ n }] = await raw<{ n: number }[]>`SELECT count(*)::int AS n FROM hitos_pago WHERE contrato_id = ${c.id}`
+      assert.equal(n, 1, 'los hitos sobreviven a la edición sin plan de pagos')
+      assert.equal(await core.actualizarContratoAction(randomUUID(), { valorTotal: '1' }), null)
+    })
+
+    console.log(`\n${pasadas} reglas del cotizador OK.`)
+  } finally {
+    await acciones?.cerrar()
+    await raw.end()
+    await base.destruir()
+  }
+}
+
+main().catch((e) => {
+  console.error('FAIL reglas-cotizador\n', e instanceof Error ? e.message : e)
+  process.exit(1)
+})

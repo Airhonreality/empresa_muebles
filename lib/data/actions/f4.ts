@@ -8,6 +8,8 @@ import type {
   ItemOrdenCompra, RecepcionMaterial, EstadoRecepcionMaterial, Herramienta, EstadoOperativoHerramienta, OrdenCompra,
 } from '../contracts'
 import { protegerAccion } from '@/lib/auth/accion'
+import { fotosInternas } from '@/lib/imagen/interno'
+import type { FotoRaw } from '@/lib/imagen/tipos'
 
 export const crearItemOrdenCompraAction = protegerAccion({ permiso: "compras:escribir" }, async function crearItemOrdenCompraAction(data: { ordenCompraId: string; productoCatalogoId?: string | null; especificacion?: string | null; cantidadEsperada: number }): Promise<ItemOrdenCompra | null> {
   const tieneProducto = !!data.productoCatalogoId
@@ -58,10 +60,10 @@ export const actualizarChecksRecepcionAction = protegerAccion({ permiso: "compra
   })
 });
 
-export const crearHerramientaAction = protegerAccion({ permiso: "taller:escribir" }, async function crearHerramientaAction(data: { nombre: string; valor: string; fotoUrl?: string | null; proveedorId?: string | null }): Promise<Herramienta> {
+export const crearHerramientaAction = protegerAccion({ permiso: "taller:escribir" }, async function crearHerramientaAction(data: { nombre: string; valor: string; fotos?: FotoRaw[]; proveedorId?: string | null }): Promise<Herramienta> {
   const [nuevo] = await db.insert(s.herramientas).values({
     nombre: data.nombre, estadoOperativo: 'operativa', valor: data.valor,
-    fotoUrl: data.fotoUrl ?? null, proveedorId: data.proveedorId ?? null,
+    fotos: fotosInternas(data.fotos), proveedorId: data.proveedorId ?? null,
   }).returning()
   return nuevo as unknown as Herramienta
 });

@@ -1,7 +1,7 @@
 'use server'
 // Server Actions de lectura escopada para el sitio público y el portal cliente.
 // Fix de arquitectura (auditoría 2026-08-15, arnes/lineas/demanda/auditoria_prelanzamiento_seo_20260815.md):
-// antes, estas páginas leían de useDataStore()/<DataStoreProvider>, cuyo snapshot (hidratado en
+// antes, estas páginas leían de store de datos (retirado)/<store de datos (retirado)>, cuyo snapshot (hidratado en
 // el layout raíz) contenía TODAS las tablas del ERP sin proyección — cualquier página pública
 // filtraba client-side sobre datos de TODOS los clientes/proyectos, ya presentes en el HTML/RSC
 // payload. Acá cada función trae por SQL solo lo que la página necesita. Mismo patrón dual
@@ -21,6 +21,7 @@ import type {
   Testimonio, AtributoTecnico, PropuestaVersion, GrupoItem,
 } from '../contracts'
 import { protegerAccion } from '@/lib/auth/accion'
+import { urlsDe } from '@/lib/imagen/persistencia'
 
 export interface FotoGaleriaEspacio {
   url: string
@@ -28,30 +29,21 @@ export interface FotoGaleriaEspacio {
   esRender: boolean
 }
 
-const DATA_IMPL = () => process.env.DATA_IMPL ?? 'mock'
 
 // --- Marketing (sin PII, sin datos financieros) ---
 
 export const listarPortafolioPublicadosAction = protegerAccion({ publica: true, motivo: "Sitio público: portafolio publicado (sin PII)." }, async function listarPortafolioPublicadosAction(): Promise<Portafolio[]> {
-  if (DATA_IMPL() === 'drizzle') {
-    const rows = await db.select().from(s.portafolio).where(eq(s.portafolio.publicado, true))
-    return (rows as unknown as Portafolio[])
-      .slice()
-      .sort((a, b) => (a.destacado === b.destacado ? a.orden - b.orden : (a.destacado ? -1 : 1)))
-  }
-  const { getDataStore } = await import('@/lib/data/store')
-  return getDataStore().portafolio.publicados()
+  const rows = await db.select().from(s.portafolio).where(eq(s.portafolio.publicado, true))
+  return (rows as unknown as Portafolio[])
+    .slice()
+    .sort((a, b) => (a.destacado === b.destacado ? a.orden - b.orden : (a.destacado ? -1 : 1)))
 });
 
 // Testimonios publicados (Home, D-01-9). Escopado y sin PII financiera: solo los campos que ya
 // expone el sitio (contenido, nombreAutor, barrio, tipoProyecto, rating, fuente, urlFuente).
 export const listarTestimoniosPublicadosAction = protegerAccion({ publica: true, motivo: "Sitio público: testimonios publicados." }, async function listarTestimoniosPublicadosAction(): Promise<Testimonio[]> {
-  if (DATA_IMPL() === 'drizzle') {
-    const rows = await db.select().from(s.testimonios).where(eq(s.testimonios.publicado, true))
-    return (rows as unknown as Testimonio[])
-  }
-  const { getDataStore } = await import('@/lib/data/store')
-  return getDataStore().testimonios.publicados()
+  const rows = await db.select().from(s.testimonios).where(eq(s.testimonios.publicado, true))
+  return (rows as unknown as Testimonio[])
 });
 
 // F-09 (2026-08-17): galería por tipo de espacio para las landings públicas — junta las fotos
@@ -60,62 +52,40 @@ export const listarTestimoniosPublicadosAction = protegerAccion({ publica: true,
 export const obtenerGaleriaEspacioAction = protegerAccion({ publica: true, motivo: "Landings públicas de tipo de espacio (fotos publicadas)." }, async function obtenerGaleriaEspacioAction(tipoEspacio: string): Promise<FotoGaleriaEspacio[]> {
   const fotos: FotoGaleriaEspacio[] = []
 
-  if (DATA_IMPL() === 'drizzle') {
-    // Herencia real (estado.md 2026-08-17): el tipo de espacio se toma de espacio_variantes.tipoEspacio
-    // vía espacioVarianteId, NO de portafolio.categoriaEspacio (campo con datos sucios históricos:
-    // "Residencial", "Cocina y Zona Social", etc.). Se acepta además categoriaEspacio === tipoEspacio
-    // por si algún registro aún no tiene el FK poblado.
-    const proyectosPublicados = await db.select()
-      .from(s.portafolio)
-      .leftJoin(s.espacioVariantes, eq(s.portafolio.espacioVarianteId, s.espacioVariantes.id))
-      .where(and(
-        eq(s.portafolio.publicado, true),
-        or(eq(s.espacioVariantes.tipoEspacio, tipoEspacio), eq(s.portafolio.categoriaEspacio, tipoEspacio)),
-      ))
-    // Agrupamos las fotos por proyecto para intercalarlas (round-robin) después,
-    // garantizando que al menos una foto de cada proyecto asociado aparezca en la muestra.
-    const fotosPorProyecto: FotoGaleriaEspacio[][] = []
-    for (const row of proyectosPublicados) {
-      const p = row.portafolio
-      const galeria = ((p.galeriaPortafolioUrl as string[] | null) ?? [])
-      const urls = galeria.length > 0 ? galeria : (p.imagenPortafolioUrl ? [p.imagenPortafolioUrl] : [])
-      if (urls.length > 0) fotosPorProyecto.push(urls.map((url) => ({ url, alt: p.titulo, esRender: false })))
-    }
-    // Intercalado round-robin: reparte una foto de cada proyecto por vuelta hasta agotarlas.
-    const colas = fotosPorProyecto.filter((g) => g.length > 0)
-    let vuelta = 0
-    while (colas.some((g) => g.length > 0)) {
-      const g = colas[vuelta % colas.length]
-      if (g.length > 0) fotos.push(g.shift()!)
-      vuelta++
-    }
-
-    const renders = await db.select().from(s.rendersConceptuales)
-      .where(and(eq(s.rendersConceptuales.tipoEspacio, tipoEspacio), eq(s.rendersConceptuales.visible, true)))
-    renders
-      .slice()
-      .sort((a, b) => a.orden - b.orden)
-      .forEach((r) => fotos.push({ url: r.imagenUrl, alt: r.titulo ?? '', esRender: true }))
-    return fotos
+  // Herencia real (estado.md 2026-08-17): el tipo de espacio se toma de espacio_variantes.tipoEspacio
+  // vía espacioVarianteId, NO de portafolio.categoriaEspacio (campo con datos sucios históricos:
+  // "Residencial", "Cocina y Zona Social", etc.). Se acepta además categoriaEspacio === tipoEspacio
+  // por si algún registro aún no tiene el FK poblado.
+  const proyectosPublicados = await db.select()
+    .from(s.portafolio)
+    .leftJoin(s.espacioVariantes, eq(s.portafolio.espacioVarianteId, s.espacioVariantes.id))
+    .where(and(
+      eq(s.portafolio.publicado, true),
+      or(eq(s.espacioVariantes.tipoEspacio, tipoEspacio), eq(s.portafolio.categoriaEspacio, tipoEspacio)),
+    ))
+  // Agrupamos las fotos por proyecto para intercalarlas (round-robin) después,
+  // garantizando que al menos una foto de cada proyecto asociado aparezca en la muestra.
+  const fotosPorProyecto: FotoGaleriaEspacio[][] = []
+  for (const row of proyectosPublicados) {
+    const p = row.portafolio
+    const galeria = urlsDe(p.galeriaPortafolioUrl)
+    const urls = galeria.length > 0 ? galeria : (p.imagenPortafolioUrl ? [p.imagenPortafolioUrl] : [])
+    if (urls.length > 0) fotosPorProyecto.push(urls.map((url) => ({ url, alt: p.titulo, esRender: false })))
   }
-
-  const { getDataStore } = await import('@/lib/data/store')
-  const store = getDataStore()
-  const fotosPorProyectoMock: FotoGaleriaEspacio[][] = []
-  store.portafolio.publicados()
-    .filter((p) => p.categoriaEspacio === tipoEspacio)
-    .forEach((p) => {
-      const urls = p.galeriaPortafolioUrl.length > 0 ? p.galeriaPortafolioUrl : (p.imagenPortafolioUrl ? [p.imagenPortafolioUrl] : [])
-      if (urls.length > 0) fotosPorProyectoMock.push(urls.map((url) => ({ url, alt: p.titulo, esRender: false })))
-    })
-  const colasMock = fotosPorProyectoMock.filter((g) => g.length > 0)
-  let vueltaMock = 0
-  while (colasMock.some((g) => g.length > 0)) {
-    const g = colasMock[vueltaMock % colasMock.length]
+  // Intercalado round-robin: reparte una foto de cada proyecto por vuelta hasta agotarlas.
+  const colas = fotosPorProyecto.filter((g) => g.length > 0)
+  let vuelta = 0
+  while (colas.some((g) => g.length > 0)) {
+    const g = colas[vuelta % colas.length]
     if (g.length > 0) fotos.push(g.shift()!)
-    vueltaMock++
+    vuelta++
   }
-  store.renderesConceptuales.porTipoEspacio(tipoEspacio)
+
+  const renders = await db.select().from(s.rendersConceptuales)
+    .where(and(eq(s.rendersConceptuales.tipoEspacio, tipoEspacio), eq(s.rendersConceptuales.visible, true)))
+  renders
+    .slice()
+    .sort((a, b) => a.orden - b.orden)
     .forEach((r) => fotos.push({ url: r.imagenUrl, alt: r.titulo ?? '', esRender: true }))
   return fotos
 });
@@ -124,22 +94,14 @@ export const obtenerGaleriaEspacioAction = protegerAccion({ publica: true, motiv
 // reemplaza el objeto estático ATRIBUTOS_ESPACIOS que vivía en lib/data/espacios-atributos.ts).
 // Solo visible=true, ordenadas por `orden` — el componente las agrupa de a 4 por folio.
 export const obtenerAtributosTecnicosAction = protegerAccion({ publica: true, motivo: "Landings públicas: atributos técnicos visibles." }, async function obtenerAtributosTecnicosAction(tipoEspacio: string): Promise<AtributoTecnico[]> {
-  if (DATA_IMPL() === 'drizzle') {
-    const rows = await db.select().from(s.atributosTecnicos)
-      .where(and(eq(s.atributosTecnicos.tipoEspacio, tipoEspacio), eq(s.atributosTecnicos.visible, true)))
-    return (rows as unknown as AtributoTecnico[]).slice().sort((a, b) => a.orden - b.orden)
-  }
-  const { getDataStore } = await import('@/lib/data/store')
-  return getDataStore().atributosTecnicos.porTipoEspacio(tipoEspacio)
+  const rows = await db.select().from(s.atributosTecnicos)
+    .where(and(eq(s.atributosTecnicos.tipoEspacio, tipoEspacio), eq(s.atributosTecnicos.visible, true)))
+  return (rows as unknown as AtributoTecnico[]).slice().sort((a, b) => a.orden - b.orden)
 });
 
 export const listarProductosTiendaVisiblesAction = protegerAccion({ publica: true, motivo: "Tienda pública: productos visibles." }, async function listarProductosTiendaVisiblesAction(): Promise<ProductoTienda[]> {
-  if (DATA_IMPL() === 'drizzle') {
-    const rows = await db.select().from(s.productosTienda).where(eq(s.productosTienda.visibleEnTienda, true))
-    return rows as unknown as ProductoTienda[]
-  }
-  const { getDataStore } = await import('@/lib/data/store')
-  return getDataStore().productosTienda.visibles()
+  const rows = await db.select().from(s.productosTienda).where(eq(s.productosTienda.visibleEnTienda, true))
+  return rows as unknown as ProductoTienda[]
 });
 
 export interface CatalogoPublico {
@@ -161,50 +123,29 @@ export interface ProductoTiendaDetalle {
 
 // R3 (colecciones/[id]): proyección segura del catálogo — sin precioDirecto/stockActual/proveedorId.
 export const obtenerProductoTiendaConDetalleAction = protegerAccion({ publica: true, motivo: "Página pública /colecciones/[id]." }, async function obtenerProductoTiendaConDetalleAction(id: string): Promise<ProductoTiendaDetalle | null> {
-  if (DATA_IMPL() === 'drizzle') {
-    const [producto] = await db.select().from(s.productosTienda).where(eq(s.productosTienda.id, id)).limit(1)
-    if (!producto || !producto.visibleEnTienda) return null
-
-    const [catalogo] = await db.select().from(s.productosCatalogo).where(eq(s.productosCatalogo.id, producto.catalogoId)).limit(1)
-    const relaciones = await db.select().from(s.catalogoProductoAcabados).where(eq(s.catalogoProductoAcabados.productoCatalogoId, producto.catalogoId))
-    const acabadoIds = relaciones.map((r) => r.acabadoId)
-
-    const acabadosRows = acabadoIds.length
-      ? await db.select().from(s.catalogoAcabados).where(inArray(s.catalogoAcabados.id, acabadoIds))
-      : []
-    const muestrasRows = acabadoIds.length
-      ? await db.select().from(s.acabadosMuestras).where(and(inArray(s.acabadosMuestras.acabadoId, acabadoIds), eq(s.acabadosMuestras.disponibleWeb, true)))
-      : []
-
-    return {
-      producto: producto as unknown as ProductoTienda,
-      catalogoPublico: catalogo
-        ? { sku: catalogo.sku, descripcion: catalogo.descripcion, imagenUrl: catalogo.imagenUrl, categoriaComercial: catalogo.categoriaComercial }
-        : null,
-      acabados: (acabadosRows as unknown as CatalogoAcabado[]).map((a) => ({
-        ...a,
-        muestras: (muestrasRows as unknown as AcabadoMuestra[]).filter((m) => m.acabadoId === a.id),
-      })),
-    }
-  }
-
-  const { getDataStore } = await import('@/lib/data/store')
-  const store = getDataStore()
-  const producto = store.productosTienda.obtenerPorId(id)
+  const [producto] = await db.select().from(s.productosTienda).where(eq(s.productosTienda.id, id)).limit(1)
   if (!producto || !producto.visibleEnTienda) return null
-  const catalogo = store.catalogo.obtenerPorId(producto.catalogoId)
-  const acabadosRelacion = catalogo ? store.catalogoProductoAcabados.porProducto(catalogo.id) : []
-  const acabados = acabadosRelacion
-    .map((r) => store.catalogoAcabados.listar().find((a) => a.id === r.acabadoId))
-    .filter((a): a is CatalogoAcabado => Boolean(a))
-    .map((a) => ({ ...a, muestras: store.acabadosMuestras.porAcabado(a.id).filter((m) => m.disponibleWeb) }))
+
+  const [catalogo] = await db.select().from(s.productosCatalogo).where(eq(s.productosCatalogo.id, producto.catalogoId)).limit(1)
+  const relaciones = await db.select().from(s.catalogoProductoAcabados).where(eq(s.catalogoProductoAcabados.productoCatalogoId, producto.catalogoId))
+  const acabadoIds = relaciones.map((r) => r.acabadoId)
+
+  const acabadosRows = acabadoIds.length
+    ? await db.select().from(s.catalogoAcabados).where(inArray(s.catalogoAcabados.id, acabadoIds))
+    : []
+  const muestrasRows = acabadoIds.length
+    ? await db.select().from(s.acabadosMuestras).where(and(inArray(s.acabadosMuestras.acabadoId, acabadoIds), eq(s.acabadosMuestras.disponibleWeb, true)))
+    : []
 
   return {
-    producto,
+    producto: producto as unknown as ProductoTienda,
     catalogoPublico: catalogo
       ? { sku: catalogo.sku, descripcion: catalogo.descripcion, imagenUrl: catalogo.imagenUrl, categoriaComercial: catalogo.categoriaComercial }
       : null,
-    acabados,
+    acabados: (acabadosRows as unknown as CatalogoAcabado[]).map((a) => ({
+      ...a,
+      muestras: (muestrasRows as unknown as AcabadoMuestra[]).filter((m) => m.acabadoId === a.id),
+    })),
   }
 });
 
@@ -282,41 +223,25 @@ async function cargarAcabadosPorEspacio(
   const acabadosPorEspacio: PropuestaPublicaData['acabadosPorEspacio'] = {}
   if (espacioVarianteIds.length === 0) return acabadosPorEspacio
 
-  if (DATA_IMPL() === 'drizzle') {
-    const espacioAcabados = await db
-      .select()
-      .from(s.espacioVarianteAcabados)
-      .where(inArray(s.espacioVarianteAcabados.espacioVarianteId, espacioVarianteIds))
-    const acabadoIds = [...new Set(espacioAcabados.map((a) => a.acabadoId))]
-    if (acabadoIds.length === 0) return acabadosPorEspacio
-    const acabadoRows = await db
-      .select()
-      .from(s.catalogoAcabados)
-      .where(inArray(s.catalogoAcabados.id, acabadoIds))
-    const acabadoPorId: Record<string, CatalogoAcabado> = {}
-    for (const a of acabadoRows) acabadoPorId[a.id] = a as unknown as CatalogoAcabado
-    for (const enlace of espacioAcabados) {
-      const acabado = acabadoPorId[enlace.acabadoId]
-      if (!acabado) continue
-      ;(acabadosPorEspacio[enlace.espacioVarianteId] ??= []).push({
-        descripcionUso: enlace.descripcionUso,
-        acabado,
-      })
-    }
-    return acabadosPorEspacio
-  }
-
-  const { getDataStore } = await import('@/lib/data/store')
-  const catalogoDisponible = getDataStore().catalogoAcabados.listar()
-  for (const id of espacioVarianteIds) {
-    const enlaces = getDataStore().espacioVarianteAcabados.porEspacio(id)
-    if (enlaces.length === 0) continue
-    const lista: { descripcionUso: string; acabado: CatalogoAcabado }[] = []
-    for (const enlace of enlaces) {
-      const acabado = catalogoDisponible.find((c) => c.id === enlace.acabadoId)
-      if (acabado) lista.push({ descripcionUso: enlace.descripcionUso, acabado })
-    }
-    if (lista.length > 0) acabadosPorEspacio[id] = lista
+  const espacioAcabados = await db
+    .select()
+    .from(s.espacioVarianteAcabados)
+    .where(inArray(s.espacioVarianteAcabados.espacioVarianteId, espacioVarianteIds))
+  const acabadoIds = [...new Set(espacioAcabados.map((a) => a.acabadoId))]
+  if (acabadoIds.length === 0) return acabadosPorEspacio
+  const acabadoRows = await db
+    .select()
+    .from(s.catalogoAcabados)
+    .where(inArray(s.catalogoAcabados.id, acabadoIds))
+  const acabadoPorId: Record<string, CatalogoAcabado> = {}
+  for (const a of acabadoRows) acabadoPorId[a.id] = a as unknown as CatalogoAcabado
+  for (const enlace of espacioAcabados) {
+    const acabado = acabadoPorId[enlace.acabadoId]
+    if (!acabado) continue
+    ;(acabadosPorEspacio[enlace.espacioVarianteId] ??= []).push({
+      descripcionUso: enlace.descripcionUso,
+      acabado,
+    })
   }
   return acabadosPorEspacio
 }
@@ -330,16 +255,12 @@ function quitarCamposInternos(p: PropuestaPublicaData | null): PropuestaPublicaD
 
 // G2: clienteId del proyecto tal como está en la base (no del objeto que llega del caller).
 async function clienteIdDelProyectoEnBase(proyectoId: string): Promise<string | null> {
-  if (DATA_IMPL() === 'drizzle') {
-    const [fila] = await db
-      .select({ clienteId: s.proyectos.clienteId })
-      .from(s.proyectos)
-      .where(eq(s.proyectos.id, proyectoId))
-      .limit(1)
-    return fila?.clienteId ?? null
-  }
-  const { getDataStore } = await import('@/lib/data/store')
-  return getDataStore().proyectos.obtenerPorId(proyectoId)?.clienteId ?? null
+  const [fila] = await db
+    .select({ clienteId: s.proyectos.clienteId })
+    .from(s.proyectos)
+    .where(eq(s.proyectos.id, proyectoId))
+    .limit(1)
+  return fila?.clienteId ?? null
 }
 
 async function hidratarClienteSinFiltrar(
@@ -357,20 +278,18 @@ async function hidratarClienteSinFiltrar(
   // y `acabados`, se rehidrata al leer para cubrir publicada / preview / ?version=N sin obligar
   // a republicar. Los grupos usan la misma tabla, indexados por `grupoItemId`.
   let base: PropuestaPublicaData = { ...data, gruposItem }
-  if (DATA_IMPL() === 'drizzle') {
-    const [contenedoresEspacios, contenedoresGrupos] = await Promise.all([
-      espacioIds.length
-        ? db.select().from(s.contenedoresDescriptivos).where(inArray(s.contenedoresDescriptivos.espacioVarianteId, espacioIds))
-        : Promise.resolve([]),
-      grupoIds.length
-        ? db.select().from(s.contenedoresDescriptivos).where(inArray(s.contenedoresDescriptivos.grupoItemId, grupoIds))
-        : Promise.resolve([]),
-    ])
-    base = {
-      ...base,
-      espacios: aplicarContenedoresAEspacios(base.espacios, contenedoresEspacios) as unknown as EspacioVariante[],
-      gruposItem: aplicarContenedoresAGrupos(base.gruposItem, contenedoresGrupos),
-    }
+  const [contenedoresEspacios, contenedoresGrupos] = await Promise.all([
+    espacioIds.length
+      ? db.select().from(s.contenedoresDescriptivos).where(inArray(s.contenedoresDescriptivos.espacioVarianteId, espacioIds))
+      : Promise.resolve([]),
+    grupoIds.length
+      ? db.select().from(s.contenedoresDescriptivos).where(inArray(s.contenedoresDescriptivos.grupoItemId, grupoIds))
+      : Promise.resolve([]),
+  ])
+  base = {
+    ...base,
+    espacios: aplicarContenedoresAEspacios(base.espacios, contenedoresEspacios) as unknown as EspacioVariante[],
+    gruposItem: aplicarContenedoresAGrupos(base.gruposItem, contenedoresGrupos),
   }
 
   // Snapshot congelados anteriores a t-172 no traen acabadosPorEspacio: solo el builder nuevo la
@@ -396,29 +315,18 @@ async function hidratarClienteSinFiltrar(
   const clienteId = await clienteIdDelProyectoEnBase(base.proyecto.id)
   if (!clienteId) return { ...base, cliente: null }
 
-  if (DATA_IMPL() === 'drizzle') {
-    const [fila] = await db
-      .select({
-        nombre: s.clientes.nombre,
-        documento: s.clientes.documento,
-        telefono: s.clientes.telefono,
-        email: s.clientes.email,
-        domicilio: s.clientes.domicilio,
-      })
-      .from(s.clientes)
-      .where(eq(s.clientes.id, clienteId))
-      .limit(1)
-    return { ...base, cliente: fila ? { ...fila, documento: fila.documento ?? null, telefono: fila.telefono ?? null, email: fila.email ?? null, domicilio: fila.domicilio ?? null } : null }
-  }
-
-  const { getDataStore } = await import('@/lib/data/store')
-  const c = getDataStore().clientes.obtenerPorId(clienteId)
-  return {
-    ...base,
-    cliente: c
-      ? { nombre: c.nombre, documento: c.documento ?? null, telefono: c.telefono ?? null, email: c.email ?? null, domicilio: c.domicilio ?? null }
-      : null,
-  }
+  const [fila] = await db
+    .select({
+      nombre: s.clientes.nombre,
+      documento: s.clientes.documento,
+      telefono: s.clientes.telefono,
+      email: s.clientes.email,
+      domicilio: s.clientes.domicilio,
+    })
+    .from(s.clientes)
+    .where(eq(s.clientes.id, clienteId))
+    .limit(1)
+  return { ...base, cliente: fila ? { ...fila, documento: fila.documento ?? null, telefono: fila.telefono ?? null, email: fila.email ?? null, domicilio: fila.domicilio ?? null } : null }
 }
 
 export const hidratarClientePropuesta = protegerAccion({ publica: true, motivo: "Rehidrata datos ya recibidos del caller para la propuesta pública; lee acabados del store. Revisar si debe ser solo interna." }, async function hidratarClientePropuesta(
@@ -441,146 +349,102 @@ export const previsualizarPropuestaPublicaAction = protegerAccion({ permiso: "co
 });
 
 async function construirSnapshotPropuestaPublica(proyectoId: string): Promise<PropuestaPublicaData | null> {
-  if (DATA_IMPL() === 'drizzle') {
-    // Ronda 1: queries independientes
-    const [proyectoResult, espaciosResult, contratoRowResult, parametrosRowsResult] = await Promise.all([
-      db.select().from(s.proyectos).where(eq(s.proyectos.id, proyectoId)).limit(1),
-      db.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.proyectoId, proyectoId)),
-      db.select().from(s.contratos).where(eq(s.contratos.proyectoId, proyectoId)).limit(1),
-      db.select().from(s.parametros).where(inArray(s.parametros.clave, ['valor_hora_desarrollador', 'valor_hora_carpintero', 'valor_hora_auxiliar'])),
-    ])
+  // Ronda 1: queries independientes
+  const [proyectoResult, espaciosResult, contratoRowResult, parametrosRowsResult] = await Promise.all([
+    db.select().from(s.proyectos).where(eq(s.proyectos.id, proyectoId)).limit(1),
+    db.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.proyectoId, proyectoId)),
+    db.select().from(s.contratos).where(eq(s.contratos.proyectoId, proyectoId)).limit(1),
+    db.select().from(s.parametros).where(inArray(s.parametros.clave, ['valor_hora_desarrollador', 'valor_hora_carpintero', 'valor_hora_auxiliar'])),
+  ])
 
-    const [proyecto] = proyectoResult
-    if (!proyecto) return null
-
-    const varianteIds = espaciosResult.map((e) => e.id)
-    const [contratoRow] = contratoRowResult
-    const parametrosRows = parametrosRowsResult
-
-    // Ronda 2: queries que dependen de Ronda 1
-    const [itemsResult, gruposItemResult, hitosResult, contenedoresResult] = await Promise.all([
-      varianteIds.length
-        ? db.select().from(s.itemsVariante).where(and(inArray(s.itemsVariante.varianteId, varianteIds), eq(s.itemsVariante.anulado, false)))
-        : Promise.resolve([]),
-      varianteIds.length
-        ? db.select().from(s.gruposItem).where(inArray(s.gruposItem.espacioVarianteId, varianteIds))
-        : Promise.resolve([]),
-      contratoRow
-        ? db.select().from(s.hitosPago).where(eq(s.hitosPago.contratoId, contratoRow.id))
-        : Promise.resolve([]),
-      // 2026-10-29: descripción/fotos viven en contenedores_descriptivos. Sin esta proyección,
-      // la propuesta pública (y sus snapshots publicados) sale sin descripción ni fotos.
-      varianteIds.length
-        ? db.select().from(s.contenedoresDescriptivos).where(inArray(s.contenedoresDescriptivos.espacioVarianteId, varianteIds))
-        : Promise.resolve([]),
-    ])
-
-    const items = itemsResult
-    const hitos = hitosResult
-    const espacios = aplicarContenedoresAEspacios(espaciosResult, contenedoresResult).map(publicarEspacio) as unknown as EspacioVariante[]
-
-    // Descripción de grupos: comparten contenedores_descriptivos con los espacios, indexados
-    // por grupoItemId. Sin esto, un grupo con descripción salía sin texto en la propuesta.
-    const grupoIds = gruposItemResult.map((g) => g.id)
-    const gruposContenedores = grupoIds.length
-      ? await db.select().from(s.contenedoresDescriptivos).where(inArray(s.contenedoresDescriptivos.grupoItemId, grupoIds))
-      : []
-    const gruposItem = aplicarContenedoresAGrupos(gruposItemResult, gruposContenedores).map((g) => ({
-      ...g,
-      descripcion: normalizarDescripcion(g.descripcion),
-    })) as unknown as GrupoItem[]
-
-    // Ronda 3: query de catálogo (depende de items de Ronda 2)
-    const catalogoIds = [...new Set(items.map((it) => it.catalogoId).filter((id): id is string => Boolean(id)))]
-    const catalogoRows = catalogoIds.length
-      ? await db.select().from(s.productosCatalogo).where(inArray(s.productosCatalogo.id, catalogoIds))
-      : []
-
-    // Ronda 3b: acabados de catálogo referenciados por los espacios (t-172) + mapa por espacio
-    const acabadosPorEspacio = await cargarAcabadosPorEspacio(varianteIds)
-
-    const catalogoPorId: Record<string, CatalogoItemPublico> = {}
-    for (const c of catalogoRows) {
-      catalogoPorId[c.id] = {
-        descripcion: c.descripcion,
-        unidadMedida: c.unidadMedida,
-        imagenUrl: c.imagenUrl,
-        galeriaImagenesUrl: (c.galeriaImagenesUrl as string[] | null) ?? [],
-        sku: c.sku,
-        camposPersonalizados: (c.camposPersonalizados as Array<{ clave: string; valor: string }> | null) ?? [],
-      }
-    }
-
-    const valorPorClave = (clave: string): number => {
-      const p = parametrosRows.find((r) => r.clave === clave)
-      const n = Number(p?.valorNumeric ?? p?.valorTexto)
-      return Number.isFinite(n) ? n : 0
-    }
-    // Mismos defaults que PARAMETROS_DEFAULT (lib/modules/finanzas) si el parámetro no existe.
-    const { PARAMETROS_DEFAULT } = await import('@/lib/modules/finanzas')
-    const valorDev = valorPorClave('valor_hora_desarrollador') || Number(PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.desarrollador)
-    const valorCarp = valorPorClave('valor_hora_carpintero') || Number(PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.carpintero)
-    const valorAux = valorPorClave('valor_hora_auxiliar') || Number(PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.auxiliar)
-
-    const manoObra = calcularManoObraPropuesta(espacios as unknown as EspacioVariante[], {
-      tarifaDev: valorDev,
-      tarifaAssembly: valorCarp,
-      tarifaInstall: valorAux,
-    })
-    return {
-      proyecto: proyecto as unknown as Proyecto,
-      espacios: espacios as unknown as EspacioVariante[],
-      items: items as unknown as ItemVariante[],
-      catalogoPorId,
-      contrato: (contratoRow as unknown as Contrato) ?? null,
-      hitos: hitos as unknown as HitoPago[],
-      acabadosPorEspacio,
-      manoObra: manoObra.manoObra,
-      manoObraPorVariante: manoObra.manoObraPorVariante,
-      gruposItem: gruposItem as unknown as GrupoItem[],
-    }
-  }
-
-  const { getDataStore } = await import('@/lib/data/store')
-  const { PARAMETROS_DEFAULT } = await import('@/lib/modules/finanzas')
-  const store = getDataStore()
-  const proyecto = store.proyectos.obtenerPorId(proyectoId)
+  const [proyecto] = proyectoResult
   if (!proyecto) return null
 
-  const espacios = store.espacios.porProyecto(proyectoId)
-  const items = espacios.flatMap((e) => store.items.porVariante(e.id))
-  const gruposItem = espacios.flatMap((e) => store.gruposItem.porEspacio(e.id))
+  const varianteIds = espaciosResult.map((e) => e.id)
+  const [contratoRow] = contratoRowResult
+  const parametrosRows = parametrosRowsResult
+
+  // Ronda 2: queries que dependen de Ronda 1
+  const [itemsResult, gruposItemResult, hitosResult, contenedoresResult] = await Promise.all([
+    varianteIds.length
+      ? db.select().from(s.itemsVariante).where(and(inArray(s.itemsVariante.varianteId, varianteIds), eq(s.itemsVariante.anulado, false)))
+      : Promise.resolve([]),
+    varianteIds.length
+      ? db.select().from(s.gruposItem).where(inArray(s.gruposItem.espacioVarianteId, varianteIds))
+      : Promise.resolve([]),
+    contratoRow
+      ? db.select().from(s.hitosPago).where(eq(s.hitosPago.contratoId, contratoRow.id))
+      : Promise.resolve([]),
+    // 2026-10-29: descripción/fotos viven en contenedores_descriptivos. Sin esta proyección,
+    // la propuesta pública (y sus snapshots publicados) sale sin descripción ni fotos.
+    varianteIds.length
+      ? db.select().from(s.contenedoresDescriptivos).where(inArray(s.contenedoresDescriptivos.espacioVarianteId, varianteIds))
+      : Promise.resolve([]),
+  ])
+
+  const items = itemsResult
+  const hitos = hitosResult
+  const espacios = aplicarContenedoresAEspacios(espaciosResult, contenedoresResult).map(publicarEspacio) as unknown as EspacioVariante[]
+
+  // Descripción de grupos: comparten contenedores_descriptivos con los espacios, indexados
+  // por grupoItemId. Sin esto, un grupo con descripción salía sin texto en la propuesta.
+  const grupoIds = gruposItemResult.map((g) => g.id)
+  const gruposContenedores = grupoIds.length
+    ? await db.select().from(s.contenedoresDescriptivos).where(inArray(s.contenedoresDescriptivos.grupoItemId, grupoIds))
+    : []
+  const gruposItem = aplicarContenedoresAGrupos(gruposItemResult, gruposContenedores).map((g) => ({
+    ...g,
+    descripcion: normalizarDescripcion(g.descripcion),
+  })) as unknown as GrupoItem[]
+
+  // Ronda 3: query de catálogo (depende de items de Ronda 2)
+  const catalogoIds = [...new Set(items.map((it) => it.catalogoId).filter((id): id is string => Boolean(id)))]
+  const catalogoRows = catalogoIds.length
+    ? await db.select().from(s.productosCatalogo).where(inArray(s.productosCatalogo.id, catalogoIds))
+    : []
+
+  // Ronda 3b: acabados de catálogo referenciados por los espacios (t-172) + mapa por espacio
+  const acabadosPorEspacio = await cargarAcabadosPorEspacio(varianteIds)
+
   const catalogoPorId: Record<string, CatalogoItemPublico> = {}
-  for (const it of items) {
-    if (!it.catalogoId || catalogoPorId[it.catalogoId]) continue
-    const c = store.catalogo.obtenerPorId(it.catalogoId)
-    if (c) {
-      catalogoPorId[it.catalogoId] = {
-        descripcion: c.descripcion, unidadMedida: c.unidadMedida, imagenUrl: c.imagenUrl,
-        galeriaImagenesUrl: c.galeriaImagenesUrl ?? [], sku: c.sku,
-        camposPersonalizados: c.camposPersonalizados ?? [],
-      }
+  for (const c of catalogoRows) {
+    catalogoPorId[c.id] = {
+      descripcion: c.descripcion,
+      unidadMedida: c.unidadMedida,
+      imagenUrl: c.imagenUrl,
+      galeriaImagenesUrl: urlsDe(c.galeriaImagenesUrl),
+      sku: c.sku,
+      camposPersonalizados: (c.camposPersonalizados as Array<{ clave: string; valor: string }> | null) ?? [],
     }
   }
-  const contrato = store.contratos.porProyecto(proyectoId) ?? null
-  const hitos = contrato ? store.hitos.porContrato(contrato.id) : []
-  const acabadosPorEspacio = await cargarAcabadosPorEspacio(espacios.map((e) => e.id))
-  const p = (clave: string) => store.parametros.obtenerPorClave(clave)?.valorTexto ?? store.parametros.obtenerPorClave(clave)?.valorNumeric ?? null
-  const valorDev = Number(p('valor_hora_desarrollador')) || Number(PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.desarrollador)
-  const valorCarp = Number(p('valor_hora_carpintero')) || Number(PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.carpintero)
-  const valorAux = Number(p('valor_hora_auxiliar')) || Number(PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.auxiliar)
 
-  const manoObra = calcularManoObraPropuesta(espacios, {
+  const valorPorClave = (clave: string): number => {
+    const p = parametrosRows.find((r) => r.clave === clave)
+    const n = Number(p?.valorNumeric ?? p?.valorTexto)
+    return Number.isFinite(n) ? n : 0
+  }
+  // Mismos defaults que PARAMETROS_DEFAULT (lib/modules/finanzas) si el parámetro no existe.
+  const { PARAMETROS_DEFAULT } = await import('@/lib/modules/finanzas')
+  const valorDev = valorPorClave('valor_hora_desarrollador') || Number(PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.desarrollador)
+  const valorCarp = valorPorClave('valor_hora_carpintero') || Number(PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.carpintero)
+  const valorAux = valorPorClave('valor_hora_auxiliar') || Number(PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.auxiliar)
+
+  const manoObra = calcularManoObraPropuesta(espacios as unknown as EspacioVariante[], {
     tarifaDev: valorDev,
     tarifaAssembly: valorCarp,
     tarifaInstall: valorAux,
   })
   return {
-    proyecto, espacios, items, catalogoPorId, contrato, hitos,
+    proyecto: proyecto as unknown as Proyecto,
+    espacios: espacios as unknown as EspacioVariante[],
+    items: items as unknown as ItemVariante[],
+    catalogoPorId,
+    contrato: (contratoRow as unknown as Contrato) ?? null,
+    hitos: hitos as unknown as HitoPago[],
     acabadosPorEspacio,
     manoObra: manoObra.manoObra,
     manoObraPorVariante: manoObra.manoObraPorVariante,
-    gruposItem,
+    gruposItem: gruposItem as unknown as GrupoItem[],
   }
 }
 
@@ -589,26 +453,18 @@ async function construirSnapshotPropuestaPublica(proyectoId: string): Promise<Pr
 // el bug del legacy (snapshot_json mutable desincronizado entre sí).
 
 async function obtenerUltimaVersionPropuesta(proyectoId: string): Promise<PropuestaVersion | null> {
-  if (DATA_IMPL() === 'drizzle') {
-    const [row] = await db.select().from(s.propuestasVersiones)
-      .where(eq(s.propuestasVersiones.proyectoId, proyectoId))
-      .orderBy(desc(s.propuestasVersiones.version))
-      .limit(1)
-    return (row as unknown as PropuestaVersion) ?? null
-  }
-  const { getDataStore } = await import('@/lib/data/store')
-  return getDataStore().propuestasVersiones.obtenerUltima(proyectoId)
+  const [row] = await db.select().from(s.propuestasVersiones)
+    .where(eq(s.propuestasVersiones.proyectoId, proyectoId))
+    .orderBy(desc(s.propuestasVersiones.version))
+    .limit(1)
+  return (row as unknown as PropuestaVersion) ?? null
 }
 
 // Histórico completo de versiones de un proyecto, orden ascendente (v1, v2, v3...). Lectura interna
 // sin comprobación de acceso: solo la llaman acciones que ya la decidieron (ver abajo).
 async function leerVersionesPropuesta(proyectoId: string): Promise<PropuestaVersion[]> {
-  if (DATA_IMPL() === 'drizzle') {
-    const rows = await db.select().from(s.propuestasVersiones).where(eq(s.propuestasVersiones.proyectoId, proyectoId))
-    return (rows as unknown as PropuestaVersion[]).slice().sort((a, b) => a.version - b.version)
-  }
-  const { getDataStore } = await import('@/lib/data/store')
-  return getDataStore().propuestasVersiones.listarPorProyecto(proyectoId)
+  const rows = await db.select().from(s.propuestasVersiones).where(eq(s.propuestasVersiones.proyectoId, proyectoId))
+  return (rows as unknown as PropuestaVersion[]).slice().sort((a, b) => a.version - b.version)
 }
 
 // Uso interno del cotizador (empleados). El portal cliente NO la llama: recibe sus versiones dentro de
@@ -632,12 +488,8 @@ export const obtenerVersionPropuestaPorNumeroAction = protegerAccion({ publica: 
 // reescribe ninguna otra fila (insert-only sigue intacto para las que quedan); "la vigente"
 // vuelve a ser MAX(version) de lo que sobreviva (DP6), o el fallback en vivo si se borran todas.
 export const eliminarVersionPropuestaAction = protegerAccion({ permiso: "cotizador:escribir" }, async function eliminarVersionPropuestaAction(id: string): Promise<boolean> {
-  if (DATA_IMPL() === 'drizzle') {
-    const eliminadas = await db.delete(s.propuestasVersiones).where(eq(s.propuestasVersiones.id, id)).returning()
-    return eliminadas.length > 0
-  }
-  const { getDataStore } = await import('@/lib/data/store')
-  return getDataStore().propuestasVersiones.eliminar(id)
+  const eliminadas = await db.delete(s.propuestasVersiones).where(eq(s.propuestasVersiones.id, id)).returning()
+  return eliminadas.length > 0
 });
 
 export interface EstadoPublicacionPropuesta {
@@ -680,26 +532,21 @@ export const publicarPropuestaAction = protegerAccion({ permiso: "cotizador:escr
 
   const nombreLimpio = nombre?.trim() || null
 
-  if (DATA_IMPL() === 'drizzle') {
-    return db.transaction(async (tx) => {
-      const [{ maxVersion }] = await tx
-        .select({ maxVersion: sql<number | null>`max(${s.propuestasVersiones.version})` })
-        .from(s.propuestasVersiones)
-        .where(eq(s.propuestasVersiones.proyectoId, proyectoId))
-      const version = (maxVersion ?? 0) + 1
-      const [nueva] = await tx.insert(s.propuestasVersiones).values({
-        proyectoId,
-        version,
-        nombre: nombreLimpio,
-        snapshotJson: snapshot as unknown as Record<string, unknown>,
-        publicadaPorId: publicadaPorId ?? null,
-      }).returning()
-      return nueva as unknown as PropuestaVersion
-    })
-  }
-
-  const { getDataStore } = await import('@/lib/data/store')
-  return getDataStore().propuestasVersiones.crear(proyectoId, snapshot, publicadaPorId ?? null, nombreLimpio)
+  return db.transaction(async (tx) => {
+    const [{ maxVersion }] = await tx
+      .select({ maxVersion: sql<number | null>`max(${s.propuestasVersiones.version})` })
+      .from(s.propuestasVersiones)
+      .where(eq(s.propuestasVersiones.proyectoId, proyectoId))
+    const version = (maxVersion ?? 0) + 1
+    const [nueva] = await tx.insert(s.propuestasVersiones).values({
+      proyectoId,
+      version,
+      nombre: nombreLimpio,
+      snapshotJson: snapshot as unknown as Record<string, unknown>,
+      publicadaPorId: publicadaPorId ?? null,
+    }).returning()
+    return nueva as unknown as PropuestaVersion
+  })
 });
 
 // Reescrita (decisión axiomática 2026-09-10, Decisión 2): antes consultaba el proyecto EN VIVO
@@ -735,36 +582,21 @@ export interface ProyectosClienteData {
 
 // Portal cliente: clienteId llega siempre de la sesión de cliente (regla { cliente: true }), nunca del llamador.
 export const obtenerProyectosClienteAction = protegerAccion({ cliente: true }, async function obtenerProyectosClienteAction(clienteId: string): Promise<ProyectosClienteData> {
-  if (DATA_IMPL() === 'drizzle') {
-    const [cliente] = await db.select().from(s.clientes).where(eq(s.clientes.id, clienteId)).limit(1)
-    const proyectosRows = await db.select().from(s.proyectos).where(eq(s.proyectos.clienteId, clienteId))
-    const proyectos: ProyectoClienteResumen[] = []
-    for (const proyecto of proyectosRows) {
-      const espacios = await db.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.proyectoId, proyecto.id))
-      const [contrato] = await db.select().from(s.contratos).where(eq(s.contratos.proyectoId, proyecto.id)).limit(1)
-      const obligaciones = await db.select().from(s.obligacionesPendientes).where(eq(s.obligacionesPendientes.proyectoId, proyecto.id))
-      proyectos.push({
-        proyecto: proyecto as unknown as Proyecto,
-        espaciosCount: espacios.length,
-        contrato: (contrato as unknown as Contrato) ?? null,
-        obligaciones: obligaciones as unknown as ObligacionPendiente[],
-      })
-    }
-    return { cliente: (cliente as unknown as Cliente) ?? null, proyectos }
+  const [cliente] = await db.select().from(s.clientes).where(eq(s.clientes.id, clienteId)).limit(1)
+  const proyectosRows = await db.select().from(s.proyectos).where(eq(s.proyectos.clienteId, clienteId))
+  const proyectos: ProyectoClienteResumen[] = []
+  for (const proyecto of proyectosRows) {
+    const espacios = await db.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.proyectoId, proyecto.id))
+    const [contrato] = await db.select().from(s.contratos).where(eq(s.contratos.proyectoId, proyecto.id)).limit(1)
+    const obligaciones = await db.select().from(s.obligacionesPendientes).where(eq(s.obligacionesPendientes.proyectoId, proyecto.id))
+    proyectos.push({
+      proyecto: proyecto as unknown as Proyecto,
+      espaciosCount: espacios.length,
+      contrato: (contrato as unknown as Contrato) ?? null,
+      obligaciones: obligaciones as unknown as ObligacionPendiente[],
+    })
   }
-
-  const { getDataStore } = await import('@/lib/data/store')
-  const store = getDataStore()
-  const cliente = store.clientes.obtenerPorId(clienteId) ?? null
-  const proyectos = store.proyectos.listar()
-    .filter((p) => p.clienteId === clienteId)
-    .map((proyecto) => ({
-      proyecto,
-      espaciosCount: store.espacios.porProyecto(proyecto.id).length,
-      contrato: store.contratos.porProyecto(proyecto.id) ?? null,
-      obligaciones: store.obligacionesPendientes.porProyecto(proyecto.id),
-    }))
-  return { cliente, proyectos }
+  return { cliente: (cliente as unknown as Cliente) ?? null, proyectos }
 });
 
 export interface ProyectoClienteDetalle {
@@ -785,53 +617,32 @@ export interface ProyectoClienteDetalle {
 // Portal cliente: clienteId viene de la sesión (regla { cliente: true }). El ownership se verifica aquí
 // dentro: si el proyecto no es de ese cliente devuelve null, y las versiones de propuesta solo se leen después.
 export const obtenerProyectoClienteAction = protegerAccion({ cliente: true }, async function obtenerProyectoClienteAction(clienteId: string, proyectoId: string): Promise<ProyectoClienteDetalle | null> {
-  if (DATA_IMPL() === 'drizzle') {
-    const [proyecto] = await db.select().from(s.proyectos).where(eq(s.proyectos.id, proyectoId)).limit(1)
-    if (!proyecto || proyecto.clienteId !== clienteId) return null
-
-    const [espacios, contratoRows, obligaciones, movimientos, comunicacionesRows, instalacionesRows, actaEntregaRows, casosGarantiaRows, modulosRows] = await Promise.all([
-      db.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.proyectoId, proyectoId)),
-      db.select().from(s.contratos).where(eq(s.contratos.proyectoId, proyectoId)).limit(1),
-      db.select().from(s.obligacionesPendientes).where(eq(s.obligacionesPendientes.proyectoId, proyectoId)),
-      db.select().from(s.movimientosFinancieros).where(eq(s.movimientosFinancieros.proyectoId, proyectoId)),
-      db.select().from(s.comunicacionesProgreso).where(and(eq(s.comunicacionesProgreso.proyectoId, proyectoId), eq(s.comunicacionesProgreso.visibleAlCliente, true))),
-      db.select().from(s.instalaciones).where(eq(s.instalaciones.proyectoId, proyectoId)),
-      db.select().from(s.actasEntrega).where(eq(s.actasEntrega.proyectoId, proyectoId)).limit(1),
-      db.select().from(s.casosGarantia).where(eq(s.casosGarantia.proyectoId, proyectoId)),
-      db.select().from(s.modulos).where(eq(s.modulos.proyectoId, proyectoId)),
-    ])
-
-    return {
-      proyecto: proyecto as unknown as Proyecto,
-      espacios: espacios as unknown as EspacioVariante[],
-      contrato: (contratoRows[0] as unknown as Contrato) ?? null,
-      obligaciones: obligaciones as unknown as ObligacionPendiente[],
-      movimientos: movimientos as unknown as MovimientoFinanciero[],
-      comunicaciones: comunicacionesRows as unknown as ComunicacionProgreso[],
-      instalaciones: instalacionesRows as unknown as Instalacion[],
-      actaEntrega: (actaEntregaRows[0] as unknown as ActaEntrega) ?? null,
-      casosGarantia: casosGarantiaRows as unknown as CasoGarantia[],
-      modulos: modulosRows as unknown as Modulo[],
-      versionesPropuesta: await leerVersionesPropuesta(proyectoId),
-    }
-  }
-
-  const { getDataStore } = await import('@/lib/data/store')
-  const store = getDataStore()
-  const proyecto = store.proyectos.obtenerPorId(proyectoId)
+  const [proyecto] = await db.select().from(s.proyectos).where(eq(s.proyectos.id, proyectoId)).limit(1)
   if (!proyecto || proyecto.clienteId !== clienteId) return null
 
+  const [espacios, contratoRows, obligaciones, movimientos, comunicacionesRows, instalacionesRows, actaEntregaRows, casosGarantiaRows, modulosRows] = await Promise.all([
+    db.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.proyectoId, proyectoId)),
+    db.select().from(s.contratos).where(eq(s.contratos.proyectoId, proyectoId)).limit(1),
+    db.select().from(s.obligacionesPendientes).where(eq(s.obligacionesPendientes.proyectoId, proyectoId)),
+    db.select().from(s.movimientosFinancieros).where(eq(s.movimientosFinancieros.proyectoId, proyectoId)),
+    db.select().from(s.comunicacionesProgreso).where(and(eq(s.comunicacionesProgreso.proyectoId, proyectoId), eq(s.comunicacionesProgreso.visibleAlCliente, true))),
+    db.select().from(s.instalaciones).where(eq(s.instalaciones.proyectoId, proyectoId)),
+    db.select().from(s.actasEntrega).where(eq(s.actasEntrega.proyectoId, proyectoId)).limit(1),
+    db.select().from(s.casosGarantia).where(eq(s.casosGarantia.proyectoId, proyectoId)),
+    db.select().from(s.modulos).where(eq(s.modulos.proyectoId, proyectoId)),
+  ])
+
   return {
-    proyecto,
-    espacios: store.espacios.porProyecto(proyectoId),
-    contrato: store.contratos.porProyecto(proyectoId) ?? null,
-    obligaciones: store.obligacionesPendientes.porProyecto(proyectoId),
-    movimientos: store.movimientosFinancieros.porProyecto(proyectoId),
-    comunicaciones: store.comunicaciones.visiblesAlCliente(proyectoId),
-    instalaciones: store.instalaciones.porProyecto(proyectoId),
-    actaEntrega: store.actasEntrega.porProyecto(proyectoId) ?? null,
-    casosGarantia: store.casosGarantia.porProyecto(proyectoId),
-    modulos: store.modulos.porProyecto(proyectoId),
+    proyecto: proyecto as unknown as Proyecto,
+    espacios: espacios as unknown as EspacioVariante[],
+    contrato: (contratoRows[0] as unknown as Contrato) ?? null,
+    obligaciones: obligaciones as unknown as ObligacionPendiente[],
+    movimientos: movimientos as unknown as MovimientoFinanciero[],
+    comunicaciones: comunicacionesRows as unknown as ComunicacionProgreso[],
+    instalaciones: instalacionesRows as unknown as Instalacion[],
+    actaEntrega: (actaEntregaRows[0] as unknown as ActaEntrega) ?? null,
+    casosGarantia: casosGarantiaRows as unknown as CasoGarantia[],
+    modulos: modulosRows as unknown as Modulo[],
     versionesPropuesta: await leerVersionesPropuesta(proyectoId),
   }
 });
@@ -839,37 +650,30 @@ export const obtenerProyectoClienteAction = protegerAccion({ cliente: true }, as
 export interface GarantiasClienteData {
   casos: CasoGarantia[]
   proyectos: Proyecto[]
+  /** Módulos de los proyectos del cliente (para elegir el módulo al reportar). */
+  modulos: Modulo[]
 }
 
 export const obtenerGarantiasClienteAction = protegerAccion({ cliente: true }, async function obtenerGarantiasClienteAction(clienteId: string): Promise<GarantiasClienteData> {
-  if (DATA_IMPL() === 'drizzle') {
-    const [casos, proyectos] = await Promise.all([
-      db.select().from(s.casosGarantia).where(eq(s.casosGarantia.clienteId, clienteId)),
-      db.select().from(s.proyectos).where(eq(s.proyectos.clienteId, clienteId)),
-    ])
-    return { casos: casos as unknown as CasoGarantia[], proyectos: proyectos as unknown as Proyecto[] }
-  }
-
-  const { getDataStore } = await import('@/lib/data/store')
-  const store = getDataStore()
+  const [casos, proyectos] = await Promise.all([
+    db.select().from(s.casosGarantia).where(eq(s.casosGarantia.clienteId, clienteId)),
+    db.select().from(s.proyectos).where(eq(s.proyectos.clienteId, clienteId)),
+  ])
+  const proyectoIds = proyectos.map((p) => p.id)
+  const modulos = proyectoIds.length
+    ? await db.select().from(s.modulos).where(inArray(s.modulos.proyectoId, proyectoIds))
+    : []
   return {
-    casos: store.casosGarantia.porCliente(clienteId),
-    proyectos: store.proyectos.listar().filter((p) => p.clienteId === clienteId),
+    casos: casos as unknown as CasoGarantia[],
+    proyectos: proyectos as unknown as Proyecto[],
+    modulos: modulos as unknown as Modulo[],
   }
 });
 
 // --- Precios Parametrizados (Fase 1 - Plan B3) ---
 
 export const obtenerPrecioAsesoria3dAction = protegerAccion({ publica: true, motivo: "Precio público de asesoría 3D." }, async function obtenerPrecioAsesoria3dAction(): Promise<number | null> {
-  if (DATA_IMPL() === 'drizzle') {
-    const [param] = await db.select().from(s.parametros).where(eq(s.parametros.clave, 'precio_asesoria_3d')).limit(1)
-    if (!param || !param.valorNumeric) return null
-    const valor = Number(param.valorNumeric)
-    return Number.isNaN(valor) ? null : valor
-  }
-
-  const { getDataStore } = await import('@/lib/data/store')
-  const param = getDataStore().parametros.obtenerPorClave('precio_asesoria_3d')
+  const [param] = await db.select().from(s.parametros).where(eq(s.parametros.clave, 'precio_asesoria_3d')).limit(1)
   if (!param || !param.valorNumeric) return null
   const valor = Number(param.valorNumeric)
   return Number.isNaN(valor) ? null : valor
@@ -879,41 +683,22 @@ export const obtenerHeroCarouselImagesAction = protegerAccion({ publica: true, m
   const limit = 5;
   const fotos: {src: string, alt: string}[] = [];
 
-  if (DATA_IMPL() === 'drizzle') {
-    let query = db.select().from(s.portafolio).where(eq(s.portafolio.publicado, true));
-    if (categoriaEspacio) {
-      query = db.select().from(s.portafolio).where(and(eq(s.portafolio.publicado, true), eq(s.portafolio.categoriaEspacio, categoriaEspacio)));
-    }
-    
-    const rows = await query;
-    // Ordenamos por orden (los más recientes/destacados)
-    const sorted = (rows as unknown as Portafolio[]).sort((a, b) => a.orden - b.orden);
-    
-    for (const p of sorted) {
-      if (p.imagenPortafolioUrl) {
-        // Evitar duplicados de la misma URL
-        if (!fotos.find(f => f.src === p.imagenPortafolioUrl)) {
-          fotos.push({ src: p.imagenPortafolioUrl, alt: p.titulo });
-        }
+  const rows = await db.select().from(s.portafolio).where(
+    categoriaEspacio
+      ? and(eq(s.portafolio.publicado, true), eq(s.portafolio.categoriaEspacio, categoriaEspacio))
+      : eq(s.portafolio.publicado, true),
+  );
+  // Ordenamos por orden (los más recientes/destacados)
+  const sorted = (rows as unknown as Portafolio[]).sort((a, b) => a.orden - b.orden);
+
+  for (const p of sorted) {
+    if (p.imagenPortafolioUrl) {
+      // Evitar duplicados de la misma URL
+      if (!fotos.find(f => f.src === p.imagenPortafolioUrl)) {
+        fotos.push({ src: p.imagenPortafolioUrl, alt: p.titulo });
       }
-      if (fotos.length >= limit) break;
     }
-  } else {
-    const { getDataStore } = await import('@/lib/data/store')
-    const store = getDataStore()
-    let proyectos = store.portafolio.publicados();
-    if (categoriaEspacio) {
-      proyectos = proyectos.filter(p => p.categoriaEspacio === categoriaEspacio);
-    }
-    proyectos.sort((a, b) => a.orden - b.orden);
-    for (const p of proyectos) {
-      if (p.imagenPortafolioUrl) {
-        if (!fotos.find(f => f.src === p.imagenPortafolioUrl)) {
-          fotos.push({ src: p.imagenPortafolioUrl, alt: p.titulo });
-        }
-      }
-      if (fotos.length >= limit) break;
-    }
+    if (fotos.length >= limit) break;
   }
 
   return fotos;

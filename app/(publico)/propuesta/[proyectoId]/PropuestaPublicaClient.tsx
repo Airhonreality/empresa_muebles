@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useMemo, type ReactNode } from 'react
 import { ArrowDown, LayoutGrid, Wallet } from 'lucide-react'
 import { MetaItem } from '@/components/veta/meta-item'
 import { GalleryOverlay } from '@/components/veta/gallery-lightbox'
-import { ProductSheetModal } from '@/components/veta/product-sheet-modal'
+import { ProductSheetModal } from '@/components/negocio/product-sheet-modal'
 import type { GaleriaPropuestaFoto } from '@/components/veta/galeria-propuesta'
 import {
   SidebarTreePropuesta,
@@ -55,7 +55,7 @@ export function PropuestaPublicaClient({ data, banner }: { data: PropuestaPublic
   const [zoom, setZoom] = useState<{ imagenes: ZoomImagen[]; index: number } | null>(null)
   const [tituloHeaderVisible, setTituloHeaderVisible] = useState(false)
   const [itemDetalle, setItemDetalle] = useState<{ item: ItemVariante; producto: CatalogoItemPublico | undefined } | null>(null)
-  const [vistaMovil, setVistaMovil] = useState<VistaMovil>('espacios')
+  const [vistaMovil] = useState<VistaMovil>('espacios')
   const [enVista, setEnVista] = useState<{ espacioId: string | null; grupoId: string | null }>({
     espacioId: null,
     grupoId: null,

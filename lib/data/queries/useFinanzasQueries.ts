@@ -8,11 +8,20 @@ import {
   crearCuentaFinancieraAction,
   crearMovimientoManualAction,
   crearProveedorAction,
+  registrarPagoObligacionAction,
 } from '@/lib/data/actions/f6'
 import { crearProyectoAction } from '@/lib/data/actions/core'
+import {
+  adjuntarFacturaCuentaCobroAction,
+  anularCuentaCobroAction,
+  crearCuentaCobroProveedorAction,
+  marcarPagadaCuentaCobroAction,
+  vincularOcCuentaCobroAction,
+} from '@/lib/data/actions/f7-tienda'
 import { obtenerSnapshotFinanzasAction } from '@/lib/data/actions/lecturas-finanzas'
-import type { CuentaFinanciera, MovimientoFinanciero } from '../contracts'
-import { useMutationOptGenerico } from './factory'
+import { actualizarParametroAction } from '../actions/core'
+import type { CuentaCobroProveedor, CuentaFinanciera, MovimientoFinanciero } from '../contracts'
+import { upsertPorId, useMutationOptGenerico } from './factory'
 import {
   actualizarMovimiento,
   agregarCuenta,
@@ -106,3 +115,90 @@ export function useAutorizarPagoCajaMutation() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: finanzasKeys.all }) },
   })
 }
+
+// Cuentas de cobro de proveedor (WS-G2-2). Sin optimismo: cada escritura cambia además
+// obligaciones/movimientos (crear genera una obligación; marcar pagada depende del pago), así que
+// se reconcilia la fila devuelta y se invalida el snapshot completo (invalidarSiempre).
+const cuentasCobroOpciones = { invalidarSiempre: true } as const
+
+function reconciliarCuentaCobro(snap: FinanzasSnapshot, row: CuentaCobroProveedor | null): FinanzasSnapshot {
+  return row ? { ...snap, cuentasCobro: upsertPorId(snap.cuentasCobro, row) } : snap
+}
+
+export function useCrearCuentaCobroMutation() {
+  return useMutationOptGenerico<FinanzasSnapshot, Parameters<typeof crearCuentaCobroProveedorAction>[0], CuentaCobroProveedor | null>(
+    finanzasKeys.snapshot,
+    (data) => crearCuentaCobroProveedorAction(data),
+    (snap) => snap,
+    (snap, row) => reconciliarCuentaCobro(snap, row),
+    cuentasCobroOpciones,
+  )
+}
+
+export function useVincularOcCuentaCobroMutation() {
+  return useMutationOptGenerico<FinanzasSnapshot, { id: string; ordenCompraId: string }, CuentaCobroProveedor | null>(
+    finanzasKeys.snapshot,
+    ({ id, ordenCompraId }) => vincularOcCuentaCobroAction(id, ordenCompraId),
+    (snap) => snap,
+    (snap, row) => reconciliarCuentaCobro(snap, row),
+    cuentasCobroOpciones,
+  )
+}
+
+export function useAdjuntarFacturaCuentaCobroMutation() {
+  return useMutationOptGenerico<FinanzasSnapshot, { id: string; urlDocumento: string }, CuentaCobroProveedor | null>(
+    finanzasKeys.snapshot,
+    ({ id, urlDocumento }) => adjuntarFacturaCuentaCobroAction(id, urlDocumento),
+    (snap) => snap,
+    (snap, row) => reconciliarCuentaCobro(snap, row),
+    cuentasCobroOpciones,
+  )
+}
+
+export function useMarcarPagadaCuentaCobroMutation() {
+  return useMutationOptGenerico<FinanzasSnapshot, string, CuentaCobroProveedor | null>(
+    finanzasKeys.snapshot,
+    (id) => marcarPagadaCuentaCobroAction(id),
+    (snap) => snap,
+    (snap, row) => reconciliarCuentaCobro(snap, row),
+    cuentasCobroOpciones,
+  )
+}
+
+export function useAnularCuentaCobroMutation() {
+  return useMutationOptGenerico<FinanzasSnapshot, string, CuentaCobroProveedor | null>(
+    finanzasKeys.snapshot,
+    (id) => anularCuentaCobroAction(id),
+    (snap) => snap,
+    (snap, row) => reconciliarCuentaCobro(snap, row),
+    cuentasCobroOpciones,
+  )
+}
+
+// Parámetros financieros (pantalla finanzas/parametros). Ninguno de ellos está en FinanzasSnapshot.
+// El cotizador sí los lee, pero se refresca por NOTIFY (cotizador-reactividad.ts incluye 'parametros').
+export function useActualizarParametroMutation() {
+  return useMutation({
+    mutationFn: ({ clave, datos }: { clave: string; datos: Parameters<typeof actualizarParametroAction>[1] }) =>
+      actualizarParametroAction(clave, datos),
+  })
+}
+
+// Lote 4.9: pago de obligación (pantalla finanzas/obligaciones). Las obligaciones están en
+// FinanzasSnapshot (obligaciones): se invalida el snapshot para que el saldo y la obligación se
+// reflejen en las vistas TanStack.
+export function useRegistrarPagoObligacionMutation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, values }: { id: string; values: Parameters<typeof registrarPagoObligacionAction>[1] }) =>
+      registrarPagoObligacionAction(id, values),
+    onSettled: () => void qc.invalidateQueries({ queryKey: finanzasKeys.snapshot }),
+  })
+}
+
+// Tablas que alimentan el snapshot de finanzas (lecturas-finanzas.ts), para invalidarlo por NOTIFY desde
+// pantallas que no montan FinanzasSnapBridge.
+export const TABLAS_FINANZAS_SNAPSHOT = [
+  'cuentas_financieras', 'movimientos_financieros', 'obligaciones_pendientes', 'cuentas_cobro_proveedor',
+  'ordenes_compra', 'proveedores', 'proyectos', 'registros_gate_caja', 'clientes', 'personas', 'parametros',
+] as const

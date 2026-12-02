@@ -9,12 +9,8 @@ import { P18, P33, derivarDesenlace, derivarReduccionComision } from '@/lib/modu
 import { puedeEmitirVeredictoCalidad, transicionModuloValida } from '@/lib/modules/f4f5f6/gates'
 import { registrarAuditLog } from '@/lib/auth/audit'
 import { sanitizarUrlsFotos } from '@/lib/r2/sanitize'
-import type {
-  Cronograma, CronogramaEtapa, LineaCronograma, EtapaCronograma, DesfaseCronograma, CausaDesfase,
-  CheckProduccion, DesenlaceCheck, NovedadCritica, EstadoNovedadCritica, ComunicacionProgreso,
-  SchemaProyecto, EstadoSchema, BomMaterial, OrigenBom, Verificacion, TipoGate, VeredictoGate,
-  Retoma, CambioContrato, Persona, PersonaRol, RolCanonico, Modulo, EstadoProyecto,
-} from '../contracts'
+import { fotosInternas } from '@/lib/imagen/interno'
+import type { DesfaseCronograma, CausaDesfase, CheckProduccion, DesenlaceCheck, NovedadCritica, EstadoNovedadCritica, ComunicacionProgreso, SchemaProyecto, EstadoSchema, BomMaterial, OrigenBom, Verificacion, TipoGate, VeredictoGate, Retoma, CambioContrato, Persona, PersonaRol, RolCanonico, Modulo, EstadoProyecto } from '../contracts'
 import { protegerAccion } from '@/lib/auth/accion'
 import { requireSesionEmpleado } from '@/lib/auth/session'
 import { autorDeDecision } from '@/lib/auth/autoria'
@@ -36,23 +32,7 @@ async function parametroNumero(tx: Tx, clave: string, fallback: number): Promise
   return Number.isFinite(n) ? n : fallback
 }
 
-export const crearCronogramaAction = protegerAccion({ permiso: "produccion:escribir" }, async function crearCronogramaAction(data: { proyectoId: string }): Promise<Cronograma> {
-  return db.transaction(async (tx) => {
-    const baseSemanas = await parametroNumero(tx, 'base_semanas_cronograma', 4)
-    const holgura = await parametroNumero(tx, 'holgura_maxima_dias', 12)
-    const promesa = await parametroNumero(tx, 'promesa_semanas', 7)
-    const [nuevo] = await tx.insert(s.cronogramas).values({
-      proyectoId: data.proyectoId, baseSemanas, holguraMaximaDias: holgura, promesaSemanas: promesa,
-      fechaFijacion: new Date().toISOString().slice(0, 10),
-    }).returning()
-    return nuevo as unknown as Cronograma
-  })
-});
 
-export const crearCronogramaEtapaAction = protegerAccion({ permiso: "produccion:escribir" }, async function crearCronogramaEtapaAction(data: { cronogramaId: string; linea: LineaCronograma; etapa: EtapaCronograma; fechaIdeal: string; fechaReal: string; estado: string }): Promise<CronogramaEtapa> {
-  const [nuevo] = await db.insert(s.cronogramaEtapas).values(data).returning()
-  return nuevo as unknown as CronogramaEtapa
-});
 
 export const aplicarDesfaseAction = protegerAccion({ permiso: "produccion:escribir" }, async function aplicarDesfaseAction(proyectoId: string, data: { causa: CausaDesfase; composicionCausal: { origen: string; aporteDias: number }[]; motivo: string; diasDesfase: number }): Promise<DesfaseCronograma | null> {
   if (!P33({ causa: data.causa, motivo: data.motivo, composicionCausal: data.composicionCausal })) return null
@@ -219,6 +199,11 @@ export const emitirVeredictoAction = protegerAccion({ permiso: "produccion:escri
   })
 });
 
+/** Descripción del cambio de contrato que abre una anomalía de retoma. Es la misma constante para escribirlo y para
+ * deduplicar: no se busca por subcadena (antes `includes('Retoma')` no coincidía con el texto en minúscula y cada
+ * guardado con anomalía duplicaba el cambio). */
+const DESCRIPCION_ANOMALIA_RETOMA = 'Anomalía detectada en retoma de medidas'
+
 export const guardarRetomaAction = protegerAccion({ permiso: "produccion:escribir" }, async function guardarRetomaAction(proyectoId: string, data: { medidas?: Record<string, unknown>; fotos?: string[]; anomaliaDetectada?: boolean }): Promise<Retoma> {
   return db.transaction(async (tx) => {
     const [existente] = await tx.select().from(s.retomas).where(eq(s.retomas.proyectoId, proyectoId))
@@ -238,10 +223,10 @@ export const guardarRetomaAction = protegerAccion({ permiso: "produccion:escribi
     }
     if (anomalia) {
       const cambiosExistentes = await tx.select().from(s.cambiosContrato).where(eq(s.cambiosContrato.proyectoId, proyectoId))
-      const yaExiste = cambiosExistentes.some(c => c.descripcion.includes('Retoma'))
+      const yaExiste = cambiosExistentes.some(c => c.descripcion === DESCRIPCION_ANOMALIA_RETOMA)
       if (!yaExiste) {
         await tx.insert(s.cambiosContrato).values({
-          proyectoId, tipoCambio: 'cambio', descripcion: 'Anomalía detectada en retoma de medidas', disparaDesfase: true,
+          proyectoId, tipoCambio: 'cambio', descripcion: DESCRIPCION_ANOMALIA_RETOMA, disparaDesfase: true,
         })
       }
     }
@@ -260,12 +245,12 @@ function esViolacionDocumentoDuplicado(err: unknown): boolean {
   return e?.code === '23505' && e?.constraint_name === 'personas_documento_unique'
 }
 
-export const crearPersonaAction = protegerAccion({ permiso: "equipo:escribir" }, async function crearPersonaAction(data: Partial<Pick<Persona, 'documento' | 'telefono' | 'fotoUrl' | 'email' | 'direccion' | 'referencia1Nombre' | 'referencia1Relacion' | 'referencia1Telefono' | 'referencia2Nombre' | 'referencia2Relacion' | 'referencia2Telefono'>> & { nombre: string }): Promise<Persona> {
+export const crearPersonaAction = protegerAccion({ permiso: "equipo:escribir" }, async function crearPersonaAction(data: Partial<Pick<Persona, 'documento' | 'telefono' | 'fotos' | 'email' | 'direccion' | 'referencia1Nombre' | 'referencia1Relacion' | 'referencia1Telefono' | 'referencia2Nombre' | 'referencia2Relacion' | 'referencia2Telefono'>> & { nombre: string }): Promise<Persona> {
   let nuevo
   try {
     ;[nuevo] = await db.insert(s.personas).values({
       nombre: data.nombre, documento: data.documento ?? null, telefono: data.telefono ?? null,
-      fotoUrl: data.fotoUrl ?? null, email: data.email ?? null,
+      fotos: fotosInternas(data.fotos), email: data.email ?? null,
       direccion: data.direccion ?? null,
       referencia1Nombre: data.referencia1Nombre ?? null,
       referencia1Relacion: data.referencia1Relacion ?? null,
@@ -282,10 +267,11 @@ export const crearPersonaAction = protegerAccion({ permiso: "equipo:escribir" },
   return nuevo as unknown as Persona
 });
 
-export const actualizarPersonaAction = protegerAccion({ permiso: "equipo:escribir" }, async function actualizarPersonaAction(id: string, data: Partial<Pick<Persona, 'nombre' | 'documento' | 'telefono' | 'fotoUrl' | 'email' | 'direccion' | 'referencia1Nombre' | 'referencia1Relacion' | 'referencia1Telefono' | 'referencia2Nombre' | 'referencia2Relacion' | 'referencia2Telefono'>>): Promise<Persona | null> {
+export const actualizarPersonaAction = protegerAccion({ permiso: "equipo:escribir" }, async function actualizarPersonaAction(id: string, data: Partial<Pick<Persona, 'nombre' | 'documento' | 'telefono' | 'fotos' | 'email' | 'direccion' | 'referencia1Nombre' | 'referencia1Relacion' | 'referencia1Telefono' | 'referencia2Nombre' | 'referencia2Relacion' | 'referencia2Telefono'>>): Promise<Persona | null> {
   let actualizado
   try {
-    ;[actualizado] = await db.update(s.personas).set(data).where(eq(s.personas.id, id)).returning()
+    const cambios = data.fotos !== undefined ? { ...data, fotos: fotosInternas(data.fotos) } : data
+    ;[actualizado] = await db.update(s.personas).set(cambios).where(eq(s.personas.id, id)).returning()
   } catch (err) {
     if (esViolacionDocumentoDuplicado(err)) throw new Error('documento_duplicado')
     throw err

@@ -5,11 +5,15 @@ import { useRouter } from 'next/navigation'
 import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { DataTable, type DataTableColumn } from '@/components/veta/data-table'
-import { CuentaFinancieraModal } from '@/components/veta/cuenta-financiera-modal'
+import { CuentaFinancieraModal } from '@/components/negocio/cuenta-financiera-modal'
 import { MoneyInput, parseMoney } from '@/components/veta/money-input'
 import { Modal } from '@/components/veta/modal'
-import { useDataStore, type ObligacionPendiente, type OrigenObligacion, type EstadoObligacion, type CuentaFinanciera, type Proveedor, type Cliente, type Proyecto, type Persona } from '@/lib/data'
+import type { ObligacionPendiente, OrigenObligacion, EstadoObligacion, CuentaFinanciera } from '@/lib/data'
+import type { ClienteLite, PersonaLite, ProveedorLite, ProyectoLite } from '@/lib/data/queries/finanzas-types'
 import { formatCurrency } from '@/lib/utils/format'
+import { useRegistrarPagoObligacionMutation, useFinanzasSnapshot, TABLAS_FINANZAS_SNAPSHOT } from '@/lib/data/queries/useFinanzasQueries'
+import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
+import { finanzasKeys } from '@/lib/data/queries/queryKeys'
 
 function formatDate(iso: string): string {
   const date = new Date(iso)
@@ -45,16 +49,25 @@ function getEstadoBadgeTone(estado: EstadoObligacion): 'neutral' | 'warning' | '
 const ALERTA_DIAS = 3
 const MS_DIA = 24 * 60 * 60 * 1000
 
+const SIN_OBLIGACIONES: ObligacionPendiente[] = []
+const SIN_CUENTAS: CuentaFinanciera[] = []
+const SIN_PROVEEDORES: ProveedorLite[] = []
+const SIN_CLIENTES: ClienteLite[] = []
+const SIN_PROYECTOS: ProyectoLite[] = []
+const SIN_PERSONAS: PersonaLite[] = []
+
 export default function ObligacionesPage() {
   const router = useRouter()
-  const store = useDataStore()
+  const { data: snap } = useFinanzasSnapshot()
+  useInvalidarAlCambiarTablas(finanzasKeys.snapshot, TABLAS_FINANZAS_SNAPSHOT)
+  const { mutateAsync: registrarPagoObligacion } = useRegistrarPagoObligacionMutation()
 
-  const obligacionesRaw = store.obligacionesPendientes.listar()
-  const cuentas = store.cuentasFinancieras.listar()
-  const proveedores = store.proveedores.listar()
-  const clientes = store.clientes.listar()
-  const proyectos = store.proyectos.listar()
-  const personas = store.personas.listar()
+  const obligacionesRaw = snap?.obligaciones ?? SIN_OBLIGACIONES
+  const cuentas = snap?.cuentas ?? SIN_CUENTAS
+  const proveedores = snap?.proveedores ?? SIN_PROVEEDORES
+  const clientes = snap?.clientes ?? SIN_CLIENTES
+  const proyectos = snap?.proyectos ?? SIN_PROYECTOS
+  const personas = snap?.personas ?? SIN_PERSONAS
 
   // Derivados: calcular estado derivado de vencimiento
   const now = Date.now()
@@ -67,25 +80,25 @@ export default function ObligacionesPage() {
   })
 
   const proveedorMap = (() => {
-    const m = new Map<string, Proveedor>()
+    const m = new Map<string, ProveedorLite>()
     proveedores.forEach(p => m.set(p.id, p))
     return m
   })()
 
   const clienteMap = (() => {
-    const m = new Map<string, Cliente>()
+    const m = new Map<string, ClienteLite>()
     clientes.forEach(c => m.set(c.id, c))
     return m
   })()
 
   const proyectoMap = (() => {
-    const m = new Map<string, Proyecto>()
+    const m = new Map<string, ProyectoLite>()
     proyectos.forEach(p => m.set(p.id, p))
     return m
   })()
 
   const personaMap = (() => {
-    const m = new Map<string, Persona>()
+    const m = new Map<string, PersonaLite>()
     personas.forEach(p => m.set(p.id, p))
     return m
   })()
@@ -121,14 +134,17 @@ export default function ObligacionesPage() {
     const montoNum = parseMoney(montoPago)
     if (montoNum <= 0) return
 
-    await store.obligacionesPendientes.registrarPago(obligacionAPagar.id, {
-      monto: montoPago,
-      cuentaId: cuentaPago,
-      medioPago: 'transferencia',
+    await registrarPagoObligacion({
+      id: obligacionAPagar.id,
+      values: {
+        monto: montoPago,
+        cuentaId: cuentaPago,
+        medioPago: 'transferencia',
+      },
     })
     setObligacionAPagar(null)
     setMontoPago('')
-  }, [obligacionAPagar, montoPago, cuentaPago, store])
+  }, [obligacionAPagar, montoPago, cuentaPago, registrarPagoObligacion])
 
   const saldoPendiente = (o: ObligacionPendiente): number => {
     return Math.max(0, numDe(o.montoTotal) - numDe(o.montoPagado))

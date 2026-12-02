@@ -40,3 +40,75 @@ export const finanzasKeys = {
 export const proyectoKeys = {
   detalle: (proyectoId: string) => ['proyecto', proyectoId] as const,
 } as const
+
+// Garantía (WS-G2-2 lote 3): snapshot escopado de la pantalla ERP de garantía. Un solo nodo; el
+// bridge invalida `all` cuando el NOTIFY toca casos, citas, módulos, OT, proyectos o clientes.
+export const garantiaKeys = {
+  all: ['garantia'] as const,
+  snapshot: ['garantia', 'snapshot'] as const,
+} as const
+
+// Catálogo de acabados (WS-G2-2 lote 5, pantalla de administración): listado completo, sin snapshot.
+export const catalogoAcabadosKeys = {
+  all: ['catalogo-acabados'] as const,
+  listado: ['catalogo-acabados', 'listado'] as const,
+} as const
+
+// Herramientas, taller y atributos técnicos (WS-G2-2 lote 5): snapshots escopados por pantalla.
+export const herramientasKeys = {
+  all: ['herramientas'] as const,
+  snapshot: ['herramientas', 'snapshot'] as const,
+} as const
+
+export const tallerKeys = {
+  all: ['taller'] as const,
+  snapshot: ['taller', 'snapshot'] as const,
+} as const
+
+export const atributosTecnicosKeys = {
+  listado: ['atributos-tecnicos', 'listado'] as const,
+} as const
+
+// Compras y proveedores (lote 5): snapshot escopado de las pantallas de compras y proveedores.
+export const comprasKeys = {
+  all: ['compras'] as const,
+  snapshot: ['compras', 'snapshot'] as const,
+} as const
+
+// Sesión del empleado (identidad, no dato de negocio).
+export const sesionKeys = {
+  usuario: ['sesion', 'usuario'] as const,
+} as const
+
+// Equipo (personas y roles) y finanzas en lote 5: snapshot de equipo.
+export const equipoKeys = {
+  all: ['equipo'] as const,
+  snapshot: ['equipo', 'snapshot'] as const,
+} as const
+
+// Portafolio y pedidos web (lote 5): snapshots escopados de sus pantallas ERP.
+export const portafolioKeys = {
+  all: ['portafolio'] as const,
+  snapshot: ['portafolio', 'snapshot'] as const,
+} as const
+
+export const pedidosWebKeys = {
+  all: ['pedidos-web'] as const,
+  snapshot: ['pedidos-web', 'snapshot'] as const,
+} as const
+
+// Tablero comercial, calidad y desarrollo (lote 5).
+export const comercialKeys = {
+  all: ['comercial'] as const,
+  snapshot: ['comercial', 'snapshot'] as const,
+} as const
+
+export const calidadKeys = {
+  all: ['calidad'] as const,
+  detalle: (proyectoId: string) => ['calidad', proyectoId] as const,
+} as const
+
+export const desarrolloKeys = {
+  all: ['desarrollo'] as const,
+  detalle: (proyectoId: string) => ['desarrollo', proyectoId] as const,
+} as const

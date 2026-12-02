@@ -16,3 +16,33 @@ export const SLOT_ENTREGA_FOTOS = {
   multiple: true,
   atributosBase: { alt: true, pie: true },
 } satisfies SlotImagen
+
+// WS-C (2026-11-30): fotos internas de equipo, herramientas, documentos de proyecto y artefactos.
+// Todas guardan ImagenGuardada (alt y pie). Ninguna es pública: las lecturas públicas no las usan.
+export const SLOT_EQUIPO_FOTO = {
+  id: 'equipo:foto',
+  etiqueta: 'Foto de perfil',
+  multiple: false,
+  atributosBase: { alt: true, pie: true },
+} satisfies SlotImagen
+
+export const SLOT_HERRAMIENTA_FOTO = {
+  id: 'herramienta:foto',
+  etiqueta: 'Foto de la herramienta',
+  multiple: false,
+  atributosBase: { alt: true, pie: true },
+} satisfies SlotImagen
+
+export const SLOT_DOCUMENTO_IMAGEN = {
+  id: 'documento:imagen',
+  etiqueta: 'Imagen del documento',
+  multiple: false,
+  atributosBase: { alt: true, pie: true },
+} satisfies SlotImagen
+
+export const SLOT_ARTEFACTO_FOTOS = {
+  id: 'artefacto:fotos',
+  etiqueta: 'Fotos del artefacto',
+  multiple: true,
+  atributosBase: { alt: true, pie: true },
+} satisfies SlotImagen
