@@ -17,3 +17,5 @@ Para abrir una línea nueva, usar `_plantilla/LEEME.md`.
 2. **Una línea no edita el archivo histórico de otra.** `lineas/ola7/archivo/` y `lineas/demanda/archivo/` son propiedad de su línea.
 3. **Una línea puede insertar trabajo en otra explícitamente**, citando el documento que lo hace (ej. `plan_estructura_sitio_publico.md` de `demanda` reserva F-09..F-13 en `ola7/pantallas/`) — nunca implícitamente.
 4. **El ledger (`arnes/tareas/`) es compartido.** Los IDs de tarea son un solo pool secuencial entre todas las líneas.
+
+| `modularizacion` | **Abierta 2026-11-27** — axioma fijado, auditoría en curso, sin ejecutar código | Descomposición de monstruos de código (cotizador primero) en submódulos con API pública, por clon y rama, sin cambio de comportamiento | ninguna (no toca `nucleo/` ni schema) | `lineas/modularizacion/estado_modularizacion.md` |

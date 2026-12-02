@@ -184,6 +184,7 @@ export type ClienteActualizarInput = z.infer<typeof clienteActualizarSchema>
 export const plantillaCrearSchema = z.object({
   id: idNoVacio.optional(),
   nombre: z.string().trim().min(1, 'no puede estar vacío'),
+  nombreVariante: z.string().trim().min(1, 'no puede estar vacío').optional(),
   tipoEspacio: idNoVacio,
   descripcion: textoOpcional,
   icono: textoOpcional,
@@ -197,6 +198,7 @@ export type PlantillaCrearInput = z.infer<typeof plantillaCrearSchema>
 
 export const plantillaActualizarSchema = z.object({
   nombre: z.string().trim().min(1, 'no puede estar vacío').optional(),
+  nombreVariante: z.string().trim().min(1, 'no puede estar vacío').optional(),
   tipoEspacio: idNoVacio.optional(),
   descripcion: textoOpcional,
   icono: textoOpcional,
@@ -224,6 +226,7 @@ export const plantillaItemCrearSchema = z.object({
   id: idNoVacio.optional(),
   plantillaEspacioId: idNoVacio,
   plantillaGrupoId: textoOpcional,
+  catalogoId: textoOpcional,
   nombrePersonalizado: z.string().trim().min(1, 'no puede estar vacío'),
   cantidad: numeroDecimalTexto.optional(),
   precioUnitario: montoCopTexto.optional(),
@@ -233,3 +236,25 @@ export const plantillaItemCrearSchema = z.object({
   orden: z.number().int().nonnegative().optional(),
 })
 export type PlantillaItemCrearInput = z.infer<typeof plantillaItemCrearSchema>
+
+export const plantillaGrupoActualizarSchema = z.object({
+  nombre: z.string().trim().min(1, 'no puede estar vacío').optional(),
+  padreId: textoOpcional,
+  orden: z.number().int().nonnegative().optional(),
+})
+export type PlantillaGrupoActualizarInput = z.infer<typeof plantillaGrupoActualizarSchema>
+
+/** Parche de ítem de plantilla. `plantillaGrupoId` = grupo de la plantilla (null = sin grupo).
+ *  `precioUnitario` solo se acepta para referencial: la regla se aplica en la acción, con el estado resultante. */
+export const plantillaItemActualizarSchema = z.object({
+  catalogoId: textoOpcional,
+  nombrePersonalizado: z.string().trim().min(1, 'no puede estar vacío').optional(),
+  cantidad: numeroDecimalTexto.optional(),
+  precioUnitario: montoCopTexto.optional(),
+  plantillaGrupoId: textoOpcional,
+  esReferencial: z.boolean().optional(),
+  fuenteReferencial: fuenteReferencialEnum.nullable().optional(),
+  grupoReferencial: textoOpcional,
+  orden: z.number().int().nonnegative().optional(),
+})
+export type PlantillaItemActualizarInput = z.infer<typeof plantillaItemActualizarSchema>

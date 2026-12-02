@@ -1,10 +1,13 @@
 'use client'
 
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useMemo } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Suspense } from 'react'
 import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
+import { EntityHeader } from '@/components/veta/entity-header'
+import { EntityActionsBar, type EntityAction } from '@/components/veta/entity-actions-bar'
+import { BarraFiltros, FiltroChip } from '@/components/veta/filtros'
 import { SmartSearch } from '@/components/veta/smart-search'
 import { ProductoFormModal } from '@/components/negocio/producto-form-modal'
 import { Package } from 'lucide-react'
@@ -12,7 +15,7 @@ import { type ProductoCatalogo, type PlantillaEspacio } from '@/lib/data'
 import { useCatalogoCompat } from '@/lib/data/queries/catalogo-compat'
 import { listarPlantillasEspacioAction } from '@/lib/data/actions/core'
 import { useEliminarPlantillaEspacioMutation } from '@/lib/data/queries/usePlantillasQueries'
-import { PlantillaEditorModal } from '@/components/negocio/PlantillaEditorModal'
+import { PlantillaEstanciaModal } from '@/components/cotizador/PlantillaEstanciaModal'
 import { formatRelativeDate } from '@/lib/utils/format'
 import { formatCurrency } from '@/lib/utils/format'
 
@@ -20,6 +23,29 @@ function parseNum(s: string | null | undefined): number {
   if (!s) return 0
   const n = Number(s)
   return Number.isFinite(n) ? n : 0
+}
+
+/** Una plantilla = las filas con el mismo `nombre`; cada fila es una variante. */
+interface GrupoPlantilla {
+  nombre: string
+  /** Fila de referencia (la que abre el editor). */
+  representante: PlantillaEspacio
+  variantes: PlantillaEspacio[]
+}
+
+function agruparPlantillas(filas: PlantillaEspacio[]): GrupoPlantilla[] {
+  const porNombre = new Map<string, PlantillaEspacio[]>()
+  for (const f of filas) {
+    const lista = porNombre.get(f.nombre) ?? []
+    lista.push(f)
+    porNombre.set(f.nombre, lista)
+  }
+  return [...porNombre.entries()]
+    .map(([nombre, variantes]) => {
+      const ordenadas = [...variantes].sort((a, b) => a.nombreVariante.localeCompare(b.nombreVariante))
+      return { nombre, representante: ordenadas[0], variantes: ordenadas }
+    })
+    .sort((a, b) => a.nombre.localeCompare(b.nombre))
 }
 
 function CatalogoPageContent() {
@@ -42,6 +68,7 @@ function CatalogoPageContent() {
     ])
   )
 
+  const [vista, setVista] = useState<'productos' | 'plantillas'>('productos')
   const [filtroId, setFiltroId] = useState<string | null>(null)
   const [soloTienda, setSoloTienda] = useState(false)
   const [modalAbierto, setModalAbierto] = useState(false)
@@ -49,11 +76,14 @@ function CatalogoPageContent() {
   const [proyectoOrigenId, setProyectoOrigenId] = useState<string | null>(null)
   const [yaAbiertoDesdeLaURL, setYaAbiertoDesdeLaURL] = useState(false)
   const [plantillas, setPlantillas] = useState<PlantillaEspacio[]>([])
+  // Editor de plantilla (PlantillaEstanciaModal): se monta solo mientras está abierto.
   const [plantillaEditorAbierto, setPlantillaEditorAbierto] = useState(false)
   const [plantillaEditandoId, setPlantillaEditandoId] = useState<string | undefined>(undefined)
 
   const productosVisibles = (filtroId ? productos.filter((p) => p.id === filtroId) : productos)
     .filter((p) => !soloTienda || catalogoIdsEnTienda.has(p.id))
+
+  const grupos = useMemo(() => agruparPlantillas(plantillas), [plantillas])
 
   const abrirNuevo = useCallback(() => {
     setEditando(null)
@@ -106,34 +136,53 @@ function CatalogoPageContent() {
     setPlantillaEditorAbierto(true)
   }
 
-  const guardarPlantillaEditor = async () => {
-    void cargarPlantillas()
+  const cerrarEditorPlantilla = () => {
     setPlantillaEditorAbierto(false)
     setPlantillaEditandoId(undefined)
   }
 
-  const eliminarPlantilla = async (id: string) => {
-    if (!window.confirm('¿Eliminar esta plantilla del catálogo? Las instancias ya creadas conservan sus datos.')) return
+  const eliminarPlantilla = async (grupo: GrupoPlantilla) => {
+    const n = grupo.variantes.length
+    const detalle = n > 1 ? ` y sus ${n} variantes` : ''
+    if (!window.confirm(`¿Eliminar la plantilla «${grupo.nombre}»${detalle} del catálogo? Las instancias ya creadas conservan sus datos.`)) return
     try {
-      await eliminarPlantillaMut.mutateAsync(id)
+      for (const v of grupo.variantes) {
+        await eliminarPlantillaMut.mutateAsync(v.id)
+      }
       void cargarPlantillas()
     } catch (err) {
       console.error('No se pudo eliminar plantilla:', err)
     }
   }
 
+  // Acción del encabezado según la pestaña activa.
+  const accionesEncabezado: EntityAction[] = vista === 'productos'
+    ? [{ id: 'nuevo-producto', label: '+ Nuevo producto', variant: 'primary', onClick: abrirNuevo }]
+    : [{ id: 'nueva-plantilla', label: '+ Nueva plantilla', variant: 'primary', onClick: () => abrirEditorPlantilla() }]
+
   return (
     <div className="mx-auto max-w-6xl px-6 py-6">
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-semibold text-text-heading">Catálogo</h1>
-          <p className="text-sm text-text-muted mt-1">Productos de diseño y desarrollo — CLASE de todo el sistema</p>
-        </div>
-        <Button variant="primary" size="md" onClick={abrirNuevo}>
-          + Nuevo producto
-        </Button>
-      </header>
+      <EntityHeader
+        variant="stacked"
+        titulo="Catálogo"
+        subtitulo="Productos de diseño y desarrollo — CLASE de todo el sistema"
+      >
+        <EntityActionsBar actions={accionesEncabezado} />
+      </EntityHeader>
 
+      <div className="mb-5">
+        <BarraFiltros etiqueta="Vista de catálogo">
+          <FiltroChip activo={vista === 'productos'} onClick={() => setVista('productos')}>
+            Productos
+          </FiltroChip>
+          <FiltroChip activo={vista === 'plantillas'} onClick={() => setVista('plantillas')}>
+            Plantillas
+          </FiltroChip>
+        </BarraFiltros>
+      </div>
+
+      {vista === 'productos' && (
+        <>
       {/* Filtro (diseño §6 #2): SmartSearch filtra por descripción/SKU/tipo + toggle universo tienda */}
       <div className="mb-4 flex flex-wrap items-end gap-2">
         <div className="flex-1 min-w-[240px] max-w-md">
@@ -225,60 +274,57 @@ function CatalogoPageContent() {
           </div>
         )}
       </section>
+        </>
+      )}
 
-      {/* Plantillas de espacio (clase/blueprint del patrón prototipo) */}
-      <section className="mt-8">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-semibold text-text-heading">Plantillas de espacio</h2>
-          <Button
-            variant="primary"
-            size="md"
-            onClick={() => abrirEditorPlantilla()}
-          >
-            + Plantilla
-          </Button>
-        </div>
-        {plantillas.length === 0 ? (
-          <p className="text-xs text-text-muted italic">No hay plantillas en el catálogo. Crea la primera con Plantilla.</p>
-        ) : (
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {plantillas.map((p) => (
-              <div
-                key={p.id}
-                className="rounded border border-border-subtle bg-bg-paper p-3 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <Package size={20} className="text-lg" />
-                    <h4 className="text-sm font-bold text-text-heading">{p.nombre}</h4>
-                    <Badge tone={p.activa ? 'neutral' : 'info'}>{p.activa ? 'Activa' : 'Inactiva'}</Badge>
+      {vista === 'plantillas' && (
+        <section>
+          {grupos.length === 0 ? (
+            <p className="text-xs text-text-muted italic">No hay plantillas en el catálogo. Crea la primera con «+ Nueva plantilla».</p>
+          ) : (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {grupos.map((g) => (
+                <div
+                  key={g.nombre}
+                  className="rounded border border-border-subtle bg-bg-paper p-3 flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Package size={20} className="text-lg" />
+                      <h4 className="text-sm font-bold text-text-heading">{g.nombre}</h4>
+                    </div>
+                    {g.representante.descripcion && <p className="mt-1 text-[11px] text-text-muted">{g.representante.descripcion}</p>}
+                    <p className="mt-1 text-[10px] text-text-muted font-mono">{g.representante.tipoEspacio}</p>
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {g.variantes.map((v) => (
+                        <Badge key={v.id} tone="neutral">{v.nombreVariante}</Badge>
+                      ))}
+                    </div>
                   </div>
-                  {p.descripcion && <p className="mt-1 text-[11px] text-text-muted">{p.descripcion}</p>}
-                  <p className="mt-1 text-[10px] text-text-muted font-mono">{p.tipoEspacio}</p>
+                  <div className="mt-3 flex items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => abrirEditorPlantilla(g.representante.id)}
+                      className="text-text-muted hover:text-gold-600"
+                    >
+                      Editar
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void eliminarPlantilla(g)}
+                      className="text-text-muted hover:text-red-500"
+                    >
+                      Eliminar
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => abrirEditorPlantilla(p.id)}
-                    className="text-text-muted hover:text-gold-600"
-                  >
-                    Editar
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void eliminarPlantilla(p.id)}
-                    className="text-text-muted hover:text-red-500"
-                  >
-                    Eliminar
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Form completo de producto (t-139/t-165): el mismo modal se reutiliza desde el
           cotizador — crear y editar son exactamente el mismo formulario. */}
@@ -297,12 +343,14 @@ function CatalogoPageContent() {
         />
       )}
 
-      <PlantillaEditorModal
-        open={plantillaEditorAbierto}
-        onClose={() => setPlantillaEditorAbierto(false)}
-        plantillaId={plantillaEditandoId}
-        onSave={guardarPlantillaEditor}
-      />
+      {plantillaEditorAbierto && (
+        <PlantillaEstanciaModal
+          plantillaId={plantillaEditandoId}
+          productos={productos}
+          onCambio={() => void cargarPlantillas()}
+          onClose={cerrarEditorPlantilla}
+        />
+      )}
     </div>
   )
 }

@@ -388,29 +388,11 @@
   },
   {
     "archivo": "lib/data/actions/core.ts",
-    "nombre": "obtenerPlantillaEspacioAction",
-    "escribe": false,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "catalogo:leer",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/core.ts",
     "nombre": "reemplazarAcabadosEspacioAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",
     "permiso": "proyectos:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/core.ts",
-    "nombre": "guardarPlantillaCompletaAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "catalogo:escribir",
     "ambigua": false
   },
   {
@@ -1628,6 +1610,132 @@
     "requiere_sesion_hoy": true,
     "clasificacion": "protegida",
     "permiso": "produccion:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/core.ts",
+    "nombre": "crearPlantillaEspacioAction",
+    "escribe": true,
+    "requiere_sesion_hoy": false,
+    "clasificacion": "protegida",
+    "permiso": "catalogo:escribir",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/core.ts",
+    "nombre": "crearVariantePlantillaAction",
+    "escribe": true,
+    "requiere_sesion_hoy": false,
+    "clasificacion": "protegida",
+    "permiso": "catalogo:escribir",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/core.ts",
+    "nombre": "actualizarCabeceraPlantillaAction",
+    "escribe": true,
+    "requiere_sesion_hoy": false,
+    "clasificacion": "protegida",
+    "permiso": "catalogo:escribir",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/core.ts",
+    "nombre": "listarVariantesPlantillaAction",
+    "escribe": false,
+    "requiere_sesion_hoy": false,
+    "clasificacion": "protegida",
+    "permiso": "catalogo:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/core.ts",
+    "nombre": "crearPlantillaGrupoAction",
+    "escribe": true,
+    "requiere_sesion_hoy": false,
+    "clasificacion": "protegida",
+    "permiso": "catalogo:escribir",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/core.ts",
+    "nombre": "crearPlantillaItemAction",
+    "escribe": true,
+    "requiere_sesion_hoy": false,
+    "clasificacion": "protegida",
+    "permiso": "catalogo:escribir",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/core.ts",
+    "nombre": "actualizarPlantillaGrupoAction",
+    "escribe": true,
+    "requiere_sesion_hoy": false,
+    "clasificacion": "protegida",
+    "permiso": "catalogo:escribir",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/core.ts",
+    "nombre": "actualizarPlantillaItemAction",
+    "escribe": true,
+    "requiere_sesion_hoy": false,
+    "clasificacion": "protegida",
+    "permiso": "catalogo:escribir",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/core.ts",
+    "nombre": "eliminarPlantillaItemAction",
+    "escribe": true,
+    "requiere_sesion_hoy": false,
+    "clasificacion": "protegida",
+    "permiso": "catalogo:escribir",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/core.ts",
+    "nombre": "listarContenidoPlantillaAction",
+    "escribe": false,
+    "requiere_sesion_hoy": false,
+    "clasificacion": "protegida",
+    "permiso": "catalogo:leer",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/core.ts",
+    "nombre": "eliminarPlantillaVarianteAction",
+    "escribe": true,
+    "requiere_sesion_hoy": false,
+    "clasificacion": "protegida",
+    "permiso": "catalogo:escribir",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/core.ts",
+    "nombre": "actualizarPlantillaEspacioAction",
+    "escribe": true,
+    "requiere_sesion_hoy": false,
+    "clasificacion": "protegida",
+    "permiso": "catalogo:escribir",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/core.ts",
+    "nombre": "eliminarPlantillaGrupoAction",
+    "escribe": true,
+    "requiere_sesion_hoy": false,
+    "clasificacion": "protegida",
+    "permiso": "catalogo:escribir",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/core.ts",
+    "nombre": "guardarEspacioComoPlantillaAction",
+    "escribe": true,
+    "requiere_sesion_hoy": false,
+    "clasificacion": "protegida",
+    "permiso": "catalogo:escribir",
     "ambigua": false
   }
 ]

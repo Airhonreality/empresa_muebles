@@ -134,7 +134,6 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   'crearCitacionCalidadAction',
   'crearBitacoraArticuloAction',
   // WS-G2-2 lote 4.1 (plantillas, atributos y acabados admin): hooks en usePlantillasQueries.ts, usePortafolioQueries.ts y useCatalogoAcabadosQueries.ts, sin snapshot (NOTIFY). Ver clasificacion-lote-4.md.
-  'guardarPlantillaCompletaAction',
   'eliminarPlantillaEspacioAction',
   'actualizarAtributoTecnicoAction',
   'eliminarAtributoTecnicoAction',
@@ -214,7 +213,6 @@ export const ACCIONES_SOLO_LECTURA: readonly string[] = [
   'obtenerAtributosTecnicosAdminAction',
   'obtenerContenedorDescriptivoGrupoAction',
   'listarPlantillasEspacioAction',
-  'obtenerPlantillaEspacioAction',
   // Lote 4 categoría d (infraestructura): hidratación y long-poll del DataStore (store de datos (retirado), hydrate.ts, longpoll.ts). Solo lectura verificada (sin insert/update/delete). Se retira con el DataStore. Ver clasificacion-lote-4.md.
   'fetchVersionTokenAction',
   'longPollVersionAction',
@@ -251,4 +249,21 @@ export const ACCIONES_SOLO_LECTURA: readonly string[] = [
  * con estado local sin query TanStack del dominio (plantillas), o bien requieren decisión de
  * dominio antes de cablear la invalidación. Mover una entrada de acá a ACCIONES_CON_HOOK cuando
  * su pantalla se migre a TanStack en Fase 2+. */
-export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [] as const
+export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
+  // DEUDA-R (2026-11-30): acciones de plantillas sin hook TanStack; las llaman directo los componentes del editor
+  // (EstanciaEditor, usePlantillaEstanciaModal, EstanciaPlantillaFuente). Pasar a hook al migrar el editor.
+  'actualizarCabeceraPlantillaAction',
+  'actualizarPlantillaEspacioAction',
+  'actualizarPlantillaGrupoAction',
+  'actualizarPlantillaItemAction',
+  'crearPlantillaEspacioAction',
+  'crearPlantillaGrupoAction',
+  'crearPlantillaItemAction',
+  'crearVariantePlantillaAction',
+  'eliminarPlantillaGrupoAction',
+  'eliminarPlantillaItemAction',
+  'eliminarPlantillaVarianteAction',
+  'guardarEspacioComoPlantillaAction',
+  'listarContenidoPlantillaAction',
+  'listarVariantesPlantillaAction',
+] as const

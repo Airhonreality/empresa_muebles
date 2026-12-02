@@ -343,3 +343,11 @@ export function useCotizadorCompat(): CotizadorCompatContexto {
   if (!ctx) throw new Error('useCotizadorCompat debe usarse dentro de <CotizadorCompatProvider>')
   return ctx
 }
+
+/** Redirige `useCotizadorCompat()` de un subárbol a otro store (p. ej. el editor de estancia sobre una
+ *  plantilla del catálogo). Los componentes compartidos del editor no cambian: solo cambia de dónde
+ *  leen y escriben. El store debe implementar los métodos que esos componentes usan. */
+export function CotizadorCompatOverride({ store, children }: { store: CotizadorCompatStore; children: ReactNode }) {
+  const value = useMemo<CotizadorCompatContexto>(() => ({ store, cargando: false, proyectoId: '' }), [store])
+  return <CotizadorCompatContext.Provider value={value}>{children}</CotizadorCompatContext.Provider>
+}

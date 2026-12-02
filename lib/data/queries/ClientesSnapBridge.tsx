@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useStoreChange } from '@/lib/data'
-import { clientesKeys } from './clientes-compat'
+import { clientesKeys } from './queryKeys'
 
 const TABLAS_CLIENTES = new Set<string>([
   'clientes',

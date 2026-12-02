@@ -10,10 +10,10 @@ import {
 } from '../actions/core'
 import { obtenerSnapshotCotizadorListaAction } from '../actions/lecturas-cotizador-lista'
 import type { Cliente, Proyecto } from '../contracts'
+import { cotizadorListaKeys } from './queryKeys'
+export { cotizadorListaKeys }
 import { upsertPorId, useMutationOptGenerico } from './factory'
 import { COTIZADOR_LISTA_VACIO, type CotizadorListaSnapshot } from './cotizador-lista-types'
-
-export const cotizadorListaKeys = { all: ['cotizador-lista'] as const } as const
 
 export interface CotizadorListaCompatStore {
   proyectos: {

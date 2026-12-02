@@ -288,12 +288,14 @@ export const espacioVariantes = pgTable("espacio_variantes", {
 	}
 });
 
-// ⚠️ PENDIENTE CHECKPOINT Supervisor (Solución 1 — Patrón Prototipo): tablas nuevas de catálogo
-// de plantillas. No se aplica la migración hasta que el Supervisor apruebe el schema (AGENTS.md).
+// Solución 1 — Patrón Prototipo: tablas de catálogo de plantillas. Una fila de plantillas_espacio
+// es UNA variante; las variantes de una misma plantilla comparten `nombre` (igual que
+// espacio_variantes comparte nombre_espacio). Aprobado por Supervisor (2026-11).
 
 export const plantillasEspacio = pgTable("plantillas_espacio", {
 	id: uuid().defaultRandom().primaryKey().notNull(),
 	nombre: text("nombre").notNull(),
+	nombreVariante: text("nombre_variante").default('Inicial').notNull(),
 	tipoEspacio: text("tipo_espacio").notNull(),
 	descripcion: text(),
 	icono: text(),
@@ -336,6 +338,10 @@ export const plantillaItems = pgTable("plantilla_items", {
 	id: uuid().defaultRandom().primaryKey().notNull(),
 	plantillaEspacioId: uuid("plantilla_espacio_id").notNull(),
 	plantillaGrupoId: uuid("plantilla_grupo_id"),
+	// Ítem de catálogo: el nombre y el precio se leen VIVOS de productos_catalogo al consultar la
+	// plantilla. Ítems referenciales (electrodoméstico, obra civil, servicio, otro) pueden no tener
+	// producto; en ese caso llevan fuente_referencial y precio propio (ver check abajo).
+	catalogoId: uuid("catalogo_id"),
 	nombrePersonalizado: text("nombre_personalizado").notNull(),
 	cantidad: numeric({ precision: 10, scale: 2 }).default('1').notNull(),
 	precioUnitario: numeric("precio_unitario", { precision: 14, scale: 2 }).default('0').notNull(),
@@ -357,6 +363,14 @@ export const plantillaItems = pgTable("plantilla_items", {
 			foreignColumns: [plantillaGrupos.id],
 			name: "plantilla_items_plantilla_grupo_id_plantilla_grupos_id_fk"
 		}),
+		plantillaItemsCatalogoIdFk: foreignKey({
+			columns: [table.catalogoId],
+			foreignColumns: [productosCatalogo.id],
+			name: "plantilla_items_catalogo_id_productos_catalogo_id_fk"
+		}),
+		plantillaItemsCatalogoOReferencialCheck: check("plantilla_items_catalogo_o_referencial_check", sql`
+			${table.catalogoId} IS NOT NULL OR (${table.esReferencial} = true AND ${table.fuenteReferencial} IS NOT NULL)
+		`),
 	}
 });
 

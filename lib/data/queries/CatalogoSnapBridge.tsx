@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useStoreChange } from '@/lib/data'
-import { catalogoKeys } from './catalogo-compat'
+import { catalogoKeys } from './queryKeys'
 
 const TABLAS_CATALOGO = new Set<string>([
   'productos_catalogo',

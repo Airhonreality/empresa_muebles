@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useStoreChange } from '@/lib/data'
-import { cotizadorListaKeys } from './cotizador-lista-compat'
+import { cotizadorListaKeys } from './queryKeys'
 
 const TABLAS_LISTA = new Set<string>(['proyectos', 'clientes'])
 

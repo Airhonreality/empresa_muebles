@@ -198,15 +198,21 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
   const materializarDesdeCatalogo = useCallback(async (plantillaId: string) => {
     setMostrarPlantillasCatalogoModal(false)
     try {
-      await guardCrearEspacio(async () => {
-        const espacioId = await store.espacios.materializarPlantilla(plantillaId)
-        // El espacio nuevo llega por polling; no hace falta hacer nada más aquí.
-        return espacioId
-      })
+      // La mutación de materializar invalida el snapshot del cotizador (no depende solo del long-poll).
+      const espacioId = await guardCrearEspacio(async () => store.espacios.materializarPlantilla(plantillaId))
+      // El grupo materializado se llama igual que la plantilla (materializarPlantillaAction usa plantilla.nombre).
+      // Escritorio lo añade a los expandidos; móvil lo deja como único expandido (mismo criterio que crearEspacio).
+      if (espacioId) {
+        const nombreGrupo = plantillasCatalogo.find((p) => p.id === plantillaId)?.nombre
+          ?? store.espacios.porProyecto(proyectoId).find((e) => e.id === espacioId)?.nombreEspacio
+        if (nombreGrupo) {
+          setGruposExpandidos((prev) => (isMobile ? new Set([nombreGrupo]) : new Set(prev).add(nombreGrupo)))
+        }
+      }
     } catch (err) {
       mostrarError(err instanceof Error ? err.message : 'No se pudo insertar la plantilla en la cotización.')
     }
-  }, [guardCrearEspacio, store, mostrarError])
+  }, [guardCrearEspacio, store, mostrarError, plantillasCatalogo, isMobile, proyectoId])
 
   const crearEspacio = useCallback(() => {
     const nombreFinal = nuevoEspacioNombre.trim()

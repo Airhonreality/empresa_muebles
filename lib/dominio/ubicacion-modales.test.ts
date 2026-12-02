@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
 const MODALES_NEGOCIO = [
-  'ModalPresentador', 'PlantillaEditorModal', 'asesoria-modal', 'asociar-conversion-modal',
+  'ModalPresentador', 'asesoria-modal', 'asociar-conversion-modal',
   'cuenta-cobro-modal', 'cuenta-financiera-modal', 'cuentas-bancarias-proveedor-modal',
   'detalle-conversion-modal', 'editar-cliente-modal', 'editar-proyecto-modal',
   'item-descriptor-modal', 'item-editor-modal', 'movimiento-financiero-modal',

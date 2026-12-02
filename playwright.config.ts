@@ -1,7 +1,12 @@
-// Pruebas de diseño de pantallas con datos de prueba (DATA_IMPL=mock).
+// Pruebas de diseño de pantallas con datos de prueba (DATA_IMPL=mock por defecto).
 // Sin base de datos: el store vive en memoria con lib/data/fixtures.ts.
 // Sesión: un usuario demo (admin@dev.local) que inicia sesión una vez en el proyecto `setup`.
 // Correr: npx playwright test
+//
+// Proyecto `plantillas`: corre contra Drizzle y la base local desechable. El servidor web toma
+// DATA_IMPL del entorno del runner; por eso el script `npm run test:e2e:plantillas` fuerza
+// DATA_IMPL=drizzle desde .env.test.local. El guard (`plantillas-guard.setup.ts`) falla con mensaje
+// claro si DATA_IMPL no es drizzle o si DATABASE_URL no apunta a localhost:55432/muebles_test.
 import { defineConfig, devices } from '@playwright/test'
 
 const PUERTO = 3100
@@ -25,6 +30,21 @@ export default defineConfig({
       testMatch: /auth\.setup\.ts/,
     },
     {
+      // Guard de la base local: corre antes que cualquier prueba que toque Drizzle.
+      name: 'plantillas-guard',
+      testMatch: /plantillas-guard\.setup\.ts/,
+    },
+    {
+      // Pruebas e2e contra la base local desechable (DATA_IMPL=drizzle, ver .env.test.local).
+      name: 'plantillas',
+      testMatch: /plantillas\.spec\.ts/,
+      dependencies: ['plantillas-guard', 'setup'],
+      use: {
+        ...devices['Desktop Chrome'],
+        storageState: '.playwright/sesion.json',
+      },
+    },
+    {
       name: 'diseno',
       testMatch: /.*\.diseno\.spec\.ts/,
       dependencies: ['setup'],
@@ -37,10 +57,11 @@ export default defineConfig({
   webServer: {
     command: `npx next dev -p ${PUERTO}`,
     url: `${URL_BASE}/erp/login`,
-    reuseExistingServer: true,
+    // Con drizzle no se reutiliza un servidor ya levantado (podría ser mock): se arranca uno nuevo.
+    reuseExistingServer: process.env.DATA_IMPL !== 'drizzle',
     timeout: 180_000,
     env: {
-      DATA_IMPL: 'mock',
+      DATA_IMPL: process.env.DATA_IMPL === 'drizzle' ? 'drizzle' : 'mock',
     },
   },
 })
