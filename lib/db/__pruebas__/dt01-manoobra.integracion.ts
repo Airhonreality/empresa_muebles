@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import postgres from 'postgres'
 import { crearBaseEfimera, verificarUrlSegura } from './base-efimera'
 import { SEMBRADO, sembrar } from './m2-datos'
+import { componerPropuestaPublica } from '../../propuesta/componer-propuesta-publica'
 import { montosManoObra, sumarMontosManoObra } from '../../propuesta/mano-obra'
 
 // Marca de los datos creados por esta prueba (se borran por id al final).
@@ -76,7 +77,7 @@ async function main() {
     assert.ok(!('tarifas' in snapshot), 'el snapshot nuevo no guarda tarifas')
 
     // Respuesta pública (hidratación): mismo total, sin tarifas ni valores de tarifa.
-    const respuesta = await acciones.hidratarClientePropuesta(snapshot)
+    const respuesta = componerPropuestaPublica(snapshot, await acciones.hidratarClientePropuesta({ proyectoId: snapshot.proyecto.id }))
     assert.ok(respuesta, 'la respuesta existe')
     assert.ok(!('tarifas' in respuesta), 'la respuesta pública NO contiene la clave tarifas')
     const valoresTarifa = new Set([TARIFAS.tarifaDev, TARIFAS.tarifaAssembly, TARIFAS.tarifaInstall])

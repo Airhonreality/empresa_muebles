@@ -1,5 +1,7 @@
 # M2 — Inventario de operaciones del asistente (paso 0)
 
+> **Superado (2026-11-30, DT-16):** `lib/asistente/produccion.ts` y `lib/mcp/produccion.ts` ya no existen; el registro vigente es `lib/ops/registro.ts`. Lo que sigue describe el estado de su fecha.
+
 Fecha: 2026-11-29. Rama `feat/plan-total`. Fuente: registro real `lib/asistente/registro.ts` (`crearOperaciones`),
 que compone chat y MCP (`lib/asistente/produccion.ts`, `lib/mcp/produccion.ts`). Las operaciones de prueba
 `prueba.buscar` y `prueba.nota` (`lib/ops/__pruebas__/`) NO se portan.

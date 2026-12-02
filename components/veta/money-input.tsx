@@ -1,9 +1,13 @@
 "use client";
 
-import { useState, useId, useRef, type InputHTMLAttributes } from "react";
-import { useDebouncedInput } from "@/lib/hooks/useDebouncedInput";
+import { useState, useId, useRef, useEffect, type InputHTMLAttributes } from "react";
 import { useUndoHistorial, detectarAtajoDeshacer } from "@/lib/hooks/useUndoHistorial";
-import { parteEnteraDb } from "@/lib/utils/dinero";
+import {
+  parsearMontoEntrada,
+  canonicoDesdeDb,
+  textoEdicionDesdeCanonico,
+  formatoCOPDesdeCanonico,
+} from "@/lib/utils/monto-entrada";
 
 export interface MoneyInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange"> {
   value: string;
@@ -12,49 +16,74 @@ export interface MoneyInputProps extends Omit<InputHTMLAttributes<HTMLInputEleme
   error?: string;
 }
 
-/* Primitiva MoneyInput (C4). Formateo COP, inputmode="decimal", aria-label.
-   `local` (useDebouncedInput) es la fuente de verdad mientras se edita -- nunca se pisa por un
-   re-render del store mientras el usuario escribe; solo se formatea a COP bonito al perder foco.
-   t-194: el valor entrante puede venir como numeric de Postgres ("250000.00"); se toma solo la
-   parte entera para no multiplicar por 100 al filtrar dígitos. */
+/* Primitiva MoneyInput (C4). Formato colombiano: punto o espacio = miles, coma = decimal.
+   Mientras se edita, `texto` (crudo) es la fuente de verdad; al perder foco o con Enter se parsea
+   con `parsearMontoEntrada` y se emite el valor CANÓNICO ("1250000" o "1250000.50": punto decimal,
+   sin separadores). Un texto inválido (negativo, letras, 3 decimales...) no se emite: el campo
+   vuelve al último valor confirmado y muestra el motivo.
+   t-194: el valor entrante puede venir como numeric de Postgres ("250000.00"); se normaliza con
+   `canonicoDesdeDb` (no se multiplica por 100 al filtrar dígitos). */
 export function MoneyInput({ value, onChange, label, error, className = "", ...props }: MoneyInputProps) {
   const id = useId();
-  // t-195: delayMs 0 => no hay escritura por pausa; solo Enter, salir del campo, o Escape (revierte).
-  const { local, onChangeLocal, onBlurLocal, revertir } = useDebouncedInput(parteEnteraDb(value), onChange, 0);
-  const cancelarRef = useRef(false);
+  const canonico = canonicoDesdeDb(value);
   const [focused, setFocused] = useState(false);
+  const [texto, setTexto] = useState(textoEdicionDesdeCanonico(canonico));
+  const [errorLocal, setErrorLocal] = useState<string | null>(null);
+  const cancelarRef = useRef(false);
   // t-194: el primer clic tras enfocar coloca el cursor y deshace la selección; se bloquea una vez.
   const seleccionPendiente = useRef(false);
-  // t-177: este input filtra cada tecla con una regex (deja pasar solo dígitos) -- eso
-  // desincroniza el undo nativo del navegador (el DOM recuerda lo tecleado, React muestra la
-  // versión filtrada). El historial propio reemplaza ese Ctrl+Z roto por uno manual y confiable.
-  const historial = useUndoHistorial(local);
+  // t-177: el historial propio reemplaza el undo nativo, que se desincroniza al filtrar teclas.
+  const historial = useUndoHistorial(texto);
+
+  // Sincroniza desde el padre mientras no se edita (nunca pisa lo que el usuario tipea).
+  useEffect(() => {
+    if (!focused) {
+      setTexto(textoEdicionDesdeCanonico(canonico));
+      setErrorLocal(null);
+    }
+  }, [canonico, focused]);
+
+  const confirmar = (crudo: string) => {
+    const r = parsearMontoEntrada(crudo);
+    if (!r.ok) {
+      // Inválido: no se emite nada; vuelve al último valor confirmado con el motivo visible.
+      setErrorLocal(r.error);
+      setTexto(textoEdicionDesdeCanonico(canonico));
+      return;
+    }
+    setErrorLocal(null);
+    if (r.valor !== canonico) onChange(r.valor);
+    setTexto(textoEdicionDesdeCanonico(r.valor));
+  };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value.replace(/[^\d]/g, "");
+    // Solo dígitos, espacio (miles), punto (miles) y coma (decimal). Lo demás no se teclea.
+    const raw = e.target.value.replace(/[^\d.,\s]/g, "");
     historial.registrar(raw);
-    onChangeLocal(raw);
+    setTexto(raw);
+    setErrorLocal(null);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      e.currentTarget.blur(); // el blur confirma el valor (onBlurLocal)
+      e.currentTarget.blur(); // el blur confirma el valor
       return;
     }
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
       cancelarRef.current = true; // el blur que sigue no debe confirmar el borrador
-      revertir();
+      setTexto(textoEdicionDesdeCanonico(canonico));
+      setErrorLocal(null);
       e.currentTarget.blur();
       return;
     }
     const atajo = detectarAtajoDeshacer(e);
     if (!atajo) return;
     e.preventDefault();
-    const valor = atajo === 'deshacer' ? historial.deshacer() : historial.rehacer();
-    if (valor !== null) onChangeLocal(valor);
+    const valor = atajo === "deshacer" ? historial.deshacer() : historial.rehacer();
+    if (valor !== null) setTexto(valor);
   };
 
   const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
@@ -75,10 +104,11 @@ export function MoneyInput({ value, onChange, label, error, className = "", ...p
       cancelarRef.current = false;
       return;
     }
-    onBlurLocal();
+    confirmar(texto);
   };
 
-  const displayValue = focused ? local : formatCOPInput(local);
+  const displayValue = focused ? texto : formatoCOPDesdeCanonico(canonico);
+  const mensajeError = error || errorLocal;
 
   return (
     <div className={`flex flex-col gap-2 ${className}`}>
@@ -103,31 +133,18 @@ export function MoneyInput({ value, onChange, label, error, className = "", ...p
           {...props}
         />
       </div>
-      {error && (
+      {mensajeError && (
         <p role="alert" className="text-xs text-error-text">
-          {error}
+          {mensajeError}
         </p>
       )}
     </div>
   );
 }
 
-// Format for display: remove formatting for editing, but show COP on blur
-function formatCOPInput(val: string): string {
-  if (!val) return "";
-  const n = parseInt(val, 10);
-  if (isNaN(n)) return val;
-  return new Intl.NumberFormat("es-CO", {
-    style: "currency",
-    currency: "COP",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(n);
-}
-
-// Utility to parse money string to number
+/** Convierte el texto de un monto a número (para validar > 0 y mostrar). Texto inválido => 0. */
 export function parseMoney(value: string): number {
-  if (!value) return 0;
-  const raw = value.replace(/[^\d]/g, "");
-  return raw ? parseInt(raw, 10) : 0;
+  const r = parsearMontoEntrada(value ?? "");
+  if (!r.ok || r.valor === "") return 0;
+  return Number(r.valor);
 }

@@ -4,14 +4,14 @@ import { urlsDe } from '@/lib/imagen/persistencia';
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import type { Portafolio } from '@/lib/data';
+import type { PortafolioPublico } from '@/lib/data/actions/public';
 
 // Extraído de page.tsx (auditoría 2026-08-15, A3): la interactividad (hover, scroll loop
 // infinito) sigue siendo cliente, pero los datos ahora llegan ya resueltos como prop desde el
 // Server Component padre (Server Action escopada, lib/data/actions/public.ts) en vez de
 // store de datos (retirado).
 
-export function PortafolioListaClient({ proyectos }: { proyectos: Portafolio[] }) {
+export function PortafolioListaClient({ proyectos }: { proyectos: PortafolioPublico[] }) {
   const [hoveredProyectoId, setHoveredProyectoId] = useState<string | null>(
     proyectos.length > 0 ? proyectos[0].id : null
   );

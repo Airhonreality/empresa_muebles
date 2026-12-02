@@ -106,7 +106,7 @@ async function processTxts() {
       const newUrls: string[] = [];
       const uniquePaths = new Set(); // To dedupe text copies
 
-      for (let line of block.lines) {
+      for (const line of block.lines) {
         if (line.match(/^[a-zA-Z]/) && !line.includes(':\\')) {
           currentCategoria = line.replace(/[:\/]+$/g, '').trim();
           imgCounter = 1;

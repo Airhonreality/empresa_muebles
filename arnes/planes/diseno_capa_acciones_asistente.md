@@ -1,5 +1,7 @@
 # Diseño — Capa de acciones del asistente (jerarquía de herramientas)
 
+> **Nota (2026-11-30, DT-15):** la mención de "herramientas planas" en este documento es la alternativa descartada, no el diseño vigente. La capa vigente es la de mapa de dominios, operaciones por dominio y ejecución (ver `plan_t-198_asistente_erp.md`).
+
 **Relacionado con:** `plan_t-198_asistente_erp.md` (registro de herramientas), `plan_t-199_inteligencia_asistente.md` (acciones compuestas), y el MCP futuro.
 **Estado:** borrador para aprobación del Supervisor.
 

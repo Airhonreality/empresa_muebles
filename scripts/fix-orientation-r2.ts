@@ -42,7 +42,7 @@ async function run() {
     let currentCategoria = 'General';
     let imgCounter = 1;
 
-    for (let line of lines) {
+    for (const line of lines) {
       if (line.match(/^[a-zA-Z]/) && !line.includes(':\\')) {
         currentCategoria = line.replace(/[:\/]+$/g, '').trim();
         imgCounter = 1;

@@ -14,6 +14,7 @@ import { useActualizarPersonaMutation, useEquipoSnapshot, TABLAS_EQUIPO } from '
 import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
 import { equipoKeys } from '@/lib/data/queries/queryKeys'
 import type { EquipoSnapshot } from '@/lib/data/queries/equipo-types'
+import { esDocumentoDuplicado } from '@/lib/data/errors'
 import { formatCurrency } from '@/lib/utils/format'
 
 type RolCanonico = 'admin' | 'comercial' | 'desarrollador' | 'compras' | 'taller' | 'finanzas' | 'supervisora_qa'
@@ -159,7 +160,7 @@ function PersonaPerfilContenido({ personaId, snap }: { personaId: string; snap: 
       }
     } catch (err) {
       setErrorGuardar(
-        err instanceof Error && err.message === 'documento_duplicado'
+        esDocumentoDuplicado(err)
           ? 'Ya existe otro empleado con ese documento.'
           : 'No se pudo guardar. Intentá de nuevo.'
       )

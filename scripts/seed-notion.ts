@@ -197,7 +197,7 @@ async function run() {
       const portafolioId = insertedPort[0].id;
 
       const fotos = fs.readdirSync(fullDirPath).filter(f => f.endsWith('.webp'));
-      let urls: string[] = [];
+      const urls: string[] = [];
       for (const fotoFile of fotos) {
         const fotoLocalPath = path.join(fullDirPath, fotoFile);
         const r2Key = `portafolio/${dirName}/${fotoFile}`;

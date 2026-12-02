@@ -2136,9 +2136,10 @@ export const tokensMcp = pgTable("tokens_mcp", {
   usuarioId: uuid("usuario_id").notNull().references(() => usuarios.id),
   etiqueta: text().notNull(),
   hash: text().notNull().unique(),
-  creadoEn: timestamp("creado_en", { mode: 'string' }).defaultNow().notNull(),
-  ultimoUsoEn: timestamp("ultimo_uso_en", { mode: 'string' }),
-  revocadoEn: timestamp("revocado_en", { mode: 'string' }),
+  // DT-06b (0048): zona horaria en las tres marcas de tiempo.
+  creadoEn: timestamp("creado_en", { mode: 'string', withTimezone: true }).defaultNow().notNull(),
+  ultimoUsoEn: timestamp("ultimo_uso_en", { mode: 'string', withTimezone: true }),
+  revocadoEn: timestamp("revocado_en", { mode: 'string', withTimezone: true }),
   // Migración 0041 (F2, D-G): vencimiento a 90 días y alcance por dominio (null = todos los permitidos).
   expiraEn: timestamp("expira_en", { mode: 'string', withTimezone: true }).notNull(),
   dominios: text().array(),

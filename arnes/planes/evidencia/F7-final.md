@@ -1,5 +1,7 @@
 # Evidencia F7 final — verificación real en producción (sub-agente K)
 
+> **Superado (2026-11-30, DT-16):** los topes `ASISTENTE_TOPE_*` ya no son variables de entorno; están en la configuración guardada (ver `arnes/planes/evidencia/TOPES.md`). Lo que sigue describe el estado de su fecha.
+
 Fecha: 2026-11-29/30. Clon `/home/airhon/Proyectos/empresa_muebles_seguridad_acciones`, rama `feat/plan-total`, commit base `a6f26a9`. Sin push. Base: `DATABASE_URL_V3_PREVIEW` (host enmascarado `ep-mud***`), cargada con `set -a` desde el `.env.local` del original. Credenciales no impresas ni escritas en el repo. Topes: `ASISTENTE_TOPE_MOVIMIENTO_PESOS=1000000`, `ASISTENTE_TOPE_LOTE_PESOS=5000000`.
 
 Registro de cada operación (fecha, operación, tabla, id, marca, estado): `arnes/planes/registro_pruebas_produccion_2026-11-29.md`, sección "Sesión K".

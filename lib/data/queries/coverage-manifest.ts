@@ -238,6 +238,7 @@ export const ACCIONES_SOLO_LECTURA: readonly string[] = [
   'obtenerPropuestaPublicaAction',
   'obtenerVersionPropuestaPorNumeroAction',
   'previsualizarPropuestaPublicaAction',
+
 ] as const
 
 /** Deuda explícita de acciones pendientes del DataStore. Vacía desde el lote WS-G2-2 4.13 (ver
