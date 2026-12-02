@@ -1,3 +1,4 @@
+// Ubicada en lib/auth (no en lib/data/actions): cobertura-acciones.test.ts importa todo .ts de actions/.
 // Prueba las exportaciones REALES de longpoll.ts (no una copia del protocolo):
 // longPollVersionAction y fetchVersionTokenAction deben exigir sesión de empleado y el permiso
 // erp:acceso antes de tocar la base. Las pruebas de denegación nunca llegan a la base.
@@ -30,13 +31,13 @@ const moduloOriginal = (Module as unknown as { _load: (...a: unknown[]) => unkno
 
 // Importaciones tras parchear next/headers (require, no import estático, para que el parche aplique).
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const longpoll = require('./longpoll') as typeof import('./longpoll')
+const longpoll = require('../data/actions/longpoll') as typeof import('../data/actions/longpoll')
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { PERMISOS_POR_ROL } = require('../../auth/permisos') as typeof import('../../auth/permisos')
+const { PERMISOS_POR_ROL } = require('./permisos') as typeof import('./permisos')
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { esAccionProtegida } = require('../../auth/accion') as typeof import('../../auth/accion')
+const { esAccionProtegida } = require('./accion') as typeof import('./accion')
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const errores = require('../../auth/errors') as typeof import('../../auth/errors')
+const errores = require('./errors') as typeof import('./errors')
 
 async function sellarSesion(rol: string): Promise<string> {
   return sealData(
@@ -88,7 +89,7 @@ async function run(): Promise<void> {
   }
 
   casos.push(['inventario declara erp:acceso para ambas acciones', async () => {
-    const inv = JSON.parse(fs.readFileSync(path.join(__dirname, '../../auth/inventario-acciones.json'), 'utf8')) as {
+    const inv = JSON.parse(fs.readFileSync(path.join(__dirname, 'inventario-acciones.json'), 'utf8')) as {
       archivo: string; nombre: string; clasificacion: string; permiso?: string
     }[]
     for (const [nombre] of acciones) {
