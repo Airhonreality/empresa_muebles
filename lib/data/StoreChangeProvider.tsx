@@ -4,14 +4,15 @@
 // lee sus datos por consultas TanStack Query escopadas; este provider solo avisa QUÉ tablas
 // cambiaron, para que cada consulta se invalide con precisión (useInvalidarAlCambiarTablas y los
 // *SnapBridge). Piezas:
-//   1. Long-polling acotado + LISTEN/NOTIFY de Postgres (longPollVersionAction).
+//   1. Long-polling acotado + LISTEN/NOTIFY de Postgres (GET /api/reactividad/longpoll, que llama a
+//      longPollVersionAction). Va por GET y no por server action para no bloquear las escrituras.
 //   2. Pestaña líder (navigator.locks) + BroadcastChannel: solo la líder mantiene el long-poll
 //      abierto y reparte las señales a sus hermanas.
 //   3. Pausa por inactividad: sin actividad humana en ninguna pestaña durante IDLE_TIMEOUT_MS no se
 //      abren long-polls; al volver la actividad se emite una señal conservadora (tablas vacías =
 //      "pudo cambiar cualquier cosa") para no dejar puntos ciegos.
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { fetchVersionTokenAction, longPollVersionAction } from './actions/longpoll'
+import { fetchVersionTokenAction, type LongPollResult } from './actions/longpoll'
 
 /** Última señal de cambio: tablas que dispararon NOTIFY (vacío = "todo pudo cambiar") y cuándo. */
 export interface StoreChangeInfo {
@@ -20,6 +21,17 @@ export interface StoreChangeInfo {
 }
 
 const StoreChangeContext = createContext<StoreChangeInfo>({ tablas: [], at: 0 })
+
+/** Long-poll por GET (ruta fuera de la cola de server actions). Lanza si la respuesta no es 200;
+ *  el bucle del líder lo trata como fallo y reintenta. */
+async function pedirLongPoll(version: string): Promise<LongPollResult> {
+  const res = await fetch(`/api/reactividad/longpoll?version=${encodeURIComponent(version)}`, {
+    cache: 'no-store',
+    credentials: 'same-origin',
+  })
+  if (!res.ok) throw new Error(`long-poll HTTP ${res.status}`)
+  return (await res.json()) as LongPollResult
+}
 
 const LEADER_LOCK_NAME = 'veta-erp-longpoll-leader'
 const BROADCAST_CHANNEL_NAME = 'veta_erp_reactividad'
@@ -122,7 +134,7 @@ export function StoreChangeProvider({ children }: { children: React.ReactNode })
         }
 
         try {
-          const result = await longPollVersionAction(versionRef.current)
+          const result = await pedirLongPoll(versionRef.current)
           if (cancelled) return
           if (result.changed) {
             emitir(result.tablas, result.version)
