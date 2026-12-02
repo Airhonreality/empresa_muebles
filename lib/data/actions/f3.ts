@@ -202,7 +202,7 @@ export const emitirVeredictoAction = protegerAccion({ permiso: "produccion:escri
 /** Descripción del cambio de contrato que abre una anomalía de retoma. Es la misma constante para escribirlo y para
  * deduplicar: no se busca por subcadena (antes `includes('Retoma')` no coincidía con el texto en minúscula y cada
  * guardado con anomalía duplicaba el cambio). */
-export const DESCRIPCION_ANOMALIA_RETOMA = 'Anomalía detectada en retoma de medidas'
+const DESCRIPCION_ANOMALIA_RETOMA = 'Anomalía detectada en retoma de medidas'
 
 export const guardarRetomaAction = protegerAccion({ permiso: "produccion:escribir" }, async function guardarRetomaAction(proyectoId: string, data: { medidas?: Record<string, unknown>; fotos?: string[]; anomaliaDetectada?: boolean }): Promise<Retoma> {
   return db.transaction(async (tx) => {
