@@ -26,12 +26,17 @@ export interface AccionesPrueba {
   f6: typeof import('../../data/actions/f6')
   /** Cuentas de cobro de proveedor y documentos (lib/data/actions/f7-tienda.ts). */
   f7: typeof import('../../data/actions/f7-tienda')
+  /** Acciones públicas y del portal cliente (lib/data/actions/public.ts). */
+  publico: typeof import('../../data/actions/public')
   /** Cierra el pool del cliente `db` para que el proceso termine. */
   cerrar: () => Promise<void>
 }
 
-/** Apunta el proceso a la base efímera y carga las acciones reales. Llamar una sola vez por proceso. */
-export async function prepararAcciones(url: string): Promise<AccionesPrueba> {
+/**
+ * Apunta el proceso a la base efímera y carga las acciones reales. Llamar una sola vez por proceso.
+ * `clienteId`, si se pasa, es la sesión de cliente del portal (obtenerProyectoClienteAction y similares).
+ */
+export async function prepararAcciones(url: string, opciones: { clienteId?: string } = {}): Promise<AccionesPrueba> {
   verificarUrlSegura(url)
   process.env.DATABASE_URL = url
   // exigirVerificadorValido y otras validaciones consultan la base solo con DATA_IMPL=drizzle.
@@ -40,7 +45,9 @@ export async function prepararAcciones(url: string): Promise<AccionesPrueba> {
   const rutaSesion = require.resolve('../../auth/session')
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const sesionReal = require(rutaSesion) as Record<string, unknown>
-  require.cache[rutaSesion]!.exports = { ...sesionReal, requireSesionEmpleado: async () => SESION_PRUEBA }
+  const sobreescritura: Record<string, unknown> = { ...sesionReal, requireSesionEmpleado: async () => SESION_PRUEBA }
+  if (opciones.clienteId) sobreescritura.requireSesionCliente = async () => opciones.clienteId ?? null
+  require.cache[rutaSesion]!.exports = sobreescritura
 
   const dbClient = await import('../client')
   const core = await import('../../data/actions/core')
@@ -49,5 +56,6 @@ export async function prepararAcciones(url: string): Promise<AccionesPrueba> {
   const f5 = await import('../../data/actions/f5')
   const f6 = await import('../../data/actions/f6')
   const f7 = await import('../../data/actions/f7-tienda')
-  return { core, f3, f4, f5, f6, f7, cerrar: () => dbClient.client.end() }
+  const publico = await import('../../data/actions/public')
+  return { core, f3, f4, f5, f6, f7, publico, cerrar: () => dbClient.client.end() }
 }
