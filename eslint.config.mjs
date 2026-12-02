@@ -18,6 +18,10 @@ const eslintConfig = [
     "build/**",
     "next-env.d.ts",
     ".history/**",
+    // Salidas generadas por Playwright (reporte HTML con JS minificado y estado de sesión de pruebas).
+    "playwright-report/**",
+    "test-results/**",
+    ".playwright/**",
   ]),
   {
     // Contrato de reactividad (M-07): ninguna pantalla lee el store fuera de
