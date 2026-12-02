@@ -1,11 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  actualizarCabeceraPlantillaAction, actualizarPlantillaEspacioAction, crearPlantillaEspacioAction,
-  crearVariantePlantillaAction, eliminarPlantillaVarianteAction, listarVariantesPlantillaAction,
-} from '@/lib/data/actions/core'
-import type { PlantillaEspacio } from '@/lib/data/contracts'
+  useActualizarCabeceraPlantillaMutation, useActualizarPlantillaEspacioMutation, useCrearPlantillaEspacioMutation,
+  useCrearVariantePlantillaMutation, useEliminarPlantillaVarianteMutation, useVariantesPlantillaQuery,
+} from '@/lib/data/queries/usePlantillasQueries'
 import { TIPOS_ESPACIO } from '@/lib/catalogos/tipos-espacio'
 
 /** Edición en curso de un nombre de variante: crear una nueva o renombrar la activa. */
@@ -20,59 +19,54 @@ function mensajeError(err: unknown): string {
 
 /** Estado y acciones del editor de plantilla del catálogo: cabecera (nombre y tipo, compartidos por
  *  todas las variantes), variantes (crear, renombrar, eliminar) y la variante activa para el editor de
- *  estancia. Cada acción recarga las variantes desde la base y avisa al padre cuando hubo cambio. */
+ *  estancia. Las variantes vienen de useVariantesPlantillaQuery; cada escritura invalida esa consulta
+ *  (ver usePlantillasQueries.ts) y avisa al padre cuando hubo cambio. */
 export function usePlantillaEstanciaModal(plantillaIdInicial: string | undefined, onCambio: () => void) {
   const [plantillaId, setPlantillaId] = useState<string | undefined>(plantillaIdInicial)
-  const [variantes, setVariantes] = useState<PlantillaEspacio[]>([])
-  const [varianteId, setVarianteId] = useState<string | null>(null)
+  const [varianteSeleccionada, setVarianteSeleccionada] = useState<string | null>(null)
   const [nombre, setNombre] = useState('')
   const [tipoEspacio, setTipoEspacio] = useState<string>(TIPOS_ESPACIO[0].codigo)
   const [edicionVariante, setEdicionVariante] = useState<EdicionVariante | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [errorAccion, setError] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  // Cabecera (nombre y tipo) ya tomada de la variante base para esta plantilla; evita pisar lo que el usuario escribe.
+  const cabeceraTomadaPara = useRef<string | null>(null)
 
+  const consulta = useVariantesPlantillaQuery(plantillaId)
+  const variantes = useMemo(() => consulta.data ?? [], [consulta.data])
+  // La selección guardada vale solo si sigue existiendo; si no, se usa la primera variante.
+  const varianteId = variantes.some((v) => v.id === varianteSeleccionada) ? varianteSeleccionada : (variantes[0]?.id ?? null)
   const varianteActiva = variantes.find((v) => v.id === varianteId) ?? null
+  const errorConsulta = consulta.error
+    ? mensajeError(consulta.error)
+    : plantillaId && consulta.isSuccess && variantes.length === 0
+      ? 'La plantilla ya no existe.'
+      : null
+  const error = errorAccion ?? errorConsulta
 
-  // H10: si cambia la plantilla con el modal montado, la carga anterior se descarta (flag de cancelación)
-  // y el estado de la plantilla previa se limpia antes de cargar la nueva.
+  const crearPlantilla = useCrearPlantillaEspacioMutation()
+  const actualizarCabecera = useActualizarCabeceraPlantillaMutation()
+  const crearVariante = useCrearVariantePlantillaMutation()
+  const actualizarVariante = useActualizarPlantillaEspacioMutation()
+  const eliminarVarianteMut = useEliminarPlantillaVarianteMutation()
+
+  // H10: si cambia la plantilla con el modal montado, se descarta el estado de la plantilla previa.
   useEffect(() => {
-    let cancelado = false
     setPlantillaId(plantillaIdInicial)
-    setVariantes([])
-    setVarianteId(null)
+    setVarianteSeleccionada(null)
     setEdicionVariante(null)
     setError(null)
-    if (!plantillaIdInicial) return () => { cancelado = true }
-    void (async () => {
-      try {
-        const lista = await listarVariantesPlantillaAction(plantillaIdInicial)
-        if (cancelado) return
-        const base = lista[0]
-        if (!base) {
-          setError('La plantilla ya no existe.')
-          return
-        }
-        setVariantes(lista)
-        setVarianteId(base.id)
-        setNombre(base.nombre)
-        setTipoEspacio(base.tipoEspacio)
-      } catch (err) {
-        if (!cancelado) setError(mensajeError(err))
-      }
-    })()
-    return () => {
-      cancelado = true
-    }
+    cabeceraTomadaPara.current = null
   }, [plantillaIdInicial])
 
-  const refrescar = useCallback(async (id: string, seleccionarId?: string) => {
-    const lista = await listarVariantesPlantillaAction(id)
-    setVariantes(lista)
-    setVarianteId((previa) => {
-      const candidata = seleccionarId ?? previa
-      return candidata && lista.some((v) => v.id === candidata) ? candidata : (lista[0]?.id ?? null)
-    })
-  }, [])
+  // Primera carga de la plantilla: nombre y tipo salen de la variante base.
+  useEffect(() => {
+    const base = variantes[0]
+    if (!plantillaId || !base || cabeceraTomadaPara.current === plantillaId) return
+    cabeceraTomadaPara.current = plantillaId
+    setNombre(base.nombre)
+    setTipoEspacio(base.tipoEspacio)
+  }, [plantillaId, variantes])
 
   const ejecutar = async (operacion: () => Promise<void>) => {
     setOcupado(true)
@@ -92,17 +86,16 @@ export function usePlantillaEstanciaModal(plantillaIdInicial: string | undefined
     const nombreLimpio = nombre.trim()
     if (!nombreLimpio) throw new Error('El nombre de la plantilla es obligatorio.')
     if (!plantillaId) {
-      const creada = await crearPlantillaEspacioAction({ nombre: nombreLimpio, tipoEspacio, nombreVariante: 'Inicial' })
+      const creada = await crearPlantilla.mutateAsync({ nombre: nombreLimpio, tipoEspacio, nombreVariante: 'Inicial' })
       setPlantillaId(creada.id)
-      await refrescar(creada.id, creada.id)
+      setVarianteSeleccionada(creada.id)
       return
     }
-    await actualizarCabeceraPlantillaAction(plantillaId, { nombre: nombreLimpio, tipoEspacio })
-    await refrescar(plantillaId)
+    await actualizarCabecera.mutateAsync({ plantillaId, cabecera: { nombre: nombreLimpio, tipoEspacio } })
   })
 
   const seleccionarVariante = (id: string) => {
-    setVarianteId(id)
+    setVarianteSeleccionada(id)
     setEdicionVariante(null)
   }
 
@@ -121,12 +114,12 @@ export function usePlantillaEstanciaModal(plantillaIdInicial: string | undefined
     const base = variantes[0]
     if (edicionVariante.modo === 'nueva') {
       if (!base) throw new Error('La plantilla no tiene una variante base.')
-      const creada = await crearVariantePlantillaAction({ nombre: base.nombre, tipoEspacio: base.tipoEspacio, nombreVariante: texto })
-      await refrescar(plantillaId, creada.id)
+      const creada = await crearVariante.mutateAsync({ nombre: base.nombre, tipoEspacio: base.tipoEspacio, nombreVariante: texto })
+      setVarianteSeleccionada(creada.id)
     } else {
       if (!varianteActiva) return
-      await actualizarPlantillaEspacioAction(varianteActiva.id, { nombreVariante: texto })
-      await refrescar(plantillaId, varianteActiva.id)
+      await actualizarVariante.mutateAsync({ id: varianteActiva.id, patch: { nombreVariante: texto } })
+      setVarianteSeleccionada(varianteActiva.id)
     }
     setEdicionVariante(null)
   })
@@ -138,9 +131,9 @@ export function usePlantillaEstanciaModal(plantillaIdInicial: string | undefined
       throw new Error('La plantilla necesita al menos una variante. Para quitarla completa, elimínala desde el listado.')
     }
     if (!window.confirm(`¿Eliminar la variante «${varianteActiva.nombreVariante}»? Se borran sus grupos e ítems.`)) return
-    await eliminarPlantillaVarianteAction(varianteActiva.id)
+    await eliminarVarianteMut.mutateAsync(varianteActiva.id)
     setEdicionVariante(null)
-    await refrescar(plantillaId)
+    setVarianteSeleccionada(null)
   })
 
   return {

@@ -1,12 +1,15 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { CotizadorCompatOverride, type CotizadorCompatStore } from '@/lib/data/queries/cotizador-compat'
 import { useCatalogoCompat, type CatalogoCompatStore } from '@/lib/data/queries/catalogo-compat'
 import {
-  actualizarPlantillaGrupoAction, actualizarPlantillaItemAction, crearPlantillaGrupoAction, crearPlantillaItemAction,
-  eliminarPlantillaGrupoAction, eliminarPlantillaItemAction, listarContenidoPlantillaAction,
-} from '@/lib/data/actions/core'
+  useActualizarPlantillaGrupoMutation, useActualizarPlantillaItemMutation, useContenidoPlantillaQuery,
+  useCrearPlantillaGrupoMutation, useCrearPlantillaItemMutation, useEliminarPlantillaGrupoMutation,
+  useEliminarPlantillaItemMutation,
+} from '@/lib/data/queries/usePlantillasQueries'
+import { plantillasKeys } from '@/lib/data/queries/queryKeys'
 import type { PlantillaGrupo, PlantillaItem, ProductoCatalogo } from '@/lib/data/contracts'
 import {
   grupoPlantillaComoGrupoItem, itemPlantillaComoItemVariante, prepararActualizarItemPlantilla,
@@ -20,11 +23,22 @@ interface ContenidoPlantilla {
   items: PlantillaItem[]
 }
 
+/** Mutaciones de contenido de plantilla (hooks de usePlantillasQueries). Cada una invalida al asentar. */
+interface MutacionesPlantilla {
+  crearItem: ReturnType<typeof useCrearPlantillaItemMutation>
+  actualizarItem: ReturnType<typeof useActualizarPlantillaItemMutation>
+  eliminarItem: ReturnType<typeof useEliminarPlantillaItemMutation>
+  crearGrupo: ReturnType<typeof useCrearPlantillaGrupoMutation>
+  actualizarGrupo: ReturnType<typeof useActualizarPlantillaGrupoMutation>
+  eliminarGrupo: ReturnType<typeof useEliminarPlantillaGrupoMutation>
+}
+
 interface DatosTienda {
   plantillaEspacioId: string
   contenido: ContenidoPlantilla
   productos: ProductoCatalogo[]
   tienda: CatalogoCompatStore
+  mutaciones: MutacionesPlantilla
   recargar: () => Promise<void>
   avisarError: (mensaje: string) => void
 }
@@ -38,10 +52,10 @@ function aVivo(producto: ProductoCatalogo | undefined): ProductoVivo | undefined
 }
 
 /** Store del editor de estancia sobre una variante de plantilla. Implementa los métodos que usan los
- *  componentes compartidos del editor. Cada escritura va a una acción de plantilla; si falla, avisa y
- *  no deja datos a medias; después recarga el contenido en cualquier caso. */
+ *  componentes compartidos del editor. Cada escritura va a una mutación de plantilla; si falla, avisa y
+ *  no deja datos a medias (la mutación ya invalidó el contenido al asentar). */
 function construirStorePlantilla(datos: DatosTienda): CotizadorCompatStore {
-  const { plantillaEspacioId, contenido, productos, tienda, recargar, avisarError } = datos
+  const { plantillaEspacioId, contenido, productos, tienda, mutaciones, recargar, avisarError } = datos
   const productoPorId = new Map(productos.map((p) => [p.id, p]))
   const vivo = (id: string | null | undefined) => (id ? aVivo(productoPorId.get(id)) : undefined)
   const items = contenido.items.map(itemPlantillaComoItemVariante)
@@ -54,8 +68,6 @@ function construirStorePlantilla(datos: DatosTienda): CotizadorCompatStore {
     } catch (err) {
       avisarError(mensajeError(err))
       return respaldo
-    } finally {
-      await recargar()
     }
   }
 
@@ -66,8 +78,10 @@ function construirStorePlantilla(datos: DatosTienda): CotizadorCompatStore {
       porVariante: (varianteId: string) => items.filter((i) => i.varianteId === varianteId),
       crear: (input: EntradaCrearItemEstancia) =>
         escribir(async () => {
-          const datos = prepararCrearItemPlantilla(input, vivo(input.catalogoId))
-          const creado = await crearPlantillaItemAction(plantillaEspacioId, input.grupoItemId ?? null, datos)
+          const data = prepararCrearItemPlantilla(input, vivo(input.catalogoId))
+          const creado = await mutaciones.crearItem.mutateAsync({
+            plantillaEspacioId, plantillaGrupoId: input.grupoItemId ?? null, data,
+          })
           return itemPlantillaComoItemVariante(creado)
         }, null),
       actualizar: (id: string, patch: PatchItemEstancia) =>
@@ -75,21 +89,25 @@ function construirStorePlantilla(datos: DatosTienda): CotizadorCompatStore {
           const actual = itemPorId.get(id)
           if (!actual) throw new Error('El ítem ya no existe en la plantilla.')
           const datos = prepararActualizarItemPlantilla(actual, patch, vivo(patch.catalogoId ?? actual.catalogoId))
-          const actualizado = await actualizarPlantillaItemAction(id, datos)
+          const actualizado = await mutaciones.actualizarItem.mutateAsync({ id, patch: datos })
           return actualizado ? itemPlantillaComoItemVariante(actualizado) : null
         }, null),
-      eliminar: (id: string) => escribir(() => eliminarPlantillaItemAction(id), false),
+      eliminar: (id: string) => escribir(() => mutaciones.eliminarItem.mutateAsync(id), false),
     },
     gruposItem: {
       porEspacio: (espacioVarianteId: string) => grupos.filter((g) => g.espacioVarianteId === espacioVarianteId),
       crear: (_espacioVarianteId: string, nombre: string, padreId?: string | null) =>
-        escribir(async () => grupoPlantillaComoGrupoItem(await crearPlantillaGrupoAction(plantillaEspacioId, nombre, padreId ?? null)), null),
+        escribir(async () => grupoPlantillaComoGrupoItem(
+          await mutaciones.crearGrupo.mutateAsync({ plantillaEspacioId, nombre, padreId: padreId ?? null }),
+        ), null),
       actualizar: (id: string, cambios: { nombre?: string; padreId?: string | null; orden?: number }) =>
         escribir(async () => {
-          const actualizado = await actualizarPlantillaGrupoAction(id, { nombre: cambios.nombre, padreId: cambios.padreId, orden: cambios.orden })
+          const actualizado = await mutaciones.actualizarGrupo.mutateAsync({
+            id, patch: { nombre: cambios.nombre, padreId: cambios.padreId, orden: cambios.orden },
+          })
           return actualizado ? grupoPlantillaComoGrupoItem(actualizado) : null
         }, null),
-      eliminar: (id: string) => escribir(() => eliminarPlantillaGrupoAction(id), false),
+      eliminar: (id: string) => escribir(() => mutaciones.eliminarGrupo.mutateAsync(id), false),
     },
     catalogo: {
       listar: () => tienda.catalogo.listar(),
@@ -118,30 +136,33 @@ export interface EstanciaPlantillaFuenteProps {
   children: ReactNode
 }
 
-/** Provee el store de plantilla al editor de estancia (vía CotizadorCompatOverride). Carga el contenido
- *  de la variante con listarContenidoPlantillaAction y lo recarga tras cada escritura. */
+/** Provee el store de plantilla al editor de estancia (vía CotizadorCompatOverride). El contenido de la
+ *  variante sale de useContenidoPlantillaQuery; las escrituras van por mutaciones que lo invalidan. */
 export function EstanciaPlantillaFuente({ plantillaEspacioId, children }: EstanciaPlantillaFuenteProps) {
   const { store: tienda } = useCatalogoCompat()
   const { mostrarError } = useToast()
-  const [contenido, setContenido] = useState<ContenidoPlantilla | null>(null)
-  const [errorCarga, setErrorCarga] = useState<string | null>(null)
+  const qc = useQueryClient()
+  const consulta = useContenidoPlantillaQuery(plantillaEspacioId)
+  const mutaciones: MutacionesPlantilla = {
+    crearItem: useCrearPlantillaItemMutation(),
+    actualizarItem: useActualizarPlantillaItemMutation(),
+    eliminarItem: useEliminarPlantillaItemMutation(),
+    crearGrupo: useCrearPlantillaGrupoMutation(),
+    actualizarGrupo: useActualizarPlantillaGrupoMutation(),
+    eliminarGrupo: useEliminarPlantillaGrupoMutation(),
+  }
 
-  const recargar = useCallback(async () => {
-    try {
-      setContenido(await listarContenidoPlantillaAction(plantillaEspacioId))
-      setErrorCarga(null)
-    } catch (err) {
-      setErrorCarga(mensajeError(err))
-    }
-  }, [plantillaEspacioId])
+  const recargar = useCallback(
+    async () => { await qc.invalidateQueries({ queryKey: plantillasKeys.contenido(plantillaEspacioId) }) },
+    [qc, plantillaEspacioId],
+  )
 
-  useEffect(() => {
-    void recargar()
-  }, [recargar])
-
+  const contenido = consulta.data ?? null
+  const errorCarga = consulta.error ? mensajeError(consulta.error) : null
   const productos = tienda.catalogo.listar()
   const store = useMemo(
-    () => (contenido ? construirStorePlantilla({ plantillaEspacioId, contenido, productos, tienda, recargar, avisarError: mostrarError }) : null),
+    () => (contenido ? construirStorePlantilla({ plantillaEspacioId, contenido, productos, tienda, mutaciones, recargar, avisarError: mostrarError }) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mutaciones son objetos de hook por render; sus mutateAsync son estables.
     [contenido, plantillaEspacioId, productos, tienda, recargar, mostrarError],
   )
 

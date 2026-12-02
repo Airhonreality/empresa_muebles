@@ -54,6 +54,15 @@ export const catalogoAcabadosKeys = {
   listado: ['catalogo-acabados', 'listado'] as const,
 } as const
 
+// Plantillas de espacio (catálogo, editor de plantilla y su editor de estancia; DEUDA-R, lote 6):
+// variantes de una plantilla y contenido (grupos e ítems) de una variante. Toda escritura de
+// plantilla invalida `all`, así que las dos consultas se refrescan juntas.
+export const plantillasKeys = {
+  all: ['plantillas'] as const,
+  variantes: (plantillaId: string) => ['plantillas', 'variantes', plantillaId] as const,
+  contenido: (plantillaEspacioId: string) => ['plantillas', 'contenido', plantillaEspacioId] as const,
+} as const
+
 // Herramientas, taller y atributos técnicos (WS-G2-2 lote 5): snapshots escopados por pantalla.
 export const herramientasKeys = {
   all: ['herramientas'] as const,
