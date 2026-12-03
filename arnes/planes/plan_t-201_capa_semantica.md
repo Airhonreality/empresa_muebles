@@ -1,4 +1,4 @@
-# Plan t-200 — Capa semántica del asistente y servidor MCP
+# Plan t-201 — Capa semántica del asistente y servidor MCP
 
 **Estado:** aprobado por delegación del Supervisor (2026-11-27). El director ejecuta de punta a punta y resuelve las decisiones de este documento.
 **Depende de:** `dev` remoto en `1638f57` (incluye la rama de seguridad) y el chat ya fusionado (commits del asistente).

@@ -1,0 +1,11 @@
+{
+  "id": "t-201",
+  "titulo": "Capa semántica del asistente: ids por búsqueda, listas cerradas, permisos unificados y servidor MCP",
+  "estado": "aprobado_por_delegacion",
+  "plan_ref": "arnes/planes/plan_t-201_capa_semantica.md",
+  "depende_de": ["t-198", "t-199"],
+  "checkpoint": {
+    "requerido": false,
+    "nota": "El Supervisor delegó la ejecución completa y la resolución de sus preguntas al director (2026-11-27). Migración de tokens_mcp: idempotente, verificada en pruebas antes de producción."
+  }
+}

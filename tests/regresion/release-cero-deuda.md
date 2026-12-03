@@ -12,7 +12,7 @@ Rama de integración: `release/cero-deuda` (desde `origin/dev` bd68007). **No me
 | 2 | `origin/backup/feat-moneyinput-20261201` (1406f57) | 560984c (merge) | 7 conflictos, resueltos (ver §2). |
 | 3 | `origin/backup/modularizacion-base-20261201` (5dac2aa) | ab866fc (merge) | 16 conflictos, resueltos (ver §2). |
 | 4 | WIP de `/home/airhon/respaldo_main_20261201` | (sin commit) | No había piezas que portar. |
-| 6 | WIP t-200 (fuera de alcance) | rama `feat/t200-capa-semantica-wip` (0bad446) | No integrado en release. |
+| 6 | WIP t-201 (fuera de alcance; antes llamado t-200) | rama `feat/t200-capa-semantica-wip` (0bad446) | No integrado en release. |
 | 7 | Cierre de deuda (lote 6, ver §8) | 46e18fd..ac6ee29 | 7 commits locales, ver §8. |
 
 Ramas remotas publicadas: `release/cero-deuda` y `feat/t200-capa-semantica-wip`. Nada se empujó a `dev`.
@@ -85,11 +85,11 @@ Notas de la tabla:
 9. **Archivos sin versionar del WIP de la carpeta principal.** **Abierto.** `.infisical.json` y `runs/` (incluye datos de leads) no se versionaron. Siguen solo en la carpeta principal.
 10. **Caída intermitente en integración.** **Abierto.** `m3-lote-concurrencia.integracion.ts` se cayó con SIGSEGV en 1 de las 5 corridas completas de este lote (exit 139). Las otras cuatro pasaron. Hay que investigar el worker (Node/`postgres` bajo concurrencia) antes de confiar en la suite como gate.
 
-## 6. Fuera de alcance: t-200
+## 6. Fuera de alcance: t-201 (WIP capa semántica)
 
 Respaldado en `feat/t200-capa-semantica-wip` (0bad446), no integrado en release:
-- `arnes/tareas/t-200.json` (versión de trabajo, reconstruida desde su blob base).
-- `arnes/planes/plan_t-200_capa_semantica.md` y `arnes/planes/plan_mcp_axiomatico.md`.
+- `arnes/tareas/t-201.json` (versión de trabajo, renombrada desde t-200 por decisión del director; reconstruida desde su blob base).
+- `arnes/planes/plan_t-201_capa_semantica.md` y `arnes/planes/plan_mcp_axiomatico.md`.
 - `arnes/respaldo_t200/wip_carpeta_principal_tracked.patch` (diff completo del WIP tracked, incluidos hunks de plantillas ya integrados o retirados).
 
 ## 7. Estado para merge a dev

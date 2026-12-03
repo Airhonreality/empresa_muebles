@@ -14,7 +14,7 @@ Hallazgo previo: el WIP es una foto **anterior** a dev. Le faltan las migracione
 | `arnes/planes/deuda_tecnica_plan_2026-11-30.md` | nuevo | Dev tiene `deuda_tecnica_2026-11-30.md`, otro documento; no se reemplaza. |
 | `arnes/planes/plan_maestro_resolucion_conflictos.md` | nuevo | Documento del plan. |
 | `arnes/planes/plan_mcp_axiomatico.md` | nuevo | Intención MCP. El código MCP ya existe en dev (`app/api/mcp/route.ts`, `app/api/asistente/tokens-mcp/route.ts`). |
-| `arnes/planes/plan_t-200_capa_semantica.md` | nuevo | Plan de la capa semántica. Ver conflicto de ID abajo. |
+| `arnes/planes/plan_t-201_capa_semantica.md` | nuevo | Plan de la capa semántica. Ver conflicto de ID abajo. |
 
 ## Ya presente en dev (idéntico, sin cambio)
 
@@ -28,7 +28,7 @@ Hallazgo previo: el WIP es una foto **anterior** a dev. Le faltan las migracione
 
 | Hunk del WIP | Decisión | Motivo |
 |---|---|---|
-| `arnes/tareas/t-200.json` | **No sobrescrito. Requiere decisión del Supervisor.** | Colisión de ID. Dev tiene `t-200` = "Desacoplar cargador de imágenes" (`en_ejecucion`, checkpoint aprobado, P5 pendiente). El WIP reutiliza `t-200` para "Capa semántica del asistente" (`aprobado_por_delegacion`). El REGISTRO dice que los IDs son un pool secuencial compartido. Sobrescribir borraría el registro de un checkpoint aprobado. |
+| `arnes/tareas/t-201.json` | **Resuelto 2026-12-02.** | Colisión de ID resuelta por decisión del director: el WIP pasa a `t-201` (`arnes/tareas/t-201.json`, plan `plan_t-201_capa_semantica.md`). `t-200` queda para el cargador de imágenes de dev, sin cambios. |
 | `lib/db/schema.ts` | Descartado | Los hunks de variantes (`nombreVariante`) y de `catalogoId` con su FK y check ya están en dev (mismas líneas). El resto del WIP (fotos jsonb, `timestamp withTimezone`) es anterior a `0042`–`0048`. |
 | `lib/validacion/cotizador.ts` | Descartado (ya en dev) | `nombreVariante` y `catalogoId` ya están en los esquemas de plantilla. |
 | `lib/data/contracts.ts` | Descartado | Las interfaces `DataStore.plantillas.listarVariantes` y el resto son del DataStore retirado. Los tipos de plantilla de dev derivan del schema. |
@@ -50,7 +50,7 @@ Hallazgo previo: el WIP es una foto **anterior** a dev. Le faltan las migracione
 | Ítems de plantilla vinculados a catálogo | `catalogoId` en `lib/db/schema.ts`, `lib/validacion/cotizador.ts`, editor `components/cotizador/PlantillaEstanciaModal.tsx`. |
 | Migración de variantes y catálogo | `drizzle/v3/nuevas/0049_plantillas_variantes_catalogo.sql`. |
 | MCP | `app/api/mcp/route.ts`, `app/api/asistente/tokens-mcp/route.ts`. |
-| t-200 capa semántica | Plan `arnes/planes/plan_t-200_capa_semantica.md`. Ledger pendiente de decisión (ver arriba). |
+| t-201 capa semántica | Plan `arnes/planes/plan_t-201_capa_semantica.md`. Ledger pendiente de decisión (ver arriba). |
 
 ## Migraciones
 

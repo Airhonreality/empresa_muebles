@@ -1,4 +1,4 @@
-// Guarda de la matriz única de permisos (t-200 paso 1): el asistente no tiene matriz propia y toda
+// Guarda de la matriz única de permisos (t-201 paso 1): el asistente no tiene matriz propia y toda
 // autorización sale de lib/auth/permisos.ts. Prueba estática sobre el código fuente del módulo.
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
