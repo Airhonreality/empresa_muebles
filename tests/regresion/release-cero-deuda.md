@@ -165,3 +165,85 @@ Manifiesto: `CON_HOOK=153 · SOLO_LECTURA=33 · PENDIENTE=0`. Sin cambio neto: s
 **Por qué no se ejecutó el E2E.** El proyecto `plantillas` del `playwright.config.ts` del repo exige, en su guard (`tests/e2e/plantillas-guard.setup.ts`), `DATABASE_URL` apuntando a `localhost:55432/muebles_test`. El puerto 55432 lo ocupa el contenedor ajeno `cdd_e2e_pg18_351261`, que no es de este trabajo: no lo usé ni lo toqué. Cambiar el puerto del guard sería modificar una protección de la base local, fuera de alcance. Además, el proyecto `setup` inicia sesión con `admin@dev.local` (credencial demo de `lib/auth/session.ts`), y no comprobé que ese usuario exista en la base migrada sin sembrar. El puerto 3100 del `webServer` estaba libre.
 
 Consecuencia: el caso e (que espera `Guardar {espacio} como plantilla` y el diálogo "Guardar como plantilla") coincide con la implementación, pero **no hay evidencia de que pase**. El estado del E2E queda como pendiente.
+
+## 10. Auditoría final de deuda (2026-12-02)
+
+Cada veredicto usa evidencia producida en esta ejecución. Logs en `/home/airhon/tools_resolucion/final2/`. Lo que dice un documento anterior no cuenta como evidencia.
+
+**Nota de estado:** §7 queda superada por esta sección. Las preguntas 2 y 4 de §8 ya estaban resueltas en el lote 7.
+
+### 10.1 Tabla de auditoría
+
+| Ítem | Estado declarado | Criterio de aceptación | Evidencia ejecutada ahora | Veredicto |
+|---|---|---|---|---|
+| DX-01 · credenciales en historial | P0 abierto | Rotar credenciales; decidir historial | Excluido por decisión del Supervisor. Las credenciales siguen en el historial de git (commit `445b9fb`). No se actuó sobre ellas. | **FUERA DE ALCANCE** (decisión del Supervisor) |
+| DX-02 · navegador: topes y propuesta pública | P1 abierto | Descripción de cada pantalla con resultado esperado | `bash tests/dx02/run.sh`: propuesta pública (carga, mano de obra, sin tarifas ni ids internos) **pasa**; topes: selectores con valores predefinidos **pasa**; topes: guardar y recargar **no ejecutable**: el botón "Guardar configuración" queda deshabilitado hasta elegir un modelo del catálogo de OpenRouter (red externa). Con `DX02_CON_CATALOGO=1` falla por timeout (`dx02_navegador_con_catalogo.log`). | **ABIERTO**: falta guardar y recargar topes (requiere red a OpenRouter o un catálogo sembrado). Falta también la revisión visual del Supervisor de la propuesta pública (checkpoint). |
+| DX-03 · concurrencia de lotes | P1 abierto | Dos confirmaciones simultáneas: una escribe, la otra no duplica | `m3-lote-concurrencia.integracion.ts`: 8 rondas, una escribe, la otra no duplica. Pasa en las 3 corridas de integración. | **CERRADO** |
+| DX-04 · equivalencia del lote contra la base | P1 abierto | Versión anterior y nueva, misma entrada, mismos efectos en base | `dx04-lote-equivalencia.integracion.ts`: 7 escenarios, 0 diferencias en resultado, filas y saldo. | **CERRADO** |
+| DX-05 · vencimiento y límite | P2 abierto | Reloj simulado; 61 peticiones secuenciales | `dx05-vencimiento-limite.integracion.ts`: vigente en T+90d−1 ms, vencido en T+90d; 60 pasan, la 61 y la 62 dan 429 con Retry-After 50, el minuto siguiente pasa. | **CERRADO** |
+| DX-06 · zona horaria de procedencia | P2 abierto | Mismo instante absoluto en ambas columnas | `dx06-zona-horaria.integracion.ts` con zona por defecto (America/Bogota) y con `TZ=UTC`: procedencia `creado_en` y `tokens_mcp.expira_en` se leen igual a T en ambas zonas. `tokens_mcp.creado_en` se registra como `info` (la lectura es T en ambas) pero no tiene aserción. | **CERRADO** (con esa nota) |
+| DT-06 · cadena de migraciones sin regla | P1 | La prueba falla con un archivo suelto y pasa con el estado actual | `lib/db/cadena-migraciones.test.ts`: ok (66 archivos). Con `0099_prueba_negativa.sql` en la raíz: exit 1 con el mensaje esperado. Archivo borrado; vuelve a pasar. | **CERRADO** |
+| DT-08 · pantallas sobre el registro antiguo (N3) | P1 | Migrar una pantalla por vez, con prueba de equivalencia | No se migró ninguna pantalla en esta ejecución. El criterio es por migración y se hace al tocar cada pantalla. | **ABIERTO** (trabajo continuo por diseño; no hay una migración pedida en esta ejecución) |
+| DT-09 · error de documento duplicado leído por texto | P1 | Código tipado; mismo mensaje visible; ninguna comparación por texto | Detector movido a `lib/data/errors.ts` (exportado, puro). Nueva prueba directa `esViolacionDocumentoDuplicado` (7 casos: código, constraint, otro error, nulos) en `errors.test.ts`: ok. Mensajes visibles intactos (`equipo/page.tsx:192`, `equipo/[personaId]/page.tsx:164`). Commit `e801a7d2`. | **CERRADO** |
+| DT-10 · cobertura de acciones públicas | P1 | La prueba falla si aparece una acción pública sin entrada | `cobertura-acciones.test.ts`: ok (190 acciones marcadas, 0 pendientes). Prueba negativa: una acción `publica: true` nueva sin entrada → 2 problemas reportados; revertido con `git checkout`. | **CERRADO** (criterio de inventario y prueba) |
+| DT-10 · H-1 portafolio público con `proyectoId` | hallazgo | Lista pública sin `proyectoId` | `h1h2-exposicion-publica.integracion.ts`: "portafolio publicado sin proyectoId ni clienteId": ok. | **CERRADO** |
+| DT-10 · H-2 testimonios con `clienteId`/`proyectoId` | hallazgo | Sin `clienteId` ni `proyectoId` | Mismo archivo: "testimonios sin clienteId ni proyectoId; enlace resuelto en servidor": ok. | **CERRADO** |
+| DT-10 · H-3 propuesta sin versión publicada sirve cálculo en vivo | hallazgo | Confirmar decisión de diseño | Código: motivo documentado. Falta confirmar por el Supervisor. | **ABIERTO** (decisión del Supervisor) |
+| DT-10 · H-4 `hidratarClientePropuesta` pública | hallazgo | Confirmar si debe ser interna | El código dice "Revisión H-4 cerrada: entrada estricta" y sigue declarada pública. Que quede pública es una decisión que no tomé. | **ABIERTO** (decisión del Supervisor) |
+| DT-11 · fallo intermitente en `bucle.test.ts` | P1 | 50 ejecuciones seguidas en verde | Bucle de 50 corridas: 50/50 con exit 0, 15 `ok` y 0 `not ok` cada una (`dt11_bucle.log`). | **CERRADO** |
+| DT-12 · errores de tipos y lint | P2 | `tsc` y `eslint` sin errores en el alcance | `tsc --noEmit`: exit 0. `eslint .`: 0 errores, 16 avisos, todos en `scripts/` (no usados y `prefer-const`). Se quitaron 3 avisos de código de producto (commit `0c26f73a`). | **CERRADO** (criterio: sin errores). Los 16 avisos de `scripts/` quedan visibles. |
+| DT-13 · origen de `eventos_conversion_offline` | P2 | Nota con origen y dueño | Origen documentado en `arnes/planes/evidencia/DT13-origen-tablas.md`. Dueño funcional: "por asignar". | **ABIERTO**: falta que el Supervisor nombre el dueño funcional |
+| DT-14 · rotación de la clave de cifrado | P2 | Guía escrita y prueba del mensaje | `arnes/guias/reingreso-claves-proveedor.md` existe. `lib/asistente/cifrado.test.ts`: 9 casos ok. | **CERRADO** |
+| DT-15 · planes desactualizados | P2 | `grep` sin resultados o cada uno marcado | `herramientas planas`: 2 documentos con nota de cabecera. `matriz-chat`: el paso de `plan_maestro_resolucion_conflictos.md` se marca como ejecutado (`bbca427a`; el archivo ya no existe). `plan_t-200` renombrado a `plan_t-201` (`b32de0ac`). | **CERRADO** |
+| DT-16 · (no está en el plan; ver `DEUDA-P.md`) | — | Sin planes vigentes que citen `produccion.ts` ni `ASISTENTE_TOPE_*` | `grep` en `arnes/planes/*.md`: sin resultados. Los tres archivos `produccion.ts` no existen. Los topes ya no son variables de entorno. Los únicos `ASISTENTE_TOPE_*` están en pruebas de integración de referencia. | **CERRADO** (verificado; no estaba en el plan) |
+
+### 10.2 Riesgos de la sección 5 (originales)
+
+| Riesgo | Veredicto | Motivo |
+|---|---|---|
+| 1 · migración 0049 contra datos reales (diagnóstico antes de Neon) | **ABIERTO** | Requiere la base real. No se toca en esta ejecución. |
+| 3 · dos caminos de editor de estancia | **ABIERTO** | Decisión de producto (pregunta 3). |
+| 4 · prueba de DT-09 con base real | **CERRADO** | Prueba directa en `e801a7d2`. |
+| 5 · E2E de plantillas 9/10 | **CERRADO** | E2E `plantillas` 10/10 (ver 10.3). Caso e pasa. |
+| 6 · build sin navegador | **ABIERTO** (parcial) | Build pasa contra base migrada. No hay smoke test de las demás pantallas. |
+| 8 · despliegue a `dev` (Production Branch) | **ABIERTO** | Ver 10.4: la columna `catalogo_id` ya existe en el `schema.ts` de `dev`. Falta confirmar en Neon que 0049 está aplicada. |
+| 9 · `.infisical.json` y `runs/` sin versionar | **ABIERTO** | Estos archivos no están en este clon. Siguen solo en la carpeta de Javier. Decisión de higiene. |
+| 10 · caída intermitente (SIGSEGV) en integración | **ABIERTO** | Causa no identificada. Tres corridas completas en verde en esta ejecución (2 con zona por defecto, 1 con `TZ=UTC`). No se reprodujo. |
+
+### 10.3 Verificación del estado final
+
+Todo se ejecutó sobre el HEAD de esta sección. Solo cambió documentación después de la última corrida de integración.
+
+| Comando | Resultado | Log |
+|---|---|---|
+| `npx tsc --noEmit` | exit 0 | `final2/a_tsc.log` |
+| `npx eslint .` | exit 0, 0 errores, 16 avisos (todos en `scripts/`) | `final2/b_eslint.log` |
+| `npm run verify:unit` | exit 0, 91/91 archivos, 449 casos | `final2/c_verify_unit.log` |
+| `npm run test:integracion` (corrida 1) | exit 0, 157 comprobaciones ok | `final2/d_integracion_1.log` |
+| `npm run test:integracion` (corrida 2) | exit 0, 157 comprobaciones ok | `final2/d_integracion_2.log` |
+| `npm run test:integracion` con `TZ=UTC` | exit 0 | `final2/d_integracion_tz_utc.log` |
+| `next build` contra `postgres:18` efímero (baseline + 0041 a 0049), `DATA_IMPL=drizzle`, `SESSION_SECRET` de 64 hex | exit 0 | `final2/e_build.log` |
+| E2E `plantillas` contra `postgres:18` efímero propio en `TEST_DB_PORT=56432` (sembrado con `seed-test-local.ts`) | **10/10 pasan**, exit 0 | `final2/f_e2e_plantillas.log` |
+| DX-02 navegador (`tests/dx02/run.sh`) | 2 pasan, 1 fallo por red externa (ver DX-02) | `final2/dx02_navegador.log`, `final2/dx02_navegador_con_catalogo.log` |
+
+Contenedores: cada corrida creó y destruyó el suyo (`auditoria-e2e-*`, `auditoria-build-*`, `dx02-m0-*`, `veta-m0-*`). Los contenedores ajenos `cdd_e2e_pg18_351261`, `cdd_build_pg18_343316` y `multi_chat_gateway-postgres-1` no se tocaron.
+
+### 10.4 Push a `dev`
+
+El push solo se hace si todo lo verificable está en verde y no hay migraciones nuevas. Sí hay migraciones nuevas respecto de `origin/dev`: ninguna (`git diff origin/dev..HEAD -- drizzle` vacío). `origin/dev` (`08a5dcd4`) es ancestro de HEAD (fast-forward).
+
+Hallazgo que hay que confirmar antes de cualquier despliegue: `lib/db/schema.ts` de `origin/dev` ya declara `catalogo_id` y `nombre_variante` (0049). Eso significa que el código que hoy corre en producción depende de 0049. Confirmar en Neon con `schema_migrations` y con el diagnóstico de 0049 (riesgo 1) que la migración está aplicada.
+
+### 10.5 Lo que sigue abierto
+
+- **DX-02:** guardar y recargar topes (requiere red a OpenRouter o un catálogo sembrado). Revisión visual de la propuesta pública por el Supervisor.
+- **DT-08:** migrar pantallas del registro antiguo, una por vez, al tocarlas.
+- **DT-10 H-3 y H-4:** decisiones del Supervisor.
+- **DT-13:** dueño funcional de `eventos_conversion_offline`.
+- **Riesgo 1 y 8:** diagnóstico de 0049 y confirmación en Neon antes de tratar `dev` como estable.
+- **Riesgo 3:** editor de estancia (decisión de producto).
+- **Riesgo 6:** smoke test del resto de pantallas.
+- **Riesgo 9:** `.infisical.json` y `runs/` (higiene, carpeta de Javier).
+- **Riesgo 10:** caída intermitente de integración, causa no identificada.
+- **DX-01:** fuera de alcance; las credenciales siguen en el historial.
+- **Avisos de lint:** 16, todos en `scripts/`.
