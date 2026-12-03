@@ -12,7 +12,7 @@ import { sanitizarUrlsFotos } from '@/lib/r2/sanitize'
 import { fotosInternas } from '@/lib/imagen/interno'
 import type { DesfaseCronograma, CausaDesfase, CheckProduccion, DesenlaceCheck, NovedadCritica, EstadoNovedadCritica, ComunicacionProgreso, SchemaProyecto, EstadoSchema, BomMaterial, OrigenBom, Verificacion, TipoGate, VeredictoGate, Retoma, CambioContrato, Persona, PersonaRol, RolCanonico, Modulo, EstadoProyecto } from '../contracts'
 import { protegerAccion } from '@/lib/auth/accion'
-import { DocumentoDuplicado } from '../errors'
+import { DocumentoDuplicado, esViolacionDocumentoDuplicado } from '../errors'
 import { requireSesionEmpleado } from '@/lib/auth/session'
 import { autorDeDecision } from '@/lib/auth/autoria'
 import { exigirVerificadorValido } from '@/lib/auth/verificadores'
@@ -239,12 +239,6 @@ export const crearCambioContratoAction = protegerAccion({ permiso: "contratos:es
   const [nuevo] = await db.insert(s.cambiosContrato).values(data).returning()
   return nuevo as unknown as CambioContrato
 });
-
-/** Postgres (postgres.js) reporta `unique_violation` como code '23505' con el nombre del constraint en `constraint_name`. */
-function esViolacionDocumentoDuplicado(err: unknown): boolean {
-  const e = err as { code?: string; constraint_name?: string } | undefined
-  return e?.code === '23505' && e?.constraint_name === 'personas_documento_unique'
-}
 
 export const crearPersonaAction = protegerAccion({ permiso: "equipo:escribir" }, async function crearPersonaAction(data: Partial<Pick<Persona, 'documento' | 'telefono' | 'fotos' | 'email' | 'direccion' | 'referencia1Nombre' | 'referencia1Relacion' | 'referencia1Telefono' | 'referencia2Nombre' | 'referencia2Relacion' | 'referencia2Telefono'>> & { nombre: string }): Promise<Persona> {
   let nuevo

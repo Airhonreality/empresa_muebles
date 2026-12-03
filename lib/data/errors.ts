@@ -35,3 +35,12 @@ export function esDocumentoDuplicado(err: unknown): boolean {
   const codigo = (err as { codigo?: unknown }).codigo
   return codigo === CODIGO_DOCUMENTO_DUPLICADO || err.message === CODIGO_DOCUMENTO_DUPLICADO
 }
+
+/**
+ * Verdadero si el error de Postgres es la violación del índice único de documento de personas
+ * (postgres.js: code '23505' y constraint_name). Pura: sin base, testeable directamente.
+ */
+export function esViolacionDocumentoDuplicado(err: unknown): boolean {
+  const e = err as { code?: string; constraint_name?: string } | undefined
+  return e?.code === '23505' && e?.constraint_name === 'personas_documento_unique'
+}

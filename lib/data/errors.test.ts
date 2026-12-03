@@ -1,7 +1,7 @@
 // DT-09: el duplicado de documento se identifica por código tipado, no por texto.
 // Uso: npx tsx lib/data/errors.test.ts
 import assert from 'node:assert/strict'
-import { CODIGO_DOCUMENTO_DUPLICADO, DocumentoDuplicado, esDocumentoDuplicado } from './errors'
+import { CODIGO_DOCUMENTO_DUPLICADO, DocumentoDuplicado, esDocumentoDuplicado, esViolacionDocumentoDuplicado } from './errors'
 
 // La clase lleva el código tipado.
 const e = new DocumentoDuplicado()
@@ -18,5 +18,14 @@ assert.equal(esDocumentoDuplicado(new Error('documento_duplicado')), false, 'el 
 assert.equal(esDocumentoDuplicado(new Error('otro')), false)
 assert.equal(esDocumentoDuplicado('documento_duplicado'), false)
 assert.equal(esDocumentoDuplicado(undefined), false)
+
+// Detector de la violación de Postgres (antes privado en actions/f3.ts): solo el índice de documento cuenta.
+assert.equal(esViolacionDocumentoDuplicado({ code: '23505', constraint_name: 'personas_documento_unique' }), true, 'unique de documento')
+assert.equal(esViolacionDocumentoDuplicado({ code: '23505', constraint_name: 'personas_pkey' }), false, 'otro unique no es documento')
+assert.equal(esViolacionDocumentoDuplicado({ code: '23503', constraint_name: 'personas_documento_unique' }), false, 'otro código no cuenta')
+assert.equal(esViolacionDocumentoDuplicado({ code: '23505' }), false, 'sin constraint_name no cuenta')
+assert.equal(esViolacionDocumentoDuplicado(new Error('duplicate key')), false, 'un Error genérico no cuenta')
+assert.equal(esViolacionDocumentoDuplicado(null), false)
+assert.equal(esViolacionDocumentoDuplicado(undefined), false)
 
 console.log('errors.test.ts: ok')
