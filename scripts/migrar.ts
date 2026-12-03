@@ -1,7 +1,8 @@
 // CLI del ejecutor de migraciones (plan maestro F1). Ver lib/db/migrador.ts para los modos.
 //
 // Uso:
-//   npx tsx scripts/migrar.ts                                   listar pendientes (DATABASE_URL). No escribe.
+//   npx tsx scripts/migrar.ts                                   listar pendientes de baseline/ + nuevas/ (DATABASE_URL). No escribe.
+//                                                               --dir <carpeta> (repetible) cambia las carpetas.
 //   npx tsx scripts/migrar.ts --url-var X --marcar --version v1,v2
 //                                                               imprime la lista y el hash. Sin --confirmar no escribe.
 //   npx tsx scripts/migrar.ts --url-var X --marcar --version v1 --confirmar <hash>
@@ -53,14 +54,15 @@ async function main() {
         : '✏️  modo: EJECUTAR SQL pendiente',
   );
 
-  const dir = resolve(args.dir);
-  const archivos = construirMigraciones(
-    readdirSync(dir).filter((f) => f.endsWith('.sql')).map((nombre) => ({
-      nombre,
-      contenido: readFileSync(join(dir, nombre)),
-    })),
-  );
-  console.log(`Archivos en ${dir}: ${archivos.length}`);
+  // Se leen las carpetas en el orden dado (por defecto baseline/ y nuevas/). construirMigraciones
+  // ordena por nombre y rechaza versiones repetidas entre carpetas.
+  const entradas = args.dirs.flatMap((carpeta) => {
+    const dir = resolve(carpeta);
+    const nombres = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+    console.log(`Carpeta ${carpeta}: ${nombres.length} archivo(s)`);
+    return nombres.map((nombre) => ({ nombre, contenido: readFileSync(join(dir, nombre)) }));
+  });
+  const archivos = construirMigraciones(entradas);
 
   const sql = postgres(url, { prepare: false, max: 1 });
   try {

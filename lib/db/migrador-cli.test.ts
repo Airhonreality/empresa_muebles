@@ -12,6 +12,12 @@ caso('sin banderas el modo es listar', () => {
   assert.equal(leerArgumentosMigrador([]).modo, 'listar');
 });
 
+caso('por defecto las carpetas son baseline/ y nuevas/ (sin la raíz histórica), y --dir es repetible', () => {
+  assert.deepEqual(leerArgumentosMigrador([]).dirs, ['drizzle/v3/baseline', 'drizzle/v3/nuevas']);
+  const a = leerArgumentosMigrador(['--dir', 'x', '--dir', 'y']);
+  assert.deepEqual(a.dirs, ['x', 'y']);
+});
+
 caso('--marcar exige --version y no se combina con --ejecutar-sql', () => {
   assert.throws(() => leerArgumentosMigrador(['--marcar']), /exige --version/);
   assert.throws(() => leerArgumentosMigrador(['--marcar', '--ejecutar-sql', '--version', 'x']), /excluyentes/);

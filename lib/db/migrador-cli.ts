@@ -4,6 +4,11 @@
 //   --marcar --version v1,v2 --confirmar H  registra sin ejecutar SQL (solo versiones `completo`).
 //   --ejecutar-sql --confirmar H            ejecuta el SQL pendiente.
 //   --permitir-produccion                   solo con --ejecutar-sql: quita el rechazo a producción.
+//   --dir <carpeta>                         repetible. Por defecto: baseline/ y nuevas/ (en ese orden).
+//                                           La raíz de drizzle/v3 es historia (0000-0040) y no se aplica.
+
+/** Carpetas que forman la cadena vigente, en orden: línea base y luego migraciones nuevas. */
+export const DIRECTORIOS_POR_DEFECTO: readonly string[] = ['drizzle/v3/baseline', 'drizzle/v3/nuevas'];
 
 export type ModoCli = 'listar' | 'marcar' | 'ejecutar';
 
@@ -13,7 +18,7 @@ export interface ArgumentosMigrador {
   versiones: string[];
   confirmar?: string;
   permitirProduccion: boolean;
-  dir: string;
+  dirs: string[];
 }
 
 export function leerArgumentosMigrador(argv: string[]): ArgumentosMigrador {
@@ -21,7 +26,7 @@ export function leerArgumentosMigrador(argv: string[]): ArgumentosMigrador {
   let ejecutarSql = false;
   let permitirProduccion = false;
   let urlVar = 'DATABASE_URL';
-  let dir = 'drizzle/v3';
+  const dirs: string[] = [];
   let confirmar: string | undefined;
   const versiones: string[] = [];
 
@@ -52,7 +57,7 @@ export function leerArgumentosMigrador(argv: string[]): ArgumentosMigrador {
         urlVar = valor();
         break;
       case '--dir':
-        dir = valor();
+        dirs.push(valor());
         break;
       default:
         throw new Error(`argumento desconocido: ${a}`);
@@ -68,5 +73,12 @@ export function leerArgumentosMigrador(argv: string[]): ArgumentosMigrador {
   }
 
   const modo: ModoCli = marcar ? 'marcar' : ejecutarSql ? 'ejecutar' : 'listar';
-  return { modo, urlVar, versiones, confirmar, permitirProduccion, dir };
+  return {
+    modo,
+    urlVar,
+    versiones,
+    confirmar,
+    permitirProduccion,
+    dirs: dirs.length > 0 ? dirs : [...DIRECTORIOS_POR_DEFECTO],
+  };
 }

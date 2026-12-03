@@ -61,7 +61,7 @@ export function esHostProduccion(url: string): boolean {
 
 /** Construye la lista ordenada por nombre a partir de (nombre, contenido). Pura: sin disco. */
 export function construirMigraciones(entradas: { nombre: string; contenido: string | Uint8Array }[]): ArchivoMigracion[] {
-  return entradas
+  const archivos = entradas
     .filter((e) => e.nombre.endsWith('.sql'))
     .slice()
     .sort((a, b) => (a.nombre < b.nombre ? -1 : a.nombre > b.nombre ? 1 : 0))
@@ -70,6 +70,13 @@ export function construirMigraciones(entradas: { nombre: string; contenido: stri
       const sql = typeof e.contenido === 'string' ? e.contenido : Buffer.from(e.contenido).toString('utf8');
       return { version, nombre: e.nombre, sql, sha256: sha256Texto(e.contenido) };
     });
+  // Dos archivos con el mismo nombre (p. ej. baseline/ y nuevas/) harían ambigua la clave de registro.
+  const vistos = new Set<string>();
+  for (const a of archivos) {
+    if (vistos.has(a.version)) throw new Error(`versión duplicada en la lista de migraciones: ${a.version}`);
+    vistos.add(a.version);
+  }
+  return archivos;
 }
 
 /** Texto canónico de la lista: una línea `version sha256` por archivo. Es lo que se imprime y lo que se hashea. */

@@ -3,6 +3,8 @@
 
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   construirMigraciones,
   esHostProduccion,
@@ -279,6 +281,96 @@ caso('esHostProduccion reconoce el host de producción y trata una URL ilegible 
 caso('sha256Texto de texto y de bytes coincide', () => {
   const t = 'SELECT 1;';
   assert.equal(sha(t), createHash('sha256').update(Buffer.from(t, 'utf8')).digest('hex'));
+});
+
+/** Lista real de la cadena vigente: baseline/ y luego nuevas/, leídas del disco (como hace scripts/migrar.ts). */
+function listaVigenteDelDisco(): ArchivoMigracion[] {
+  const entradas = ['drizzle/v3/baseline', 'drizzle/v3/nuevas'].flatMap((carpeta) => {
+    const dir = resolve(carpeta);
+    return readdirSync(dir)
+      .filter((f) => f.endsWith('.sql'))
+      .sort()
+      .map((nombre) => ({ nombre, contenido: readFileSync(resolve(dir, nombre)) }));
+  });
+  return construirMigraciones(entradas);
+}
+
+const LINEA_BASE = '0001_linea_base_produccion';
+const NUEVAS_ESPERADAS = [
+  '0041_control_mcp',
+  '0042_personas_foto_jsonb',
+  '0043_herramientas_foto_jsonb',
+  '0044_documentos_proyecto_url_jsonb',
+  '0045_espacios_artefactos_fotos_jsonb',
+  '0046_contenedores_artefactos_fotos_jsonb',
+  '0047_galerias_publicas_jsonb',
+  '0048_tokens_mcp_timestamptz',
+  '0049_plantillas_variantes_catalogo',
+];
+
+caso('la lista vigente del disco es baseline/ y luego nuevas/, en orden, con version = nombre sin .sql', () => {
+  const lista = listaVigenteDelDisco();
+  assert.deepEqual(lista.map((a) => a.version), [LINEA_BASE, ...NUEVAS_ESPERADAS]);
+  for (const a of lista) {
+    assert.equal(a.nombre, `${a.version}.sql`);
+    assert.match(a.sha256, /^[0-9a-f]{64}$/);
+  }
+  const ultima = lista[lista.length - 1];
+  assert.equal(ultima.sha256, sha(readFileSync(resolve('drizzle/v3/nuevas', '0049_plantillas_variantes_catalogo.sql'), 'utf8')));
+});
+
+caso('con solo la línea base registrada, los pendientes son exactamente 0041 a 0049', () => {
+  const lista = listaVigenteDelDisco();
+  const base = lista.find((a) => a.version === LINEA_BASE)!;
+  const plan = planificar(lista, [{ version: base.version, sha256: base.sha256 }]);
+  assert.deepEqual(plan.pendientes.map((a) => a.version), NUEVAS_ESPERADAS);
+  assert.deepEqual(plan.discrepancias, []);
+  assert.deepEqual(plan.huerfanas, []);
+});
+
+caso('con baseline y nuevas todas registradas, no quedan pendientes ni discrepancias', () => {
+  const lista = listaVigenteDelDisco();
+  const plan = planificar(lista, lista.map((a) => ({ version: a.version, sha256: a.sha256 })));
+  assert.deepEqual(plan.pendientes, []);
+  assert.deepEqual(plan.discrepancias, []);
+});
+
+caso('ejecutar sobre baseline ya registrada aplica nuevas/ en orden y registra version y sha256 de cada archivo', async () => {
+  const lista = listaVigenteDelDisco();
+  const base = lista.find((a) => a.version === LINEA_BASE)!;
+  const pendientes = lista.filter((a) => a.version !== LINEA_BASE);
+  const falsa = falsaBase([{ version: base.version, nombre: base.nombre, sha256: base.sha256 }]);
+  const r = await migrar(
+    falsa.conexion(),
+    lista,
+    { modo: 'ejecutar', confirmar: hashConfirmacion(pendientes) },
+    sinLog,
+  );
+  assert.deepEqual(r.escritas, NUEVAS_ESPERADAS);
+  assert.deepEqual(
+    falsa.registro?.map((f) => f.version),
+    [LINEA_BASE, ...NUEVAS_ESPERADAS],
+  );
+  const fila = falsa.registro?.find((f) => f.version === '0041_control_mcp');
+  assert.deepEqual(fila, {
+    version: '0041_control_mcp',
+    nombre: '0041_control_mcp.sql',
+    sha256: lista.find((a) => a.version === '0041_control_mcp')!.sha256,
+  });
+  // Segunda pasada: ya no hay nada pendiente.
+  const otra = await migrar(falsa.conexion(), lista, { modo: 'listar' }, sinLog);
+  assert.deepEqual(otra.pendientes, []);
+});
+
+caso('dos archivos con la misma versión (baseline y nuevas) se rechazan', () => {
+  assert.throws(
+    () =>
+      construirMigraciones([
+        { nombre: '0041_control_mcp.sql', contenido: 'SELECT 1;' },
+        { nombre: '0041_control_mcp.sql', contenido: 'SELECT 2;' },
+      ]),
+    /versión duplicada.*0041_control_mcp/,
+  );
 });
 
 async function main() {
