@@ -4,7 +4,7 @@
 import { test, expect } from '@playwright/test'
 
 const HOST_LOCAL = ['localhost', '127.0.0.1']
-const PUERTO_LOCAL = '55432'
+const PUERTO_LOCAL = process.env.TEST_DB_PORT ?? '55432'
 const BASE_LOCAL = '/muebles_test'
 
 test('plantillas corre con DATA_IMPL=drizzle contra la base local', () => {

@@ -44,7 +44,7 @@ try {
 const esLocal =
   (parsed.protocol === 'postgres:' || parsed.protocol === 'postgresql:') &&
   (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') &&
-  parsed.port === '55432' &&
+  parsed.port === (process.env.TEST_DB_PORT ?? '55432') &&
   parsed.pathname.replace(/^\//, '') === 'muebles_test'
 if (!esLocal) {
   console.error('SETUP LOCAL BLOQUEADO: la URL no es la base local de pruebas (localhost:55432/muebles_test).')

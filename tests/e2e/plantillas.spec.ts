@@ -19,7 +19,8 @@ function sufijo(): string {
  *  Solo acepta la base local desechable: falla si la URL no es localhost:55432/muebles_test. */
 async function contarEspaciosEnBase(nombreEspacio: string): Promise<number> {
   const url = process.env.DATABASE_URL ?? ''
-  if (!url.includes('localhost:55432/muebles_test')) {
+  const puertoBase = process.env.TEST_DB_PORT ?? '55432'
+  if (!url.includes(`localhost:${puertoBase}/muebles_test`)) {
     throw new Error('contarEspaciosEnBase: DATABASE_URL no es la base local de prueba')
   }
   const sql = postgres(url, { max: 1 })
