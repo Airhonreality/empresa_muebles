@@ -14,7 +14,6 @@ import {
   actualizarProductoCatalogoAction,
   actualizarProyectoAction,
   duplicarGrupoAction,
-  convertirGrupoAProductoAction,
   actualizarContenedorDescriptivoGrupoAction,
   materializarPlantillaAction,
 } from '@/lib/data/actions/core'
@@ -346,16 +345,6 @@ export function useDuplicarGrupoMutation(proyectoId: string) {
   return useMutationOptGenerico<CotizadorSnapshot, { id: string }, Awaited<ReturnType<typeof duplicarGrupoAction>>>(
     cotizadorKeys.detalle(proyectoId),
     ({ id }) => encolarCotizador('duplicarGrupoAction', proyectoId, id),
-    (snap) => snap,
-    undefined,
-    { invalidarSiempre: true },
-  )
-}
-
-export function useConvertirGrupoAProductoMutation(proyectoId: string) {
-  return useMutationOptGenerico<CotizadorSnapshot, { id: string; datos: Parameters<typeof convertirGrupoAProductoAction>[1] }, Awaited<ReturnType<typeof convertirGrupoAProductoAction>>>(
-    cotizadorKeys.detalle(proyectoId),
-    ({ id, datos }) => encolarCotizador('convertirGrupoAProductoAction', proyectoId, id, datos),
     (snap) => snap,
     undefined,
     { invalidarSiempre: true },

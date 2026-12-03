@@ -10,7 +10,6 @@ import { sanitizarUrlIndividual, sanitizarUrlsFotos } from '@/lib/r2/sanitize'
 import { leerImagenes, sanitizarGuardadas, urlsDe } from '@/lib/imagen/persistencia'
 import { fotosInternas } from '@/lib/imagen/interno'
 import { galeriaAGuardar } from '@/lib/imagen/galerias'
-import type { FotoRaw } from '@/lib/imagen/tipos'
 
 /** Forma a guardar en la columna jsonb: prefiere `imagenes` (forma nueva) y cae a la lista vieja. */
 function fotosAGuardar(imagenes: unknown, fotosLegacy: unknown) {
@@ -32,7 +31,7 @@ import {
   plantillaGrupoActualizarSchema, plantillaItemActualizarSchema,
   type PlantillaGrupoActualizarInput, type PlantillaItemActualizarInput,
 } from '@/lib/validacion/cotizador'
-import { resolverNombrePrecioItem, validarItemPlantilla, type EntradaItemPlantilla } from '@/lib/cotizador/plantilla-items'
+import { normalizarItemParaPlantilla, resolverNombrePrecioItem, validarItemPlantilla, type EntradaItemPlantilla } from '@/lib/cotizador/plantilla-items'
 import { mensajeNombrePlantillaDuplicado, nombreDePlantillaDuplicado } from '@/lib/cotizador/plantilla-nombre'
 import type {
   Proyecto, EstadoProyecto, Cliente, EspacioVariante, ItemVariante, EspacioArtefacto,
@@ -705,51 +704,6 @@ export const eliminarGrupoItemAction = protegerAccion({ permiso: "proyectos:escr
 
     const [eliminado] = await tx.delete(s.gruposItem).where(eq(s.gruposItem.id, id)).returning({ id: s.gruposItem.id })
     return Boolean(eliminado)
-  })
-});
-
-/** 2026-10-29: Convertir grupo a producto compuesto de catálogo.
- * Crea un ProductoCatalogo con el grupo como "producto compuesto" que referencia sus ítems.
- * Marca el grupo como "permanente" y vincula `productoCatalogoId`. */
-export const convertirGrupoAProductoAction = protegerAccion({ permiso: "proyectos:escribir" }, async function convertirGrupoAProductoAction(
-  grupoId: string,
-  datosProducto: {
-    nombreProducto: string
-    descripcion?: string
-    imagenUrl?: string
-    galeriaImagenesUrl?: FotoRaw[]
-    precioPublico: string
-    categoria?: string
-  }
-): Promise<ProductoCatalogo | null> {
-  return db.transaction(async (tx) => {
-    const [grupo] = await tx.select().from(s.gruposItem).where(eq(s.gruposItem.id, grupoId))
-    if (!grupo) return null
-
-    // Crear producto catálogo como "compuesto"
-    const sku = `GRUPO-${grupoId.substring(0, 8).toUpperCase()}`
-    const [producto] = await tx.insert(s.productosCatalogo).values({
-      sku,
-      descripcion: datosProducto.nombreProducto,
-      tipo: 'compuesto', // Tipo especial para productos multi-item
-      imagenUrl: datosProducto.imagenUrl ?? null,
-      galeriaImagenesUrl: galeriaAGuardar(datosProducto.galeriaImagenesUrl),
-      precioPublico: datosProducto.precioPublico,
-      categoriaComercial: datosProducto.categoria ?? null,
-      publicadoWeb: false,
-      proyectoOrigenId: null,
-    }).returning()
-
-    if (!producto) return null
-
-    // Marcar grupo como permanente
-    await tx.update(s.gruposItem).set({
-      estado: 'permanente',
-      productoCatalogoId: producto.id,
-      updatedAt: new Date().toISOString(),
-    }).where(eq(s.gruposItem.id, grupoId))
-
-    return producto as unknown as ProductoCatalogo
   })
 });
 
@@ -1524,6 +1478,100 @@ export const eliminarPlantillaVarianteAction = protegerAccion({ permiso: "catalo
     await tx.delete(s.plantillaGrupos).where(eq(s.plantillaGrupos.plantillaEspacioId, id))
     const eliminadas = await tx.delete(s.plantillasEspacio).where(eq(s.plantillasEspacio.id, id)).returning({ id: s.plantillasEspacio.id })
     return eliminadas.length > 0
+  })
+});
+
+export const guardarEspacioComoPlantillaAction = protegerAccion({ permiso: "catalogo:escribir" }, async function guardarEspacioComoPlantillaAction(espacioId: string, nombre: string): Promise<PlantillaEspacio> {
+  const [origen] = await db.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.id, espacioId))
+  if (!origen) throw new Error(`Espacio no encontrado: ${espacioId}`)
+
+  return db.transaction(async (tx) => {
+    // Otra plantilla no puede llamarse igual (H3): se rechaza antes de copiar nada.
+    const existentes = await tx.select({ nombre: s.plantillasEspacio.nombre }).from(s.plantillasEspacio)
+    if (nombreDePlantillaDuplicado(nombre, existentes.map((e) => e.nombre))) {
+      throw new Error(mensajeNombrePlantillaDuplicado(nombre))
+    }
+    const variantesEspacio = (await tx.select().from(s.espacioVariantes).where(and(
+      eq(s.espacioVariantes.proyectoId, origen.proyectoId),
+      eq(s.espacioVariantes.nombreEspacio, origen.nombreEspacio),
+    ))).sort(ordenarVariantesOrigenPrimero(origen.id))
+
+    let plantillaOrigen: PlantillaEspacio | null = null
+
+    for (const variante of variantesEspacio) {
+      const [plantilla] = await tx.insert(s.plantillasEspacio).values({
+        nombre: nombre,
+        nombreVariante: variante.nombreVariante || 'Inicial',
+        tipoEspacio: variante.tipoEspacio ?? '',
+        orden: 0,
+        activa: true,
+        jornadasDesarrolloTecnico: variante.jornadasDesarrolloTecnico ?? '0',
+        jornadasEnsamblajeTaller: variante.jornadasEnsamblajeTaller ?? '0',
+        jornadasInstalacionObra: variante.jornadasInstalacionObra ?? '0',
+      }).returning()
+      if (!plantilla) throw new Error('No se pudo crear la plantilla')
+      if (variante.id === origen.id) plantillaOrigen = plantilla as unknown as PlantillaEspacio
+
+      const grupos = await tx.select().from(s.gruposItem).where(eq(s.gruposItem.espacioVarianteId, variante.id))
+      const items = await tx.select().from(s.itemsVariante).where(and(
+        eq(s.itemsVariante.varianteId, variante.id),
+        eq(s.itemsVariante.anulado, false),
+      ))
+
+      // Reglas de ítem de plantilla al copiar (normalizarItemParaPlantilla): catálogo sin referencial ni
+      // fuente; referencial sin producto con fuente por defecto. Lo no copiable se rechaza antes de insertar.
+      const itemsPlantilla = items.map((it) => {
+        const normalizado = normalizarItemParaPlantilla({ catalogoId: it.catalogoId, esReferencial: it.esReferencial, fuenteReferencial: it.fuenteReferencial })
+        if (!normalizado) {
+          throw new Error(`El ítem "${it.nombrePersonalizado ?? ''}" no tiene producto de catálogo ni es referencial con fuente válida; no se puede guardar como plantilla.`)
+        }
+        const copia = { ...it, ...normalizado }
+        exigirItemPlantillaValido({ catalogoId: copia.catalogoId, esReferencial: copia.esReferencial, fuenteReferencial: copia.fuenteReferencial })
+        return copia
+      })
+
+      const mapaGruposOld2New = new Map<string, string>()
+      const gruposOrdenados = [...grupos].sort((a, b) => {
+        const depth = (g: typeof grupos[0], visited = new Set<string>()): number => {
+          if (!g.padreId || visited.has(g.id)) return 0
+          visited.add(g.id)
+          const padre = grupos.find((x) => x.id === g.padreId)
+          return padre ? 1 + depth(padre, visited) : 0
+        }
+        return depth(a) - depth(b)
+      })
+      for (const grupo of gruposOrdenados) {
+        const nuevoPadreId = grupo.padreId ? mapaGruposOld2New.get(grupo.padreId) ?? null : null
+        const [grupoNuevo] = await tx.insert(s.plantillaGrupos).values({
+          plantillaEspacioId: plantilla.id,
+          nombre: grupo.nombre,
+          padreId: nuevoPadreId,
+          orden: grupo.orden,
+          jornadasDesarrolloTecnico: grupo.jornadasDesarrolloTecnico,
+          jornadasEnsamblajeTaller: grupo.jornadasEnsamblajeTaller,
+          jornadasInstalacionObra: grupo.jornadasInstalacionObra,
+        }).returning()
+        if (grupoNuevo) mapaGruposOld2New.set(grupo.id, grupoNuevo.id)
+      }
+
+      if (itemsPlantilla.length > 0) {
+        await tx.insert(s.plantillaItems).values(itemsPlantilla.map((it) => ({
+          id: undefined,
+          plantillaEspacioId: plantilla.id,
+          plantillaGrupoId: it.grupoItemId ? mapaGruposOld2New.get(it.grupoItemId) ?? null : null,
+          catalogoId: it.catalogoId ?? null,
+          nombrePersonalizado: it.nombrePersonalizado ?? '',
+          cantidad: it.cantidad,
+          precioUnitario: it.catalogoId ? '0' : it.precioUnitario,
+          esReferencial: it.esReferencial,
+          fuenteReferencial: it.fuenteReferencial,
+          grupoReferencial: it.grupoReferencial,
+        })))
+      }
+    }
+
+    if (!plantillaOrigen) throw new Error('No se pudo crear la plantilla de la variante origen')
+    return plantillaOrigen
   })
 });
 

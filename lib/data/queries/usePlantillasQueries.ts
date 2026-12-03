@@ -5,7 +5,8 @@ import {
   actualizarCabeceraPlantillaAction, actualizarPlantillaEspacioAction, actualizarPlantillaGrupoAction,
   actualizarPlantillaItemAction, crearPlantillaEspacioAction, crearPlantillaGrupoAction, crearPlantillaItemAction,
   crearVariantePlantillaAction, eliminarPlantillaEspacioAction, eliminarPlantillaGrupoAction, eliminarPlantillaItemAction,
-  eliminarPlantillaVarianteAction, listarContenidoPlantillaAction, listarVariantesPlantillaAction,
+  eliminarPlantillaVarianteAction, guardarEspacioComoPlantillaAction, listarContenidoPlantillaAction,
+  listarVariantesPlantillaAction,
 } from '../actions/core'
 import { plantillasKeys } from './queryKeys'
 
@@ -57,6 +58,16 @@ export function useCrearVariantePlantillaMutation() {
   const invalidar = useInvalidarPlantillas()
   return useMutation({
     mutationFn: (data: Parameters<typeof crearVariantePlantillaAction>[0]) => crearVariantePlantillaAction(data),
+    onSettled: invalidar,
+  })
+}
+
+/** "Guardar como plantilla" desde el cotizador: copia la variante origen (grupos, subgrupos e ítems) a una plantilla nueva. */
+export function useGuardarEspacioComoPlantillaMutation() {
+  const invalidar = useInvalidarPlantillas()
+  return useMutation({
+    mutationFn: ({ espacioId, nombre }: { espacioId: string; nombre: string }) =>
+      guardarEspacioComoPlantillaAction(espacioId, nombre),
     onSettled: invalidar,
   })
 }

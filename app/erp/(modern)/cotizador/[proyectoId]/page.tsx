@@ -33,6 +33,7 @@ import { useIsMobile } from '@/lib/hooks/useMediaQuery'
 import { useToast } from '@/components/veta/toast-provider'
 import { useDebouncedInput } from '@/lib/hooks/useDebouncedInput'
 import { useEstadoPublicacionPropuesta } from '@/lib/data/queries/useCotizadorQueries'
+import { useGuardarEspacioComoPlantillaMutation } from '@/lib/data/queries/usePlantillasQueries'
 import { VersionesPropuestaModal } from '@/components/negocio/versiones-propuesta-modal'
 import { formatRelativeDate } from '@/lib/utils/format'
 import { derivarTarifas, buildJornadasMap, destinosEstadoValidos, parseNum, aDigitos, type TarifasMO, type JornadasTuple } from '@/lib/cotizador/tarifas'
@@ -1209,6 +1210,23 @@ function EspacioGroup({
   const [nombreTemp, setNombreTemp] = useState(nombreEspacio)
   const [mostrarMenuDuplicar, setMostrarMenuDuplicar] = useState(false)
   const [eliminandoEspacio, setEliminandoEspacio] = useState(false)
+  const { mostrarError, mostrarInfo } = useToast()
+  const guardarPlantilla = useGuardarEspacioComoPlantillaMutation()
+  const [mostrarGuardarPlantilla, setMostrarGuardarPlantilla] = useState(false)
+  const [nombrePlantillaTemp, setNombrePlantillaTemp] = useState('')
+
+  // Copia la variante activa (grupos, subgrupos e ítems) como plantilla reutilizable.
+  const guardarComoPlantilla = async () => {
+    const nombre = nombrePlantillaTemp.trim()
+    if (!nombre || guardarPlantilla.isPending) return
+    try {
+      await guardarPlantilla.mutateAsync({ espacioId: varianteActiva.id, nombre })
+      setMostrarGuardarPlantilla(false)
+      mostrarInfo(`Plantilla "${nombre}" guardada.`)
+    } catch (err) {
+      mostrarError(err instanceof Error ? err.message : 'No se pudo guardar la plantilla. Intenta de nuevo.')
+    }
+  }
 
   // El total del header refleja siempre la variante ACTIVA (la que cuenta),
   // no la que se estǸ mirando en ese momento �?" cambiar de tab para comparar
@@ -1349,6 +1367,17 @@ function EspacioGroup({
                     <path d="M6.6 7v4M9.4 7v4" strokeLinecap="round" />
                   </svg>
                 </button>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setNombrePlantillaTemp(nombreEspacio); setMostrarGuardarPlantilla(true) }}
+                    className="p-1.5 rounded text-text-muted hover:text-gold-600 hover:bg-bg-alt transition-colors duration-fast"
+                    aria-label={`Guardar ${nombreEspacio} como plantilla`}
+                    title="Guardar como plantilla (copia grupos, subgrupos e ítems de la variante activa)"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                    <path d="M4 2.5h8a1 1 0 0 1 1 1V14l-5-3-5 3V3.5a1 1 0 0 1 1-1z" strokeLinejoin="round" />
+                  </svg>
+                </button>
                 </span>
           )}
           <select
@@ -1434,6 +1463,38 @@ function EspacioGroup({
           </div>
         </div>
       </div>
+
+      <Modal
+        open={mostrarGuardarPlantilla}
+        onClose={() => { if (!guardarPlantilla.isPending) setMostrarGuardarPlantilla(false) }}
+        title="Guardar como plantilla"
+      >
+        <form
+          className="space-y-3"
+          onSubmit={(e) => { e.preventDefault(); void guardarComoPlantilla() }}
+        >
+          <p className="text-xs text-text-muted">
+            Se copiará la variante activa de «{nombreEspacio}» (grupos, subgrupos e ítems) como una plantilla reutilizable.
+          </p>
+          <input
+            type="text"
+            autoFocus
+            value={nombrePlantillaTemp}
+            onChange={(e) => setNombrePlantillaTemp(e.target.value)}
+            placeholder="Nombre de la plantilla"
+            aria-label="Nombre de la plantilla"
+            className="w-full rounded border border-border-subtle bg-bg-paper px-3 py-2 text-sm text-text-heading focus:border-gold-400 focus:outline-none"
+          />
+          <div className="flex justify-end gap-2 pt-2 border-t border-border-subtle">
+            <Button type="button" variant="ghost" size="md" disabled={guardarPlantilla.isPending} onClick={() => setMostrarGuardarPlantilla(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" variant="primary" size="md" disabled={!nombrePlantillaTemp.trim() || guardarPlantilla.isPending}>
+              {guardarPlantilla.isPending ? 'Guardando...' : 'Guardar plantilla'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       {expandido && (
         <>

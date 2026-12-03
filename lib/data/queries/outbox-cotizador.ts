@@ -19,7 +19,7 @@ import {
   reemplazarAcabadosEspacioAction, actualizarClienteAction, crearClienteAction,
   actualizarProyectoAction, crearContratoAction, actualizarContratoAction,
   crearProductoCatalogoAction, actualizarProductoCatalogoAction, eliminarProductoCatalogoAction,
-  duplicarGrupoAction, convertirGrupoAProductoAction, actualizarContenedorDescriptivoGrupoAction,
+  duplicarGrupoAction, actualizarContenedorDescriptivoGrupoAction,
   materializarPlantillaAction,
 } from '@/lib/data/actions/core'
 import { crearCatalogoAcabadoAction } from '@/lib/data/actions/f7-tienda'
@@ -41,7 +41,7 @@ export const ACCIONES_COTIZADOR = {
   crearProductoCatalogoAction, actualizarProductoCatalogoAction, eliminarProductoCatalogoAction,
   crearCatalogoAcabadoAction, crearProveedorAction,
   publicarPropuestaAction, eliminarVersionPropuestaAction,
-  duplicarGrupoAction, convertirGrupoAProductoAction, actualizarContenedorDescriptivoGrupoAction,
+  duplicarGrupoAction, actualizarContenedorDescriptivoGrupoAction,
   materializarPlantillaAction,
 }
 

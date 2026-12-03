@@ -24,24 +24,23 @@ inventario y manifiesto.
 | `crearPlantillaItemAction` | `EstanciaPlantillaFuente` | CON_HOOK | `useCrearPlantillaItemMutation` | `plantillasKeys.all` |
 | `actualizarPlantillaItemAction` | `EstanciaPlantillaFuente` | CON_HOOK | `useActualizarPlantillaItemMutation` | `plantillasKeys.all` |
 | `eliminarPlantillaItemAction` | `EstanciaPlantillaFuente` | CON_HOOK | `useEliminarPlantillaItemMutation` | `plantillasKeys.all` |
-| `guardarEspacioComoPlantillaAction` | ninguno en HEAD (`46e18fd`) | ELIMINADA, **con pregunta abierta** (ver abajo) | — | — |
+| `guardarEspacioComoPlantillaAction` | botón "Guardar como plantilla" del cotizador (`EspacioGroup`) | CON_HOOK (**restaurada**, ver abajo) | `useGuardarEspacioComoPlantillaMutation` | `plantillasKeys.all` |
 
-Motivo de la eliminación: en la release no tiene llamador en `app/`, `components/` ni `lib/`, y no hay flujo
-de "guardar espacio como plantilla" en `arnes/tareas` ni `arnes/planes`. Se retiraron: wrapper en
-`lib/data/actions/core.ts`, entrada en `lib/auth/inventario-acciones.json` y registro en
-`lib/data/queries/coverage-manifest.ts`. Quedaron sin uso dos imports de `core.ts` (`normalizarItemParaPlantilla`,
-`ProyectosEstadosHistorial`) y también se quitaron.
+**Restauración de `guardarEspacioComoPlantillaAction` (release_final2).** La lista anterior la eliminó por no tener
+llamador en HEAD, pero el flujo sí existía: el control "Guardar como plantilla" del cotizador estaba en `3f2cc5f`
+y la integración de la fase 3 conservó la página de HEAD sin él. El caso E2E `e` de `tests/e2e/plantillas.spec.ts`
+lo espera. Se restauró así:
+- `lib/data/actions/core.ts`: la acción de `46e18fd` (`protegerAccion({ permiso: "catalogo:escribir" })`), sin cambios de
+  lógica; se reimporta `normalizarItemParaPlantilla`.
+- `lib/data/queries/usePlantillasQueries.ts`: `useGuardarEspacioComoPlantillaMutation`, con `onSettled` que invalida
+  `plantillasKeys.all`. El catálogo carga sus plantillas al entrar y el cotizador al abrir el selector, así que no hay
+  caché de lista que refrescar aparte.
+- `app/erp/(modern)/cotizador/[proyectoId]/page.tsx`: botón por espacio (`aria-label="Guardar {espacio} como
+  plantilla"`) junto a "Eliminar", y el diálogo "Guardar como plantilla" con su nombre. Copia la variante activa.
+- `lib/auth/inventario-acciones.json` y `coverage-manifest.ts` (`ACCIONES_CON_HOOK`) vuelven a registrar la acción.
 
-**Corrección posterior a la eliminación:** el flujo sí existió. El botón "Guardar como plantilla" del cotizador
-(`aria-label="Guardar {espacio} como plantilla"`) está en `app/erp/(modern)/cotizador/[proyectoId]/page.tsx` de
-`3f2cc5f` (línea base de modularización). La integración de la fase 3 conservó la página de HEAD, que no lo
-tiene, así que el control se perdió en la release. La especificación `tests/e2e/plantillas.spec.ts` (caso e)
-todavía lo espera. La eliminación de la acción no quitó ninguna función visible (en HEAD ya no había UI), pero
-restaurar el flujo necesita la acción de nuevo: `git show 46e18fd:lib/data/actions/core.ts` la tiene.
-Decisión pendiente del Supervisor: restaurar el control en el cotizador o dar por retirado el caso e.
-
-Resultado del manifiesto de plantillas: `ACCIONES_PENDIENTE_MIGRACION` queda vacía. Las 13 restantes están en
-`ACCIONES_CON_HOOK`.
+Resultado del manifiesto de plantillas: `ACCIONES_PENDIENTE_MIGRACION` queda vacía. Las 14 acciones de plantillas
+están en `ACCIONES_CON_HOOK`.
 
 Criterio de escritura: `plantillasKeys.all` se invalida al asentar cada mutación (éxito o error). Las listas
 se refrescan con `mutateAsync`, que espera esa invalidación. Mismo mecanismo que `lib/data/queries/useCatalogoAcabadosQueries.ts`.
@@ -73,11 +72,18 @@ Código muerto eliminado en este lote (sin importadores, solo referencias en doc
 implementaciones. Unificarlas cambia qué puede hacer el cotizador (fotos, acabados, artefactos, jornadas), así
 que es una decisión de producto, no de limpieza. Queda registrada como pregunta al Supervisor.
 
-**Acción sin UI tras esta limpieza (decisión pendiente):** `convertirGrupoAProductoAction` (y su hook
-`useConvertirGrupoAProductoMutation` y el método `convertirAProducto` del store de cotizador) ya no tenía
-ningún llamador en la UI: el único que existía era `ConvertirGrupoAProductoModal`, que no se importaba desde
-ninguna página. No se elimina porque retirar la conversión de grupo a producto es una capacidad de negocio.
-Pregunta: ¿se vuelve a cablear en la UI del cotizador, o se retira la capacidad?
+**`convertirGrupoAProductoAction` retirada (release_final2, lote 3.2).** No tenía UI (su único llamador,
+`ConvertirGrupoAProductoModal`, ya estaba muerto) y no tenía flujo planeado en `arnes/tareas`, `arnes/planes` ni
+`arnes/lineas`, que es el alcance de la regla del lote 3.2. Se retiró con la misma regla: wrapper y firma en
+`lib/data/actions/core.ts`, hook `useConvertirGrupoAProductoMutation` en `useCotizadorQueries.ts`, método
+`convertirAProducto` del store de compatibilidad (`cotizador-compat.tsx`), entradas en `outbox-cotizador.ts`,
+`lib/auth/inventario-acciones.json` y `coverage-manifest.ts`.
+
+**Hallazgo a revisar por el Supervisor:** `arnes/FASE_3_1_TODO.md` y `arnes/FASE_3_1_PLAN_DETALLADO.md` describen
+un botón "Archivar Grupo → Crear Producto" y un modal para esta conversión. Son documentos de la Fase 3.1 marcados
+"Documentado para implementación (tokens insuficientes)". No están en `arnes/estado.md` ni en
+`arnes/decisiones_cerradas.md` y no caen en el alcance de la regla del lote 3.2. Si siguen vigentes, esta
+retirada habría que revertirla desde el commit de este lote.
 
 ## 3. Long-poll (pendiente 1)
 

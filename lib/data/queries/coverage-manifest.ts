@@ -78,7 +78,6 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   // useCotizadorQueries.ts (encolarCotizador + invalidación de cotizadorKeys.detalle).
   'actualizarContratoAction',
   'duplicarGrupoAction',
-  'convertirGrupoAProductoAction',
   'actualizarContenedorDescriptivoGrupoAction',
   'materializarPlantillaAction',
   // WS-G2-1: hooks ya existentes en useCotizadorQueries.ts (useActualizarEstadoProyectoMutation,
@@ -203,6 +202,7 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
   'crearPlantillaGrupoAction',
   'crearPlantillaItemAction',
   'crearVariantePlantillaAction',
+  'guardarEspacioComoPlantillaAction',
   'eliminarPlantillaGrupoAction',
   'eliminarPlantillaItemAction',
   'eliminarPlantillaVarianteAction',

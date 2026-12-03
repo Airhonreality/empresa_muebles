@@ -40,7 +40,6 @@ import {
   useEliminarProductoCatalogoMutation,
   useCrearProveedorCotizadorMutation,
   useDuplicarGrupoMutation,
-  useConvertirGrupoAProductoMutation,
   useActualizarContenedorDescriptivoGrupoMutation,
   useMaterializarPlantillaMutation,
 } from './useCotizadorQueries'
@@ -111,8 +110,6 @@ export interface CotizadorCompatStore {
     eliminar(id: string): Promise<boolean>
     /** WS-G2-0: clona el grupo con sus ítems (duplicarGrupoAction). */
     duplicar(id: string): Promise<GrupoItem | null>
-    /** WS-G2-0: convierte el grupo en producto compuesto de catálogo (convertirGrupoAProductoAction). */
-    convertirAProducto(id: string, datos: Parameters<typeof import('@/lib/data/actions/core').convertirGrupoAProductoAction>[1]): Promise<ProductoCatalogo | null>
     /** WS-G2-0: escribe la descripción/fotos del contenedor descriptivo del grupo. */
     actualizarContenedorDescriptivo(id: string, cambios: Partial<Pick<ContenedorDescriptivo, 'descripcion' | 'fotosEspacio' | 'fotosDisenio' | 'fotosReferencia'>>): Promise<ContenedorDescriptivo | null>
   }
@@ -193,7 +190,6 @@ export function CotizadorCompatProvider({ proyectoId, children }: { proyectoId: 
   const eliminarProductoCatalogo = useEliminarProductoCatalogoMutation(proyectoId)
   const crearProveedorCotizador = useCrearProveedorCotizadorMutation(proyectoId)
   const duplicarGrupo = useDuplicarGrupoMutation(proyectoId)
-  const convertirGrupoAProducto = useConvertirGrupoAProductoMutation(proyectoId)
   const actualizarContenedorDescriptivo = useActualizarContenedorDescriptivoGrupoMutation(proyectoId)
   const materializarPlantilla = useMaterializarPlantillaMutation(proyectoId)
 
@@ -292,7 +288,6 @@ export function CotizadorCompatProvider({ proyectoId, children }: { proyectoId: 
           actualizar: (id, cambios) => actualizarGrupoItem.mutateAsync({ id, cambios }),
           eliminar: (id) => eliminarGrupoItem.mutateAsync({ id }),
           duplicar: (id) => duplicarGrupo.mutateAsync({ id }),
-          convertirAProducto: (id, datos) => convertirGrupoAProducto.mutateAsync({ id, datos }),
           actualizarContenedorDescriptivo: (id, cambios) => actualizarContenedorDescriptivo.mutateAsync({ id, cambios }),
         },
         espacioVarianteAcabados: {
@@ -329,7 +324,7 @@ export function CotizadorCompatProvider({ proyectoId, children }: { proyectoId: 
     actualizarJornadas, duplicarEspacio, actualizarParametrosFinancieros, actualizarEstadoProyecto,
     crearArtefacto, actualizarArtefacto,
     crearGrupoItem, actualizarGrupoItem, eliminarGrupoItem,
-    duplicarGrupo, convertirGrupoAProducto, actualizarContenedorDescriptivo, materializarPlantilla,
+    duplicarGrupo, actualizarContenedorDescriptivo, materializarPlantilla,
     reemplazarAcabadosEspacio, crearAcabadoCatalogo,
     actualizarCliente, crearCliente, vincularClienteProyecto, crearContrato, actualizarContrato, actualizarProyecto,
     crearProductoCatalogo, actualizarProductoCatalogo, eliminarProductoCatalogo, crearProveedorCotizador,
