@@ -94,7 +94,7 @@ Solución (D-B):
 - **Aceptación:** test de equivalencia; test de etiqueta.
 
 ### F6 — Permisos unificados (punto 7, consecuencia de D-A y D-F)
-- Una sola matriz: `lib/auth/permisos.ts`. Se elimina `lib/asistente/matriz-chat.ts`.
+- Una sola matriz: `lib/auth/permisos.ts`. Se elimina `lib/asistente/matriz-chat.ts`. *(Ejecutado: el archivo ya no existe; verificado 2026-12-02, DT-15.)*
 - Cada operación declara `superficies: ('ui' | 'chat' | 'mcp')[]`. El resolver decide por sesión y por superficie.
 - **Aceptación:** no existe segunda matriz (grep); tests de superficie; la lista de operaciones del MCP sale del mismo registro que el chat.
 
