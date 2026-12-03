@@ -27,7 +27,7 @@ Ramas remotas publicadas: `release/cero-deuda` y `feat/t200-capa-semantica-wip`.
 - `mock-store.ts` y `mock-store.test.ts`: eliminados. `errors.test.ts` conserva las pruebas puras del error tipado. Se quitó su bloque de mock.
 
 **Fase 3 (modularizacion)**
-- Cotizador (`app/erp/(modern)/cotizador/[proyectoId]/page.tsx`): se conserva la página de HEAD. Tiene los fixes DT-01 y los hooks TanStack, y la extracción de la rama reescribe el mismo bloque sin esos fixes. Se porta `d28548b` (expandir el grupo materializado desde catálogo). `060a47d` ya lo cubre la mutación TanStack de HEAD. **Efecto colateral:** se perdió el control "Guardar como plantilla" del cotizador (ver §8, pregunta 2).
+- Cotizador (`app/erp/(modern)/cotizador/[proyectoId]/page.tsx`): se conserva la página de HEAD. Tiene los fixes DT-01 y los hooks TanStack, y la extracción de la rama reescribe el mismo bloque sin esos fixes. Se porta `d28548b` (expandir el grupo materializado desde catálogo). `060a47d` ya lo cubre la mutación TanStack de HEAD. **Efecto colateral:** se perdió el control "Guardar como plantilla" del cotizador (restaurado en el lote 7, §9).
 - Catálogo (`app/erp/(modern)/catalogo/page.tsx`): editor de plantillas = `PlantillaEstanciaModal` (EstanciaEditor), como decidió la rama en `12179a4`. Se retira `PlantillaEditorModal` (negocio y veta). `ubicacion-modales.test.ts` actualizado. El borrado de un grupo recorre sus variantes con la mutación TanStack.
 - `lib/data/actions/core.ts`: se toman las acciones de plantillas de la rama (H1–H11). **Todas** van envueltas con `protegerAccion`, con los permisos de HEAD. Se quitan `guardarPlantillaCompletaAction` y su cadena (`guardado-completo.ts`, su test y `useGuardarPlantillaCompletaMutation`). Se reinsertan `actualizarPlantillaEspacioAction` y `eliminarPlantillaGrupoAction`, que la rama usa y que faltaban tras la resolución.
 - `lib/auth/inventario-acciones.json` y `coverage-manifest.ts`: 14 acciones de plantillas registradas como deuda pendiente. Se quitan `obtenerPlantillaEspacioAction` y `guardarPlantillaCompletaAction`, que ya no existen. **Resuelto en el lote 6 (§8).**
@@ -78,7 +78,7 @@ Notas de la tabla:
 2. **Long-poll bloquea escrituras.** **Cerrado (lote 6).** El long-poll pasó de server action a `GET /api/reactividad/longpoll`, con `erp:acceso` vía `longPollVersionAction`. Antes de este cambio, 3 de 10 casos del E2E pasaban; después, 9 de 10. Ver §8.
 3. **Dos caminos de editor de estancia.** **Documentado (lote 6).** Ambos caminos siguen vivos: catálogo → `EstanciaEditor`, cotizador → `VarianteContenido` inline. Se eliminó el código muerto (barrel `components/cotizador/index.ts`, `GrupoNodo`, `ItemRow`, `GrupoFotosUpload`, `ConvertirGrupoAProductoModal`, `GrupoItemEditor`). **Abierto:** la duplicación de lógica sigue. Unificarla cambia lo que hace el cotizador (fotos, acabados, artefactos, jornadas), así que es decisión de producto (pregunta 3).
 4. **Pruebas perdidas.** **Abierto.** El camino de DT-09 con base real (`esViolacionDocumentoDuplicado` al crear o actualizar persona) no tiene test directo tras quitar el mock. Este lote no lo tocó.
-5. **E2E de plantillas.** **Ejecutado (lote 6): 9 de 10 pasan.** El caso fallido es `e. guardar como plantilla desde el cotizador`, que busca el control "Guardar como plantilla" que la fase 3 perdió (pregunta 2). Antes del lote 6 el E2E tenía 7 fallos, y el baseline `46e18fd` tenía los mismos 7. Causa: el long-poll (riesgo 2), no los hooks de plantillas.
+5. **E2E de plantillas.** **Ejecutado (lote 6): 9 de 10 pasan.** El caso fallido es `e. guardar como plantilla desde el cotizador`, que busca el control "Guardar como plantilla" que la fase 3 perdió. El control se restauró en el lote 7 (§9), pero el E2E no se volvió a ejecutar. Antes del lote 6 el E2E tenía 7 fallos, y el baseline `46e18fd` tenía los mismos 7. Causa: el long-poll (riesgo 2), no los hooks de plantillas.
 6. **Build sin navegador.** **Parcial.** El build compila contra base vacía. El E2E cubre solo el proyecto `plantillas`; no hay smoke test del resto de pantallas.
 7. **Deuda registrada de plantillas.** **Cerrado (lote 6).** 13 acciones de plantillas con hook TanStack; `guardarEspacioComoPlantillaAction` eliminada con pregunta abierta (ver §8). `ACCIONES_PENDIENTE_MIGRACION` vacía.
 8. **Despliegue.** **Abierto.** `dev` despliega a producción. La release usa `nombre_variante` y `catalogo_id` (migración 0049). Hay que aplicar 0049 en Neon, con su diagnóstico, antes de mergear a `dev`.
@@ -97,8 +97,8 @@ Respaldado en `feat/t200-capa-semantica-wip` (0bad446), no integrado en release:
 Verificado en bases efímeras: tsc, eslint (0 errores), unit (91/91), integración (2 corridas en verde tras un SIGSEGV), build, y E2E de plantillas (9/10). **No recomiendo mergear a `dev` todavía.** Antes falta:
 - Checkpoint del Supervisor (el merge a `dev` despliega a producción).
 - Diagnóstico de la migración 0049 contra datos reales (riesgo 1).
-- Decisión sobre el control "Guardar como plantilla" (pregunta 2).
-- Decisión sobre la duplicación del editor de estancia (pregunta 3) y sobre `convertirGrupoAProductoAction` (pregunta 4).
+- Confirmar el caso e del E2E tras la restauración (§9): no se pudo ejecutar.
+- Decisión sobre la duplicación del editor de estancia (pregunta 3). Las preguntas 2 y 4 quedaron resueltas en el lote 7 (§9).
 - Investigar la caída intermitente de integración (riesgo 10).
 
 ## 8. Cierre de deuda (lote 6)
@@ -131,5 +131,37 @@ Detalle por acción y por decisión en `tests/regresion/hooks/clasificacion-lote
 
 1. **Riesgo 8 y merge a `dev`.** Sin respuesta, la release no se mergea. Es el checkpoint existente, no decisión nueva.
 2. **"Guardar como plantilla" en el cotizador.** El control existía en `3f2cc5f` y se perdió en la integración de la fase 3. El E2E (caso e) lo espera. ¿Se restaura (botón en el cotizador + `guardarEspacioComoPlantillaAction` desde `46e18fd`) o se retira el caso e?
+   **Resuelta en el lote 7 (§9):** restaurada, por aprobación TOTAL de Javier.
 3. **Duplicación del editor de estancia.** ¿Se unifica el cotizador con `EstanciaEditor` (perdiendo o portando fotos, acabados, artefactos y jornadas), o se mantienen dos caminos?
 4. **`convertirGrupoAProductoAction`.** Quedó sin UI tras eliminar `ConvertirGrupoAProductoModal` (que ya no se importaba). ¿Se vuelve a cablear en el cotizador o se retira la capacidad?
+   **Resuelta en el lote 7 (§9):** retirada, por aprobación TOTAL de Javier.
+
+## 9. Lote 7: restauración, retiro y verificación
+
+Aprobado por Javier (TOTAL). Código en `589e569`.
+
+- **"Guardar como plantilla" restaurado.** `guardarEspacioComoPlantillaAction` (de `46e18fd`, `protegerAccion` con `catalogo:escribir`), `useGuardarEspacioComoPlantillaMutation` con invalidación de `plantillasKeys.all`, botón y diálogo en el cotizador. Detalle en `tests/regresion/hooks/clasificacion-lote-6.md`.
+- **`convertirGrupoAProductoAction` retirada** (lote 3.2): wrapper, firma, hook, método del store, outbox, inventario y manifiesto.
+- **Hallazgo:** `arnes/FASE_3_1_TODO.md` y `arnes/FASE_3_1_PLAN_DETALLADO.md` describen esa conversión como botón de Fase 3.1. Si siguen vigentes, la retirada debe revisarse.
+- **Editores de estancia:** no unificados (sin cambios).
+- **Config temporal:** `playwright.release-tmp.config.ts` eliminado, no versionado.
+
+Verificación (salidas en `/home/airhon/tools_resolucion/release_final3/`):
+
+| Comando | Resultado | Log |
+|---------|-----------|-----|
+| `npx tsc --noEmit` | exit 0 | `a_tsc.log` |
+| `npx eslint .` | exit 0, 0 errores, 19 warnings (preexistentes) | `b_eslint.log` |
+| `npm run verify:unit` | exit 0, 91/91 archivos, 443 casos | `c_verify_unit.log` |
+| `npm run test:integracion` (corrida 1) | exit 0, 157 comprobaciones ok | `d1_test_integracion.log` |
+| `npm run test:integracion` (corrida 2) | exit 0, 157 comprobaciones ok, sin SIGSEGV | `d2_test_integracion.log` |
+| `next build` contra `postgres:18` efímero (baseline + 0041 a 0049), `DATA_IMPL=drizzle`, `SESSION_SECRET=placeholder` | exit 0, sin SIGSEGV | `e1_build.log` |
+| E2E `plantillas` | **no ejecutado** (ver abajo) | — |
+
+Contenedores: el de build se destruyó; el orquestador de integración destruye el suyo. No quedó ningún `veta-m0-*` ni `release-build-*`.
+
+Manifiesto: `CON_HOOK=153 · SOLO_LECTURA=33 · PENDIENTE=0`. Sin cambio neto: sale `convertirGrupoAProductoAction` y entra `guardarEspacioComoPlantillaAction`.
+
+**Por qué no se ejecutó el E2E.** El proyecto `plantillas` del `playwright.config.ts` del repo exige, en su guard (`tests/e2e/plantillas-guard.setup.ts`), `DATABASE_URL` apuntando a `localhost:55432/muebles_test`. El puerto 55432 lo ocupa el contenedor ajeno `cdd_e2e_pg18_351261`, que no es de este trabajo: no lo usé ni lo toqué. Cambiar el puerto del guard sería modificar una protección de la base local, fuera de alcance. Además, el proyecto `setup` inicia sesión con `admin@dev.local` (credencial demo de `lib/auth/session.ts`), y no comprobé que ese usuario exista en la base migrada sin sembrar. El puerto 3100 del `webServer` estaba libre.
+
+Consecuencia: el caso e (que espera `Guardar {espacio} como plantilla` y el diálogo "Guardar como plantilla") coincide con la implementación, pero **no hay evidencia de que pase**. El estado del E2E queda como pendiente.
