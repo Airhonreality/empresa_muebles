@@ -27,8 +27,6 @@ interface DropdownMenuProps {
   menuWidth?: string
   /** Clases adicionales para el container del menú. */
   className?: string
-  /** Posición horizontal: `right-0` (default) o `left-0`. */
-  align?: 'right' | 'left'
 }
 
 export function DropdownMenu({
@@ -38,7 +36,6 @@ export function DropdownMenu({
   size = 'md',
   menuWidth = 'w-56',
   className = '',
-  align = 'right',
 }: DropdownMenuProps) {
   const [abierto, setAbierto] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)

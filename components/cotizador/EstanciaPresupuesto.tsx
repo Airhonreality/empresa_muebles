@@ -115,7 +115,7 @@ export function EstanciaPresupuesto({
                       <input
                         type="checkbox"
                         checked={itemsSeleccionados.has(item.id)}
-                        onChange={(e) => toggleItemSelection(item.id)}
+                        onChange={() => toggleItemSelection(item.id)}
                         aria-label={`Seleccionar ${item.nombrePersonalizado ?? 'ítem'}`}
                         className="shrink-0 w-4 h-4 rounded text-gold-500 cursor-pointer"
                       />
