@@ -18,3 +18,56 @@ Este archivo existe para resolver un problema concreto detectado el 2026-09-30: 
 1. Antes de tratar cualquier valor de negocio (precio, parámetro, regla) como "sin definir", busca aquí primero.
 2. Si no está aquí, entonces sí puede estar genuinamente abierto — pregunta al Supervisor, no lo inventes ni lo dejes implícito en un archivo de planeación nuevo.
 3. Si encuentras una decisión cerrada en un archivo histórico que NO está en esta tabla, agrégala aquí en vez de solo citarla — así se vuelve encontrable para el siguiente agente.
+
+---
+
+## Decisiones de ejecución y del asistente (migradas 2026-12-04)
+
+Estas decisiones estaban en `decisiones_director_asistente.md` (2026-11-26) y `decisiones_ejecucion_total.md` (2026-11-30). Ambos archivos se retiraron en la consolidación de higiene (fase F2). El texto completo sigue en el historial: `git show 316e97c7:arnes/planes/<archivo>`.
+
+### Cerradas
+
+**Asistente del ERP (de `decisiones_director_asistente.md`, 2026-11-26)**
+- **D-01** — Trabajo en `feat/asistente-dev` desde `dev`, sin los commits de la rama de seguridad. La seguridad se mergea después, en rama propia.
+- **D-02** — El chat usa tipos locales mínimos de permisos, sin depender de `lib/auth/accion.ts`. Se reemplaza cuando se mergee la seguridad.
+- **D-03** — Se quitó la bandera de apagado por defecto (pedido del Supervisor).
+- **D-04** — Sin topes de gasto configurados, el chat no llama al modelo. Los topes se configuran desde la pestaña Configuración.
+- **D-05** — Migración del chat: verificar 0034–0037, luego 0038 idempotente, aplicada con el script del proyecto. El journal de Drizzle termina en 0033.
+- **D-06** — Las escrituras de la capa de acciones pasan por propuesta. Ninguna se ejecuta directo.
+- **D-07** — La cotización completa es función nueva dentro de una transacción. Las acciones existentes del cotizador no se refactorizan hasta tener pruebas de equivalencia. *Vigente; el refactor sigue pendiente.*
+- **D-08** — Capa de acciones en tres niveles: mapa de dominios, operaciones por dominio y ejecución. Se descartaron las ~184 herramientas planas.
+- **D-09** — Dominios de la primera versión: cotización, proyecto y finanzas. Se amplía cuando haya operaciones aprobadas.
+- **D-10** — Base de conocimiento: tres documentos piloto con dueño por rol y fecha de revisión. El dueño está abierto (I-1).
+- **D-11** — Push a `dev` solo tras: `tsc` en 0, tests en verde, `next build` sin errores ajenos a la base y migración verificada.
+- **D-12** — La clave de OpenRouter va en archivo local o en Configuración, nunca en el chat.
+- **No-decisiones (§2 del mismo documento):** (a) no mergear la rama de seguridad a `dev` sin revisión humana; (b) no refactorizar acciones existentes del cotizador (ver D-07); (c) no aplicar cambios en producción sin verificar antes en base de pruebas (ver D-05).
+
+**Ejecución total (de `decisiones_ejecucion_total.md`, 2026-11-30)**
+- **EJ-01 (§1)** — Incidente de la migración 0011 aceptado: se mantiene el valor actual de `parametros.transiciones_proyecto`. No se restaura el anterior sin decisión nueva. Evidencia: `arnes/planes/evidencia/F1.md`.
+- **EJ-02 (§2.1)** — Una sola rama de integración para el plan y trabajo en serie por sub-agentes.
+- **EJ-03 (§2.2)** — Un solo push a `dev`, al final, tras verificación completa. Sigue como regla de integración (ver `arnes/planes/deuda_tecnica.md` §4, punto 11).
+- **EJ-04 (§2.3)** — Ningún SQL de escritura contra producción fuera de F7. En F7, solo sobre registros con marca de prueba.
+- **EJ-05 (§2.4)** — El ejecutor de migraciones no ejecuta SQL por defecto. Modos: `listar` (default), `marcar` (solo registra) y `ejecutar` (bandera explícita).
+- **EJ-06 (§2.5)** — Evidencia obligatoria por fase en `arnes/planes/evidencia/<fase>.md`, con salida real de comandos.
+- **EJ-07 (§2.6)** — No se acepta "verificado" sin comando. Lo no probado se declara como no probado.
+- **EJ-08 (§2.7)** — Commits con trailer `Co-Authored-By`.
+- **EJ-09 (§2.8)** — Sin credenciales en código, tests, evidencia ni commits.
+- **EJ-10 (§2.9)** — Sin `DROP`, `TRUNCATE`, `DELETE` sin `WHERE id = …` ni `UPDATE` masivo en scripts.
+- **EJ-11 (§3)** — `0018` y `0030`: se registran con `marcar` solo si todos sus objetos existen. `0034` (sentencias de datos) no se registra sin revisión contra producción. Resuelto en `evidencia/F1-cierre.md` y `evidencia/DT05-DT07.md`.
+- **EJ-12 (§4)** — El plan MCP axiomático absorbe F2 (control MCP y procedencia) y F6 (permisos únicos) dentro de M1.
+- **EJ-13 (§5)** — Orden de ejecución de las fases F1 a F10, M0 a M5 y N1. Ejecutado; la evidencia por fase está en `arnes/planes/evidencia/README.md`.
+- **EJ-14 (§6)** — Criterio de "listo para push": cada paso con evidencia, `tsc` sin errores, integración en verde contra base efímera, `next build` con placeholders en exit 0, grep de secretos vacío, F7 con limpieza por id y ninguna operación del asistente sin confirmación.
+- **EJ-15 (§7)** — Riesgo aceptado: las pruebas en producción (F7) escriben filas reales, acotadas por marca y borrado por id.
+- **EJ-16 (§7)** — Riesgo aceptado: el tamaño del trabajo es grande. Cada fase puede requerir más de un sub-agente.
+- **EJ-17 (§8)** — Se autoriza tocar `lib/data/actions/` solo para N1. Prohibido cambiar firmas, nombres exportados, textos de error o comportamiento observable. Prueba de integración por acción tocada.
+- **EJ-18 (§9, D-N1-1)** — El redondeo del total de línea se alinea con `calcularTotalLinea` del cotizador. No aplica a filas ya guardadas. Aplicado (evidencia `arnes/planes/evidencia/G1.md`).
+- **EJ-19 (§9, D-N1-2)** — `hidratarClientePropuesta` se mantenía pública. **Superada:** dejó de ser acción pública (commit `b7590d3c`, ver `deuda_tecnica.md`).
+- **EJ-20 (§9, D-N1-3)** — El mensaje `documento_duplicado` leído por texto se reemplaza por código tipado. **Cumplida** por DT-09 (commit `e801a7d2`).
+- **EJ-21 (§10)** — Flujos F7 A a G: token MCP, cliente, cotización completa, movimiento de $1, MCP por HTTP, confirmación por otro usuario y limpieza por id. Evidencia: `arnes/planes/evidencia/F7.md` y `F7-final.md`.
+
+### Abiertas (pendientes del Supervisor)
+
+- **I-1** — ¿Quién revisa los documentos de conocimiento? Propuesta: cada área, con aprobación del Supervisor en la primera versión.
+- **I-2** — ¿Quién tiene el permiso `cotizador:descuento`? Propuesta: admin y comercial senior.
+- **I-3** — ¿Se permite precio libre en ítems de catálogo? Propuesta: no, en esta versión.
+- **Rama de seguridad** — ¿Cuándo y cómo se revisa para mergear a `dev`? Pendiente.
