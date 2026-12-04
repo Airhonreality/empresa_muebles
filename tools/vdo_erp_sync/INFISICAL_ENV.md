@@ -4,7 +4,7 @@
 Al momento de la ejecución, la sesión de Infisical CLI presentaba token expirado:
 ```
 $ infisical login status
-x Failed to authenticate as airhonreality@gmail.com
+x Failed to authenticate as <redactado>@gmail.com
   Reason: session expired (locally skipped)
   Domain: https://app.infisical.com
   Auth method: github
@@ -12,7 +12,7 @@ x Failed to authenticate as airhonreality@gmail.com
 Es necesario ejecutar `infisical login` (método `user`/github) para restaurar la sesión antes de cualquier operación de secretos.
 
 ## Proyecto Infisical
-- **Usuario logueado:** `airhonreality@gmail.com`
+- **Usuario logueado:** `<redactado>@gmail.com`
 - **Dominio:** `https://app.infisical.com/api` (Infisical Cloud US)
 - **Usuario ID:** `b3d3e5f4-b7f1-4ef4-9256-bd1198a0fe57`
 - **Organización:** `11945324-609c-4ac0-bf71-d0d4520cc164`
