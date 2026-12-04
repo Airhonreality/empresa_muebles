@@ -247,3 +247,33 @@ Hallazgo que hay que confirmar antes de cualquier despliegue: `lib/db/schema.ts`
 - **Riesgo 10:** caída intermitente de integración, causa no identificada.
 - **DX-01:** fuera de alcance; las credenciales siguen en el historial.
 - **Avisos de lint:** 16, todos en `scripts/`.
+
+## 11. Cierre final (2026-12-04)
+
+Lo que estaba abierto en la §10 y cómo quedó. Cada ítem cerrado tiene evidencia de esta pasada.
+
+| Ítem | Estado final | Evidencia |
+|---|---|---|
+| DX-02 navegador: topes y propuesta | **CERRADO** (código) | `tests/dx02/run.sh`: 3 de 3. El guardado de topes ya no depende de red: el catálogo de modelos sale de `tests/dx02/catalogo-falso.mjs` (variable de prueba `OPENROUTER_CATALOGO_URL_PRUEBA`). La prueba además confirma en base que el valor guardado llegó. Falta solo la revisión visual de Javier, que es aprobación de pantalla, no deuda de código. |
+| DT-10 · H-3 propuesta sin versión publicada | **CERRADO** | Decisión del director registrada el 2026-11-30 (`arnes/planes/evidencia/DEUDA-Q.md` §H-3, riesgo aceptado). Sin cambio de código. |
+| DT-10 · H-4 `hidratarClientePropuesta` pública | **CERRADO** | Dejó de ser acción pública. Ahora vive en `lib/propuesta/hidratacion-cliente.ts` (sin `"use server"`) y solo la llaman Server Components (propuesta pública y vista previa). Motivo: devolvía datos de contacto del cliente (documento, teléfono, email) a quien enviara un `proyectoId`. Inventario actualizado (190 → 189). `cobertura-acciones` pasa. |
+| DT-13 · dueño de `eventos_conversion_offline` | **CERRADO** | Dueño funcional: Supervisor (Javier), por la zona `arnes/lineas/` que `AGENTS.md` le asigna. Documentado en `arnes/planes/evidencia/DT13-origen-tablas.md`. |
+| DT-08 · pantallas sobre el registro antiguo | **DEUDA ACEPTADA** | Decisión del Supervisor (2026-12-04): se migra cada pantalla al tocarla, con prueba de equivalencia. No bloquea el release. |
+| Dos caminos de editor de estancia (riesgo 3) | **DEUDA ACEPTADA** | Decisión del Supervisor (2026-12-04): unificar en un ciclo propio, con E2E antes y después. No bloquea el release. |
+| SIGSEGV intermitente en `m3-lote-concurrencia` (riesgo 10) | **RIESGO ACEPTADO** | No se reprodujo en las corridas de esta pasada (integración 2 de 2 en verde tras los cambios; build + E2E en verde). Sin causa raíz identificada. |
+| Lint | **CERRADO** | `npx eslint .`: 0 errores y 0 avisos (antes: 19 avisos, en `scripts/` y en el código movido). |
+| Migraciones 0041–0049 en la base real (riesgos 1 y 8) | **CERRADO** | Verificado en solo lectura: `schema_migrations` tiene 0041–0049 y las columnas `foto_url`/`foto_urls` son `jsonb`. Aplicadas con una transacción por archivo y su registro. |
+| Migrador no leía `drizzle/v3/nuevas/` | **CERRADO** | `scripts/migrar.ts` y `lib/db/migrador.ts` leen `baseline/` y `nuevas/` en orden (commit `03226b93`). |
+
+**Pendiente que sigue abierto** (no es deuda de código, sino verificación que no se hizo):
+- Smoke test de las pantallas que no están en el E2E de plantillas ni en DX-02 (riesgo 6).
+- `.infisical.json` y `runs/` siguen sin versionar en la carpeta principal del Supervisor. No se commitean (contienen datos locales y de leads).
+
+**Verificación de esta pasada** (`/home/airhon/tools_resolucion/final3/`):
+- `tsc --noEmit`: exit 0.
+- `eslint .`: 0 errores, 0 avisos.
+- `verify:unit`: 91/91 archivos, 449 casos.
+- `test:integracion`: dos corridas en verde (la primera de esta pasada falló por orden de carga de un import, ya corregido).
+- `next build` contra Postgres 18 efímero migrado con baseline + nuevas: exit 0.
+- E2E `plantillas`: 10/10.
+- DX-02: 3/3.

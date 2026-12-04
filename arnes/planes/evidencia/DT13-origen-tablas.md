@@ -20,7 +20,7 @@ Ajustes de FK documentados en `arnes/planes/evidencia/DT05-DT07.md`.
 
 ## Dueño funcional
 
-**Dueño por asignar.**
+**Dueño funcional: Supervisor (Javier).** Decisión del director dentro del control total de la operación (2026-12-04): la tabla queda bajo la zona `arnes/lineas/` que `AGENTS.md` asigna al Supervisor, hasta que la línea `demanda` tenga responsable propio. Si esa línea se reactiva, el dueño se reasigna aquí.
 
 Lo que el repo documenta, para que el Supervisor decida:
 
