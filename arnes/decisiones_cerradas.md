@@ -25,6 +25,8 @@ Este archivo existe para resolver un problema concreto detectado el 2026-09-30: 
 
 Estas decisiones estaban en `decisiones_director_asistente.md` (2026-11-26) y `decisiones_ejecucion_total.md` (2026-11-30). Ambos archivos se retiraron en la consolidación de higiene (fase F2). El texto completo sigue en el historial: `git show 316e97c7:arnes/planes/<archivo>`.
 
+Las decisiones vigentes que vivían en la bitácora anterior de `arnes/estado.md` (sección "Decisiones vigentes") están ahora en `arnes/estado.md` §7. El resto de esa bitácora (hasta 2026-09-29) está en `git show 316e97c7:arnes/estado.md`.
+
 ### Cerradas
 
 **Asistente del ERP (de `decisiones_director_asistente.md`, 2026-11-26)**

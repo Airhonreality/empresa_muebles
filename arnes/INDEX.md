@@ -4,6 +4,8 @@ Este índice se mantiene corto a propósito. Existe para que un agente sepa qué
 
 **Regla de oro:** borrar lo obsoleto, no acumularlo. Cuando algo deja de ser cierto, se borra. No se marca obsoleto y se deja ahí.
 
+**Purga 2026-12-04 (higiene, fase F2):** se consolidaron tres documentos de deuda en `arnes/planes/deuda_tecnica.md`, dos documentos de decisiones en `arnes/decisiones_cerradas.md`, y se retiraron 45 tareas JSON cerradas y 18 PNG de evidencia. El estado de `arnes/estado.md` se reescribió corto. Todo lo retirado está en el historial (commit `316e97c7`, rutas `git show 316e97c7:<ruta>`). Plan: `arnes/planes/master_plan_higiene_2026-12-04.md`.
+
 **Purga 2026-09-30 (Fase 0 de limpieza):** `arnes/lineas/ola6/` y `arnes/lineas/ola7/` (6MB, ~115 archivos de planeación histórica de fases ya implementadas o de módulos fuera de foco) se sacaron del working tree de `dev`. Siguen recuperables al 100% en la rama `arnes-historico-fase0` y en el historial de git — no se perdió nada, se dejó de cargar en el contexto de cada agente. Motivo: el volumen de documentación hacía que decisiones ya cerradas (ej. el precio del diseño 3D) se re-trataran como abiertas porque estaban repetidas en más de diez archivos distintos. Ver `arnes/decisiones_cerradas.md`.
 
 ## Contexto activo
@@ -24,11 +26,17 @@ Declara las zonas del proyecto, sus dueños, y qué sí/qué no se puede hacer e
 - `logica_de_negocio.md` — el mapa maestro del negocio. **Documento 1** para entender el negocio desde cero.
 - `glosario_h07.md` — vocabulario de UI: entidades, estados, verbos, mapeo campo-schema→nombre natural. Consumir ANTES de escribir labels en cualquier pantalla.
 
+### 1.e arnes/planes/deuda_tecnica.md — deuda técnica viva
+Un solo registro: cada ítem ABIERTO o CERRADO con su evidencia. Antes de decir que algo está "pendiente de deuda", se consulta aquí.
+
+### 1.f arnes/planes/evidencia/README.md — evidencia por fase
+Un índice de una línea por fase. Cada archivo de evidencia tiene la salida real de los comandos.
+
 ### 2. arnes/estado.md
 Dashboard: en qué punto está el proyecto y cuál es la próxima acción permitida.
 
 ### 3. arnes/tareas/
-Ledger compartido (`t-001`..`t-1xx`+, un solo pool secuencial de IDs).
+Ledger compartido (`t-001`..`t-1xx`+, un solo pool secuencial de IDs). Quedan 138 JSON: abiertas o con decisión pendiente. Las cerradas sin decisión se retiraron el 2026-12-04.
 
 ### 4. arnes/roles/
 Contratos de los 5 roles (orquestador, iniciador, código, QA, supervisor). Se lee al arranque de cada sesión (`AGENTS.md` paso 4).
