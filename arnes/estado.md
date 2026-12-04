@@ -59,7 +59,13 @@ Cada línea tiene su progreso en `arnes/lineas/`. Estado al 2026-12-04, sin veri
 - Server-state del ERP: TanStack Query. Zustand solo para estado local de UI. Sitio público: RSC y Server Actions.
 - Línea `ui-slots` cancelada por decisión axiomática (2026-09-10); no tuvo artefactos.
 
-## 8. Decisiones pendientes del Supervisor
+## 8. Advertencias vigentes (citadas desde el código)
+
+- **`scripts/migrate-core.ts` está deshabilitado por un guard.** Su cabecera dice que volver a correrlo borraría los datos de `v3-preview`: contratos reales desde el backfill del 2026-08-16 y ediciones de ERP en vivo. Solo se corre con `CONFIRM_MIGRATE_CORE_DESTRUCTIVE=1` y confirmación del Supervisor. Dato tomado de la bitácora de 2026-08-20; no re-verificado.
+- **Antes de correr cualquier seed,** leer `arnes/lineas/respuesta_cliente/riesgo_seed_allowlist_produccion.md`. La allowlist de `scripts/seed-dev.ts` incluía el host de producción (corregido, según `arnes/INDEX.md`).
+- **`scripts/bootstrap-admin-produccion.ts`** es la excepción deliberada para crear el primer admin en la base de producción. Leer su cabecera antes de usarlo; no repetir sin checkpoint.
+
+## 9. Decisiones pendientes del Supervisor
 
 - Higiene del repo: D1 (repo público a privado) y D2 (reescribir historial). Ver `arnes/planes/master_plan_higiene_2026-12-04.md` §2.
 - Deuda: lista en `arnes/planes/deuda_tecnica.md` §4.
