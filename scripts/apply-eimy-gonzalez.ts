@@ -83,10 +83,6 @@ async function main() {
   const despues = await db.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.proyectoId, PROYECTO_ID)).orderBy(s.espacioVariantes.orden)
   const despuesProyecto = await db.select().from(s.proyectos).where(eq(s.proyectos.id, PROYECTO_ID))
   console.log('APLICADO. Espacios restantes:', despues.length)
-  for (const e of despues) {
-    // descripcion moved to contenedoresDescriptivos
-    // console.log('- [' + e.orden + '] ' + e.nombreEspacio)
-  }
   console.log('descripcionSemantica:', despuesProyecto[0].descripcionSemantica)
 
   await client.end()

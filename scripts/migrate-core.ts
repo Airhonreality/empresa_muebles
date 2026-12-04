@@ -67,23 +67,6 @@ function s(v: unknown): string | undefined {
   return String(v)
 }
 
-function parseImagenesLegacy(v: unknown): string[] {
-  if (v == null) return []
-  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string')
-  if (typeof v !== 'string' || !v) return []
-  // Caso normal encontrado en el dato real: un string con JSON de un array de URLs adentro.
-  if (v.trim().startsWith('[')) {
-    try {
-      const parsed: unknown = JSON.parse(v)
-      if (Array.isArray(parsed)) return parsed.filter((x): x is string => typeof x === 'string')
-    } catch {
-      // no era JSON válido pese a empezar con '[' — cae al tratamiento como URL suelta abajo
-    }
-  }
-  // String que no es JSON de array: se asume que es una URL suelta.
-  return [v]
-}
-
 function resuelveEstadoProyecto(legacyEstado: unknown): string {
   const v = s(legacyEstado)
   if (!v) return 'borrador' // regla 4

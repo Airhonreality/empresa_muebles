@@ -28,23 +28,24 @@ async function main() {
 
     const acciones = await import('../../data/actions/public')
     const dbClient = await import('../client')
+    const { hidratarClientePropuestaPorId } = await import('../../propuesta/hidratacion-cliente')
     cerrarCliente = () => dbClient.client.end()
 
     // 1) Entrada estricta, sin consulta: el error es de validación, no de base de datos.
     await assert.rejects(
-      () => acciones.hidratarClientePropuesta({ proyectoId: SEMBRADO.proyecto, extra: 1 } as unknown as { proyectoId: string }),
+      () => hidratarClientePropuestaPorId({ proyectoId: SEMBRADO.proyecto, extra: 1 } as unknown as { proyectoId: string }),
       (e: unknown) => e instanceof Error && (e.name === 'ZodError' || /unrecognized|extra|reconoc/i.test(e.message)),
       'una clave extra debe ser error de validación',
     )
     await assert.rejects(
-      () => acciones.hidratarClientePropuesta({ proyectoId: 'no-es-uuid' }),
+      () => hidratarClientePropuestaPorId({ proyectoId: 'no-es-uuid' }),
       (e: unknown) => e instanceof Error && (e.name === 'ZodError' || /uuid|invalid/i.test(e.message)),
       'un proyectoId que no es uuid debe fallar la validación',
     )
     console.log('ok   entrada estricta: clave extra y uuid inválido fallan la validación')
 
     // 2) Hidratación por id: cliente desde la base del proyecto.
-    const hid = await acciones.hidratarClientePropuesta({ proyectoId: SEMBRADO.proyecto })
+    const hid = await hidratarClientePropuestaPorId({ proyectoId: SEMBRADO.proyecto })
     assert.deepEqual(Object.keys(hid).sort(), ['acabadosPorEspacio', 'cliente', 'contenedoresEspacios', 'contenedoresGrupos'], 'forma de la hidratación por id')
     assert.equal(hid.cliente?.nombre, 'Garcia Prueba', 'el cliente se lee de la base por el proyecto')
     console.log('ok   hidratarClientePropuesta({ proyectoId }) devuelve la hidratación por id')
@@ -65,7 +66,7 @@ async function main() {
     const leida = await acciones.leerVersionPublica(SEMBRADO.proyecto, 1)
     assert.ok(leida, 'la versión antigua se lee')
     assert.equal((leida as unknown as Record<string, unknown>)[CLAVE_HEREDADA], 'valor heredado', 'la lectura no rechaza la clave heredada')
-    const antiguaCompuesta = componerPropuestaPublica(leida, await acciones.hidratarClientePropuesta({ proyectoId: SEMBRADO.proyecto }))
+    const antiguaCompuesta = componerPropuestaPublica(leida, await hidratarClientePropuestaPorId({ proyectoId: SEMBRADO.proyecto }))
     assert.ok(antiguaCompuesta, 'la versión antigua se compone')
     assert.equal((antiguaCompuesta as unknown as Record<string, unknown>)[CLAVE_HEREDADA], 'valor heredado', 'la clave heredada sigue mostrándose')
     assert.equal(antiguaCompuesta.cliente?.nombre, 'Garcia Prueba', 'el cliente sale de la base, no del snapshot antiguo')

@@ -62,6 +62,7 @@ async function main() {
 
     const acciones = await import('../../data/actions/public')
     const dbClient = await import('../client')
+    const { hidratarClientePropuestaPorId } = await import('../../propuesta/hidratacion-cliente')
     cerrarCliente = () => dbClient.client.end()
 
     // Lo que calcula el cotizador: solo la variante activa, con la misma fórmula (lib/propuesta/mano-obra).
@@ -77,7 +78,7 @@ async function main() {
     assert.ok(!('tarifas' in snapshot), 'el snapshot nuevo no guarda tarifas')
 
     // Respuesta pública (hidratación): mismo total, sin tarifas ni valores de tarifa.
-    const respuesta = componerPropuestaPublica(snapshot, await acciones.hidratarClientePropuesta({ proyectoId: snapshot.proyecto.id }))
+    const respuesta = componerPropuestaPublica(snapshot, await hidratarClientePropuestaPorId({ proyectoId: snapshot.proyecto.id }))
     assert.ok(respuesta, 'la respuesta existe')
     assert.ok(!('tarifas' in respuesta), 'la respuesta pública NO contiene la clave tarifas')
     const valoresTarifa = new Set([TARIFAS.tarifaDev, TARIFAS.tarifaAssembly, TARIFAS.tarifaInstall])

@@ -7,7 +7,8 @@
 export const PROVEEDORES_CON_CATALOGO = ['openrouter'] as const
 export type ProveedorConCatalogo = (typeof PROVEEDORES_CON_CATALOGO)[number]
 
-export const URL_CATALOGO_OPENROUTER = 'https://openrouter.ai/api/v1/models'
+// OPENROUTER_CATALOGO_URL_PRUEBA solo lo usan las pruebas de navegador (DX-02) para apuntar a un catálogo local.
+export const URL_CATALOGO_OPENROUTER = process.env.OPENROUTER_CATALOGO_URL_PRUEBA ?? 'https://openrouter.ai/api/v1/models'
 export const TTL_CATALOGO_MS = 60 * 60 * 1000
 const TIMEOUT_CATALOGO_MS = 8000
 

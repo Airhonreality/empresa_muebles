@@ -45,8 +45,6 @@ async function run() {
     }
   });
 
-  const [n] = await db.select({ n: sql<number>`count(*)` }).from(proyectos)
-    .where(sql`nombre_proyecto <> ${'x'.normalize('NFC')}`); // placeholder
   console.log(`Hecho. ${changes.length} nombres normalizados.`);
   await client.end();
 }

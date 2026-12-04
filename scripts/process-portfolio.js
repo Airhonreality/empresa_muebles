@@ -45,7 +45,7 @@ async function run() {
 
     const espaciosMap = new Map(); // key: categoria, val: array of imgs
 
-    for (let line of lines) {
+    for (const line of lines) {
       if (line.match(/^[a-zA-Z]/) && !line.includes(':\\')) {
         // Es un encabezado de categoria
         currentCategoria = line.replace(/[:\/]+$/g, '').trim(); // quita dos puntos finales

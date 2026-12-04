@@ -7,7 +7,7 @@ import { globSync } from 'glob';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import { db, client } from '../lib/db/client';
 import { clientes, proyectos, portafolio } from '../lib/db/schema';
-import { eq, like } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import crypto from 'crypto';
 import { generarCodigoCotizacion } from '../lib/data/codigos-cotizacion';
 
@@ -127,7 +127,7 @@ async function processTxts() {
               }));
               newUrls.push(`${PUBLIC_DOMAIN}/${r2Key}`);
               imgCounter++;
-            } catch(e) { }
+            } catch { }
           }
         }
       }

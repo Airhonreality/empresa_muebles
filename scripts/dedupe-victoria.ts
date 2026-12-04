@@ -31,7 +31,7 @@ async function run() {
         uniqueHashes.add(hash);
         deduplicatedUrls.push(url);
       }
-    } catch (e) {
+    } catch {
       console.log('Error fetching', url);
     }
   }

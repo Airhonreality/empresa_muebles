@@ -37,6 +37,7 @@ async function main() {
     require.cache[rutaSesion]!.exports = { ...sesionReal, requireSesionEmpleado: async () => SESION }
     const acciones = await import('../../data/actions/public')
     const dbClient = await import('../client')
+    const { hidratarClientePropuestaPorId } = await import('../../propuesta/hidratacion-cliente')
     cerrarCliente = () => dbClient.client.end()
 
     // Snapshot "legado": la forma que tenían las versiones antes de DT-01 (con tarifas) y con campos internos.
@@ -50,7 +51,7 @@ async function main() {
     // Sin tarifas ni montos y con campos internos: el filtro no puede reconstruir la presentación -> se bloquea.
     const sinMontoNiTarifa = { proyecto: { id: SEMBRADO.proyecto, clienteId: SEMBRADO.clienteGarcia }, espacios: [], items: [], contrato: null }
     // Ya limpia (regenerada con anterioridad): no debe aparecer como cambio.
-    const limpia = componerPropuestaPublica(base0, await acciones.hidratarClientePropuesta({ proyectoId: base0.proyecto.id }))
+    const limpia = componerPropuestaPublica(base0, await hidratarClientePropuestaPorId({ proyectoId: base0.proyecto.id }))
 
     const insertar = (version: number, snap: unknown) => raw`INSERT INTO propuestas_versiones (proyecto_id, version, nombre, snapshot_json)
       VALUES (${SEMBRADO.proyecto}, ${version}, ${`dt02-${version}`}, ${raw.json(snap as unknown as postgres.JSONValue)}) RETURNING id`

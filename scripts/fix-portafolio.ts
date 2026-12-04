@@ -3,7 +3,6 @@ config({ path: '.env.local' });
 
 import { db, client } from '../lib/db/client';
 import { proyectos, portafolio } from '../lib/db/schema';
-import { eq } from 'drizzle-orm';
 import { S3Client, ListObjectsV2Command } from '@aws-sdk/client-s3';
 
 const s3 = new S3Client({

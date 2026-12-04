@@ -6,20 +6,11 @@ import { clientes, proyectos, contratos, portafolio } from '../lib/db/schema';
 import { eq } from 'drizzle-orm';
 import * as fs from 'fs';
 import * as path from 'path';
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
-import { generarCodigoCotizacion, formatearFechaDiaria } from '../lib/data/codigos-cotizacion';
+import { generarCodigoCotizacion } from '../lib/data/codigos-cotizacion';
 
 const notionApiKey = process.env.NOTION_API_KEY;
 if (!notionApiKey) throw new Error("Falta NOTION_API_KEY en .env.local");
 
-const s3 = new S3Client({
-  region: "auto",
-  endpoint: `https://${process.env.CF_R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-  credentials: {
-    accessKeyId: process.env.CF_R2_ACCESS_KEY_ID!,
-    secretAccessKey: process.env.CF_R2_SECRET_ACCESS_KEY!,
-  },
-});
 const BUCKET_NAME = process.env.CF_R2_BUCKET_NAME!;
 const PUBLIC_DOMAIN = process.env.CF_R2_PUBLIC_DOMAIN || `https://${BUCKET_NAME}.r2.cloudflarestorage.com`;
 
@@ -67,18 +58,6 @@ function slugify(text: string) {
     .replace(/\-\-+/g, '-')
     .replace(/^-+/, '')
     .replace(/-+$/, '');
-}
-
-async function uploadToR2(filePath: string, destKey: string) {
-  const buffer = fs.readFileSync(filePath);
-  await s3.send(new PutObjectCommand({
-    Bucket: BUCKET_NAME,
-    Key: destKey,
-    Body: buffer,
-    ContentType: 'image/webp',
-    CacheControl: "public, max-age=31536000",
-  }));
-  return `${PUBLIC_DOMAIN}/${destKey}`;
 }
 
 async function run() {
@@ -199,7 +178,6 @@ async function run() {
       const fotos = fs.readdirSync(fullDirPath).filter(f => f.endsWith('.webp'));
       const urls: string[] = [];
       for (const fotoFile of fotos) {
-        const fotoLocalPath = path.join(fullDirPath, fotoFile);
         const r2Key = `portafolio/${dirName}/${fotoFile}`;
         
         console.log(`  Verificando URL de R2 para ${r2Key}...`);

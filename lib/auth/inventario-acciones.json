@@ -1273,17 +1273,6 @@
   },
   {
     "archivo": "lib/data/actions/public.ts",
-    "nombre": "hidratarClientePropuesta",
-    "escribe": false,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "publica",
-    "motivo": "Propuesta pública: hidrata cliente, acabados y contenedores por proyectoId (UUID, entrada estricta Zod, sin snapshot de entrada).",
-    "ambigua": true,
-    "nota": "H-4 (opción 1 del director): la entrada es solo { proyectoId }; la unión con el snapshot la hace componerPropuestaPublica.",
-    "revision_datos": "H-4 CERRADO (DEUDA-R): antes recibía un payload arbitrario del llamador. Ahora solo lee por id; el cliente sale de la base (G2). Devuelve la hidratación, no la propuesta completa."
-  },
-  {
-    "archivo": "lib/data/actions/public.ts",
     "nombre": "leerVersionPublica",
     "escribe": false,
     "requiere_sesion_hoy": false,

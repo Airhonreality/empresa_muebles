@@ -43,6 +43,7 @@ async function main() {
 
     const acciones = await import('../../data/actions/public')
     const dbClient = await import('../client')
+    const { hidratarClientePropuestaPorId } = await import('../../propuesta/hidratacion-cliente')
     cerrarCliente = () => dbClient.client.end()
 
     const snapshot = await acciones.previsualizarPropuestaPublicaAction(SEMBRADO.proyecto)
@@ -50,28 +51,28 @@ async function main() {
     assert.equal(snapshot.proyecto.clienteId, SEMBRADO.clienteGarcia, 'el proyecto pertenece al cliente A')
 
     // Caso 0 (referencia): llamada sin cliente. Solo datos del cliente A, obtenidos del proyecto.
-    const sinCliente = componerPropuestaPublica({ ...snapshot, cliente: undefined }, await acciones.hidratarClientePropuesta({ proyectoId: snapshot.proyecto.id }))
+    const sinCliente = componerPropuestaPublica({ ...snapshot, cliente: undefined }, await hidratarClientePropuestaPorId({ proyectoId: snapshot.proyecto.id }))
     assert.ok(sinCliente, 'la respuesta existe')
     console.log('sin cliente -> cliente:', JSON.stringify(sinCliente.cliente))
     assert.deepEqual(Object.keys(sinCliente.cliente ?? {}).sort(), CLAVES_CLIENTE, 'el cliente trae solo sus campos de presentación')
     assert.deepEqual(sinCliente.cliente, DATOS_A, 'sin cliente se muestran los datos del cliente A (del proyecto)')
 
     // Caso 1 (fuga): el llamador pasa el clienteId de B en el proyecto. La respuesta debe ser igual a la de referencia.
-    const conIdB = componerPropuestaPublica({ ...snapshot, proyecto: { ...snapshot.proyecto, clienteId: SEMBRADO.clienteLopez } } as typeof snapshot, await acciones.hidratarClientePropuesta({ proyectoId: snapshot.proyecto.id }))
+    const conIdB = componerPropuestaPublica({ ...snapshot, proyecto: { ...snapshot.proyecto, clienteId: SEMBRADO.clienteLopez } } as typeof snapshot, await hidratarClientePropuestaPorId({ proyectoId: snapshot.proyecto.id }))
     const jsonConIdB = JSON.stringify(conIdB)
     console.log('con clienteId de B -> cliente:', JSON.stringify(conIdB?.cliente))
     assert.deepEqual(conIdB?.cliente, sinCliente.cliente, 'el clienteId del llamador no cambia el cliente mostrado')
     for (const v of Object.values(DATOS_B)) assert.ok(!jsonConIdB.includes(v), `la respuesta no contiene el dato de B: ${v}`)
 
     // Caso 2 (fuga): el llamador inyecta el objeto cliente de B. Debe descartarse.
-    const conObjetoB = componerPropuestaPublica({ ...snapshot, cliente: DATOS_B } as typeof snapshot, await acciones.hidratarClientePropuesta({ proyectoId: snapshot.proyecto.id }))
+    const conObjetoB = componerPropuestaPublica({ ...snapshot, cliente: DATOS_B } as typeof snapshot, await hidratarClientePropuestaPorId({ proyectoId: snapshot.proyecto.id }))
     console.log('con objeto cliente de B inyectado -> cliente:', JSON.stringify(conObjetoB?.cliente))
     assert.deepEqual(conObjetoB?.cliente, sinCliente.cliente, 'el objeto cliente inyectado se descarta')
     assert.ok(!JSON.stringify(conObjetoB).includes(DATOS_B.nombre), 'no aparece el nombre de B al inyectar su objeto')
 
     // Caso 3: el proyecto no tiene cliente -> la propuesta se muestra sin datos de cliente.
     await raw`UPDATE proyectos SET cliente_id = NULL WHERE id = ${SEMBRADO.proyecto}`
-    const sinClienteEnProyecto = componerPropuestaPublica({ ...snapshot, proyecto: { ...snapshot.proyecto, clienteId: SEMBRADO.clienteLopez } } as typeof snapshot, await acciones.hidratarClientePropuesta({ proyectoId: snapshot.proyecto.id }))
+    const sinClienteEnProyecto = componerPropuestaPublica({ ...snapshot, proyecto: { ...snapshot.proyecto, clienteId: SEMBRADO.clienteLopez } } as typeof snapshot, await hidratarClientePropuestaPorId({ proyectoId: snapshot.proyecto.id }))
     assert.equal(sinClienteEnProyecto?.cliente, null, 'proyecto sin cliente -> cliente null, aunque el llamador mande un id')
     await raw`UPDATE proyectos SET cliente_id = ${SEMBRADO.clienteGarcia} WHERE id = ${SEMBRADO.proyecto}`
 

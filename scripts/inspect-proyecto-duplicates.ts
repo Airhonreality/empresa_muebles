@@ -19,7 +19,7 @@ async function run() {
   const dupGroups = [...groups.entries()].filter(([, rows]) => rows.length > 1);
   console.log(`=== GRUPOS DUPLICADOS POR NOMBRE (${dupGroups.length}) ===\n`);
 
-  for (const [k, rows] of dupGroups) {
+  for (const [, rows] of dupGroups) {
     console.log(`● "${rows[0].nombreProyecto}"  (${rows.length} filas)\n`);
     for (const r of rows) {
       const [ev] = await db.select({ n: sql<number>`count(*)` }).from(espacioVariantes).where(eq(espacioVariantes.proyectoId, r.id));

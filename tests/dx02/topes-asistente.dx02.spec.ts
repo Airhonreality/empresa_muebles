@@ -29,8 +29,8 @@ async function iniciarSesion(page: import('@playwright/test').Page) {
   await page.waitForURL((u) => u.pathname.startsWith('/erp') && !u.pathname.startsWith('/erp/login'))
 }
 
-// Guardar exige elegir un modelo de la lista del proveedor (OpenRouter, red externa). Sin esa red en M0,
-// el botón queda deshabilitado; por eso el guardado solo corre con DX02_CON_CATALOGO=1.
+// Guardar exige elegir un modelo de la lista del proveedor. En DX-02 esa lista sale de un catálogo local
+// (tests/dx02/catalogo-falso.mjs, vía OPENROUTER_CATALOGO_URL_PRUEBA), así que no depende de la red.
 test('topes del asistente: dos selectores con los valores predefinidos', async ({ page }) => {
   await iniciarSesion(page)
   await abrirConfiguracion(page)
@@ -46,7 +46,6 @@ test('topes del asistente: dos selectores con los valores predefinidos', async (
 })
 
 test.describe('guardado de topes', () => {
-  test.skip(process.env.DX02_CON_CATALOGO !== '1', 'requiere el catálogo de modelos del proveedor (red externa); activar con DX02_CON_CATALOGO=1')
 
 test('topes del asistente: guardan y recargan el valor elegido', async ({ page }) => {
   await iniciarSesion(page)
@@ -54,6 +53,9 @@ test('topes del asistente: guardan y recargan el valor elegido', async ({ page }
   const movimiento = page.getByLabel('Tope por movimiento (pesos)')
   const lote = page.getByLabel('Tope por lote (pesos)')
 
+  // Espera a que la configuración cargada desde el servidor llegue antes de elegir (si no, la carga la sobrescribe).
+  await expect(movimiento).toHaveValue(String(5_000_000))
+  await expect(lote).toHaveValue(String(25_000_000))
   // Guarda con un valor elegido.
   const elegidoMovimiento = String(MOVIMIENTO[1])
   const elegidoLote = String(LOTE[1])
@@ -61,6 +63,9 @@ test('topes del asistente: guardan y recargan el valor elegido', async ({ page }
   await lote.selectOption(elegidoLote)
   await page.getByRole('button', { name: 'Guardar configuración' }).click()
   await expect(page.getByText('Configuración guardada.')).toBeVisible()
+  // La escritura llegó a la base (no solo la confirmación en pantalla).
+  const [fila] = await sql<{ valor: { movimientoPesos: number; lotePesos: number } }[]>`SELECT valor FROM configuracion_asistente WHERE clave = 'topes_movimientos'`
+  expect(fila?.valor).toEqual({ movimientoPesos: MOVIMIENTO[1], lotePesos: LOTE[1] })
 
   // Recarga y comprueba que el valor persiste.
   await page.reload()

@@ -2,7 +2,7 @@ const fs = require('fs');
 const https = require('https');
 const envVars = fs.readFileSync('.env.local', 'utf8').split('\n');
 let apiKey = '';
-for(let line of envVars) {
+for(const line of envVars) {
   if(line.startsWith('NOTION_API_KEY=')) {
     apiKey = line.split('=')[1].replace(/['"]/g, '').trim();
   }
@@ -42,7 +42,7 @@ const req = https.request(options, res => {
     console.log('\n--- PAGINAS (Muestra) ---');
     pages.slice(0, 30).forEach(p => {
         let t = 'Sin título';
-        for (let prop in p.properties) {
+        for (const prop in p.properties) {
            if (p.properties[prop].type === 'title' && p.properties[prop].title && p.properties[prop].title.length > 0) {
                t = p.properties[prop].title[0].plain_text;
                break;

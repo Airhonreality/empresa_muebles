@@ -10,6 +10,7 @@ import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
 import { aplicarContenedoresAEspacios, aplicarContenedoresAGrupos, normalizarDescripcion } from '@/lib/data/contenedores'
 import { publicarEspacio } from '@/lib/propuesta/publicar-espacio'
+import { cargarAcabadosPorEspacio, quitarCamposInternos } from '@/lib/propuesta/hidratacion-cliente'
 import { calcularManoObraPropuesta, type MontosManoObra } from '@/lib/propuesta/mano-obra'
 import { filtrarSnapshotPublico } from '@/lib/propuesta/snapshot-publico'
 import type {
@@ -19,9 +20,6 @@ import type {
   Instalacion, ActaEntrega, CasoGarantia, Modulo, Cliente,
   Testimonio, AtributoTecnico, PropuestaVersion, GrupoItem,
 } from '../contracts'
-import { z } from 'zod'
-import type { ContenedorDescriptivo } from '../contracts'
-import type { HidratacionPropuesta } from '@/lib/propuesta/componer-propuesta-publica'
 import { protegerAccion } from '@/lib/auth/accion'
 import { urlsDe } from '@/lib/imagen/persistencia'
 
@@ -243,117 +241,6 @@ export interface PropuestaPublicaData {
    */
   cliente?: ClientePropuestaPublica | null
 }
-
-/**
- * t-167: hidrata `cliente` en un snapshot de propuesta ya construido. Se llama en el Server
- * Component, no dentro del snapshot, para que cubra los tres caminos (publicada, preview y
- * versión puntual) con una sola llamada.
- */
-// Carga acabadosPorEspacio para los espacios dados. Funtea el builder (cambio 1, t-177) y la
-// reparación al leer de hidratarClientePropuesta: una sola fuente de lógica para no duplicarla.
-async function cargarAcabadosPorEspacio(
-  espacioVarianteIds: string[],
-): Promise<PropuestaPublicaData['acabadosPorEspacio']> {
-  const acabadosPorEspacio: PropuestaPublicaData['acabadosPorEspacio'] = {}
-  if (espacioVarianteIds.length === 0) return acabadosPorEspacio
-
-  const espacioAcabados = await db
-    .select()
-    .from(s.espacioVarianteAcabados)
-    .where(inArray(s.espacioVarianteAcabados.espacioVarianteId, espacioVarianteIds))
-  const acabadoIds = [...new Set(espacioAcabados.map((a) => a.acabadoId))]
-  if (acabadoIds.length === 0) return acabadosPorEspacio
-  const acabadoRows = await db
-    .select()
-    .from(s.catalogoAcabados)
-    .where(inArray(s.catalogoAcabados.id, acabadoIds))
-  const acabadoPorId: Record<string, CatalogoAcabado> = {}
-  for (const a of acabadoRows) acabadoPorId[a.id] = a as unknown as CatalogoAcabado
-  for (const enlace of espacioAcabados) {
-    const acabado = acabadoPorId[enlace.acabadoId]
-    if (!acabado) continue
-    ;(acabadosPorEspacio[enlace.espacioVarianteId] ??= []).push({
-      descripcionUso: enlace.descripcionUso,
-      acabado,
-    })
-  }
-  return acabadosPorEspacio
-}
-
-// D-N1-2 (evidencia G1) y DT-01: el filtro de campos internos y la conversión de tarifas a montos viven en
-// lib/propuesta/snapshot-publico.ts (sin 'use server', para que el script de regeneración de DT-02 use lo mismo).
-function quitarCamposInternos(p: PropuestaPublicaData | null): PropuestaPublicaData | null {
-  if (!p) return null
-  return filtrarSnapshotPublico(p)
-}
-
-// G2: clienteId del proyecto tal como está en la base (no del objeto que llega del caller).
-async function clienteIdDelProyectoEnBase(proyectoId: string): Promise<string | null> {
-  const [fila] = await db
-    .select({ clienteId: s.proyectos.clienteId })
-    .from(s.proyectos)
-    .where(eq(s.proyectos.id, proyectoId))
-    .limit(1)
-  return fila?.clienteId ?? null
-}
-
-// H-4 (decisión del director, opción 1): la hidratación recibe ÚNICAMENTE { proyectoId }. Lee de la
-// base lo que el snapshot no debe congelar (cliente, acabados, contenedores descriptivos) y devuelve
-// esos datos. La unión con el snapshot (incluido ?version=N) la hace componerPropuestaPublica.
-const ENTRADA_HIDRATACION = z.object({ proyectoId: z.string().uuid() }).strict()
-
-async function clienteDelProyectoEnBase(proyectoId: string): Promise<ClientePropuestaPublica | null> {
-  const clienteId = await clienteIdDelProyectoEnBase(proyectoId)
-  if (!clienteId) return null
-
-  const [fila] = await db
-    .select({
-      nombre: s.clientes.nombre,
-      documento: s.clientes.documento,
-      telefono: s.clientes.telefono,
-      email: s.clientes.email,
-      domicilio: s.clientes.domicilio,
-    })
-    .from(s.clientes)
-    .where(eq(s.clientes.id, clienteId))
-    .limit(1)
-  return fila ? { ...fila, documento: fila.documento ?? null, telefono: fila.telefono ?? null, email: fila.email ?? null, domicilio: fila.domicilio ?? null } : null
-}
-
-async function hidratarPorProyecto(proyectoId: string): Promise<HidratacionPropuesta> {
-  const cliente = await clienteDelProyectoEnBase(proyectoId)
-  const espacioRows = await db
-    .select({ id: s.espacioVariantes.id })
-    .from(s.espacioVariantes)
-    .where(eq(s.espacioVariantes.proyectoId, proyectoId))
-  const espacioIds = espacioRows.map((e) => e.id)
-  const grupoRows = espacioIds.length
-    ? await db.select({ id: s.gruposItem.id }).from(s.gruposItem).where(inArray(s.gruposItem.espacioVarianteId, espacioIds))
-    : []
-  const grupoIds = grupoRows.map((g) => g.id)
-  const [contenedoresEspacios, contenedoresGrupos, acabadosPorEspacio] = await Promise.all([
-    espacioIds.length
-      ? db.select().from(s.contenedoresDescriptivos).where(inArray(s.contenedoresDescriptivos.espacioVarianteId, espacioIds))
-      : Promise.resolve([]),
-    grupoIds.length
-      ? db.select().from(s.contenedoresDescriptivos).where(inArray(s.contenedoresDescriptivos.grupoItemId, grupoIds))
-      : Promise.resolve([]),
-    cargarAcabadosPorEspacio(espacioIds),
-  ])
-  return {
-    cliente,
-    acabadosPorEspacio,
-    contenedoresEspacios: contenedoresEspacios as unknown as ContenedorDescriptivo[],
-    contenedoresGrupos: contenedoresGrupos as unknown as ContenedorDescriptivo[],
-  }
-}
-
-export const hidratarClientePropuesta = protegerAccion({ publica: true, motivo: "Propuesta pública: hidrata cliente, acabados y contenedores por proyectoId (UUID, sin snapshot de entrada). Revisión H-4 cerrada: entrada estricta." }, async function hidratarClientePropuesta(
-  entrada: { proyectoId: string },
-): Promise<HidratacionPropuesta> {
-  const { proyectoId } = ENTRADA_HIDRATACION.parse(entrada)
-  return hidratarPorProyecto(proyectoId)
-});
 
 // Lectura de la versión publicada (o en vivo si no hay versiones), por id y número opcional. Sigue
 // el filtro G2 (sin campos internos) porque es una acción pública; no hidrata nada: eso lo hace

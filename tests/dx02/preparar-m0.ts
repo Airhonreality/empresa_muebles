@@ -15,6 +15,21 @@ async function main() {
   const sql = postgres(base.url, { prepare: false, max: 1 })
   try {
     await sembrar(sql)
+    // Configuración válida del asistente, con las mismas claves y formas que escribe el panel (ruta.ts valoresAGuardar),
+    // para que el formulario arranque completo y el guardado de topes sea probable de extremo a extremo.
+    const filas: Array<[string, unknown]> = [
+      ['modelo', { proveedor: 'openrouter', modelo: 'proveedor/con-tools' }],
+      ['temperatura', 0.2],
+      ['maxTokensRespuesta', 1024],
+      ['pasosMaximos', 8],
+      ['topes', { usuarioDiaUsd: 5, globalDiaUsd: 50, alertaFraccion: 0.8 }],
+      ['herramientasHabilitadas', []],
+      ['precios', { entradaPorMillon: 0.5, salidaPorMillon: 1.5 }],
+      ['topes_movimientos', { movimientoPesos: 5_000_000, lotePesos: 25_000_000 }],
+    ]
+    for (const [clave, valor] of filas) {
+      await sql`INSERT INTO configuracion_asistente (clave, valor) VALUES (${clave}, ${sql.json(valor as never)})`
+    }
     await sql`UPDATE usuarios SET password_hash = ${await hashPassword(CLAVE_DX02)} WHERE email = ${CORREO_DX02}`
   } finally {
     await sql.end()

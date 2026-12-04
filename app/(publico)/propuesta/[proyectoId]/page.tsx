@@ -1,9 +1,9 @@
 import type { Metadata } from 'next'
 import {
   leerVersionPublica,
-  hidratarClientePropuesta,
 } from '@/lib/data/actions/public'
 import { componerPropuestaPublica } from '@/lib/propuesta/componer-propuesta-publica'
+import { hidratarClientePropuestaPorId } from '@/lib/propuesta/hidratacion-cliente'
 import { PropuestaPublicaClient } from './PropuestaPublicaClient'
 
 // Server Component (auditoría 2026-08-15, A4): antes 'use client' con store de datos (retirado) (leía el
@@ -49,7 +49,7 @@ export default async function PropuestaPublicaPage({ params, searchParams }: Pag
   }
 
   const data = snapshot
-    ? componerPropuestaPublica(snapshot, await hidratarClientePropuesta({ proyectoId }))
+    ? componerPropuestaPublica(snapshot, await hidratarClientePropuestaPorId({ proyectoId }))
     : null
 
   if (!data) {

@@ -2,7 +2,7 @@ const fs = require('fs');
 const https = require('https');
 const envVars = fs.readFileSync('.env.local', 'utf8').split('\n');
 let apiKey = '';
-for(let line of envVars) {
+for(const line of envVars) {
   if(line.startsWith('NOTION_API_KEY=')) {
     apiKey = line.split('=')[1].replace(/['"]/g, '').trim();
   }
@@ -29,7 +29,7 @@ function queryDB(dbId, label) {
         if(json.results && json.results.length > 0) {
           const item = json.results[0];
           console.log("Propiedades encontradas:");
-          for(let key in item.properties) {
+          for(const key in item.properties) {
             console.log(`- ${key}: ${item.properties[key].type}`);
           }
           console.log("\nDatos del primer item:");

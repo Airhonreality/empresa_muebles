@@ -44,13 +44,14 @@ async function main() {
     const sesionReal = require(rutaSesion) as Record<string, unknown>
     require.cache[rutaSesion]!.exports = { ...sesionReal, requireSesionEmpleado: async () => SESION }
 
-    const { hidratarClientePropuesta, previsualizarPropuestaPublicaAction } = await import('../../data/actions/public')
+    const { previsualizarPropuestaPublicaAction } = await import('../../data/actions/public')
     const dbClient = await import('../client')
+    const { hidratarClientePropuestaPorId } = await import('../../propuesta/hidratacion-cliente')
     cerrarCliente = () => dbClient.client.end()
 
     const snapshot = await previsualizarPropuestaPublicaAction(SEMBRADO.proyecto)
     assert.ok(snapshot, 'el snapshot del proyecto existe')
-    const respuesta = (componerPropuestaPublica(snapshot, await hidratarClientePropuesta({ proyectoId: snapshot.proyecto.id }))) as unknown as Record<string, Record<string, unknown>> & {
+    const respuesta = (componerPropuestaPublica(snapshot, await hidratarClientePropuestaPorId({ proyectoId: snapshot.proyecto.id }))) as unknown as Record<string, Record<string, unknown>> & {
       espacios: Record<string, unknown>[]
       contrato: Record<string, unknown>
     }
