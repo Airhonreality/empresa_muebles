@@ -6,3 +6,4 @@ tsconfig.tsbuildinfo
 package-lock.json
 build.log
 .env*
+.history/
