@@ -1072,24 +1072,6 @@
   },
   {
     "archivo": "lib/data/actions/lecturas-cotizador.ts",
-    "nombre": "obtenerGrupoItemHidratado",
-    "escribe": false,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "cotizador:leer",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/lecturas-cotizador.ts",
-    "nombre": "obtenerGruposItemRootDelEspacio",
-    "escribe": false,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "cotizador:leer",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/lecturas-cotizador.ts",
     "nombre": "obtenerSnapshotCotizadorAction",
     "escribe": false,
     "requiere_sesion_hoy": true,
