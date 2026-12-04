@@ -8,7 +8,7 @@
 
 ## 0. Reglas de operación (las tres que faltaban)
 
-Salen de [`diagnostico_de_proceso.md`](../diagnostico/diagnostico_de_proceso.md). Sin ellas este documento sería el artefacto número trece en estado `Idea`.
+Salen de [`diagnostico_de_proceso.md`](../../proceso/diagnostico_de_proceso.md). Sin ellas este documento sería el artefacto número trece en estado `Idea`.
 
 1. **WIP = 1.** Se ejecuta **un bloque a la vez**. No se abre el siguiente hasta que el anterior cierre. Nada de avanzar en paralelo "porque no estorba".
 2. **"Hecho" es un cambio de estado en el mundo, nunca un documento aprobado.** Cada bloque declara abajo su condición de cierre y es verificable por alguien que no lo ejecutó.

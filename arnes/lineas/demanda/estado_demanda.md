@@ -66,13 +66,13 @@ Se abrió la línea que atacaba la restricción #2 del negocio (demanda, ratio 4
 **Ocho hallazgos verificados en el código (evidencia, no hipótesis). Ninguno requiere investigación de mercado; los ocho sirven al objetivo. Destilados al `log_insights_fase2.md` como I-005 a I-010.**
 
 *Medición — resuelta el 2026-08-21 (Bloque A / Atribución V3):*
-- **H1** — `score_conversion` existe en [schema.ts](lib/db/schema.ts) con `default(0)` y permite cualificación de leads de 1 a 10 por el equipo comercial.
-- **H2** — **RESUELTO (2026-08-21):** Restablecida la captura de `gclid`, `wbraid` y `gbraid` en la tabla `leads` [schema.ts](lib/db/schema.ts), junto con Enhanced Conversions (SHA-256) y persistencia en `sessionStorage` + cookies First-Party.
+- **H1** — `score_conversion` existe en schema.ts (`lib/db/schema.ts`) con `default(0)` y permite cualificación de leads de 1 a 10 por el equipo comercial.
+- **H2** — **RESUELTO (2026-08-21):** Restablecida la captura de `gclid`, `wbraid` y `gbraid` en la tabla `leads` schema.ts (`lib/db/schema.ts`), junto con Enhanced Conversions (SHA-256) y persistencia en `sessionStorage` + cookies First-Party.
 - **H3** — **RESUELTO (2026-08-21):** `leads` ampliada con `etapa` (`nuevo_lead`, `cotizado`, `contrato_firmado`), FK a `proyectos`, `clienteId` y nueva tabla `eventos_conversion_offline`.
 - **H5** — **RESUELTO (2026-08-21):** Inyectados `AttributionTracker`, Microsoft Clarity (`ClarityAnalytics`), disparo de GTAG en `AsesoriaModal` y Server Action `submitLeadAction`.
 
 *Sitio y conversión:*
-- **H6** — NAP incompleto **a propósito** ([jsonld.ts:4-8](lib/seo/jsonld.ts#L4-L8) lo documenta con honestidad, esperando confirmación del Supervisor). Bloquea el SEO local, que para un negocio local de alto ticket es fuente de leads cualificados gratis y recurrente. Es un dato `[SOLO_HUMANO]` de cinco minutos.
+- **H6** — NAP incompleto **a propósito** (jsonld.ts:4-8 (`lib/seo/jsonld.ts#L4-L8`) lo documenta con honestidad, esperando confirmación del Supervisor). Bloquea el SEO local, que para un negocio local de alto ticket es fuente de leads cualificados gratis y recurrente. Es un dato `[SOLO_HUMANO]` de cinco minutos.
 - **H7** — **la prueba social se perdió**: el legacy tenía tabla `testimonios` (`inventario_legacy.md:53`), no existe en el schema nuevo ni en el sitio. En compra de alto ticket y alta consideración es palanca de conversión de primer orden, y el dato ya existía.
 - **H8** — **desfase entre el canal real y el que ofrece el sitio**: todos los CTA públicos van a `/agendar` (5 enlaces) y **no hay un solo enlace a WhatsApp**, aunque el mapa dice que el flujo real es *lead llega → se atiende por WhatsApp*. Hipótesis fuerte, verificable en cuanto exista H5.
 - **H4** — la visita comercial ya ocurre, ya está pagada y no deja un solo dato estructurado.

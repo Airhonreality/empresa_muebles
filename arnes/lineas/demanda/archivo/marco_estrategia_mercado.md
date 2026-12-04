@@ -1,6 +1,6 @@
 > # ⛔ REGISTRO HISTÓRICO — REEMPLAZADO
 >
-> **Este documento ya no decide nada.** Fue reemplazado el 2026-08-03 por [`arnes/planes/plan_demanda.md`](../planes/plan_demanda.md), que fusiona sus 6 ramas con el mapa de 11 fases de `Fase paralela de mercados` en una sola fuente de verdad.
+> **Este documento ya no decide nada.** Fue reemplazado el 2026-08-03 por [`arnes/planes/plan_demanda.md`](../plan_demanda.md), que fusiona sus 6 ramas con el mapa de 11 fases de `Fase paralela de mercados` en una sola fuente de verdad.
 >
 > **Se conserva** porque contiene los hallazgos H1-H8 verificados en código y el registro de las dos correcciones de alcance del Supervisor. **Se lee para entender cómo se llegó acá; no para decidir qué hacer.**
 
@@ -30,16 +30,16 @@
 
 Salieron de revisar schema, sitio público y SEO del sistema nuevo. **Ninguno requiere investigación de mercado; los ocho sirven al objetivo declarado.**
 
-> **⚠️ Actualización tras la destilación de `DOCS VETA DORADA`** (ver [destilacion_docs_veta.md](arnes/diagnostico/destilacion_docs_veta.md)). Tres de estos hallazgos cambian de lectura, y uno cambia de gravedad:
+> **⚠️ Actualización tras la destilación de `DOCS VETA DORADA`** (ver [destilacion_docs_veta.md](destilacion_docs_veta.md)). Tres de estos hallazgos cambian de lectura, y uno cambia de gravedad:
 > - **H1 y H2 no son olvidos: son diseño perdido.** El embudo híbrido con captura de `gclid` y la importación de conversiones offline con **score 1-10** estaban documentados en detalle e implementados en el legacy (`VetaAgendar.tsx`). **`score_conversion` tiene propósito definido**: es ese score de calidad. Lo que faltó no fue el criterio, fue la implementación en la migración.
 > - **H8 sube a bloqueador de corte a producción.** La acción de conversión de Google Ads es un **clic al botón de WhatsApp** en `vetadeoro.co`. El sitio nuevo no tiene ninguno. Mergear `dev`→`main` como está **destruye el evento sobre el que está entrenada la puja automática.**
 > - **La restricción #2 del negocio se reencuadra:** la cuenta de Ads invierte del orden de **USD $36/mes** y está apagada el 38% de los días. No los está ganando la competencia — casi no están apareciendo.
 
 ### Medición — está rota en los dos extremos
 
-**H1 — `score_conversion` existe y está muerto.** [schema.ts:279](lib/db/schema.ts#L279), `default(0)`, **cero lecturas y cero escrituras** en todo el repo. El campo para cualificar leads existe hace tiempo y el criterio nunca se definió — es literalmente la pregunta que [logica_de_negocio.md:329](arnes/diagnostico/logica_de_negocio.md#L329) dejó abierta a propósito.
+**H1 — `score_conversion` existe y está muerto.** schema.ts:279 (`lib/db/schema.ts#L279`), `default(0)`, **cero lecturas y cero escrituras** en todo el repo. El campo para cualificar leads existe hace tiempo y el criterio nunca se definió — es literalmente la pregunta que logica_de_negocio.md:329 (`arnes/diagnostico/logica_de_negocio.md#L329`) dejó abierta a propósito.
 
-**H2 — `gclid` se perdió en la migración.** El legacy lo tenía ([inventario_legacy.md:52](arnes/diagnostico/inventario_legacy.md#L52)); el schema nuevo captura `utm_source/medium/campaign` y no `gclid`. Sin él no hay importación de conversiones offline, así que Google optimiza para **formularios enviados** en vez de **ventas cerradas**. Ver §2: es la precondición del ad manager agentivo, no un campo suelto.
+**H2 — `gclid` se perdió en la migración.** El legacy lo tenía (inventario_legacy.md:52 (`arnes/diagnostico/inventario_legacy.md#L52`)); el schema nuevo captura `utm_source/medium/campaign` y no `gclid`. Sin él no hay importación de conversiones offline, así que Google optimiza para **formularios enviados** en vez de **ventas cerradas**. Ver §2: es la precondición del ad manager agentivo, no un campo suelto.
 
 **H3 — el embudo no es medible.** `leads` no tiene etapa, ni fecha de primer contacto, ni FK a `proyectos` (conversión manual, ya anotado en el inventario legacy). Hoy es imposible responder *"de 100 leads, cuántos llegaron a visita"*.
 
@@ -47,9 +47,9 @@ Salieron de revisar schema, sitio público y SEO del sistema nuevo. **Ninguno re
 
 ### Sitio y conversión
 
-**H6 — el NAP está incompleto a propósito y eso bloquea el SEO local.** [jsonld.ts:4-8](lib/seo/jsonld.ts#L4-L8) documenta con honestidad que no inventa dirección ni teléfono, esperando confirmación del Supervisor. El `LocalBusinessJsonLd` sale con `addressLocality: 'Bogotá'` y nada más. Para un negocio local de alto ticket, el SEO local (Perfil de Empresa en Google + NAP consistente + JSON-LD completo) es una fuente de leads cualificados **gratis y recurrente**. Está bloqueado esperando un dato que solo vos podés dar, y es de cinco minutos.
+**H6 — el NAP está incompleto a propósito y eso bloquea el SEO local.** jsonld.ts:4-8 (`lib/seo/jsonld.ts#L4-L8`) documenta con honestidad que no inventa dirección ni teléfono, esperando confirmación del Supervisor. El `LocalBusinessJsonLd` sale con `addressLocality: 'Bogotá'` y nada más. Para un negocio local de alto ticket, el SEO local (Perfil de Empresa en Google + NAP consistente + JSON-LD completo) es una fuente de leads cualificados **gratis y recurrente**. Está bloqueado esperando un dato que solo vos podés dar, y es de cinco minutos.
 
-**H7 — la prueba social se perdió.** El legacy tenía tabla `testimonios` (nombre, reseña, calificación, destacado — [inventario_legacy.md:53](arnes/diagnostico/inventario_legacy.md#L53)). No existe en el schema nuevo ni en el sitio. En una compra de alto ticket y alta consideración la prueba social es palanca de conversión de primer orden, **y el dato ya lo tenías**.
+**H7 — la prueba social se perdió.** El legacy tenía tabla `testimonios` (nombre, reseña, calificación, destacado — inventario_legacy.md:53 (`arnes/diagnostico/inventario_legacy.md#L53`)). No existe en el schema nuevo ni en el sitio. En una compra de alto ticket y alta consideración la prueba social es palanca de conversión de primer orden, **y el dato ya lo tenías**.
 
 **H8 — hay un desfase entre el canal de conversión real y el que ofrece el sitio.** Todos los CTA del sitio público convergen en `/agendar` (5 enlaces) y **no hay un solo enlace a WhatsApp**. Pero el mapeo dice que el flujo real es *lead llega → se atiende por WhatsApp*. Un formulario tiene mucha más fricción que un clic a WhatsApp para este público y este ticket. **Es probable que el sitio esté perdiendo leads que sí habrían escrito.** Hipótesis fuerte, verificable en cuanto exista H5.
 
@@ -140,7 +140,7 @@ Sin acceso a clientes nuevos ahora, el corpus existente (búsquedas, `leads`, Wh
 
 ## 7. Retroalimentación al diseño de código (tu punto 2)
 
-Todo hallazgo de estas ramas que toque el mapa, el schema o las herramientas externas **se destila como insight al log de Fase 2** ([log_insights_fase2.md](arnes/diagnostico/log_insights_fase2.md)), con su formato ya acordado (tipo / módulo / destino / estado). No se crea un log paralelo: fragmentar la memoria del proyecto es exactamente contra lo que advierte la regla de oro del `INDEX.md`.
+Todo hallazgo de estas ramas que toque el mapa, el schema o las herramientas externas **se destila como insight al log de Fase 2** (log_insights_fase2.md (`arnes/diagnostico/log_insights_fase2.md`)), con su formato ya acordado (tipo / módulo / destino / estado). No se crea un log paralelo: fragmentar la memoria del proyecto es exactamente contra lo que advierte la regla de oro del `INDEX.md`.
 
 H1-H8 ya entraron como I-005 a I-009. **Consecuencia inmediata: el módulo de Comercial/Captación de la Fase 2 tiene ahora requisitos derivados de evidencia**, no de suposición.
 

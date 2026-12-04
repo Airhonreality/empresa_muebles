@@ -181,4 +181,4 @@ Un piso original en una casona bogotana es patrimonio arquitectónico. No se ree
 2. **Rayones que cruzan la veta:** Daños por mascotas o muebles arrastrados.
 3. **Tablillas sueltas (Dilataciones):** Ranuras que acumulan cera o tablillas que suenan.
 
-> **CTA Puente:** Un piso de madera antigua no se reemplaza, se restaura con el trato de un maestro carpintero. **👉 [Conozca nuestro servicio especializado de Restauración de Pisos y agende un diagnóstico técnico aquí](/espacios/pisos-de-madera)**.
+> **CTA Puente:** Un piso de madera antigua no se reemplaza, se restaura con el trato de un maestro carpintero. **👉 Conozca nuestro servicio especializado de Restauración de Pisos y agende un diagnóstico técnico aquí (`/espacios/pisos-de-madera`)**.
