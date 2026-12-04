@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  type InputHTMLAttributes,
-  type LabelHTMLAttributes,
-  useId,
-} from "react";
+import { type InputHTMLAttributes, useId } from "react";
 
 export interface InputFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -40,6 +36,3 @@ export function InputField({ label, error, className = "", ...props }: InputFiel
   );
 }
 
-export function useFormLabel(): LabelHTMLAttributes<HTMLLabelElement> {
-  return { className: "text-sm font-medium text-text-muted" };
-}

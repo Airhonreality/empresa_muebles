@@ -1,4 +1,3 @@
-import { normalizarNumeroTexto } from './numero'
 import { parteEnteraDb } from './dinero'
 
 /**
@@ -12,24 +11,6 @@ export function formatCurrency(amount: string | number, fractionDigits: number =
   return new Intl.NumberFormat('es-CO', {
     style: 'currency',
     currency: 'COP',
-    minimumFractionDigits: fractionDigits,
-    maximumFractionDigits: fractionDigits,
-  }).format(n);
-}
-
-/**
- * Formato de número con miles separados.
- *
- * t-175 (2026-09-30): si `num` llega como string, se normaliza con `normalizarNumeroTexto` antes
- * de parsear -- un `parseFloat` directo sobre un string YA formateado con separador de miles
- * (ej. "1.000.000") se detiene en el primer "." extra y da 1, un corte de magnitud silencioso.
- * Esta función no tenía ningún llamador activo cuando se detectó (código muerto), pero es
- * exactamente el patrón que explica el síntoma reportado de un monto que se ve recortado.
- */
-export function formatNumber(num: number | string, fractionDigits: number = 0): string {
-  const n = typeof num === 'string' ? parseFloat(normalizarNumeroTexto(num)) : num;
-  if (Number.isNaN(n)) return '—';
-  return new Intl.NumberFormat('es-CO', {
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
   }).format(n);

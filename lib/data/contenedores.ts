@@ -85,27 +85,3 @@ export function proyectarFotos(contenedor: Pick<ContenedorDescriptivo, 'fotosEsp
   }
 }
 
-/** Conserva los campos descriptivos ya proyectados cuando llega una lista "seca" de
- *  espacio_variantes (refresh parcial de tabla, seed del bridge). Sin esto, cualquier
- *  actualización de `espacio_variantes` borraría descripción/fotos de la pantalla aunque
- *  sigan intactas en `contenedores_descriptivos`. */
-export function conservarCamposDescriptivos<T extends { id: string }>(
-  filas: readonly T[],
-  previas: ReadonlyArray<{ id: string } & CamposDescriptivos>,
-): Array<T & CamposDescriptivos> {
-  const porId = new Map(previas.map((fila) => [fila.id, fila]))
-  return filas.map((fila) => {
-    const previa = porId.get(fila.id)
-    if (!previa) return fila
-    return {
-      ...fila,
-      descripcion: previa.descripcion,
-      fotosEspacio: previa.fotosEspacio,
-      fotosDisenio: previa.fotosDisenio,
-      fotosReferencia: previa.fotosReferencia,
-      imagenesEspacio: previa.imagenesEspacio,
-      imagenesDisenio: previa.imagenesDisenio,
-      imagenesReferencia: previa.imagenesReferencia,
-    }
-  })
-}

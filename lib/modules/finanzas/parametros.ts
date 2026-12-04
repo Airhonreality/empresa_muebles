@@ -88,25 +88,3 @@ export function calcularCostoPorModulos(
   }, 0);
 }
 
-/**
- * Calcula costo total según tipo de costeo
- */
-export function calcularCostoTotal(
-  params: ParametrosFinanzas,
-  tipo: TipoCosto,
-  datos: {
-    tareas?: { rol: RolJornada; horas: number; cantidad: number }[];
-    modulos?: string[];
-  }
-): number {
-  switch (tipo) {
-    case 'por_tiempo':
-      if (!datos.tareas) return 0;
-      return calcularCostoEnsamblaje(params.jornadas, datos.tareas);
-    case 'por_modulos':
-      if (!datos.modulos) return 0;
-      return calcularCostoPorModulos(params.modulos, datos.modulos);
-    default:
-      return 0;
-  }
-}

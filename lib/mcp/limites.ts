@@ -2,8 +2,6 @@
 // Límites del servidor MCP (t-200 §6.4). Constantes fijas: no son configurables desde la base.
 import { MAX_CARACTERES_RESULTADO, MAX_ELEMENTOS_RESULTADO, acotarElementos } from '../ops/limites'
 
-/** Llamadas a herramientas MCP por petición HTTP del cliente (la misma regla del bucle del chat). */
-export const MAX_LLAMADAS_POR_PETICION = 8
 /** Peticiones HTTP máximas por token y minuto (D-G). La petición 61 del mismo minuto responde 429. */
 export const LIMITE_PETICIONES_POR_MINUTO = 60
 /** Elementos máximos de cualquier lista de un resultado de lectura. */

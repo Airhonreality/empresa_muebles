@@ -1,6 +1,5 @@
 import type { FotoRaw, ImagenGuardada } from '@/lib/imagen/tipos'
 import type { ImagenPublica } from '@/lib/imagen/publica'
-import { urlsDe } from '@/lib/imagen/persistencia'
 // Tipos de datos que las pantallas consumen.
 // Derivados del REGISTRO_DE_ENTIDADES.md — una copia plana, sin dependencia de Drizzle.
 // Las pantallas NUNCA importan lib/db/ directamente; siempre pasan por este contrato.
@@ -157,20 +156,6 @@ export interface ContenedorDescriptivo {
  * El contenedor puede ser null si no existe fila en contenedores_descriptivos (caso legacy). */
 export interface EspacioVarianteHidratado extends EspacioVariante {
   contenedor: ContenedorDescriptivo | null
-}
-
-/** Acceso de conveniencia: si contenedor existe, sus fotos; si no, arrays vacíos. */
-export function obtenerFotosEspacio(e: EspacioVarianteHidratado): string[] {
-  return urlsDe(e.contenedor?.fotosEspacio)
-}
-export function obtenerFotosDisenio(e: EspacioVarianteHidratado): string[] {
-  return urlsDe(e.contenedor?.fotosDisenio)
-}
-export function obtenerFotosReferencia(e: EspacioVarianteHidratado): string[] {
-  return urlsDe(e.contenedor?.fotosReferencia)
-}
-export function obtenerDescripcion(e: EspacioVarianteHidratado): string | null {
-  return e.contenedor?.descripcion ?? null
 }
 
 /** GrupoItem + ContenedorDescriptivo + ítems cargados. Objeto completo para UI. */

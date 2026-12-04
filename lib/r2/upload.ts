@@ -1,6 +1,6 @@
 "use server";
 
-import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { optimizeImage, inferContextFromPrefix } from "./optimize";
 
 const MAX_CLONE_SIZE_BYTES = 5 * 1024 * 1024;
@@ -258,30 +258,3 @@ export async function clonarUrlAR2(sourceUrl: string, prefixParam: string = "gen
   }
 }
 
-/**
- * Elimina un archivo de Cloudflare R2.
- * @param key - Clave del archivo en R2 (sin el prefijo de URL).
- */
-export async function deleteFileFromR2(key: string): Promise<void> {
-  const { client, bucket } = getR2Context();
-  await client.send(
-    new DeleteObjectCommand({
-      Bucket: bucket,
-      Key: key,
-    })
-  );
-}
-
-/**
- * Extrae la clave de R2 de una URL pública.
- * Ejemplo: "https://bucket.r2.cloudflarestorage.com/portafolio/123-foto.jpg" -> "portafolio/123-foto.jpg"
- */
-export async function extractR2KeyFromUrl(url: string): Promise<string | null> {
-  try {
-    const urlObj = new URL(url);
-    const path = urlObj.pathname.substring(1); // Remover el "/" inicial
-    return path || null;
-  } catch {
-    return null;
-  }
-}

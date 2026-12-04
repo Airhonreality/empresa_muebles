@@ -70,13 +70,3 @@ export function operacionesDeDominio(
   return ops.filter((o) => o.dominio === dominio && dentroDeAlcance(o, dominiosPermitidos) && puedeEjecutar(sesion, o, superficie))
 }
 
-/** Dominios que la sesión puede usar desde una superficie. */
-export function dominiosDisponibles(
-  sesion: SesionEmpleado | null,
-  superficie: Superficie,
-  ops: readonly OperacionDefinida[] = OPERACIONES,
-  dominiosPermitidos?: readonly string[] | null,
-): string[] {
-  const dominios = new Set(ops.filter((o) => dentroDeAlcance(o, dominiosPermitidos) && puedeEjecutar(sesion, o, superficie)).map((o) => o.dominio))
-  return [...dominios].sort()
-}

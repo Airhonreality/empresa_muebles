@@ -18,10 +18,6 @@ export function labelTipoEspacio(codigo: string | null | undefined): string | nu
   return TIPOS_ESPACIO.find((t) => t.codigo === codigo)?.label ?? null
 }
 
-export function slugTipoEspacio(codigo: string | null | undefined): string | null {
-  return TIPOS_ESPACIO.find((t) => t.codigo === codigo)?.slug ?? null
-}
-
 /** Nombre corto para el título público de portafolio (ley de nomenclatura High-Ticket:
  * `[Espacio] [Inicial]. — [Barrio]`). Para categorías del catálogo prefiere `tituloBase`;
  * para categorías custom (creadas en el form) cae al label o al propio código. */

@@ -22,8 +22,6 @@ export interface MontosManoObra {
   total: number
 }
 
-export const MONTOS_MANO_OBRA_CERO: MontosManoObra = { dev: 0, ens: 0, inst: 0, total: 0 }
-
 function parseNum(s: string | null | undefined): number {
   if (!s) return 0
   const n = Number(s)

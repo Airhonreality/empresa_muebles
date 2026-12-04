@@ -595,25 +595,3 @@ export function compararVariantes(args: ArgsComparar): DiffEspacio {
   return { a: resumenA, b: resumenB, deltaTotal, deltaTotalPct, sinDiferencias, notas, dimensiones }
 }
 
-export function dimensionesPresentes(diff: DiffEspacio): Array<{ clave: string; dimension: Dimension<unknown> }> {
-  const entradas: Array<[string, Dimension<unknown>]> = [
-    ['acabados', diff.dimensiones.acabados],
-    ['items', diff.dimensiones.items],
-    ['jornadas', diff.dimensiones.jornadas],
-    ['descripcion', diff.dimensiones.descripcion],
-    ['fotos', diff.dimensiones.fotos],
-    ['referenciales', diff.dimensiones.referenciales],
-    ['grupos', diff.dimensiones.grupos],
-  ]
-  return entradas.filter(([, d]) => d.presente).map(([clave, dimension]) => ({ clave, dimension }))
-}
-
-export const ETIQUETAS_DIMENSION: Record<string, string> = {
-  acabados: 'Materiales y acabados',
-  items: 'Qué incluye',
-  jornadas: 'Mano de obra',
-  descripcion: 'Descripción del diseño',
-  fotos: 'Material visual',
-  referenciales: 'Referencias con terceros',
-  grupos: 'Organización',
-}

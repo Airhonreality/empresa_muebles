@@ -3,7 +3,7 @@
 // lectura a las 10 colecciones que consume la pantalla `[proyectoId]` — sin el
 // fetchSnapshotAction() de ~64 tablas (hydrate.ts) que hacía cada mutación local
 // re-hidratar TODO el ERP. CotizadorSnapBridge (A6) la invalida por queryKey.
-import { eq, inArray, isNull, and, asc } from 'drizzle-orm'
+import { eq, inArray, asc } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
 import type { CotizadorSnapshot } from '../queries/types'
@@ -121,26 +121,3 @@ export const obtenerGrupoItemHidratado = protegerAccion({ permiso: "cotizador:le
   })
 });
 
-/** Cargar todos los grupos de un espacio (solo root, sin subgrupos anidados en resultado).
- * Para cotizador: muestra grupos "hermanos" dentro del espacio. */
-export const obtenerGruposItemRootDelEspacio = protegerAccion({ permiso: "cotizador:leer" }, async function obtenerGruposItemRootDelEspacio(
-  espacioVarianteId: string,
-): Promise<GrupoItemHidratado[]> {
-  const gruposRoot = await db
-    .select()
-    .from(s.gruposItem)
-    .where(
-      and(
-        eq(s.gruposItem.espacioVarianteId, espacioVarianteId),
-        isNull(s.gruposItem.padreId), // Solo root
-      ),
-    )
-    .orderBy(asc(s.gruposItem.orden))
-
-  const resultado: GrupoItemHidratado[] = []
-  for (const grupo of gruposRoot) {
-    const hidratado = await obtenerGrupoItemHidratado(grupo.id)
-    if (hidratado) resultado.push(hidratado)
-  }
-  return resultado
-});

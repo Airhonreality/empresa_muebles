@@ -9,10 +9,6 @@ export interface ClienteFormValues {
   domicilio: string;
 }
 
-export function valoresClienteVacios(): ClienteFormValues {
-  return { nombre: "", documento: "", telefono: "", email: "", domicilio: "" };
-}
-
 export function valoresClienteDesde(cliente: Cliente | undefined): ClienteFormValues {
   return {
     nombre: cliente?.nombre ?? "",
