@@ -1,0 +1,1621 @@
+'use client'
+
+import { useState, useMemo, useEffect, useRef, type ReactElement } from 'react'
+import { MobileActionSheet } from '@/components/veta/mobile-dock'
+import { Badge } from '@/components/veta/badge'
+import { Button } from '@/components/veta/button'
+import { Trash2, Check } from 'lucide-react'
+import { MoneyInput } from '@/components/veta/money-input'
+import { NumberInput } from '@/components/veta/number-input'
+import { SmartSearch } from '@/components/veta/smart-search'
+import { GalleryOverlay } from '@/components/veta/gallery-lightbox'
+import { ItemMiniatura } from '@/components/veta/item-miniatura'
+import { ItemEditorModal } from '@/components/negocio/item-editor-modal'
+import { ProductoFormModal } from '@/components/negocio/producto-form-modal'
+import { Modal } from '@/components/veta/modal'
+
+import { type ProductoCatalogo, type ItemVariante, type EspacioVariante, type GrupoItem, type ContenedorDescriptivo } from '@/lib/data'
+import { useCotizadorCompat } from '@/lib/data/queries/cotizador-compat'
+import { actualizarGrupoItemAction, obtenerContenedorDescriptivoGrupoAction } from '@/lib/data/actions/core'
+import { useIsMobile } from '@/lib/hooks/useMediaQuery'
+import { useToast } from '@/components/veta/toast-provider'
+import { parseNum } from '@/lib/cotizador/tarifas'
+import { FormArtefacto } from './FormArtefacto'
+import { FormArtefactoEdicion } from './FormArtefactoEdicion'
+import { FormDetallesEspacio } from './FormDetallesEspacio'
+import { GrupoDescripcionEditor } from '@/components/cotizador/GrupoDescripcionEditor'
+import { DropdownMenu } from '@/components/veta/dropdown-menu'
+import { ContenedorDetalles } from '@/components/veta/contenedor-detalles'
+import { BulkActionsBar } from '@/components/cotizador/BulkActionsBar'
+import { useItemSelection } from '@/lib/hooks/useItemSelection'
+import { formatCurrency } from '@/lib/utils/format'
+import { urlsDe } from '@/lib/imagen/persistencia'
+import { montosManoObra } from '@/lib/propuesta/mano-obra'
+import { GrupoReferencialInput } from './GrupoReferencialInput'
+
+const FUENTE_REFERENCIAL_LABEL: Record<string, string> = {
+  electrodomestico: 'Electrodoméstico',
+  obra_civil: 'Obra civil',
+  servicio_tercero: 'Servicio tercero',
+  otro: 'Otro',
+}
+/**
+ * Contenido de UNA variante (la seleccionada en las tabs del EspacioGroup).
+ * Sin borde/collapse propio — ese lo maneja el contenedor.
+ */
+export function VarianteContenido({
+  espacio,
+  catalogo,
+  jornadas,
+  onUpdateJornadas,
+  tarifas,
+  proyectoId,
+}: {
+  espacio: EspacioVariante
+  catalogo: ProductoCatalogo[]
+  jornadas: { dev: string; ens: string; inst: string }
+  onUpdateJornadas: (espacioId: string, campo: 'dev' | 'ens' | 'inst', valor: string) => void
+  tarifas: { tarifaDev: number; tarifaAssembly: number; tarifaInstall: number }
+  proyectoId: string
+}) {
+  const { store } = useCotizadorCompat()
+  const isMobile = useIsMobile()
+  // Lectura de items desde el snapshot TanStack Query (B2, plan_cotizador_tanstack_query.md).
+  const items = store.items.porVariante(espacio.id)
+  const productMap = useMemo(() => new Map(catalogo.map((p) => [p.id, p])), [catalogo])
+  const itemsContractuales = items.filter((it) => !it.esReferencial)
+  const itemsReferenciales = items.filter((it) => it.esReferencial)
+  const subtotalItems = itemsContractuales.reduce((s, it) => s + parseNum(it.totalLinea), 0)
+  const totalReferencial = itemsReferenciales.reduce((s, it) => s + parseNum(it.totalLinea), 0)
+
+  // t-175 (2026-09-30): acabados del espacio (reemplaza espacio.colores jsonb), resueltos
+  // contra el catálogo para mostrar el nombre en el resumen colapsado de la tarjeta.
+  const catalogoAcabadosDisponibles = store.catalogoAcabados.listar()
+  const acabadosDelEspacio = store.espacioVarianteAcabados.porEspacio(espacio.id)
+  const nombresAcabadosDelEspacio = acabadosDelEspacio
+    .map((a) => catalogoAcabadosDisponibles.find((c) => c.id === a.acabadoId)?.nombre)
+    .filter((n): n is string => Boolean(n))
+
+  // t-157 (2026-09-10): árbol Espacio → Grupo → Subgrupo → Ítems. Los grupos son opcionales —
+  // sin ninguno creado, el render de abajo es idéntico al de antes (lista plana).
+  const grupos = store.gruposItem.porEspacio(espacio.id)
+  const gruposRaiz = grupos.filter((g) => !g.padreId).sort((a, b) => a.orden - b.orden)
+  const hijosDe = (padreId: string) => grupos.filter((g) => g.padreId === padreId).sort((a, b) => a.orden - b.orden)
+  const itemsDelGrupo = (grupoId: string) => itemsContractuales.filter((it) => it.grupoItemId === grupoId)
+  const itemsSinGrupo = itemsContractuales.filter((it) => !it.grupoItemId)
+
+  const [mostrarFormArtefacto, setMostrarFormArtefacto] = useState(false)
+  const [editarArtefactoId, setEditarArtefactoId] = useState<string | null>(null)
+  const [zoomFotosArtefacto, setZoomFotosArtefacto] = useState<{ urls: string[]; index: number } | null>(null)
+  // 2026-09-30 (diagnóstico UX): antes 'normal' y 'referencial' eran dos botones gemelos
+  // ("+ Buscar" y "+ Ítem ref") en dos secciones distintas de la pantalla, sin más diferencia
+  // visual que el texto -- causa confirmada de que ítems reales terminaran marcados como
+  // referenciales por error (feedback directo de Javier: "casi nunca se usa [referencial] y
+  // sí me ha hecho equivocarme"). Un solo modo de búsqueda + un checkbox explícito (ver más
+  // abajo) reemplaza los dos botones por un único camino.
+  const [modoBusquedaItem, setModoBusquedaItem] = useState<'off' | 'normal'>('off')
+  const [busquedaEsReferencial, setBusquedaEsReferencial] = useState(false)
+  // 2026-09-30 (diagnóstico UX, simulación del flujo "definir un espacio desde cero"): antes
+  // este bloque (fusión de "Detalles del espacio" + "Artefactos del espacio" en un solo
+  // "Contexto del espacio") arrancaba siempre colapsado, al fondo de la tarjeta, después de
+  // Ítems/Presupuesto Adicional/Subtotal -- pero el contexto físico del espacio (fotos,
+  // acabados, artefactos determinantes) es lo primero que se conoce en la práctica, antes de
+  // poder elegir bien qué ítems de catálogo corresponden. `contextoForzado` es el override
+  // manual del usuario (null = todavía no tocó el toggle esta sesión); mientras no lo toque,
+  // el bloque se calcula solo: expandido si el espacio está vacío de contexto (nada que
+  // ocultar), colapsado a una fila de preview en cuanto ya tiene algo guardado -- así no
+  // penaliza el caso más común (reabrir una cotización ya poblada) con una sección vacía
+  // forzando scroll de más.
+  const [contextoForzado, setContextoForzado] = useState<boolean | null>(null)
+  const [creandoItemLibre, setCreandoItemLibre] = useState(false)
+  const [modalItemId, setModalItemId] = useState<string | null>(null)
+  const [contenedorModal, setContenedorModal] = useState<{
+    grupoId: string
+    contenedor: ContenedorDescriptivo | null
+    cargando: boolean
+    error: string | null
+  } | null>(null)
+  const [itemLibreNombre, setItemLibreNombre] = useState('')
+  const [itemLibreCantidad, setItemLibreCantidad] = useState('1')
+  const [itemLibrePrecio, setItemLibrePrecio] = useState('0')
+  const [itemLibreEsRef, setItemLibreEsRef] = useState(false)
+  // Form completo de producto dentro del cotizador (mismo modal que Catálogo): crear
+  // desde la búsqueda/ítems, o editar el producto de catálogo de un ítem existente.
+  const [crearProducto, setCrearProducto] = useState<{ descripcion?: string } | null>(null)
+  const [productoAEditar, setProductoAEditar] = useState<ProductoCatalogo | null>(null)
+  const { mostrarInfo } = useToast()
+  // t-157: undefined = form cerrado; null = crear grupo raíz; string = crear subgrupo bajo ese id.
+  const [creandoGrupoPadreId, setCreandoGrupoPadreId] = useState<string | null | undefined>(undefined)
+  const [nombreNuevoGrupo, setNombreNuevoGrupo] = useState('')
+  // t-160 (2026-10-29): selección múltiple para acciones en lote sobre items
+  const { selected: itemsSeleccionados, toggle: toggleItemSelection, clearAll: clearItemSelection } = useItemSelection()
+  const [menuAñadirAbierto, setMenuAñadirAbierto] = useState(false)
+  const [itemDropdownAbierto, setItemDropdownAbierto] = useState<string | null>(null)
+  const [grupoAñadiendo, setGrupoAñadiendo] = useState<string | null>(null)
+  const [itemAnidando, setItemAnidando] = useState<string | null>(null)
+
+  const artefactosList = store.artefactos.porEspacio(espacio.id)
+  const tieneContexto = Boolean(espacio.descripcion) || ( espacio.fotosEspacio ?? [] ).length > 0 ||
+    ( espacio.fotosDisenio ?? [] ).length > 0 || ( espacio.fotosReferencia ?? [] ).length > 0 ||
+    acabadosDelEspacio.length > 0 || artefactosList.length > 0
+  const mostrarContexto = contextoForzado ?? !tieneContexto
+
+  const modalItem = modalItemId ? items.find((i) => i.id === modalItemId) : undefined
+  const modalProd = modalItem?.catalogoId ? productMap.get(modalItem.catalogoId) : undefined
+
+  const { total: moSubtotal } = montosManoObra(jornadas, tarifas)
+
+  const actualizarItem = async (id: string, field: keyof Pick<ItemVariante, 'cantidad' | 'precioUnitario' | 'nombrePersonalizado' | 'esReferencial' | 'fuenteReferencial' | 'grupoReferencial'>, value: string | boolean) => {
+    await store.items.actualizar(id, { [field]: value } as Partial<Pick<ItemVariante, 'cantidad' | 'precioUnitario' | 'nombrePersonalizado' | 'esReferencial' | 'fuenteReferencial' | 'grupoReferencial'>>)
+  }
+
+  const actualizarComentario = async (id: string, value: string) => {
+    await store.items.actualizar(id, { comentario: value.trim() || null })
+  }
+
+  // t-160 (2026-10-29): click-outside para cerrar el dropdown de "Añadir item"
+  const dropdownAñadirRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (menuAñadirAbierto === false) return
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownAñadirRef.current && !dropdownAñadirRef.current.contains(e.target as Node)) {
+        setMenuAñadirAbierto(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [menuAñadirAbierto])
+
+  return (
+    <div className="border-t border-border-subtle px-4 py-3 space-y-3">
+      {/* Contexto del espacio — fusiona lo que antes eran "Detalles del espacio" y "Artefactos
+          del espacio" en un solo bloque, movido AL PRINCIPIO de la tarjeta (antes de Ítems).
+          Ver la nota junto a `contextoForzado` más arriba: en la práctica el contexto físico
+          (fotos, acabados, artefactos determinantes) se conoce antes de poder elegir bien qué
+          módulos de catálogo corresponden -- tenerlo al fondo, detrás de dos disclosures
+          separados, obligaba a bajar y subir la pantalla en el orden contrario al de la tarea real. */}
+      <div>
+        <div className="flex items-center justify-between mb-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Contexto del espacio</p>
+          {mostrarContexto && (
+            <button
+              type="button"
+              onClick={() => setContextoForzado(false)}
+              className="text-xs text-text-muted hover:text-text-heading transition-colors duration-fast"
+            >
+              Cerrar
+            </button>
+          )}
+        </div>
+
+        {!mostrarContexto && (
+          <button
+            type="button"
+            onClick={() => setContextoForzado(true)}
+            className="w-full flex items-center gap-3 py-1 text-left hover:bg-bg-alt/50 rounded transition-colors duration-fast"
+          >
+            {(( espacio.fotosEspacio ?? [] )[0] ?? ( espacio.fotosDisenio ?? [] )[0]) ? (
+              // eslint-disable-next-line @next/next/no-img-element -- URLs mock/blob:, no assets estáticos optimizables
+              <img src={( espacio.fotosEspacio ?? [] )[0] ?? ( espacio.fotosDisenio ?? [] )[0]} alt="" className="w-10 h-10 rounded object-cover border border-border-subtle flex-shrink-0" />
+            ) : (
+              <div className="w-10 h-10 rounded border border-dashed border-border-subtle flex-shrink-0" />
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-text-muted truncate">{espacio.descripcion || '(sin descripción)'}</p>
+              {nombresAcabadosDelEspacio.length > 0 && (
+                <p className="text-[11px] text-text-muted truncate">{nombresAcabadosDelEspacio.join(', ')}</p>
+              )}
+            </div>
+            {artefactosList.length > 0 && (
+              <span className="text-[11px] text-text-muted shrink-0 font-mono">
+                {artefactosList.length} artefacto{artefactosList.length === 1 ? '' : 's'}
+                {artefactosList.some((a) => a.requiereVerificacion) ? ' · pendiente' : ''}
+              </span>
+            )}
+            <span
+              className="p-1 rounded text-text-muted hover:text-gold-600 flex-shrink-0"
+              aria-label="Editar contexto del espacio"
+              title="Editar contexto del espacio"
+            >
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="M11.5 2.5l2 2L5 13l-2.5.5.5-2.5 8.5-8.5z" strokeLinejoin="round" strokeLinecap="round" />
+              </svg>
+            </span>
+          </button>
+        )}
+
+        {mostrarContexto && (
+          <div className="space-y-4">
+            <FormDetallesEspacio
+              espacio={espacio}
+              onGuardado={() => setContextoForzado(false)}
+            />
+
+            <div className="border-t border-border-subtle pt-3">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Artefactos del espacio</p>
+                <button
+                  type="button"
+                  onClick={() => { setMostrarFormArtefacto(!mostrarFormArtefacto); setEditarArtefactoId(null) }}
+                  className="text-xs text-gold-600 hover:text-gold-700 transition-colors duration-fast"
+                >
+                  {mostrarFormArtefacto ? 'Cancelar' : '+ Artefacto'}
+                </button>
+              </div>
+
+              {mostrarFormArtefacto && (
+                <FormArtefacto
+                  espacioId={espacio.id}
+                  onGuardado={() => setMostrarFormArtefacto(false)}
+                  onCancelar={() => setMostrarFormArtefacto(false)}
+                />
+              )}
+
+              {artefactosList.length === 0 && !mostrarFormArtefacto && (
+                <p className="text-xs text-text-muted italic py-1">Sin artefactos registrados.</p>
+              )}
+
+              {artefactosList.map((artefacto) => {
+                const editando = editarArtefactoId === artefacto.id
+                const urlsFotosArtefacto = urlsDe(artefacto.fotoUrls)
+                const numFotos = urlsFotosArtefacto.length
+                const numArchivos = artefacto.archivosUrls?.length ?? 0
+                const artefactoConExtras = Boolean(artefacto.descripcion) || numFotos > 0 || numArchivos > 0
+                return (
+                  <div key={artefacto.id} className="border-b border-border-subtle/50 pb-2 last:pb-0 last:border-0">
+                    {editando ? (
+                      <FormArtefactoEdicion
+                        artefacto={artefacto}
+                        onGuardado={() => setEditarArtefactoId(null)}
+                      />
+                    ) : (
+                      <>
+                      <div
+                        className="flex items-start justify-between text-sm cursor-pointer hover:bg-bg-alt/50 rounded px-2 py-1 -mx-2 transition-colors duration-fast"
+                        onClick={() => setEditarArtefactoId(artefacto.id)}
+                        title="Clic para editar"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Badge tone={
+                            artefacto.categoria === 'determinante' ? 'info' :
+                            artefacto.categoria === 'bloqueante' ? 'danger' :
+                            artefacto.categoria === 'electrodomestico' ? 'warning' :
+                            'neutral'
+                          }>
+                            {artefacto.categoria === 'determinante' ? 'Determinante' :
+                             artefacto.categoria === 'bloqueante' ? 'Bloqueante' :
+                             artefacto.categoria === 'electrodomestico' ? 'Electrodom.' :
+                             artefacto.categoria === 'obra_civil' ? 'Obra civil' :
+                             'Serv. tercero'}
+                          </Badge>
+                          <span className="text-text-heading truncate">
+                            {artefacto.tipoSpecifique || '(sin descripción)'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+                          {artefacto.ubicacion && (
+                            <span className="text-xs text-text-muted">{artefacto.ubicacion}</span>
+                          )}
+                          {artefacto.dimensionesMm && (
+                            <span className="text-xs text-text-muted font-mono">{artefacto.dimensionesMm}</span>
+                          )}
+                          {numFotos > 0 && (
+                            <span className="text-[10px] font-mono text-text-muted" title="Fotos">{numFotos} foto(s)</span>
+                          )}
+                          {numArchivos > 0 && (
+                            <span className="text-[10px] font-mono text-text-muted" title="Archivos">{numArchivos} archivo(s)</span>
+                          )}
+                          {artefacto.requiereVerificacion ? (
+                            <Badge tone="warning">Pendiente</Badge>
+                          ) : (
+                            <Badge tone="info">Validado</Badge>
+                          )}
+                        </div>
+                      </div>
+                      {artefactoConExtras && (
+                        <div className="-mx-2 mt-0.5 space-y-1 rounded bg-bg-alt/30 px-2 py-1">
+                          {artefacto.descripcion && (
+                            <p className="text-xs text-text-muted line-clamp-2">{artefacto.descripcion}</p>
+                          )}
+                          {numFotos > 0 && (
+                            <div className="flex items-center gap-1">
+                              {urlsFotosArtefacto.slice(0, 8).map((url, fotoIdx) => (
+                                <button
+                                  key={url}
+                                  type="button"
+                                  onClick={() => setZoomFotosArtefacto({ urls: urlsFotosArtefacto, index: fotoIdx })}
+                                  aria-label={`Ver foto ${fotoIdx + 1} del artefacto ampliada`}
+                                  title="Clic para ampliar"
+                                  className="h-10 w-10 overflow-hidden rounded-sm border border-border-subtle bg-bg-paper cursor-zoom-in transition-opacity hover:opacity-80"
+                                >
+                                  {/* eslint-disable-next-line @next/next/no-img-element -- miniaturas de artefacto en el listado del cotizador */}
+                                  <img src={url} alt="" className="h-full w-full object-cover" />
+                                </button>
+                              ))}
+                              {numFotos > 8 && (
+                                <span className="text-[10px] font-mono text-text-muted">+{numFotos - 8}</span>
+                              )}
+                            </div>
+                          )}
+                          {numArchivos > 0 && (
+                            <div className="flex flex-wrap items-center gap-1">
+                              {artefacto.archivosUrls.slice(0, 3).map((url) => (
+                                <a
+                                  key={url}
+                                  href={url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  title={url}
+                                  className="rounded-sm bg-gold-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-gold-700 transition-colors duration-fast hover:bg-gold-500/25"
+                                >
+                                  {extensionArchivoUrl(url)}
+                                </a>
+                              ))}
+                              {numArchivos > 3 && (
+                                <span className="text-[10px] font-mono text-text-muted">+{numArchivos - 3}</span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      </>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Items (Tabla) — solo el objeto de contrato real; los referenciales viven abajo, en su propia zona */}
+      <div className="border-t border-border-subtle pt-3">
+        <div className="flex items-center justify-between mb-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Ítems</p>
+          {/* 2026-10-01 (diagnóstico UX, ronda 2): antes los 3 botones compartían el mismo peso
+              visual ghost -- ninguno se leía como "la acción principal de esta sección" pese a
+              que buscar en catálogo es, por lejos, la más frecuente (feedback directo de
+              Javier: "no se diseñó" esa jerarquía). "+ Ítem de catálogo" pasa a secondary
+              (bordeado, más peso) y va primero; Grupo/Ítem Libre quedan ghost detrás. */}
+          {/* t-160 (2026-10-29): rediseño UX — botón principal + dropdown menu */}
+          <div className="relative flex gap-2" ref={dropdownAñadirRef}>
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => { setModoBusquedaItem('normal'); setBusquedaEsReferencial(false) }}
+              className="text-xs"
+              title="Buscar un producto del catálogo"
+            >
+              + Añadir item
+            </Button>
+            <button
+              type="button"
+              onClick={() => setMenuAñadirAbierto((v) => !v)}
+              className="p-2 rounded border border-border-subtle hover:border-gold-400 hover:bg-bg-alt text-text-muted hover:text-gold-600 transition-all duration-fast"
+              aria-label="Opciones adicionales para agregar ítems"
+              title="Más opciones (Crear producto, Grupo)"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                <circle cx="8" cy="3" r="1.5" />
+                <circle cx="8" cy="8" r="1.5" />
+                <circle cx="8" cy="13" r="1.5" />
+              </svg>
+            </button>
+            {menuAñadirAbierto && (
+              <div className="absolute right-0 top-full mt-1 w-48 bg-bg-raised border border-border-subtle rounded shadow-md z-20 py-1">
+                <button
+                  type="button"
+                  onClick={() => { setModoBusquedaItem('normal'); setBusquedaEsReferencial(false); setMenuAñadirAbierto(false) }}
+                  className="w-full text-left px-4 py-2 text-xs text-text-heading hover:bg-bg-alt transition-colors duration-fast"
+                  title="Buscar producto del catálogo"
+                >
+                  Catálogo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setCreandoItemLibre(true); setItemLibreEsRef(false); setMenuAñadirAbierto(false) }}
+                  className="w-full text-left px-4 py-2 text-xs text-text-heading hover:bg-bg-alt transition-colors duration-fast"
+                  title="Agregar ítem especial o a medida"
+                >
+                  Ítem Libre
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setCreandoGrupoPadreId(null); setNombreNuevoGrupo(''); setMenuAñadirAbierto(false) }}
+                  className="w-full text-left px-4 py-2 text-xs text-text-heading hover:bg-bg-alt transition-colors duration-fast"
+                  title="Agrupar ítems (Grupo → Subgrupo → Ítems)"
+                >
+                  Grupo
+                </button>
+                <div className="border-t border-border-subtle my-1" />
+                <button
+                  type="button"
+                  onClick={() => { setCrearProducto({}); setMenuAñadirAbierto(false) }}
+                  className="w-full text-left px-4 py-2 text-xs text-text-heading hover:bg-bg-alt transition-colors duration-fast"
+                  title="Crear producto nuevo en el catálogo"
+                >
+                  Crear producto
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {creandoGrupoPadreId === null && (
+          <div className="flex items-center gap-2 mb-3">
+            <input
+              type="text"
+              autoFocus
+              value={nombreNuevoGrupo}
+              onChange={(e) => setNombreNuevoGrupo(e.target.value)}
+              placeholder="Nombre del grupo (ej: Cocina alta, Módulos bajos)"
+              className="flex-1 rounded-sm border border-border-subtle bg-bg-paper px-2.5 py-1.5 text-xs text-text-heading focus:border-brand focus:outline-none"
+            />
+            <Button
+              variant="primary"
+              size="md"
+              disabled={!nombreNuevoGrupo.trim()}
+              onClick={async () => {
+                await store.gruposItem.crear(espacio.id, nombreNuevoGrupo.trim(), null)
+                setCreandoGrupoPadreId(undefined)
+                setNombreNuevoGrupo('')
+              }}
+            >
+              Crear
+            </Button>
+            <Button variant="ghost" size="md" onClick={() => setCreandoGrupoPadreId(undefined)}>Cancelar</Button>
+          </div>
+        )}
+
+        {itemsContractuales.length === 0 && modoBusquedaItem !== 'normal' && (
+          <p className="text-sm text-text-muted py-2 italic">Sin ítems en esta variante.</p>
+        )}
+
+        {modoBusquedaItem === 'normal' && (
+          <>
+            {isMobile ? (
+            // Bottom Sheet de búsqueda de catálogo (móvil): foco de teclado, overlay flotante inferior.
+            <div className="fixed inset-0 z-[70] flex flex-col bg-black/40 backdrop-blur-sm">
+              {/* Overlay para cerrar al hacer clic fuera */}
+              <button
+                type="button"
+                onClick={() => setModoBusquedaItem('off')}
+                className="absolute inset-0 z-10"
+                aria-label="Cerrar búsqueda de catálogo"
+              />
+              {/* Panel del bottom sheet */}
+              <div className="absolute bottom-0 left-0 right-0 z-20 h-full sm:h-auto sm:max-h-[60vh] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 bg-bg-raised rounded-t-2xl sm:rounded-2xl border-t border-t-border-subtle sm:border shadow-2xl flex flex-col overflow-hidden">
+                <div className="p-4 border-b border-border-subtle bg-bg-paper flex items-center justify-between">
+                  <span className="font-semibold text-text-heading">Buscar en catálogo</span>
+                  <button
+                    type="button"
+                    onClick={() => setModoBusquedaItem('off')}
+                    className="p-1.5 text-text-muted hover:text-gold-600 rounded hover:bg-bg-alt"
+                    aria-label="Cerrar búsqueda"
+                  >
+                    <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                      <path d="M6 6L10 10M10 6L6 10" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </button>
+                </div>
+                <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                  <div id={`panel-busqueda-item-${espacio.id}`} className={`space-y-2 ${busquedaEsReferencial ? 'border-dashed border-gold-400 bg-gold-50/30 p-2 rounded' : grupoAñadiendo ? 'border-dashed border-blue-400 bg-blue-50/30 p-2 rounded' : ''}`}>
+                    {busquedaEsReferencial && (
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-gold-700">
+                        Agregando a Presupuesto Adicional — no cuenta en el contrato
+                      </p>
+                    )}
+                    {grupoAñadiendo && (
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-700">
+                        Agregando dentro del grupo — se anidarán automáticamente
+                      </p>
+                    )}
+                    <SmartSearch
+                      items={catalogo.map(p => ({ id: p.id, sku: p.sku, descripcion: p.descripcion, tipo: p.tipo, precioPublico: p.precioPublico, precioDirecto: p.precioDirecto, categoriaComercial: p.categoriaComercial }))}
+                      onSelect={(producto) => {
+                        // 2026-10-01: id generado ANTES de disparar la mutación -- se engancha al mismo
+                        // id que usa la actualización optimista de caché (síncrona, antes de cualquier
+                        // round-trip de red), así el resaltado de la fila nueva no espera al servidor
+                        // (bug real reportado por Javier: "el feedback de agregación tarda mucho en salir").
+                        const id = crypto.randomUUID()
+                        void store.items.crear({
+                          id,
+                          varianteId: espacio.id,
+                          catalogoId: producto.id,
+                          nombrePersonalizado: null,
+                          cantidad: '1',
+                          precioUnitario: producto.precioPublico ?? '0',
+                          esReferencial: busquedaEsReferencial,
+                          grupoItemId: grupoAñadiendo ?? undefined,
+                        })
+                        // Móvil: la hoja queda abierta para agregar varios ítems seguidos (se cierra con "Listo").
+                        setGrupoAñadiendo(null)
+                        if (!isMobile) setModoBusquedaItem('off')
+                      }}
+                      onCreateNew={(descripcion) => {
+                        setCrearProducto({ descripcion })
+                        setModoBusquedaItem('off')
+                      }}
+                      createActionLabel={(q) => `+ Crear producto "${q}"`}
+                      placeholder="Buscar en catálogo..."
+                      label="Producto"
+                      allowCreate
+                      contexto="cotizador-items"
+                    />
+                    {/* 2026-09-30 (diagnóstico UX): checkbox explícito para el caso de entrar por
+                        "+ Ítem de catálogo" y decidir ahí mismo que es referencial -- complementa, no
+                        reemplaza, el camino directo de "+ Presupuesto adicional" (ver sección de abajo). */}
+                    <label className="flex items-center gap-2 text-xs text-gold-700 cursor-pointer w-fit rounded border border-dashed border-gold-300 bg-gold-50/40 px-2 py-1.5">
+                      <input
+                        type="checkbox"
+                        checked={busquedaEsReferencial}
+                        onChange={(e) => setBusquedaEsReferencial(e.target.checked)}
+                        className="rounded text-gold-500 focus:ring-gold-400"
+                      />
+                      <span>Es referencial (presupuesto adicional, no cuenta en el contrato)</span>
+                    </label>
+                  </div>
+                </div>
+                <div className="p-4 border-t border-border-subtle bg-bg-paper">
+                  <button
+                    type="button"
+                    onClick={() => setModoBusquedaItem('off')}
+                    className="w-full py-3 rounded bg-gold-600 text-white font-medium hover:bg-gold-700 transition-colors"
+                  >
+                    Listo
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            // Escritorio: panel inline sin overlay (HEAD~3).
+            <div className="mb-3 space-y-2 rounded border border-border-subtle p-2 bg-bg-raised">
+              <div className="flex items-center justify-between mb-2">
+                <span className="font-semibold text-text-heading">Buscar en catálogo</span>
+                <button
+                  type="button"
+                  onClick={() => setModoBusquedaItem('off')}
+                  className="text-xs text-text-muted underline underline-offset-4 hover:text-gold-600"
+                  aria-label="Cerrar búsqueda de catálogo"
+                >
+                  Cerrar
+                </button>
+              </div>
+              <div id={`panel-busqueda-item-${espacio.id}`} className={`space-y-2 ${busquedaEsReferencial ? 'border-dashed border-gold-400 bg-gold-50/30 p-2 rounded' : grupoAñadiendo ? 'border-dashed border-blue-400 bg-blue-50/30 p-2 rounded' : ''}`}>
+                {busquedaEsReferencial && (
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-gold-700">
+                    Agregando a Presupuesto Adicional — no cuenta en el contrato
+                  </p>
+                )}
+                {grupoAñadiendo && (
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-700">
+                    Agregando dentro del grupo — se anidarán automáticamente
+                  </p>
+                )}
+                <SmartSearch
+                  items={catalogo.map(p => ({ id: p.id, sku: p.sku, descripcion: p.descripcion, tipo: p.tipo, precioPublico: p.precioPublico, precioDirecto: p.precioDirecto, categoriaComercial: p.categoriaComercial }))}
+                  onSelect={(producto) => {
+                    const id = crypto.randomUUID()
+                    void store.items.crear({
+                      id,
+                      varianteId: espacio.id,
+                      catalogoId: producto.id,
+                      nombrePersonalizado: null,
+                      cantidad: '1',
+                      precioUnitario: producto.precioPublico ?? '0',
+                      esReferencial: busquedaEsReferencial,
+                      grupoItemId: grupoAñadiendo ?? undefined,
+                    })
+                    setModoBusquedaItem('off')
+                    setGrupoAñadiendo(null)
+                  }}
+                  onCreateNew={(descripcion) => {
+                    setCrearProducto({ descripcion })
+                    setModoBusquedaItem('off')
+                  }}
+                  createActionLabel={(q) => `+ Crear producto "${q}"`}
+                  placeholder="Buscar en catálogo..."
+                  label="Producto"
+                  allowCreate
+                  contexto="cotizador-items"
+                />
+                <label className="flex items-center gap-2 text-xs text-gold-700 cursor-pointer w-fit rounded border border-dashed border-gold-300 bg-gold-50/40 px-2 py-1.5">
+                  <input
+                    type="checkbox"
+                    checked={busquedaEsReferencial}
+                    onChange={(e) => setBusquedaEsReferencial(e.target.checked)}
+                    className="rounded text-gold-500 focus:ring-gold-400"
+                  />
+                  <span>Es referencial (presupuesto adicional, no cuenta en el contrato)</span>
+                </label>
+              </div>
+            </div>
+          )}
+          </>
+          )}
+        
+        {(() => {
+          const renderItemRow = (item: ItemVariante) => {
+          const prod = item.catalogoId ? productMap.get(item.catalogoId) : undefined
+          const cantidadNum = parseNum(item.cantidad)
+          const precioNum = parseNum(item.precioUnitario)
+          const total = cantidadNum * precioNum
+          return (
+            <div
+              key={item.id}
+              id={`item-row-${item.id}`}
+              className={`
+                flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-0 text-sm relative ${itemDropdownAbierto === item.id ? 'z-50' : ''}
+                ${isMobile
+                  ? 'border-l-3 border-gold-300 bg-surface-50 px-3 py-2 mb-2'
+                  : 'sm:border-b sm:border-border-subtle/50 sm:border-l-0 sm:bg-transparent sm:pb-4 sm:pt-2 sm:pb-2 sm:pt-0 sm:last:pb-0 sm:last:border-0 sm:rounded sm:transition-colors sm:duration-500'}
+              `}
+              // Móvil: tocar el cuerpo de la fila abre la edición del ítem. Los controles
+              // (± , cantidad, precio, ⋮, checkbox) son elementos propios y no disparan esto.
+              // Se eliminó el "deslizar para editar": su panel de acciones absoluto cubría
+              // la fila entera y bloqueaba el − / + / cantidad en el celular.
+              onClick={isMobile
+                ? (e) => {
+                    if ((e.target as HTMLElement).closest('button, input, select, textarea, a, [role="option"]')) return
+                    setModalItemId(item.id)
+                  }
+                : undefined}
+              aria-label={`Ítem ${item.nombrePersonalizado ?? prod?.descripcion ?? 'sin nombre'}`}
+            >
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-3 sm:gap-2">
+                  {/* t-160: checkbox para selección múltiple */}
+                  <input
+                    type="checkbox"
+                    checked={itemsSeleccionados.has(item.id)}
+                    onChange={() => toggleItemSelection(item.id)}
+                    aria-label={`Seleccionar ${item.nombrePersonalizado ?? 'ítem'}`}
+                    className="shrink-0 w-4 h-4 rounded text-gold-500 cursor-pointer"
+                  />
+                  <ItemMiniatura producto={prod} fotoUrl={item.fotoUrl} onClick={() => setModalItemId(item.id)} />
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-text-heading text-base sm:text-sm font-medium sm:font-normal truncate">
+                      {item.nombrePersonalizado ?? prod?.descripcion ?? 'Ítem sin catálogo'}
+                    </span>
+                    {item.comentario && (
+                      <input
+                        type="text"
+                        value={item.comentario}
+                        onChange={(e) => actualizarComentario(item.id, e.target.value)}
+                        placeholder="Comentario del ítem…"
+                        className="w-full border-b border-border-subtle bg-transparent px-0 py-0.5 text-[10px] text-text-muted focus:border-brand focus:ring-0 placeholder-text-text-muted/40"
+                        aria-label={`Comentario ${item.nombrePersonalizado ?? item.id}`}
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2 w-full sm:w-auto mt-3 sm:mt-0 bg-surface-100 sm:bg-transparent p-3 sm:p-0 rounded border border-border-subtle/50 sm:border-0">
+                <div className="grid grid-cols-12 sm:flex items-center gap-2 w-full sm:w-auto">
+                  <div className="col-span-3 sm:w-28">
+                    {isMobile ? (
+                      <div className="flex items-center justify-between gap-1 w-full border rounded border-border-subtle bg-bg-paper">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const n = Math.max(0, parseNum(item.cantidad) - 1)
+                            void actualizarItem(item.id, 'cantidad', String(n))
+                          }}
+                          disabled={parseNum(item.cantidad) <= 0}
+                          aria-label={`Disminuir cantidad de ${prod?.descripcion ?? item.id}`}
+                          className="min-h-11 min-w-11 flex items-center justify-center text-lg text-text-muted hover:text-gold-600 hover:bg-bg-alt rounded-l disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          −
+                        </button>
+                        {/* Móvil: la cantidad es editable (teclado decimal, ej. 2,5 m²). Antes era un span fijo. */}
+                        <NumberInput
+                          value={item.cantidad}
+                          onChange={(v) => actualizarItem(item.id, 'cantidad', v)}
+                          step={1}
+                          min={0}
+                          label=""
+                          inputMode="decimal"
+                          className="w-14 text-center font-mono text-sm"
+                          aria-label={`Cantidad ${prod?.descripcion ?? item.id}`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const n = parseNum(item.cantidad) + 1
+                            void actualizarItem(item.id, 'cantidad', String(n))
+                          }}
+                          aria-label={`Aumentar cantidad de ${prod?.descripcion ?? item.id}`}
+                          className="min-h-11 min-w-11 flex items-center justify-center text-lg text-text-muted hover:text-gold-600 hover:bg-bg-alt rounded-r"
+                        >
+                          +
+                        </button>
+                      </div>
+                    ) : (
+                      <NumberInput
+                        value={item.cantidad}
+                        onChange={(v) => actualizarItem(item.id, 'cantidad', v)}
+                        step={0.1}
+                        min={0}
+                        label=""
+                        className="w-full text-right font-mono text-sm"
+                        aria-label={`Cantidad ${prod?.descripcion ?? item.id}`}
+                      />
+                    )}
+                  </div>
+                  <div className="col-span-1 text-center text-text-muted text-xs">×</div>
+                  <div className="col-span-4 sm:w-28">
+                    <MoneyInput
+                      value={item.precioUnitario}
+                      onChange={(v) => actualizarItem(item.id, 'precioUnitario', v)}
+                      label=""
+                      className="w-full text-right font-mono text-sm"
+                      aria-label={`Precio ${prod?.descripcion ?? item.id}`}
+                    />
+                  </div>
+                  <div className="col-span-4 text-right">
+                    <span className="font-mono text-sm font-semibold text-text-heading">
+                      {formatCurrency(total)}
+                    </span>
+                  </div>
+                </div>
+                {/* Fase V: ⋮ abre Action Sheet flotante inferior en móvil en lugar de dropdown estático */}
+                <div className="flex items-center justify-end gap-1 flex-shrink-0">
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setItemDropdownAbierto(itemDropdownAbierto === item.id ? null : item.id)
+                      }}
+                      aria-label="Más opciones"
+                      title="Editar, mover, anidar, eliminar"
+                      className="p-3 text-text-muted hover:text-gold-600 rounded hover:bg-bg-alt transition-colors duration-fast"
+                    >
+                      <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor">
+                        <circle cx="8" cy="3" r="1.5" />
+                        <circle cx="8" cy="8" r="1.5" />
+                        <circle cx="8" cy="13" r="1.5" />
+                      </svg>
+                    </button>
+                    {itemDropdownAbierto === item.id && (
+                      <>
+                        {isMobile ? (
+                          <MobileActionSheet open onClose={() => setItemDropdownAbierto(null)} title="Opciones del ítem">
+                            <div className="space-y-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setModalItemId(item.id)
+                                    setItemDropdownAbierto(null)
+                                  }}
+                                  className="w-full text-left px-4 py-3 text-sm text-text-heading hover:bg-bg-alt border-b border-border-subtle/50 last:border-0"
+                                  title="Editar ítem"
+                                >
+                                  Editar ítem
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const nombre = item.nombrePersonalizado ?? prod?.descripcion ?? 'Ítem'
+                                    actualizarItem(item.id, 'esReferencial', !item.esReferencial)
+                                    mostrarInfo(`"${nombre}" movido a ${item.esReferencial ? 'Ítems' : 'Presupuesto Adicional'}.`, {
+                                      etiqueta: 'Deshacer',
+                                      onClick: () => actualizarItem(item.id, 'esReferencial', !item.esReferencial),
+                                    })
+                                    setItemDropdownAbierto(null)
+                                  }}
+                                  className="w-full text-left px-4 py-3 text-sm text-text-heading hover:bg-bg-alt border-b border-border-subtle/50 last:border-0"
+                                  title="Mover a ítems o presupuesto"
+                                >
+                                  ↔ Mover a {item.esReferencial ? 'Ítems' : 'Presupuesto'}
+                                </button>
+                                <div className="border-t border-border-subtle my-2" />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setItemAnidando(item.id)
+                                    setItemDropdownAbierto(null)
+                                  }}
+                                  className="w-full text-left px-4 py-3 text-sm text-text-heading hover:bg-bg-alt border-b border-border-subtle/50 last:border-0"
+                                  title="Anidar este item en un grupo"
+                                >
+                                  Anidar en grupo
+                                </button>
+                                <div className="border-t border-border-subtle my-2" />
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await store.items.eliminar(item.id)
+                                    setItemDropdownAbierto(null)
+                                  }}
+                                  className="w-full text-left px-4 py-3 text-sm text-text-heading hover:bg-bg-alt border-b border-border-subtle/50 last:border-0 text-red-600 font-medium"
+                                  title="Eliminar ítem"
+                                >
+                                  <Trash2 className="w-4 h-4" /> Eliminar ítem
+                                </button>
+                              </div>
+                          </MobileActionSheet>
+                        ) : (
+                          <div className="absolute right-0 top-full mt-1 w-44 bg-bg-raised border border-border-subtle rounded shadow-md z-50 py-1" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setModalItemId(item.id)
+                                setItemDropdownAbierto(null)
+                              }}
+                              className="w-full text-left px-4 py-2 text-xs text-text-heading hover:bg-bg-alt transition-colors duration-fast"
+                            >
+                              Editar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const nombre = item.nombrePersonalizado ?? prod?.descripcion ?? 'Ítem'
+                                actualizarItem(item.id, 'esReferencial', !item.esReferencial)
+                                mostrarInfo(`"${nombre}" movido a ${item.esReferencial ? 'Ítems' : 'Presupuesto Adicional'}.`, {
+                                  etiqueta: 'Deshacer',
+                                  onClick: () => actualizarItem(item.id, 'esReferencial', !item.esReferencial),
+                                })
+                                setItemDropdownAbierto(null)
+                              }}
+                              className="w-full text-left px-4 py-2 text-xs text-text-heading hover:bg-bg-alt transition-colors duration-fast"
+                            >
+                              ↔ Mover a {item.esReferencial ? 'Ítems' : 'Presupuesto'}
+                            </button>
+                            <div className="border-t border-border-subtle my-1" />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setItemAnidando(item.id)
+                                setItemDropdownAbierto(null)
+                              }}
+                              className="w-full text-left px-4 py-2 text-xs text-text-heading hover:bg-bg-alt transition-colors duration-fast"
+                              title="Anidar este item en un grupo"
+                            >
+                              Anidar en grupo
+                            </button>
+                            <div className="border-t border-border-subtle my-1" />
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await store.items.eliminar(item.id)
+                                setItemDropdownAbierto(null)
+                              }}
+                              className="w-full text-left px-4 py-2 text-xs text-text-heading hover:bg-bg-alt transition-colors duration-fast text-red-600 font-medium"
+                              title="Eliminar ítem"
+                            >
+                              <Trash2 className="w-3 h-3" /> Eliminar ítem
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )
+          }
+
+          // t-157: nodo de grupo/subgrupo — se llama a sí mismo para los subgrupos (recursión
+          // libre, sin límite de profundidad, igual que `modulos.padreId` pero en tabla separada).
+          const renderGrupoNodo = (grupo: GrupoItem, nivel: number): ReactElement => {
+            const hijos = hijosDe(grupo.id)
+            const itemsPropios = itemsDelGrupo(grupo.id)
+            return (
+              <div key={grupo.id} className="mb-2 ml-3">
+                {/* t-160: Toolbar de grupo — diseñada para agregar items dentro de este grupo */}
+                <div className="flex items-center justify-between gap-2 border-l-3 border-gold-400 bg-bg-raised/30 px-3 py-2">
+                  <span className="text-xs font-semibold text-text-heading truncate">{grupo.nombre}</span>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <DropdownMenu
+                      items={[
+                        {
+                          id: 'editar-grupo',
+                          label: 'Editar nombre',
+                          onClick: () => setNombreNuevoGrupo(grupo.nombre),
+                          title: 'Editar nombre del grupo',
+                        },
+                        {
+                          id: 'clonar-grupo',
+                          label: 'Clonar grupo',
+                          onClick: async () => {
+                            if (!confirm("¿Clonar este grupo y sus ítems?")) return
+                            const clonado = await store.gruposItem.duplicar(grupo.id)
+                            if (clonado) {
+                              // refresh handled by store reactivity
+                            }
+                          },
+                          title: 'Clonar grupo y sus ítems',
+                        },
+                        {
+                          id: 'publicar-grupo',
+                          label: 'Publicar grupo',
+                          variant: 'secondary',
+                          disabled: grupo.estado === 'permanente',
+                          onClick: async () => {
+                            await actualizarGrupoItemAction(grupo.id, { estado: 'permanente' })
+                          },
+                          title: grupo.estado === 'permanente' ? 'Ya está publicado' : 'Publicar grupo',
+                        },
+                        {
+                          id: 'detalles-grupo',
+                          label: 'Detalles',
+                          onClick: async () => {
+                            setContenedorModal({ grupoId: grupo.id, contenedor: null, cargando: true, error: null })
+                            try {
+                              const contenedor = await Promise.race([
+                                obtenerContenedorDescriptivoGrupoAction(grupo.id),
+                                new Promise<never>((_, reject) =>
+                                  setTimeout(() => reject(new Error('La consulta tardó demasiado. Revisa tu conexión e intenta de nuevo.')), 15000),
+                                ),
+                              ])
+                              setContenedorModal({
+                                grupoId: grupo.id,
+                                contenedor: contenedor ?? null,
+                                cargando: false,
+                                error: null,
+                              })
+                            } catch (err) {
+                              setContenedorModal({
+                                grupoId: grupo.id,
+                                contenedor: null,
+                                cargando: false,
+                                error: err instanceof Error ? err.message : 'No se pudieron cargar los detalles.',
+                              })
+                            }
+                          },
+                          title: 'Ver detalles del grupo',
+                        },
+                        {
+                          id: 'convertir-grupo',
+                          label: 'Convertir a producto',
+                          variant: 'secondary',
+                          onClick: () => {
+                            setCrearProducto({})
+                            setContenedorModal(null)
+                          },
+                          title: 'Convertir grupo a producto del catálogo',
+                        },
+                        {
+                          id: 'eliminar-grupo',
+                          label: 'Eliminar grupo',
+                          variant: 'destructive',
+                          onClick: async () => {
+                            const ok = await store.gruposItem.eliminar(grupo.id)
+                            if (!ok) window.alert('No se puede eliminar: este grupo tiene subgrupos dentro. Elimínalos primero.')
+                            setContenedorModal(null)
+                          },
+                          title: 'Eliminar grupo (los ítems pasan a Sin grupo)',
+                        },
+                      ]}
+                      menuWidth="w-56"
+                    />
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      className="text-xs h-6"
+                      onClick={() => {
+                        setModoBusquedaItem('normal')
+                        setBusquedaEsReferencial(false)
+                        setGrupoAñadiendo(grupo.id)
+                      }}
+                      title="Agregar item dentro de este grupo"
+                    >
+                      + Item
+                    </Button>
+
+                    {/* Menú de opciones del grupo */}
+                    <button
+                      type="button"
+                      onClick={() => { setCreandoGrupoPadreId(grupo.id); setNombreNuevoGrupo('') }}
+                      className="text-[11px] text-gold-600 hover:text-gold-700 px-1.5 py-0.5 rounded transition-colors duration-fast"
+                      title="Crear subgrupo dentro de este grupo"
+                    >
+                      + Sub
+                    </button>
+                  </div>
+                </div>
+                <GrupoDescripcionEditor grupoId={grupo.id} />
+                {creandoGrupoPadreId === grupo.id && (
+                  <div className="flex items-center gap-2 mt-2 ml-2">
+                    <input
+                      type="text"
+                      autoFocus
+                      value={nombreNuevoGrupo}
+                      onChange={(e) => setNombreNuevoGrupo(e.target.value)}
+                      placeholder="Nombre del subgrupo"
+                      className="flex-1 rounded-sm border border-border-subtle bg-bg-paper px-2 py-1 text-xs text-text-heading focus:border-brand focus:outline-none"
+                    />
+                    <Button
+                      variant="primary"
+                      size="md"
+                      disabled={!nombreNuevoGrupo.trim()}
+                      onClick={async () => {
+                        await store.gruposItem.crear(espacio.id, nombreNuevoGrupo.trim(), grupo.id)
+                        setCreandoGrupoPadreId(undefined)
+                        setNombreNuevoGrupo('')
+                      }}
+                    >
+                      Crear
+                    </Button>
+                    <Button variant="ghost" size="md" onClick={() => setCreandoGrupoPadreId(undefined)}>Cancelar</Button>
+                  </div>
+                )}
+                <div className="pl-2 mt-1">
+                  {itemsPropios.map(renderItemRow)}
+                  {hijos.map((h) => renderGrupoNodo(h, nivel + 1))}
+                </div>
+              </div>
+            )
+          }
+
+          const hayGrupos = grupos.length > 0
+
+          return (
+            <>
+              {gruposRaiz.map((g) => renderGrupoNodo(g, 0))}
+              {hayGrupos && itemsSinGrupo.length > 0 && (
+                <div className="mt-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted mb-1">Sin grupo</p>
+                  {itemsSinGrupo.map(renderItemRow)}
+                </div>
+              )}
+              {!hayGrupos && itemsContractuales.map(renderItemRow)}
+
+              {/* t-160 (2026-10-29): menú de acciones en lote — componente reutilizable */}
+              <BulkActionsBar
+                selectedCount={itemsSeleccionados.size}
+                selectedItems={itemsSeleccionados}
+                items={items}
+                onMove={(ids) => {
+                  ids.forEach((id) => {
+                    const item = items.find((i) => i.id === id)
+                    if (item) {
+                      actualizarItem(id, 'esReferencial', !item.esReferencial)
+                    }
+                  })
+                  clearItemSelection()
+                }}
+                onDelete={(ids) => {
+                  ids.forEach((id) => {
+                    void store.items.eliminar(id)
+                  })
+                  clearItemSelection()
+                }}
+                onClear={clearItemSelection}
+              />
+            </>
+          )
+        })()}
+      </div>
+
+      {/* Presupuesto Adicional (Referenciales) — D-09b: reubicado justo debajo de Ítems (2026-08-10, decisión
+          Javier) porque leerlo tras el Subtotal se sentía desconectado de la lista. La distancia ya no es la
+          señal de "no cuenta"; el borde punteado ámbar + el subtítulo explícito de abajo cumplen ese rol ahora. */}
+      <div className="border-t-2 border-dashed border-gold-300 pt-3">
+        <div className="flex items-center justify-between gap-3 mb-2">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-gold-700">Presupuesto Adicional (Referenciales)</p>
+            <p className="text-[11px] text-text-muted">
+              No suma al Subtotal Espacio ni al contrato — estimado informativo.
+            </p>
+          </div>
+          {/* 2026-10-01 (diagnóstico UX, ronda 2): quitar el botón por completo (ronda 1) resolvía
+              la confusión pero no era el diseño correcto -- la idea es jerarquizar con
+              affordances, no borrar caminos (feedback directo de Javier). Este botón vive DENTRO
+              de su sección (proximidad real, Gestalt) y usa el lenguaje visual ámbar/punteado de
+              esta sección, no el gris neutro de los botones de Ítems -- nunca puede leerse como
+              gemelo de "+ Ítem de catálogo" aunque abra el mismo panel de búsqueda (con el modo
+              referencial ya marcado y el panel visiblemente re-coloreado, ver más arriba). */}
+          <button
+            type="button"
+            onClick={() => { setModoBusquedaItem('normal'); setBusquedaEsReferencial(true) }}
+            className="shrink-0 text-xs font-medium text-gold-700 border border-dashed border-gold-400 rounded px-2 py-1.5 hover:bg-gold-50"
+          >
+            + Presupuesto adicional
+          </button>
+        </div>
+
+        {itemsReferenciales.length === 0 ? (
+          <p className="text-xs text-text-muted italic py-1">Sin ítems referenciales.</p>
+        ) : (
+          <>
+            {itemsReferenciales.map((item) => {
+              const prod = item.catalogoId ? productMap.get(item.catalogoId) : undefined
+              const total = parseNum(item.cantidad) * parseNum(item.precioUnitario)
+              return (
+                <div
+                  key={item.id}
+                  id={`item-row-${item.id}`}
+                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-0 text-sm border-b border-border-subtle/50 pb-4 pt-2 sm:pb-2 sm:pt-1 last:pb-0 last:border-0 rounded transition-colors duration-500`}
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-3 sm:gap-2">
+                      {/* Checkbox para selección múltiple */}
+                      <input
+                        type="checkbox"
+                        checked={itemsSeleccionados.has(item.id)}
+                        onChange={() => toggleItemSelection(item.id)}
+                        aria-label={`Seleccionar ${item.nombrePersonalizado ?? 'ítem'}`}
+                        className="shrink-0 w-4 h-4 rounded text-gold-500 cursor-pointer"
+                      />
+                      <ItemMiniatura producto={prod} fotoUrl={item.fotoUrl} onClick={() => setModalItemId(item.id)} />
+                      <span className="w-2 h-2 sm:w-1.5 sm:h-1.5 rounded-full bg-gold-500 flex-shrink-0" title="Referencial" />
+                      <div className="flex flex-col min-w-0">
+                        <span className="text-text-heading text-base sm:text-sm font-medium sm:font-normal truncate">
+                          {item.nombrePersonalizado ?? prod?.descripcion ?? 'Ítem sin catálogo'}
+                        </span>
+                        <div className="flex items-center gap-2 mt-1 sm:mt-0">
+                          <select
+                            value={item.fuenteReferencial ?? ''}
+                            onChange={(e) => actualizarItem(item.id, 'fuenteReferencial', e.target.value)}
+                            className="rounded border border-border-subtle bg-bg-paper px-1.5 py-0.5 text-xs text-text-heading focus:border-gold-400 focus:outline-none h-8 sm:h-6"
+                            aria-label="Fuente del ítem referencial"
+                          >
+                            <option value="">Fuente…</option>
+                            {Object.entries(FUENTE_REFERENCIAL_LABEL).map(([valor, label]) => (
+                              <option key={valor} value={valor}>{label}</option>
+                            ))}
+                          </select>
+                          <GrupoReferencialInput
+                            value={item.grupoReferencial ?? ''}
+                            onChange={(v) => actualizarItem(item.id, 'grupoReferencial', v)}
+                          />
+                          {item.comentario && (
+                            <input
+                              type="text"
+                              value={item.comentario}
+                              onChange={(e) => actualizarComentario(item.id, e.target.value)}
+                              placeholder="Comentario del ítem…"
+                              className="w-full border-b border-border-subtle bg-transparent px-0 py-0.5 text-[10px] text-text-muted focus:border-brand focus:ring-0 placeholder-text-text-muted/40 mt-1 sm:mt-0"
+                              aria-label={`Comentario ${item.nombrePersonalizado ?? item.id}`}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2 w-full sm:w-auto mt-3 sm:mt-0 bg-surface-100 sm:bg-transparent p-3 sm:p-0 rounded border border-border-subtle/50 sm:border-0">
+                    <div className="grid grid-cols-12 sm:flex items-center gap-2 w-full sm:w-auto">
+                      <div className="col-span-3 sm:w-20">
+                        <NumberInput
+                          value={item.cantidad}
+                          onChange={(v) => actualizarItem(item.id, 'cantidad', v)}
+                          step={0.1}
+                          min={0}
+                          label=""
+                          className="w-full text-right font-mono text-sm"
+                          aria-label={`Cantidad ${prod?.descripcion ?? item.id}`}
+                        />
+                      </div>
+                      <div className="col-span-1 text-center text-text-muted text-xs">×</div>
+                      <div className="col-span-4 sm:w-28">
+                        <MoneyInput
+                          value={item.precioUnitario}
+                          onChange={(v) => actualizarItem(item.id, 'precioUnitario', v)}
+                          label=""
+                          className="w-full text-right font-mono text-sm"
+                          aria-label={`Precio ${prod?.descripcion ?? item.id}`}
+                        />
+                      </div>
+                      <div className="col-span-4 text-right">
+                        <span className="font-mono text-sm font-semibold text-text-heading">
+                          {formatCurrency(total)}
+                        </span>
+                      </div>
+                    </div>
+                    {/* Acciones simplificadas */}
+                    <div className="flex items-center justify-end gap-1 mt-2 pt-2 border-t border-border-subtle/50 sm:mt-0 sm:pt-0 sm:border-0 flex-shrink-0">
+                      {/* Delete button */}
+                      <button
+                        type="button"
+                        onClick={async () => await store.items.eliminar(item.id)}
+                        aria-label={`Eliminar ${item.nombrePersonalizado ?? 'ítem'}`}
+                        title="Eliminar"
+                        className="p-2 sm:p-1 text-text-muted hover:text-red-500 rounded transition-colors duration-fast"
+                      >
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                          <path d="M2.5 4h11M6.2 4V2.6h3.6V4M3.8 4l.65 9.3h7.1L12.2 4" strokeLinecap="round" strokeLinejoin="round" />
+                          <path d="M6.6 7v4M9.4 7v4" strokeLinecap="round" />
+                        </svg>
+                      </button>
+
+                      {/* Options dropdown */}
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setItemDropdownAbierto(itemDropdownAbierto === item.id ? null : item.id)
+                          }}
+                          aria-label="Más opciones"
+                          title="Editar, mover"
+                          className="p-2 sm:p-1 text-text-muted hover:text-gold-600 rounded transition-colors duration-fast"
+                        >
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                            <circle cx="8" cy="3" r="1.5" />
+                            <circle cx="8" cy="8" r="1.5" />
+                            <circle cx="8" cy="13" r="1.5" />
+                          </svg>
+                        </button>
+                        {itemDropdownAbierto === item.id && (
+                      <div className="absolute top-full mt-1 w-full md:w-44 md:left-auto md:right-0 border border-border-subtle bg-bg-raised rounded shadow-md z-20 py-1" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setModalItemId(item.id)
+                                setItemDropdownAbierto(null)
+                              }}
+                              className="w-full text-left px-4 py-2 text-xs text-text-heading hover:bg-bg-alt transition-colors duration-fast"
+                            >
+                              Editar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const nombre = item.nombrePersonalizado ?? prod?.descripcion ?? 'Ítem'
+                                actualizarItem(item.id, 'esReferencial', false)
+                                mostrarInfo(`"${nombre}" movido a Ítems — ahora cuenta en el contrato.`, {
+                                  etiqueta: 'Deshacer',
+                                  onClick: () => actualizarItem(item.id, 'esReferencial', true),
+                                })
+                                setItemDropdownAbierto(null)
+                              }}
+                              className="w-full text-left px-4 py-2 text-xs text-text-heading hover:bg-bg-alt transition-colors duration-fast"
+                            >
+                              ↔ Mover a Ítems
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+            <div className="flex justify-between text-sm font-semibold mt-2 border-t border-border-subtle pt-2">
+              <span className="text-text-heading">Total Referencial</span>
+              <span className="font-mono text-gold-600">{formatCurrency(totalReferencial)}</span>
+            </div>
+            <p className="text-[11px] text-text-muted italic mt-1">No incluido en el contrato — inversión estimada informativa para el cliente.</p>
+          </>
+        )}
+      </div>
+
+      {/* Subtotal Espacio (Materiales + MO) */}
+      <div className="border-t border-border-subtle pt-3">
+        <p className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-2">Subtotal Espacio</p>
+        <div className="flex justify-between text-sm">
+          <span className="text-text-muted">Materiales</span>
+          <span className="font-mono text-text-heading">{formatCurrency(subtotalItems)}</span>
+        </div>
+        <div className="flex justify-between text-sm mt-1">
+          <span className="text-text-muted">Mano de Obra</span>
+          <span className="font-mono text-text-heading">{formatCurrency(moSubtotal)}</span>
+        </div>
+        <div className="flex justify-between text-sm font-semibold mt-1 border-t border-border-subtle pt-2">
+          <span className="text-text-heading">Total Espacio</span>
+          <span className="font-mono text-text-heading">{formatCurrency(subtotalItems + moSubtotal)}</span>
+        </div>
+      </div>
+
+      <div className="border-t border-border-subtle pt-3">
+        <p className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-4 sm:mb-2">Jornadas de Mano de Obra</p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-2">
+          <NumberInput
+            label="Desarrollo"
+            step="0.5"
+            min="0"
+            className="w-full sm:w-24 h-12 sm:h-8 text-right font-mono"
+            value={jornadas.dev}
+            onChange={(v) => onUpdateJornadas(espacio.id, 'dev', v)}
+            aria-label={`Jornadas desarrollo ${espacio.nombreEspacio}`}
+          />
+          <NumberInput
+            label="Ensamblaje"
+            step="0.5"
+            min="0"
+            className="w-full sm:w-24 h-12 sm:h-8 text-right font-mono"
+            value={jornadas.ens}
+            onChange={(v) => onUpdateJornadas(espacio.id, 'ens', v)}
+            aria-label={`Jornadas ensamblaje ${espacio.nombreEspacio}`}
+          />
+          <NumberInput
+            label="Instalación"
+            step="0.5"
+            min="0"
+            className="w-full sm:w-24 h-12 sm:h-8 text-right font-mono"
+            value={jornadas.inst}
+            onChange={(v) => onUpdateJornadas(espacio.id, 'inst', v)}
+            aria-label={`Jornadas instalación ${espacio.nombreEspacio}`}
+          />
+        </div>
+          <div className="mt-2 flex justify-between items-center border-t border-border-subtle pt-2">
+            <span className="text-[11px] text-text-muted">Total MO (jornadas × tarifa):</span>
+            <span className="font-mono text-xs font-medium text-brand">{formatCurrency(moSubtotal)}</span>
+          </div>
+        </div>
+
+      {modalItem && (
+        <ItemEditorModal
+          item={modalItem}
+          producto={modalProd}
+          catalogo={catalogo}
+          grupos={grupos}
+          onClose={() => setModalItemId(null)}
+          onSave={async (cambios) => {
+            await store.items.actualizar(modalItem.id, cambios)
+          }}
+          onReemplazarProducto={async (nuevoProducto, mantenerPrecioActual) => {
+            const nuevoPrecio = mantenerPrecioActual
+              ? modalItem.precioUnitario
+              : (nuevoProducto.precioPublico ?? modalItem.precioUnitario)
+            await store.items.actualizar(modalItem.id, {
+              catalogoId: nuevoProducto.id,
+              nombrePersonalizado: null,
+              precioUnitario: nuevoPrecio,
+            })
+          }}
+          onEliminar={async () => {
+            await store.items.eliminar(modalItem.id)
+          }}
+          onEditarProducto={(producto) => setProductoAEditar(producto)}
+        />
+      )}
+
+      {/* Modal de detalles del grupo (Compartido con espacio vía ContenedorDescriptivo) */}
+      {contenedorModal && (
+        <Modal
+          open={true}
+          onClose={() => setContenedorModal(null)}
+          title={contenedorModal.cargando ? 'Cargando detalles…' : `Detalles del grupo`}
+          maxWidthClassName="max-w-2xl"
+        >
+          {contenedorModal.cargando ? (
+            <p className="text-xs text-text-muted italic">Cargando detalles del grupo…</p>
+          ) : contenedorModal.error ? (
+            <div className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              {contenedorModal.error}
+              <button
+                type="button"
+                onClick={() => {
+                  setContenedorModal({ ...contenedorModal, cargando: true, error: null })
+                  void obtenerContenedorDescriptivoGrupoAction(contenedorModal.grupoId).then(
+                    (c) =>
+                      setContenedorModal({
+                        grupoId: contenedorModal.grupoId,
+                        contenedor: c ?? null,
+                        cargando: false,
+                        error: null,
+                      }),
+                    (err) =>
+                      setContenedorModal({
+                        grupoId: contenedorModal.grupoId,
+                        contenedor: null,
+                        cargando: false,
+                        error: err instanceof Error ? err.message : 'No se pudieron cargar los detalles.',
+                      }),
+                  )
+                }}
+                className="mt-2 underline text-sm text-red-600 hover:text-red-700"
+              >
+                Reintentar
+              </button>
+            </div>
+          ) : !contenedorModal.contenedor ? (
+            <div className="rounded border border-border-subtle bg-bg-paper p-4 text-sm text-text-muted">
+              Este grupo aún no tiene detalles cargados.
+            </div>
+          ) : (
+            <ContenedorDetalles contenedor={contenedorModal.contenedor} />
+          )}
+        </Modal>
+      )}
+
+      {/* Modal para anidar item en grupo */}
+      {itemAnidando && (
+        <Modal
+          open={true}
+          onClose={() => setItemAnidando(null)}
+          title="Anidar Item en Grupo"
+        >
+          <div className="space-y-3">
+            <p className="text-xs text-text-muted">
+              Selecciona el grupo donde deseas anidar este item:
+            </p>
+            {grupos.length === 0 ? (
+              <p className="text-xs text-text-muted italic">
+                No hay grupos creados. Crea un grupo primero.
+              </p>
+            ) : (
+              <div className="space-y-1 max-h-64 overflow-y-auto">
+                {grupos.map((grupo) => (
+                  <button
+                    key={grupo.id}
+                    type="button"
+                    onClick={async () => {
+                      await store.items.actualizar(itemAnidando, { grupoItemId: grupo.id })
+                      setItemAnidando(null)
+                    }}
+                    className="w-full text-left px-3 py-2 rounded border border-border-subtle hover:bg-bg-alt hover:border-gold-400 transition-all text-xs text-text-heading"
+                  >
+                    {'  '.repeat(grupo.padreId ? 1 : 0)}{grupo.nombre}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="flex justify-end pt-2 border-t border-border-subtle">
+              <Button
+                variant="ghost"
+                size="md"
+                onClick={() => setItemAnidando(null)}
+              >
+                Cancelar
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {crearProducto && (
+        <ProductoFormModal
+          open={true}
+          proyectoOrigenId={proyectoId}
+          initialDescripcion={crearProducto.descripcion}
+          catalogo={store.catalogo.listar()}
+          proveedores={store.proveedores.listar()}
+          crearProducto={store.catalogo.crear}
+          actualizarProducto={store.catalogo.actualizar}
+          eliminarProducto={store.catalogo.eliminar}
+          crearProveedor={store.proveedores.crear}
+          onClose={() => setCrearProducto(null)}
+          onSaved={(producto) => {
+            // Crear desde el cotizador = crear + agregar al espacio actual. El id se
+            // genera acá para reutilizar el mismo resaltado optimista de la búsqueda.
+            const id = crypto.randomUUID()
+            void store.items.crear({
+              id,
+              varianteId: espacio.id,
+              catalogoId: producto.id,
+              nombrePersonalizado: null,
+              cantidad: '1',
+              precioUnitario: producto.precioPublico ?? '0',
+              esReferencial: false,
+            })
+            setCrearProducto(null)
+          }}
+        />
+      )}
+
+      {productoAEditar && (
+        <ProductoFormModal
+          open={true}
+          producto={productoAEditar}
+          catalogo={store.catalogo.listar()}
+          proveedores={store.proveedores.listar()}
+          crearProducto={store.catalogo.crear}
+          actualizarProducto={store.catalogo.actualizar}
+          eliminarProducto={store.catalogo.eliminar}
+          crearProveedor={store.proveedores.crear}
+          onClose={() => setProductoAEditar(null)}
+        />
+      )}
+
+      {creandoItemLibre && (
+        <Modal
+          open={true}
+          onClose={() => setCreandoItemLibre(false)}
+          title="Agregar Ítem a Medida (Sin Catálogo)"
+        >
+          <div className="space-y-3">
+            <p className="text-xs text-text-muted">
+              Crea un ítem a la medida para este espacio sin salir de la cotización.
+            </p>
+            <div>
+              <label className="block text-xs font-medium text-text-muted mb-1">
+                Descripción o Nombre del Ítem *
+              </label>
+              <input
+                type="text"
+                value={itemLibreNombre}
+                onChange={(e) => setItemLibreNombre(e.target.value)}
+                placeholder="Ej: Módulo especial a medida"
+                className="w-full rounded border border-border-subtle bg-bg-paper px-2.5 py-1.5 text-xs text-text-heading focus:border-brand focus:outline-none"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-text-muted mb-1">Cantidad</label>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={itemLibreCantidad}
+                  onChange={(e) => setItemLibreCantidad(e.target.value)}
+                  className="w-full rounded border border-border-subtle bg-bg-paper px-2.5 py-1.5 font-mono text-xs text-text-heading focus:border-brand focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-text-muted mb-1">Precio Unitario (COP)</label>
+                <MoneyInput
+                  value={itemLibrePrecio}
+                  onChange={setItemLibrePrecio}
+                  className="w-full text-xs"
+                />
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-xs text-gold-700 cursor-pointer w-fit rounded border border-dashed border-gold-300 bg-gold-50/40 px-2 py-1.5">
+              <input
+                type="checkbox"
+                checked={itemLibreEsRef}
+                onChange={(e) => setItemLibreEsRef(e.target.checked)}
+                className="rounded text-gold-500 focus:ring-gold-400"
+              />
+              <span>Es referencial (presupuesto adicional, no cuenta en el contrato)</span>
+            </label>
+            {grupoAñadiendo && (
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-700 rounded bg-blue-50/50 px-2 py-1">
+                <Check className="w-3 h-3 shrink-0" /> Se agregará dentro del grupo
+              </p>
+            )}
+            <div className="flex justify-end gap-2 pt-2 border-t border-border-subtle">
+              <Button variant="ghost" size="md" onClick={() => {
+                setCreandoItemLibre(false)
+                setGrupoAñadiendo(null)
+              }}>
+                Cancelar
+              </Button>
+              <Button
+                variant="primary"
+                size="md"
+                disabled={!itemLibreNombre.trim()}
+                onClick={() => {
+                  // 2026-10-01: mismo patrón que la búsqueda de catálogo -- id generado antes de
+                  // disparar la mutación, para que el resaltado no espere al servidor.
+                  const id = crypto.randomUUID()
+                  void store.items.crear({
+                    id,
+                    varianteId: espacio.id,
+                    catalogoId: null,
+                    nombrePersonalizado: itemLibreNombre.trim(),
+                    cantidad: itemLibreCantidad,
+                    precioUnitario: itemLibrePrecio,
+                    esReferencial: itemLibreEsRef,
+                    grupoItemId: grupoAñadiendo ?? undefined,
+                  })
+                  setCreandoItemLibre(false)
+                  setGrupoAñadiendo(null)
+                  setItemLibreNombre('')
+                  setItemLibreCantidad('1')
+                  setItemLibrePrecio('0')
+                }}
+              >
+                + Agregar a Cotización
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {zoomFotosArtefacto && (
+        <GalleryOverlay
+          imagenes={zoomFotosArtefacto.urls.map((url, i) => ({ url, alt: `Foto del artefacto ${i + 1}`, id: `${url}-${i}` }))}
+          initialIndex={zoomFotosArtefacto.index}
+          onClose={() => setZoomFotosArtefacto(null)}
+        />
+      )}
+    </div>
+  )
+}
+
+export function extensionArchivoUrl(url: string): string {
+  try {
+    const base = decodeURIComponent(new URL(url).pathname.split('/').pop() ?? '').replace(/^\d+-/, '')
+    const ext = base.split('.').pop()
+    return ext && ext !== base ? ext.slice(0, 8).toUpperCase() : 'FILE'
+  } catch {
+    return 'FILE'
+  }
+}
