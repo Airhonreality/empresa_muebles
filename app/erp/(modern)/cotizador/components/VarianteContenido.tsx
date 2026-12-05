@@ -2,7 +2,6 @@
 
 import { useState, useMemo, useEffect, useRef, type ReactElement } from 'react'
 import { MobileActionSheet } from '@/components/veta/mobile-dock'
-import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { Trash2, Check } from 'lucide-react'
 import { MoneyInput } from '@/components/veta/money-input'
@@ -20,16 +19,14 @@ import { actualizarGrupoItemAction, obtenerContenedorDescriptivoGrupoAction } fr
 import { useIsMobile } from '@/lib/hooks/useMediaQuery'
 import { useToast } from '@/components/veta/toast-provider'
 import { parseNum } from '@/lib/cotizador/tarifas'
-import { FormArtefacto } from './FormArtefacto'
-import { FormArtefactoEdicion } from './FormArtefactoEdicion'
-import { FormDetallesEspacio } from './FormDetallesEspacio'
+import { BloqueContextoEspacio } from './BloqueContextoEspacio'
+export { extensionArchivoUrl } from './BloqueContextoEspacio'
 import { GrupoDescripcionEditor } from '@/components/cotizador/GrupoDescripcionEditor'
 import { DropdownMenu } from '@/components/veta/dropdown-menu'
 import { ContenedorDetalles } from '@/components/veta/contenedor-detalles'
 import { BulkActionsBar } from '@/components/cotizador/BulkActionsBar'
 import { useItemSelection } from '@/lib/hooks/useItemSelection'
 import { formatCurrency } from '@/lib/utils/format'
-import { urlsDe } from '@/lib/imagen/persistencia'
 import { montosManoObra } from '@/lib/propuesta/mano-obra'
 import { GrupoReferencialInput } from './GrupoReferencialInput'
 
@@ -84,8 +81,6 @@ export function VarianteContenido({
   const itemsDelGrupo = (grupoId: string) => itemsContractuales.filter((it) => it.grupoItemId === grupoId)
   const itemsSinGrupo = itemsContractuales.filter((it) => !it.grupoItemId)
 
-  const [mostrarFormArtefacto, setMostrarFormArtefacto] = useState(false)
-  const [editarArtefactoId, setEditarArtefactoId] = useState<string | null>(null)
   const [zoomFotosArtefacto, setZoomFotosArtefacto] = useState<{ urls: string[]; index: number } | null>(null)
   // 2026-09-30 (diagnóstico UX): antes 'normal' y 'referencial' eran dos botones gemelos
   // ("+ Buscar" y "+ Ítem ref") en dos secciones distintas de la pantalla, sin más diferencia
@@ -168,206 +163,14 @@ export function VarianteContenido({
 
   return (
     <div className="border-t border-border-subtle px-4 py-3 space-y-3">
-      {/* Contexto del espacio — fusiona lo que antes eran "Detalles del espacio" y "Artefactos
-          del espacio" en un solo bloque, movido AL PRINCIPIO de la tarjeta (antes de Ítems).
-          Ver la nota junto a `contextoForzado` más arriba: en la práctica el contexto físico
-          (fotos, acabados, artefactos determinantes) se conoce antes de poder elegir bien qué
-          módulos de catálogo corresponden -- tenerlo al fondo, detrás de dos disclosures
-          separados, obligaba a bajar y subir la pantalla en el orden contrario al de la tarea real. */}
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Contexto del espacio</p>
-          {mostrarContexto && (
-            <button
-              type="button"
-              onClick={() => setContextoForzado(false)}
-              className="text-xs text-text-muted hover:text-text-heading transition-colors duration-fast"
-            >
-              Cerrar
-            </button>
-          )}
-        </div>
-
-        {!mostrarContexto && (
-          <button
-            type="button"
-            onClick={() => setContextoForzado(true)}
-            className="w-full flex items-center gap-3 py-1 text-left hover:bg-bg-alt/50 rounded transition-colors duration-fast"
-          >
-            {(( espacio.fotosEspacio ?? [] )[0] ?? ( espacio.fotosDisenio ?? [] )[0]) ? (
-              // eslint-disable-next-line @next/next/no-img-element -- URLs mock/blob:, no assets estáticos optimizables
-              <img src={( espacio.fotosEspacio ?? [] )[0] ?? ( espacio.fotosDisenio ?? [] )[0]} alt="" className="w-10 h-10 rounded object-cover border border-border-subtle flex-shrink-0" />
-            ) : (
-              <div className="w-10 h-10 rounded border border-dashed border-border-subtle flex-shrink-0" />
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="text-xs text-text-muted truncate">{espacio.descripcion || '(sin descripción)'}</p>
-              {nombresAcabadosDelEspacio.length > 0 && (
-                <p className="text-[11px] text-text-muted truncate">{nombresAcabadosDelEspacio.join(', ')}</p>
-              )}
-            </div>
-            {artefactosList.length > 0 && (
-              <span className="text-[11px] text-text-muted shrink-0 font-mono">
-                {artefactosList.length} artefacto{artefactosList.length === 1 ? '' : 's'}
-                {artefactosList.some((a) => a.requiereVerificacion) ? ' · pendiente' : ''}
-              </span>
-            )}
-            <span
-              className="p-1 rounded text-text-muted hover:text-gold-600 flex-shrink-0"
-              aria-label="Editar contexto del espacio"
-              title="Editar contexto del espacio"
-            >
-              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <path d="M11.5 2.5l2 2L5 13l-2.5.5.5-2.5 8.5-8.5z" strokeLinejoin="round" strokeLinecap="round" />
-              </svg>
-            </span>
-          </button>
-        )}
-
-        {mostrarContexto && (
-          <div className="space-y-4">
-            <FormDetallesEspacio
-              espacio={espacio}
-              onGuardado={() => setContextoForzado(false)}
-            />
-
-            <div className="border-t border-border-subtle pt-3">
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Artefactos del espacio</p>
-                <button
-                  type="button"
-                  onClick={() => { setMostrarFormArtefacto(!mostrarFormArtefacto); setEditarArtefactoId(null) }}
-                  className="text-xs text-gold-600 hover:text-gold-700 transition-colors duration-fast"
-                >
-                  {mostrarFormArtefacto ? 'Cancelar' : '+ Artefacto'}
-                </button>
-              </div>
-
-              {mostrarFormArtefacto && (
-                <FormArtefacto
-                  espacioId={espacio.id}
-                  onGuardado={() => setMostrarFormArtefacto(false)}
-                  onCancelar={() => setMostrarFormArtefacto(false)}
-                />
-              )}
-
-              {artefactosList.length === 0 && !mostrarFormArtefacto && (
-                <p className="text-xs text-text-muted italic py-1">Sin artefactos registrados.</p>
-              )}
-
-              {artefactosList.map((artefacto) => {
-                const editando = editarArtefactoId === artefacto.id
-                const urlsFotosArtefacto = urlsDe(artefacto.fotoUrls)
-                const numFotos = urlsFotosArtefacto.length
-                const numArchivos = artefacto.archivosUrls?.length ?? 0
-                const artefactoConExtras = Boolean(artefacto.descripcion) || numFotos > 0 || numArchivos > 0
-                return (
-                  <div key={artefacto.id} className="border-b border-border-subtle/50 pb-2 last:pb-0 last:border-0">
-                    {editando ? (
-                      <FormArtefactoEdicion
-                        artefacto={artefacto}
-                        onGuardado={() => setEditarArtefactoId(null)}
-                      />
-                    ) : (
-                      <>
-                      <div
-                        className="flex items-start justify-between text-sm cursor-pointer hover:bg-bg-alt/50 rounded px-2 py-1 -mx-2 transition-colors duration-fast"
-                        onClick={() => setEditarArtefactoId(artefacto.id)}
-                        title="Clic para editar"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <Badge tone={
-                            artefacto.categoria === 'determinante' ? 'info' :
-                            artefacto.categoria === 'bloqueante' ? 'danger' :
-                            artefacto.categoria === 'electrodomestico' ? 'warning' :
-                            'neutral'
-                          }>
-                            {artefacto.categoria === 'determinante' ? 'Determinante' :
-                             artefacto.categoria === 'bloqueante' ? 'Bloqueante' :
-                             artefacto.categoria === 'electrodomestico' ? 'Electrodom.' :
-                             artefacto.categoria === 'obra_civil' ? 'Obra civil' :
-                             'Serv. tercero'}
-                          </Badge>
-                          <span className="text-text-heading truncate">
-                            {artefacto.tipoSpecifique || '(sin descripción)'}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-                          {artefacto.ubicacion && (
-                            <span className="text-xs text-text-muted">{artefacto.ubicacion}</span>
-                          )}
-                          {artefacto.dimensionesMm && (
-                            <span className="text-xs text-text-muted font-mono">{artefacto.dimensionesMm}</span>
-                          )}
-                          {numFotos > 0 && (
-                            <span className="text-[10px] font-mono text-text-muted" title="Fotos">{numFotos} foto(s)</span>
-                          )}
-                          {numArchivos > 0 && (
-                            <span className="text-[10px] font-mono text-text-muted" title="Archivos">{numArchivos} archivo(s)</span>
-                          )}
-                          {artefacto.requiereVerificacion ? (
-                            <Badge tone="warning">Pendiente</Badge>
-                          ) : (
-                            <Badge tone="info">Validado</Badge>
-                          )}
-                        </div>
-                      </div>
-                      {artefactoConExtras && (
-                        <div className="-mx-2 mt-0.5 space-y-1 rounded bg-bg-alt/30 px-2 py-1">
-                          {artefacto.descripcion && (
-                            <p className="text-xs text-text-muted line-clamp-2">{artefacto.descripcion}</p>
-                          )}
-                          {numFotos > 0 && (
-                            <div className="flex items-center gap-1">
-                              {urlsFotosArtefacto.slice(0, 8).map((url, fotoIdx) => (
-                                <button
-                                  key={url}
-                                  type="button"
-                                  onClick={() => setZoomFotosArtefacto({ urls: urlsFotosArtefacto, index: fotoIdx })}
-                                  aria-label={`Ver foto ${fotoIdx + 1} del artefacto ampliada`}
-                                  title="Clic para ampliar"
-                                  className="h-10 w-10 overflow-hidden rounded-sm border border-border-subtle bg-bg-paper cursor-zoom-in transition-opacity hover:opacity-80"
-                                >
-                                  {/* eslint-disable-next-line @next/next/no-img-element -- miniaturas de artefacto en el listado del cotizador */}
-                                  <img src={url} alt="" className="h-full w-full object-cover" />
-                                </button>
-                              ))}
-                              {numFotos > 8 && (
-                                <span className="text-[10px] font-mono text-text-muted">+{numFotos - 8}</span>
-                              )}
-                            </div>
-                          )}
-                          {numArchivos > 0 && (
-                            <div className="flex flex-wrap items-center gap-1">
-                              {artefacto.archivosUrls.slice(0, 3).map((url) => (
-                                <a
-                                  key={url}
-                                  href={url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  onClick={(e) => e.stopPropagation()}
-                                  title={url}
-                                  className="rounded-sm bg-gold-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-gold-700 transition-colors duration-fast hover:bg-gold-500/25"
-                                >
-                                  {extensionArchivoUrl(url)}
-                                </a>
-                              ))}
-                              {numArchivos > 3 && (
-                                <span className="text-[10px] font-mono text-text-muted">+{numArchivos - 3}</span>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                      </>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        )}
-      </div>
+      <BloqueContextoEspacio
+        espacio={espacio}
+        artefactosList={artefactosList}
+        nombresAcabadosDelEspacio={nombresAcabadosDelEspacio}
+        mostrarContexto={mostrarContexto}
+        onCambiarContexto={setContextoForzado}
+        onAbrirZoomFotos={setZoomFotosArtefacto}
+      />
 
       {/* Items (Tabla) — solo el objeto de contrato real; los referenciales viven abajo, en su propia zona */}
       <div className="border-t border-border-subtle pt-3">
@@ -1608,14 +1411,4 @@ export function VarianteContenido({
       )}
     </div>
   )
-}
-
-export function extensionArchivoUrl(url: string): string {
-  try {
-    const base = decodeURIComponent(new URL(url).pathname.split('/').pop() ?? '').replace(/^\d+-/, '')
-    const ext = base.split('.').pop()
-    return ext && ext !== base ? ext.slice(0, 8).toUpperCase() : 'FILE'
-  } catch {
-    return 'FILE'
-  }
 }
