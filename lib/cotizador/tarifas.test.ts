@@ -26,43 +26,71 @@ function storeCon(m: Record<string, Fila>): Pick<CotizadorCompatStore, 'parametr
 // 1. Tarifas por rol y parámetros de jornadas
 assert.equal(HORAS_POR_JORNADA, 8)
 
-assert.deepStrictEqual(derivarTarifas(storeCon({})), { tarifaDev: 0, tarifaAssembly: 0, tarifaInstall: 0 })
+assert.deepStrictEqual(derivarTarifas(storeCon({})), { tarifaDev: 0, tarifaAssembly: 0, tarifaInstall: 0, errores: [] })
 
 assert.deepStrictEqual(
   derivarTarifas(
     storeCon({
       valor_hora_desarrollador: { valorTexto: '120000' },
-      valor_hora_carpintero: { valorTexto: '95000.50' },
+      valor_hora_carpintero: { valorTexto: '95000' },
       valor_hora_auxiliar: { valorTexto: '60000' },
       arriendo_taller_por_dia: { valorTexto: '45000' },
       dias_habiles_por_mes: { valorTexto: '22' },
     })
   ),
-  { tarifaDev: 120000, tarifaAssembly: 95000.5, tarifaInstall: 60000 }
+  { tarifaDev: 120000, tarifaAssembly: 95000, tarifaInstall: 60000, errores: [] }
 )
 
 // Parámetro faltante: solo el rol presente tiene tarifa
 assert.deepStrictEqual(
   derivarTarifas(storeCon({ valor_hora_carpintero: { valorTexto: '80000' } })),
-  { tarifaDev: 0, tarifaAssembly: 80000, tarifaInstall: 0 }
+  { tarifaDev: 0, tarifaAssembly: 80000, tarifaInstall: 0, errores: [] }
 )
 
-// Coma decimal (formato es-CO) SÍ se interpreta (WS-L). Antes daba 0 sin aviso: este era el bug.
+// Política pesos enteros (t-195): centavos se RECHAZAN con error explícito, nunca se redondean.
+// El rol queda en 0 y el error va en `errores` (la UI lo muestra; no es un 0 silencioso).
 assert.deepStrictEqual(
   derivarTarifas(storeCon({ valor_hora_auxiliar: { valorTexto: '65000,75' } })),
-  { tarifaDev: 0, tarifaAssembly: 0, tarifaInstall: 65000.75 }
+  {
+    tarifaDev: 0,
+    tarifaAssembly: 0,
+    tarifaInstall: 0,
+    errores: ['Tarifa Auxiliar: el valor debe ser en pesos enteros; no se admiten centavos'],
+  }
 )
+assert.deepStrictEqual(
+  derivarTarifas(storeCon({ valor_hora_carpintero: { valorTexto: '95000.50' } })),
+  {
+    tarifaDev: 0,
+    tarifaAssembly: 0,
+    tarifaInstall: 0,
+    errores: ['Tarifa Carpintero: el valor debe ser en pesos enteros; no se admiten centavos'],
+  }
+)
+// Coma con ceros ("65000,00") es entero: se acepta
+assert.deepStrictEqual(
+  derivarTarifas(storeCon({ valor_hora_auxiliar: { valorTexto: '65000,00' } })),
+  { tarifaDev: 0, tarifaAssembly: 0, tarifaInstall: 65000, errores: [] }
+)
+// Miles con punto (formato es-CO) es entero
+assert.deepStrictEqual(
+  derivarTarifas(storeCon({ valor_hora_desarrollador: { valorTexto: '1.250.000' } })),
+  { tarifaDev: 1250000, tarifaAssembly: 0, tarifaInstall: 0, errores: [] }
+)
+// Negativo, letras: error explícito (mensaje de monto-entrada)
+assert.equal(derivarTarifas(storeCon({ valor_hora_auxiliar: { valorTexto: '-5000' } })).errores.length, 1)
+assert.equal(derivarTarifas(storeCon({ valor_hora_auxiliar: { valorTexto: 'abc' } })).errores.length, 1)
 
-// Solo valorNumeric (sin valorTexto): se usa como fallback
+// Solo valorNumeric (sin valorTexto): se usa como fallback; "70000.00" es entero (ceros decimales)
 assert.deepStrictEqual(
   derivarTarifas(storeCon({ valor_hora_desarrollador: { valorNumeric: '70000.00' } })),
-  { tarifaDev: 70000, tarifaAssembly: 0, tarifaInstall: 0 }
+  { tarifaDev: 70000, tarifaAssembly: 0, tarifaInstall: 0, errores: [] }
 )
 
-// valorTexto vacío: no cae a valorNumeric ni a default, queda en 0
+// valorTexto vacío: no cae a valorNumeric ni a default, queda en 0 sin error (sin tarifa cargada)
 assert.deepStrictEqual(
   derivarTarifas(storeCon({ valor_hora_carpintero: { valorTexto: '' } })),
-  { tarifaDev: 0, tarifaAssembly: 0, tarifaInstall: 0 }
+  { tarifaDev: 0, tarifaAssembly: 0, tarifaInstall: 0, errores: [] }
 )
 
 assert.deepStrictEqual(obtenerParametrosJornadas(storeCon({})), {
