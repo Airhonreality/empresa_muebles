@@ -19,9 +19,26 @@ type Entrada = {
 }
 const inventario = inventarioJson as Entrada[]
 
-const DIR_ACCIONES = path.join(__dirname, '../data/actions')
+// Raíz del repo (este archivo vive en lib/auth/). Las rutas del inventario son relativas a ella.
+const RAIZ = path.join(__dirname, '../..')
+// Directorios que contienen Server Actions. app/actions/*.ts son las acciones públicas fuera de
+// lib/data/actions (DT-SEC-1); no se escanea recursivamente (app/actions/pdf/ queda fuera).
+const DIRECTORIOS_ACCIONES = ['lib/data/actions', 'app/actions'] as const
 // mappers.ts exporta helpers síncronos (num, numOrNull, sanitizarCamposPersonalizados): no son acciones.
 const EXCLUIDOS = new Set(['mappers.ts'])
+
+/** Archivos de acciones como ruta relativa a la raíz (la misma clave que usa el inventario). */
+export function archivosDeAcciones(directorios: readonly string[], raiz: string): string[] {
+  return directorios
+    .flatMap((dir) =>
+      fs
+        .readdirSync(path.join(raiz, dir))
+        .filter((f) => f.endsWith('.ts') && !EXCLUIDOS.has(f))
+        .sort()
+        .map((f) => `${dir}/${f}`),
+    )
+}
+const ARCHIVOS_ACCIONES = archivosDeAcciones(DIRECTORIOS_ACCIONES, RAIZ)
 
 export type Declaracion = { nombre: string; permiso?: string; publica?: true; motivo?: string; cliente?: true }
 
@@ -102,6 +119,26 @@ function autoprueba(): void {
   assert.ok(problemas.some((p) => p.includes('inventado:escribir')), 'marca el permiso inexistente')
   assert.ok(problemas.some((p) => p.includes('sin motivo')), 'marca la pública sin motivo')
 
+  // DT-SEC-1: app/actions entra en el escaneo.
+  assert.ok(
+    archivosDeAcciones(['app/actions'], RAIZ).includes('app/actions/lead-actions.ts'),
+    'app/actions/lead-actions.ts debe estar en el escaneo',
+  )
+  // DT-SEC-1 negativa: una pública NUEVA en app/actions sin entrada en el inventario DEBE fallar.
+  const publicaNuevaApp = leerDeclaraciones(
+    `export const nuevaPublicaApp = protegerAccion({ publica: true, motivo: 'Formulario nuevo.' }, async function nuevaPublicaApp() {})`,
+  )
+  const falla = revisarPublicasContraInventario(publicaNuevaApp, [], 'app/actions/nueva.ts')
+  assert.equal(falla.length, 1, 'una pública nueva en app/actions sin entrada debe fallar')
+  assert.ok(falla[0].includes('sin entrada'), 'el mensaje indica falta de entrada en inventario')
+  // Y si la entrada existe pero la clasifica como protegida, también debe fallar.
+  const mal: Entrada[] = [{
+    archivo: 'app/actions/nueva.ts', nombre: 'nuevaPublicaApp', clasificacion: 'protegida',
+    permiso: 'proyectos:leer',
+  }]
+  assert.ok(revisarPublicasContraInventario(publicaNuevaApp, mal, 'app/actions/nueva.ts').length >= 1,
+    'una pública clasificada como protegida en el inventario debe fallar')
+
   // DT-10: una pública nueva sin entrada en el inventario DEBE fallar; con entrada completa, pasa.
   const nueva = leerDeclaraciones(`export const nuevaPublica = protegerAccion({ publica: true, motivo: 'Dato nuevo.' }, async function nuevaPublica() {})`)
   const sinEntrada = revisarPublicasContraInventario(nueva, [], 'lib/data/actions/x.ts')
@@ -119,24 +156,23 @@ async function run(): Promise<void> {
   autoprueba()
 
   const problemasDeclaracion: string[] = []
-  const archivosFuente = fs.readdirSync(DIR_ACCIONES).filter((f) => f.endsWith('.ts') && !EXCLUIDOS.has(f)).sort()
-  for (const archivo of archivosFuente) {
-    const texto = fs.readFileSync(path.join(DIR_ACCIONES, archivo), 'utf8')
+  for (const rel of ARCHIVOS_ACCIONES) {
+    const texto = fs.readFileSync(path.join(RAIZ, rel), 'utf8')
     for (const p of revisarDeclaraciones(leerDeclaraciones(texto), PERMISOS)) {
-      problemasDeclaracion.push(`lib/data/actions/${archivo}: ${p}`)
+      problemasDeclaracion.push(`${rel}: ${p}`)
     }
     // El inventario es el registro de decisiones: su permiso debe coincidir con el declarado en el código.
     for (const d of leerDeclaraciones(texto)) {
-      const entrada = inventario.find((e) => e.archivo === `lib/data/actions/${archivo}` && e.nombre === d.nombre)
+      const entrada = inventario.find((e) => e.archivo === rel && e.nombre === d.nombre)
       if (d.permiso && entrada && entrada.permiso !== d.permiso) {
-        problemasDeclaracion.push(`lib/data/actions/${archivo}: ${d.nombre}: inventario dice "${entrada.permiso}" y el código "${d.permiso}"`)
+        problemasDeclaracion.push(`${rel}: ${d.nombre}: inventario dice "${entrada.permiso}" y el código "${d.permiso}"`)
       }
     }
   }
-  for (const archivo of archivosFuente) {
-    const texto = fs.readFileSync(path.join(DIR_ACCIONES, archivo), 'utf8')
-    for (const p of revisarPublicasContraInventario(leerDeclaraciones(texto), inventario, `lib/data/actions/${archivo}`)) {
-      problemasDeclaracion.push(`lib/data/actions/${archivo}: ${p}`)
+  for (const rel of ARCHIVOS_ACCIONES) {
+    const texto = fs.readFileSync(path.join(RAIZ, rel), 'utf8')
+    for (const p of revisarPublicasContraInventario(leerDeclaraciones(texto), inventario, rel)) {
+      problemasDeclaracion.push(`${rel}: ${p}`)
     }
   }
   if (problemasDeclaracion.length > 0) {
@@ -146,22 +182,17 @@ async function run(): Promise<void> {
     return
   }
 
-  const archivos = fs
-    .readdirSync(DIR_ACCIONES)
-    .filter((f) => f.endsWith('.ts') && !EXCLUIDOS.has(f))
-    .sort()
-
   const fallos: string[] = []
   const vistas = new Set<string>()
   let protegidas = 0
 
-  for (const archivo of archivos) {
-    const modulo = (await import(path.join(DIR_ACCIONES, archivo))) as Record<string, unknown>
+  for (const rel of ARCHIVOS_ACCIONES) {
+    const modulo = (await import(path.join(RAIZ, rel))) as Record<string, unknown>
     for (const [nombre, valor] of Object.entries(modulo)) {
       if (typeof valor !== 'function') continue
-      const clave = `lib/data/actions/${archivo}#${nombre}`
+      const clave = `${rel}#${nombre}`
       vistas.add(clave)
-      const entrada = inventario.find((e) => e.archivo === `lib/data/actions/${archivo}` && e.nombre === nombre)
+      const entrada = inventario.find((e) => e.archivo === rel && e.nombre === nombre)
 
       if (!entrada) {
         fallos.push(`${clave}: exportada sin clasificar (agregar al inventario y pasar por protegerAccion)`)

@@ -1699,5 +1699,15 @@
     "clasificacion": "protegida",
     "permiso": "catalogo:escribir",
     "ambigua": false
+  },
+  {
+    "archivo": "app/actions/lead-actions.ts",
+    "nombre": "submitLeadAction",
+    "escribe": true,
+    "requiere_sesion_hoy": false,
+    "clasificacion": "publica",
+    "motivo": "Formulario de contacto público del sitio (sin sesión). Crea lead, y cliente + propuesta en el cotizador (DT-SEC-1: honeypot sitio_web y deduplicación por teléfono 24 h).",
+    "ambigua": false,
+    "revision_datos": "Recibe: leadId, nombre, telefono, email, tipoProyecto, ubicacion, gclid/wbraid/gbraid, utm_* y sitio_web (honeypot, debe ir vacío). Devuelve: success, leadId, ref (VD-XXXXXXXX), whatsappUrl o error genérico; no devuelve datos de otros leads ni de clientes. Escribe en leads, clientes y proyectos: el riesgo de spam es el alta de registros (mitigado por honeypot y dedupe por teléfono; sin límite por IP: riesgo residual aceptado, ver DT-SEC-1)."
   }
 ]

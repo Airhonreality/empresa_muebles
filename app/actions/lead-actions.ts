@@ -13,6 +13,7 @@ import {
 import { EMISOR } from "@/lib/negocio/emisor";
 import { protegerAccion } from "@/lib/auth/accion";
 import { crearClienteYPropuestaDesdeLead } from "@/lib/data/leads-proyecto";
+import { esEnvioHoneypot, RESPUESTA_ENVIO_RECHAZADO } from "@/lib/leads/anti-spam";
 
 export interface SubmitLeadInput {
   /** UUID generado en el navegador: permite que la referencia del mensaje exista aunque la DB tarde. */
@@ -30,6 +31,8 @@ export interface SubmitLeadInput {
   utmCampaign?: string;
   utmTerm?: string;
   utmContent?: string;
+  /** Honeypot (DT-SEC-1): campo oculto que un humano deja vacío. Con contenido = bot, no se escribe. */
+  sitio_web?: string;
 }
 
 export interface SubmitLeadResponse {
@@ -59,6 +62,7 @@ const submitLeadSchema = z.object({
   utmCampaign: z.string().trim().max(200).optional(),
   utmTerm: z.string().trim().max(200).optional(),
   utmContent: z.string().trim().max(200).optional(),
+  sitio_web: z.string().max(200).optional(),
 });
 
 const WHATSAPP_NUMBER = EMISOR.telefono.whatsapp;
@@ -78,6 +82,12 @@ const WHATSAPP_NUMBER = EMISOR.telefono.whatsapp;
 export const submitLeadAction = protegerAccion(
   { publica: true, motivo: "formulario de contacto público" },
   async function submitLeadAction(input: SubmitLeadInput): Promise<SubmitLeadResponse> {
+  // Honeypot antes de validar y antes de tocar la base: un bot recibe el mismo error genérico
+  // y no deja ni lead, ni cliente, ni proyecto.
+  if (esEnvioHoneypot(input)) {
+    return { ...RESPUESTA_ENVIO_RECHAZADO };
+  }
+
   const parsed = submitLeadSchema.safeParse(input);
   if (!parsed.success) {
     const primero = parsed.error.issues[0];
