@@ -484,7 +484,7 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
       )}
       {/* Espacios */}
       <section className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:justify-between sm:items-center gap-3">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-text-muted">Espacios</h2>
           {/* Móvil: dos botones que abren hojas. El formulario inline queda solo en escritorio. */}
           <div className="flex sm:hidden gap-2">
@@ -507,7 +507,7 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
               <Copy size={14} /> Catálogo
             </Button>
           </div>
-          <div className="hidden sm:flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <div className="hidden sm:flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
             <input
               ref={nuevoEspacioInputRef}
               type="text"
