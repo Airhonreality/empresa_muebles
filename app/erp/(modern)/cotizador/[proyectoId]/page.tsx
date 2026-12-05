@@ -7,7 +7,6 @@ import { Button } from '@/components/veta/button'
 import { EntityHeader } from '@/components/veta/entity-header'
 import { EntityActionsBar, type EntityAction } from '@/components/veta/entity-actions-bar'
 import { Package, Copy } from 'lucide-react'
-import { MoneyInput } from '@/components/veta/money-input'
 import { calcularTotalesCotizacion } from '@/lib/dinero/calculo'
 import { Modal } from '@/components/veta/modal'
 
@@ -27,12 +26,14 @@ import { useToast } from '@/components/veta/toast-provider'
 import { useEstadoPublicacionPropuesta } from '@/lib/data/queries/useCotizadorQueries'
 import { VersionesPropuestaModal } from '@/components/negocio/versiones-propuesta-modal'
 import { formatRelativeDate } from '@/lib/utils/format'
-import { derivarTarifas, buildJornadasMap, destinosEstadoValidos, parseNum, aDigitos, type JornadasTuple } from '@/lib/cotizador/tarifas'
+import { derivarTarifas, buildJornadasMap, destinosEstadoValidos, parseNum, type JornadasTuple } from '@/lib/cotizador/tarifas'
 import { EspacioGroupMemo } from '../components/EspacioGroup'
 import { VistaSoloLectura } from '../components/VistaSoloLectura'
 import { formatCurrency } from '@/lib/utils/format'
 import { montosManoObra, sumarMontosManoObra } from '@/lib/propuesta/mano-obra'
 import { ETIQUETA_ESTADO_PROYECTO_ERP as ESTADO_LABELS_HEADER } from '@/lib/dominio/estados-proyecto'
+import { ResumenFinancieroCotizador } from '../components/ResumenFinancieroCotizador'
+import { ContratoResumen } from '../components/ContratoResumen'
 
 // Selector de estado del header (2026-10-01): mismo mapeo de labels que el Kanban comercial
 // (`app/erp/comercial/page.tsx`), duplicado a propósito -- son dos pantallas independientes y
@@ -111,12 +112,6 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
   const [mostrarCuentaCobroModal, setMostrarCuentaCobroModal] = useState(false)
   const [mostrarEditarProyecto, setMostrarEditarProyecto] = useState(false)
   const [mostrarParametrosFinancieros, setMostrarParametrosFinancieros] = useState(false)
-  // 2026-10-01 (diagnóstico UX, ronda 2): vuelve a arrancar colapsado -- Costos Operativos (la
-  // causa real de "siempre se me olvida meter costo operativo") ahora tiene su propio campo
-  // SIEMPRE visible en la fila de resumen fusionada con el header, sin depender de este toggle.
-  // Lo que queda detrás de este desglose (materiales, MO por categoría, imprevistos, descuento,
-  // ajuste, IVA) sí es consulta ocasional -- mantenerlo colapsado por defecto es lo compacto.
-  const [mostrarDesgloseFooter, setMostrarDesgloseFooter] = useState(false)
   const [mostrarVersionesPropuesta, setMostrarVersionesPropuesta] = useState(false)
   const [mostrarPlantillasCatalogoModal, setMostrarPlantillasCatalogoModal] = useState(false)
   const [plantillasCatalogo, setPlantillasCatalogo] = useState<{ id: string; nombre: string; tipoEspacio: string; descripcion: string | null; icono: string | null }[]>([])
@@ -454,111 +449,17 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
           <EntityActionsBar actions={accionesCotizador} />
         </EntityHeader>
 
-        {/* Resumen financiero — Costos Operativos siempre visible (pedido explícito de Javier);
-            el resto del desglose (materiales, MO por categoría, imprevistos, descuento, ajuste,
-            IVA) se abre con el toggle, sin bloquear permanentemente espacio de pantalla. */}
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 border-t border-border-subtle px-4 py-1.5 sm:px-6 gap-y-2">
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <span className="shrink-0 text-sm">
-              <span className="text-text-muted">Total</span>{' '}
-              <span className="font-mono font-semibold text-brand">{formatCurrency(total)}</span>
-            </span>
-            <span className="hidden shrink-0 text-xs text-text-muted sm:inline">
-              Subtotal <span className="font-mono text-text-heading">{formatCurrency(subtotal)}</span>
-            </span>
-          </div>
-          <div className="ml-auto flex flex-col sm:flex-row sm:items-center gap-1.5 w-full sm:w-auto">
-            <span className="text-xs text-text-muted">Costos Op.</span>
-            <MoneyInput
-              value={aDigitos(proyecto.costosOperativos)}
-              onChange={(v) => store.proyectos.actualizarParametrosFinancieros(proyecto.id, { costosOperativos: v || '0' })}
-              className="w-full sm:w-40"
-              aria-label="Costos operativos"
-            />
-          </div>
-          <div className="w-full sm:w-auto flex justify-end sm:justify-start">
-            <button
-              type="button"
-              onClick={() => setMostrarDesgloseFooter((v) => !v)}
-              className="flex shrink-0 items-center gap-1 text-xs text-text-muted hover:text-text-heading transition-colors duration-fast"
-              aria-expanded={mostrarDesgloseFooter}
-              aria-label="Ver desglose de la cotización"
-            >
-              {mostrarDesgloseFooter ? '▲' : '▼'} Desglose
-            </button>
-          </div>
-        </div>
-
-        {mostrarDesgloseFooter && (
-          <div className="max-h-[50vh] overflow-y-auto border-t border-border-subtle px-4 py-4 sm:px-6">
-            <div className="mx-auto max-w-5xl space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span className="text-text-muted">Materiales</span>
-                <span className="font-mono text-text-heading">{formatCurrency(materialesTotal)}</span>
-              </div>
-              <div>
-                <div className="flex justify-between">
-                  <span className="text-text-muted">Mano de Obra</span>
-                  <span className="font-mono text-text-heading">{formatCurrency(moTotal)}</span>
-                </div>
-                <div className="pl-3 mt-1 space-y-0.5 text-xs text-text-muted">
-                  <div className="flex justify-between">
-                    <span>Desarrollo técnico</span>
-                    <span className="font-mono">{formatCurrency(moDev)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Ensamblaje taller</span>
-                    <span className="font-mono">{formatCurrency(moEns)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Instalación obra</span>
-                    <span className="font-mono">{formatCurrency(moInst)}</span>
-                  </div>
-                </div>
-              </div>
-              <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2 pt-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-text-muted shrink-0">Imprevistos</span>
-                  <MoneyInput
-                    value={aDigitos(proyecto.imprevistosInstalacion)}
-                    onChange={(v) => store.proyectos.actualizarParametrosFinancieros(proyecto.id, { imprevistosInstalacion: v || '0' })}
-                    className="w-32"
-                    aria-label="Imprevistos de instalación"
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-text-muted shrink-0">Descuento</span>
-                  <MoneyInput
-                    value={aDigitos(proyecto.descuentoComercial)}
-                    onChange={(v) => store.proyectos.actualizarParametrosFinancieros(proyecto.id, { descuentoComercial: v || '0' })}
-                    className="w-32"
-                    aria-label="Descuento comercial"
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-text-muted shrink-0">Ajuste</span>
-                  <MoneyInput
-                    value={aDigitos(proyecto.ajusteArbitrario)}
-                    onChange={(v) => store.proyectos.actualizarParametrosFinancieros(proyecto.id, { ajusteArbitrario: v || '0' })}
-                    className="w-32"
-                    aria-label="Ajuste arbitrario"
-                  />
-                </div>
-              </div>
-              <hr className="border-border-subtle" />
-              <div className="flex justify-between font-semibold">
-                <span className="text-text-heading">Subtotal</span>
-                <span className="font-mono text-text-heading">{formatCurrency(subtotal)}</span>
-              </div>
-              {iva > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-text-muted">IVA ({proyecto.porcentajeIva}%)</span>
-                  <span className="font-mono text-text-heading">{formatCurrency(iva)}</span>
-                </div>
-          )}
-        </div>
-        </div>
-        )}
+        <ResumenFinancieroCotizador
+          proyecto={proyecto}
+          materialesTotal={materialesTotal}
+          moTotal={moTotal}
+          moDev={moDev}
+          moEns={moEns}
+          moInst={moInst}
+          subtotal={subtotal}
+          iva={iva}
+          total={total}
+        />
       </div>
 
       {/* Contenido scrolleable */}
@@ -775,53 +676,7 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
         ))}
       </section>
 
-      {/* Contrato */}
-      {contrato && (
-        <section className="mt-6 rounded-lg border border-border-subtle bg-bg-raised p-6">
-          <h3 className="font-semibold text-text-heading">Contrato · {contrato.codigoContrato}</h3>
-          <p className="text-sm text-text-muted mt-1">Valor total: <span className="font-mono font-medium">{formatCurrency(parseNum(contrato.valorTotal))}</span> · Estado: {contrato.estado}</p>
-
-          <div className="mt-3 flex items-center gap-2">
-            <Button variant="primary" size="md" onClick={() => window.open(`/erp/cotizador/${proyecto.id}/contrato`, '_blank')}>
-              Ver PDF del Contrato
-            </Button>
-          </div>
-
-          {contrato.objetoItems && (
-            <div className="mt-4">
-              <p className="text-xs font-semibold uppercase text-text-muted">Objeto</p>
-              <p className="text-sm text-text-heading mt-1">{contrato.objetoItems}</p>
-            </div>
-          )}
-
-          <div className="mt-4">
-            <p className="text-xs font-semibold uppercase text-text-muted mb-2">Plan de Pagos</p>
-            {hitosList.length === 0 && (
-              <p className="text-xs text-text-muted italic">Sin hitos definidos.</p>
-            )}
-            {hitosList.map((h) => (
-              <div key={h.id} className="flex items-center justify-between border-b border-border-subtle py-2 text-sm last:border-0">
-                <div>
-                  <span className="font-mono font-medium text-text-heading">{h.orden}.</span>
-                  <span className="ml-2 text-text-heading">{h.razon}</span>
-                </div>
-                <span className="font-mono text-text-heading">
-                  {h.tipo === 'percentage' ? `${h.montoOPorcentaje}%` : formatCurrency(parseNum(h.montoOPorcentaje))}
-                </span>
-              </div>
-            ))}
-
-            {hitosList.length > 0 && (
-              <div className="mt-3 flex justify-between text-sm font-semibold border-t border-border-subtle pt-2">
-                <span className="text-text-muted">Suma de hitos</span>
-                <span className="font-mono text-text-heading">
-                  {hitosList.reduce((s, h) => s + parseNum(h.montoOPorcentaje), 0)}%
-                </span>
-              </div>
-            )}
-           </div>
-          </section>
-         )}
+      {contrato && <ContratoResumen contrato={contrato} hitosList={hitosList} proyectoId={proyecto.id} />}
 
       {/* Modal Generar / Editar Contrato (t-166): recibe el contrato y sus hitos ya
             persistidos, para que reabrirlo no arranque de nuevo en los defaults. */}
