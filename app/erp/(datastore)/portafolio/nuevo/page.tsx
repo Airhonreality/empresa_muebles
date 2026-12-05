@@ -3,6 +3,7 @@
 // Wizard de 4 pasos: (1) ¿Asociado a un proyecto? sí/no → (2) tipar el espacio (categoría de landing
 // + tipo orgánico) y componer el título auto (ley de nomenclatura pública High-Ticket) → (3) fotos
 // (SEO auto) → (4) publicar/despublicar. Con ?id= entra en modo edición de una entrada libre existente.
+import { PREFIJO_PORTAFOLIO_FICHA } from '@/lib/r2/prefijos'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useMemo, useState, type ChangeEvent } from 'react'
 import type { Portafolio } from '@/lib/data'
@@ -418,7 +419,7 @@ function NuevaEntradaPortafolioFormulario({ snap, editandoId }: { snap: Portafol
               }}
               multiple={true}
               uploadToR2={true}
-              r2Prefix="portafolio"
+              r2Prefix={PREFIJO_PORTAFOLIO_FICHA}
               hideGrid={true}
             />
             <p className="text-xs text-text-muted mt-2">Las imágenes se subirán automáticamente a R2. Abajo puedes borrar fotos o elegir cuál será la portada.</p>

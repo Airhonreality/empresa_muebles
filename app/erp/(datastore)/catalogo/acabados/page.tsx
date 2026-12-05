@@ -1,5 +1,6 @@
 'use client'
 
+import { PREFIJO_CATALOGO_ACABADO_FOTO } from '@/lib/r2/prefijos'
 import { useCallback, useState } from 'react'
 import { useInvalidarAlCambiarTablas } from '@/lib/data/queries/useInvalidarAlCambiarTablas'
 import { useAcabadosCatalogoQuery } from '@/lib/data/queries/useCatalogoAcabadosQueries'
@@ -49,7 +50,7 @@ export default function AcabadosAdminPage() {
           value={[]}
           onChange={handleNuevasImagenes}
           multiple
-          r2Prefix="catalogo/acabados/"
+          r2Prefix={PREFIJO_CATALOGO_ACABADO_FOTO}
         />
       </div>
 

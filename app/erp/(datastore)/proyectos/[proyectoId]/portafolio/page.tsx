@@ -1,5 +1,6 @@
 'use client'
 
+import { PREFIJO_PORTAFOLIO_FICHA } from '@/lib/r2/prefijos'
 import { useParams, useRouter } from 'next/navigation'
 import { useState, type ChangeEvent } from 'react'
 import { Badge } from '@/components/veta/badge'
@@ -358,7 +359,7 @@ function FormularioEntradaPortafolio({ proyectoId, nombreProyectoDefault, entrad
           }}
           multiple={true}
           uploadToR2={true}
-          r2Prefix="portafolio"
+          r2Prefix={PREFIJO_PORTAFOLIO_FICHA}
           hideGrid={true}
         />
         <p className="text-xs text-text-muted mt-2">Las imágenes se subirán automáticamente a R2. Abajo puedes borrar fotos o elegir cuál será la portada.</p>

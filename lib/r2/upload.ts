@@ -1,5 +1,6 @@
 "use server";
 
+import { PREFIJO_PORTAFOLIO_POR_DEFECTO } from './prefijos'
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { optimizeImage, inferContextFromPrefix } from "./optimize";
 
@@ -95,12 +96,12 @@ async function persistBufferToR2(opts: { rawBuffer: Buffer; mime: string; prefix
 /**
  * Sube un archivo a Cloudflare R2 y devuelve su URL pública permanente.
  * @param input - FormData conteniendo 'file' y opcionalmente 'prefix', o directamente un objeto File.
- * @param prefixParam - Prefijo de carpeta en R2 si no se pasa en FormData (ej: 'catalogo', 'cotizador/disenio').
+ * @param prefixParam - Prefijo de carpeta en R2 si no se pasa en FormData (ej: 'catalogo', PREFIJO_COTIZADOR_ESPACIO_DISENIO).
  * @returns URL pública permanente en R2.
  */
 export async function uploadFileToR2(
   input: FormData | File,
-  prefixParam: string = "portafolio"
+  prefixParam: string = PREFIJO_PORTAFOLIO_POR_DEFECTO
 ): Promise<CloneResult> {
   try {
     let file: File;

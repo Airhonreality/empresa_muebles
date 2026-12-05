@@ -3,6 +3,7 @@
 // "render" no describe bien esto: es cualquier imagen por categoría, no solo diseños 3D) —
 // imágenes que se suman a las fotos reales de Portafolio en la landing pública de esa categoría,
 // sin distinción visible entre unas y otras.
+import { PREFIJO_PORTAFOLIO_RENDERS } from '@/lib/r2/prefijos'
 import { useMemo, useState } from 'react'
 import { Badge } from '@/components/veta/badge'
 import { Button, LinkButton } from '@/components/veta/button'
@@ -105,7 +106,7 @@ export default function GaleriaEspaciosPage() {
             onChange={(urls) => setImagenUrl(urls[0] ?? '')}
             multiple={false}
             uploadToR2={true}
-            r2Prefix="renders-conceptuales"
+            r2Prefix={PREFIJO_PORTAFOLIO_RENDERS}
           />
         </div>
         <div className="flex justify-end">
