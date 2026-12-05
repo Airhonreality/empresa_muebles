@@ -1,9 +1,16 @@
 // Prueba de humo de diseño: la pantalla del cotizador carga con datos de prueba y no
 // desborda horizontalmente en móvil, tablet ni escritorio.
+//
+// Lecturas: el cotizador lee con `obtenerSnapshotCotizadorAction` (lib/data/actions/lecturas-cotizador.ts),
+// que el layout ejecuta en el servidor (prefetch de RSC). Esa llamada no pasa por el navegador, así que
+// page.route no puede mockearla. Por eso la prueba usa la base local desechable (DATA_IMPL=drizzle) y el
+// proyecto sembrado por scripts/seed-test-local.ts: lecturas reales, no un fixture. Ver WS-J en
+// tests/regresion/release-cero-deuda.md (decisión del Supervisor pendiente de confirmar).
 import { test, expect } from '@playwright/test'
 
-// proj01 = 'Cocina Márquez — Integral' en lib/data/fixtures.ts (id = 'mock-proj01')
-const RUTA = '/erp/cotizador/mock-proj01'
+const PROYECTO_SEMBRADO = '00000000-0000-4000-8000-000000000201'
+const NOMBRE_PROYECTO = 'Proyecto de Pruebas'
+const RUTA = `/erp/cotizador/${PROYECTO_SEMBRADO}`
 
 const VIEWPORTS = [
   { nombre: 'movil-360', width: 360, height: 800 },
@@ -11,10 +18,8 @@ const VIEWPORTS = [
   { nombre: 'escritorio-1280', width: 1280, height: 900 },
 ] as const
 
-// PENDIENTE: el cotizador lee de Postgres aunque DATA_IMPL=mock (lecturas-cotizador.ts).
-// Se desactiva hasta cubrir esas lecturas en mock. La cobertura visual está en tests/componentes.
 for (const vp of VIEWPORTS) {
-  test.fixme(`cotizador carga sin desbordar en ${vp.nombre}`, async ({ page }) => {
+  test(`cotizador carga sin desbordar en ${vp.nombre}`, async ({ page }) => {
     await page.setViewportSize({ width: vp.width, height: vp.height })
     const respuesta = await page.goto(RUTA)
     expect(respuesta?.status(), 'respuesta HTTP').toBeLessThan(400)
@@ -23,9 +28,9 @@ for (const vp of VIEWPORTS) {
     await expect(page.getByText('Application error')).toHaveCount(0)
     await expect(page.getByText('Algo salió mal')).toHaveCount(0)
 
-    // Contenido real: el proyecto de fixture aparece y no queda el estado de carga.
+    // Contenido real: el proyecto sembrado aparece y no queda el estado de carga.
     await expect(page.getByText('Cargando cotización')).toHaveCount(0, { timeout: 20_000 })
-    await expect(page.getByText('Cocina Márquez').first()).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByText(NOMBRE_PROYECTO).first()).toBeVisible({ timeout: 20_000 })
 
     // Sin scroll horizontal: el ancho del documento no supera el viewport.
     const { ancho, vista } = await page.evaluate(() => ({

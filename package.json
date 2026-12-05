@@ -15,7 +15,9 @@
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx scripts/seed-dev.ts",
     "test:integracion": "tsx scripts/test-integracion.ts",
-    "test:e2e:plantillas": "node --env-file=.env.test.local node_modules/@playwright/test/cli.js test --project=plantillas"
+    "test:e2e:plantillas": "node --env-file=.env.test.local node_modules/@playwright/test/cli.js test --project=plantillas",
+    "test:e2e:humo": "node --env-file=.env.test.local node_modules/next/dist/bin/next build && E2E_SERVIDOR=produccion node --env-file=.env.test.local node_modules/@playwright/test/cli.js test --project=humo",
+    "test:e2e:diseno": "node --env-file=.env.test.local node_modules/@playwright/test/cli.js test --project=diseno"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.109",
