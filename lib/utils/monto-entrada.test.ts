@@ -1,7 +1,7 @@
 // Parser de montos en formato colombiano (MoneyInput). Ejecutar: npx tsx lib/utils/monto-entrada.test.ts
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parsearMontoEntrada, canonicoDesdeDb, formatoCOPDesdeCanonico, textoEdicionDesdeCanonico } from './monto-entrada'
+import { parsearMontoEntrada, canonicoDesdeDb, formatoCOPDesdeCanonico, textoEdicionDesdeCanonico, MENSAJE_SOLO_PESOS_ENTEROS } from './monto-entrada'
 
 const ok = (texto: string) => {
   const r = parsearMontoEntrada(texto)
@@ -108,4 +108,32 @@ test('presentación: textoEdicion usa coma; formato COP muestra miles y decimale
   assert.equal(formatoCOPDesdeCanonico(''), '')
   assert.equal(formatoCOPDesdeCanonico('1250000'), formatoCOPDesdeCanonico('1250000'))
   assert.match(formatoCOPDesdeCanonico('1250000.50'), /1\.250\.000,50/)
+})
+
+// WS-L (decisión 2026-12-05): política PESOS ENTEROS. Tabla de la especificación, con mensaje exacto.
+// Ambigüedades documentadas: "1.250" y "1.250.000" son miles (un punto seguido de exactamente 3 dígitos);
+// "1.5" y "1250000.50" son decimal y se rechazan; "1,00" y "1250000,00" son cero decimal y se aceptan.
+test('WS-L tabla de la especificación: pesos enteros y mensaje exacto', () => {
+  const tabla: Array<[string, string]> = [
+    ['1.250', '1250'],
+    ['1.250.000', '1250000'],
+    ['1250000', '1250000'],
+    ['65000', '65000'],
+    ['1250000,00', '1250000'],
+    ['1250000.00', '1250000'],
+  ]
+  for (const [entrada, esperado] of tabla) assert.equal(ok(entrada), esperado, `entrada ${entrada}`)
+
+  for (const entrada of ['1250000,50', '1,5', '1.5', '1.250.000,50']) {
+    const r = parsearMontoEntrada(entrada)
+    assert.equal(r.ok, false, `se esperaba rechazo para "${entrada}"`)
+    if (!r.ok) assert.equal(r.error, MENSAJE_SOLO_PESOS_ENTEROS, `mensaje para "${entrada}"`)
+  }
+  assert.equal(MENSAJE_SOLO_PESOS_ENTEROS, 'Ingresa pesos enteros, sin centavos')
+})
+
+test('WS-L vacío no es error (sin monto) y negativo se rechaza (campos de monto no admiten negativos)', () => {
+  assert.deepEqual(parsearMontoEntrada(''), { ok: true, valor: '' })
+  const neg = parsearMontoEntrada('-5')
+  assert.equal(neg.ok, false)
 })

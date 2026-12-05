@@ -35,11 +35,14 @@ function canonico(enteros: string, decimales: string): string {
 /**
  * Parsea el texto que tecleó el usuario. Vacío => `{ ok: true, valor: '' }` (sin monto).
  */
+/** Mensaje único para cualquier decimal distinto de cero ("1250000,50", "1,5", "1.5"). Lo lee MoneyInput. */
+export const MENSAJE_SOLO_PESOS_ENTEROS = 'Ingresa pesos enteros, sin centavos'
+
 /** Pesos enteros (regla t-195): se acepta la parte decimal solo si es cero (",00"); los centavos se rechazan. */
 export function parsearMontoEntrada(texto: string): ResultadoMontoEntrada {
   const r = parsearMontoEntradaBruto(texto)
   if (r.ok && r.valor.includes('.')) {
-    return { ok: false, error: 'el valor debe ser en pesos enteros; no se admiten centavos' }
+    return { ok: false, error: MENSAJE_SOLO_PESOS_ENTEROS }
   }
   return r
 }
