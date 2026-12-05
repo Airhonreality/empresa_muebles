@@ -1,5 +1,5 @@
 import { parteEnteraDb } from '@/lib/utils/dinero'
-import { parseMontoEstricto } from '@/lib/utils/parseo-montos'
+import { parsearMontoEntrada } from '@/lib/utils/monto-entrada'
 import { PARAMETROS_DEFAULT, type ParametrosJornadas } from '@/lib/modules/finanzas'
 import type { CotizadorCompatStore } from '@/lib/data/queries/cotizador-compat'
 import type { EspacioVariante } from '@/lib/data'
@@ -30,16 +30,38 @@ export interface TarifasMO {
   tarifaInstall: number
 }
 
-export function derivarTarifas(store: Pick<CotizadorCompatStore, 'parametros'>): TarifasMO {
+/** Tarifas más la lista de errores de validación (una entrada por rol con valor inválido). */
+export interface TarifasConErrores extends TarifasMO {
+  errores: string[]
+}
+
+const ETIQUETA_ROL: Record<keyof ParametrosJornadas['valorHoraPorRol'], string> = {
+  desarrollador: 'Desarrollador',
+  carpintero: 'Carpintero',
+  auxiliar: 'Auxiliar',
+}
+
+/**
+ * Tarifas por jornada por rol. Política WS-L/t-195: solo PESOS ENTEROS. Se reutiliza
+ * `parsearMontoEntrada` (mismo criterio y mensajes que MoneyInput). Un valor con centavos o
+ * mal formado NO se redondea: el rol queda en 0 y se reporta en `errores`, para que la UI lo muestre.
+ * Vacío = sin tarifa cargada (0, sin error).
+ */
+export function derivarTarifas(store: Pick<CotizadorCompatStore, 'parametros'>): TarifasConErrores {
   const parametros = obtenerParametrosJornadas(store)
-  // WS-L: formato colombiano ("65000,75" = 65000.75). Un texto inválido sigue dando 0 aquí por
-  // compatibilidad con el llamador (ver reporte); antes "65000,75" daba 0 sin aviso.
-  const hora = (rol: keyof ParametrosJornadas['valorHoraPorRol']) => parseMontoEstricto(parametros.valorHoraPorRol[rol]) ?? 0
-  return {
-    tarifaDev: hora('desarrollador'),
-    tarifaAssembly: hora('carpintero'),
-    tarifaInstall: hora('auxiliar'),
+  const errores: string[] = []
+  const hora = (rol: keyof ParametrosJornadas['valorHoraPorRol']): number => {
+    const r = parsearMontoEntrada(parametros.valorHoraPorRol[rol])
+    if (!r.ok) {
+      errores.push(`Tarifa ${ETIQUETA_ROL[rol]}: ${r.error}`)
+      return 0
+    }
+    return r.valor === '' ? 0 : Number(r.valor)
   }
+  const tarifaDev = hora('desarrollador')
+  const tarifaAssembly = hora('carpintero')
+  const tarifaInstall = hora('auxiliar')
+  return { tarifaDev, tarifaAssembly, tarifaInstall, errores }
 }
 
 export type JornadasTuple = { dev: string; ens: string; inst: string }

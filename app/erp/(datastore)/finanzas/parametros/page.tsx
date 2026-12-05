@@ -9,6 +9,7 @@ import { useActualizarParametroMutation, useFinanzasSnapshot, TABLAS_FINANZAS_SN
 import { useInvalidarAlCambiarTablas } from "@/lib/data/queries/useInvalidarAlCambiarTablas";
 import { finanzasKeys } from "@/lib/data/queries/queryKeys";
 import { PARAMETROS_DEFAULT, type ParametrosFinanzas, type RolJornada, type TipoCosto } from "@/lib/modules/finanzas";
+import { parsearMontoEntrada } from "@/lib/utils/monto-entrada";
 
 // Claves de parámetros en la base de datos (mock)
 const PARAM_KEYS = {
@@ -101,6 +102,16 @@ function ParametrosFinanzasFormulario({ parametros }: { parametros: Parametro[] 
   }, [form]);
 
   const handleSubmit = useCallback(async () => {
+    // Tarifas por jornada: solo pesos enteros (t-195). Si alguna trae centavos o está mal formada,
+    // no se guarda nada y el motivo queda visible (no se redondea en silencio).
+    const tarifasInvalidas = (["desarrollador", "carpintero", "auxiliar"] as const).flatMap((rol) => {
+      const r = parsearMontoEntrada(form.jornadas.valorHoraPorRol[rol]);
+      return r.ok ? [] : [`${rol}: ${r.error}`];
+    });
+    if (tarifasInvalidas.length > 0) {
+      setMensaje({ tipo: "error", texto: `Tarifas no guardadas — ${tarifasInvalidas.join("; ")}` });
+      return;
+    }
     setGuardando(true);
     setMensaje(null);
     

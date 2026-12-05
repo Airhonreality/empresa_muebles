@@ -36,7 +36,7 @@ import { useEstadoPublicacionPropuesta } from '@/lib/data/queries/useCotizadorQu
 import { useGuardarEspacioComoPlantillaMutation } from '@/lib/data/queries/usePlantillasQueries'
 import { VersionesPropuestaModal } from '@/components/negocio/versiones-propuesta-modal'
 import { formatRelativeDate } from '@/lib/utils/format'
-import { derivarTarifas, buildJornadasMap, destinosEstadoValidos, parseNum, aDigitos, type TarifasMO, type JornadasTuple } from '@/lib/cotizador/tarifas'
+import { derivarTarifas, buildJornadasMap, destinosEstadoValidos, parseNum, aDigitos, type TarifasConErrores, type JornadasTuple } from '@/lib/cotizador/tarifas'
 import { FormArtefacto } from '../components/FormArtefacto'
 import { FormArtefactoEdicion } from '../components/FormArtefactoEdicion'
 import { FormDetallesEspacio } from '../components/FormDetallesEspacio'
@@ -608,6 +608,13 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
           </div>
         )}
 
+      {tarifas.errores.length > 0 && (
+        <div className="mb-4 space-y-1" role="alert">
+          {tarifas.errores.map((e) => (
+            <p key={e} className="text-sm text-error-text">{e}. Corrige el parámetro en Finanzas › Parámetros (pesos enteros, sin centavos).</p>
+          ))}
+        </div>
+      )}
       {/* Espacios */}
       <section className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
@@ -997,7 +1004,7 @@ function VistaSoloLectura({
   store: CotizadorCompatStore
   contrato: ReturnType<CotizadorCompatStore['contratos']['porProyecto']>
   hitosList: ReturnType<CotizadorCompatStore['hitos']['porContrato']>
-  tarifas: TarifasMO
+  tarifas: TarifasConErrores
   materialesTotal: number
   moDev: number
   moEns: number
@@ -1098,6 +1105,9 @@ function VistaSoloLectura({
           <p>Ensamblaje taller — Tarifa: {formatCurrency(tarifas.tarifaAssembly)}/jornada — {formatCurrency(moEns)}</p>
           <p>Instalación obra — Tarifa: {formatCurrency(tarifas.tarifaInstall)}/jornada — {formatCurrency(moInst)}</p>
         </div>
+        {tarifas.errores.map((e) => (
+          <p key={e} role="alert" className="mt-2 text-sm text-error-text">{e}</p>
+        ))}
         <p className="mt-2 text-sm font-semibold text-text-heading">Subtotal MO: {formatCurrency(moTotal)}</p>
       </section>
 
