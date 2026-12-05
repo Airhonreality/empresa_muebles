@@ -1,5 +1,6 @@
 'use client'
 
+import { PREFIJO_CATALOGO_ACABADO_FOTO } from '@/lib/r2/prefijos'
 import { useState } from 'react'
 import type { CatalogoAcabado } from '@/lib/data'
 import { Button } from '@/components/veta/button'
@@ -96,7 +97,7 @@ export function AcabadoAdminRow({ acabado, imagenInicial = null, onGuardado, onD
           value={imagen ? [imagen] : []}
           onChange={(v) => setImagen(v[0] ?? null)}
           multiple={false}
-          r2Prefix="catalogo/acabados/"
+          r2Prefix={PREFIJO_CATALOGO_ACABADO_FOTO}
           hideGrid
         />
         {imagen && (

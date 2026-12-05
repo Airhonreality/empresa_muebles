@@ -14,7 +14,7 @@ export interface ImagePickerProps {
   multiple?: boolean;
   /** Habilitar subida automática a Cloudflare R2. Default: true (almacenamiento permanente en CDN). */
   uploadToR2?: boolean;
-  /** Prefijo para la clave en R2 (ej: 'catalogo/', 'cotizador/disenio'). Default: 'general'. */
+  /** Prefijo para la clave en R2 (ej: 'catalogo/', PREFIJO_COTIZADOR_ESPACIO_DISENIO). Default: 'general'. */
   r2Prefix?: string;
   /** Oculta la grilla interna de previsualización (útil si el componente padre renderiza su propia grilla). Default: false. */
   hideGrid?: boolean;

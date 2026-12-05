@@ -1,5 +1,6 @@
 'use client'
 
+import { PREFIJO_COTIZADOR_ESPACIO_FOTOS, PREFIJO_COTIZADOR_ESPACIO_DISENIO, PREFIJO_COTIZADOR_ESPACIO_REFERENCIA } from '@/lib/r2/prefijos'
 import { useState, useMemo } from 'react'
 import { useCotizadorCompat } from '@/lib/data/queries/cotizador-compat'
 import type { EspacioVariante } from '@/lib/data'
@@ -96,9 +97,9 @@ export function FormDetallesEspacio({
 
       {/* Fotos del espacio por tipo (t-200): cada slot a ancho completo, con su colección y su panel */}
       <div className="flex flex-col gap-4">
-        <SlotImagen slot={SLOT_ESPACIO_FOTOS} value={fotosEspacio} onChange={setFotosEspacio} r2Prefix="cotizador/espacio" />
-        <SlotImagen slot={SLOT_ESPACIO_DISENIO} value={fotosDisenio} onChange={setFotosDisenio} r2Prefix="cotizador/disenio" />
-        <SlotImagen slot={SLOT_ESPACIO_REFERENCIA} value={fotosReferencia} onChange={setFotosReferencia} r2Prefix="cotizador/referencia" />
+        <SlotImagen slot={SLOT_ESPACIO_FOTOS} value={fotosEspacio} onChange={setFotosEspacio} r2Prefix={PREFIJO_COTIZADOR_ESPACIO_FOTOS} />
+        <SlotImagen slot={SLOT_ESPACIO_DISENIO} value={fotosDisenio} onChange={setFotosDisenio} r2Prefix={PREFIJO_COTIZADOR_ESPACIO_DISENIO} />
+        <SlotImagen slot={SLOT_ESPACIO_REFERENCIA} value={fotosReferencia} onChange={setFotosReferencia} r2Prefix={PREFIJO_COTIZADOR_ESPACIO_REFERENCIA} />
       </div>
 
       <div className="grid grid-cols-2 gap-2">

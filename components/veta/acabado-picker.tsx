@@ -1,5 +1,6 @@
 'use client'
 
+import { PREFIJO_CATALOGO_ACABADO_FOTO } from '@/lib/r2/prefijos'
 import { useState, useMemo } from 'react'
 import type { CatalogoAcabado } from '@/lib/data'
 import { ImagePicker } from '@/components/veta/image-picker'
@@ -283,7 +284,7 @@ export function AcabadoPicker({
                     value={imagenNueva ? [imagenNueva] : []}
                     onChange={(v) => setImagenNueva(v[0] ?? null)}
                     multiple={false}
-                    r2Prefix="catalogo/acabados/"
+                    r2Prefix={PREFIJO_CATALOGO_ACABADO_FOTO}
                   />
                   {errorNuevo && (
                     <p className="rounded border border-red-200 bg-red-50 p-1.5 text-xs text-red-600" role="alert">

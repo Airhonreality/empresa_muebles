@@ -1,3 +1,4 @@
+import { PREFIJO_PORTAFOLIO_FICHA } from './prefijos'
 import sharp from "sharp";
 
 export type ImageContext = "hero" | "galeria" | "avatar" | "general" | "logo";
@@ -9,7 +10,7 @@ export type ImageContext = "hero" | "galeria" | "avatar" | "general" | "logo";
 export function inferContextFromPrefix(prefix: string): ImageContext {
   const p = prefix.toLowerCase();
   
-  if (p.includes("portafolio") || p.includes("home") || p.includes("hero") || p.includes("public")) {
+  if (p.includes(PREFIJO_PORTAFOLIO_FICHA) || p.includes("home") || p.includes("hero") || p.includes("public")) {
     return "hero";
   }
   if (p.includes("logo") || p.includes("marca")) {
