@@ -6,7 +6,7 @@
 //   La propuesta no se publica ni se muestra con una tarifa inválida. Nunca cae al default en silencio.
 //
 // Parseo: el mismo de `lib/cotizador/tarifas.ts` (`parseMontoEstricto`, formato es-CO). Precedencia
-// `valorNumeric ?? valorTexto`, la misma que ya usaba la propuesta pública.
+// `valorTexto ?? valorNumeric`, igual que el panel de Finanzas y el cotizador.
 import { PARAMETROS_DEFAULT } from '@/lib/modules/finanzas'
 import { parseMontoEstricto } from '@/lib/utils/parseo-montos'
 
@@ -38,7 +38,8 @@ export function resolverValorTarifa(clave: string, rol: RolTarifa, fila: FilaPar
   if (fila === undefined) {
     return { ok: true, valor: Number(PARAMETROS_DEFAULT.jornadas.valorHoraPorRol[rol]) }
   }
-  const crudo = fila.valorNumeric ?? fila.valorTexto
+  // Precedencia igual al escritor del panel (valorTexto) y al cotizador: valorTexto primero.
+  const crudo = fila.valorTexto ?? fila.valorNumeric
   if (crudo === null || crudo.trim() === '') {
     return { ok: false, motivo: `${clave} está guardado sin valor` }
   }

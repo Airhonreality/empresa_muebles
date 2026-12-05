@@ -18,8 +18,8 @@ assert.deepEqual(resolverValorTarifa('k', 'desarrollador', fila('120000.00')), {
 assert.deepEqual(resolverValorTarifa('k', 'desarrollador', fila('95000.50')), { ok: true, valor: 95000.5 })
 assert.deepEqual(resolverValorTarifa('k', 'desarrollador', fila('0.00')), { ok: true, valor: 0 })
 assert.deepEqual(resolverValorTarifa('k', 'desarrollador', fila(null, '80000')), { ok: true, valor: 80000 })
-// valorNumeric tiene precedencia sobre valorTexto (igual que antes).
-assert.deepEqual(resolverValorTarifa('k', 'desarrollador', fila('100.00', '999')), { ok: true, valor: 100 })
+// valorTexto tiene precedencia sobre valorNumeric (igual que el panel de Finanzas y el cotizador; ver el bloque de precedencia al final).
+assert.deepEqual(resolverValorTarifa('k', 'desarrollador', fila('100.00', '999')), { ok: true, valor: 999 })
 
 const tarifasValidas = resolverTarifasPublicas({
   valor_hora_desarrollador: fila('120000.00'),
@@ -71,3 +71,9 @@ assert.equal(dosInvalidos.ok, false)
 if (!dosInvalidos.ok) assert.equal(dosInvalidos.errores.length, 2)
 
 console.log('tarifas-publicas.test.ts: OK')
+
+// Precedencia (integración cero deuda): si ambas columnas tienen valor, gana valorTexto, como en el
+// panel de Finanzas (que escribe valorTexto) y en el cotizador. Antes la propuesta leía valorNumeric
+// primero y el cliente veía un valor distinto al del cotizador.
+assert.deepEqual(resolverValorTarifa('valor_hora_desarrollador', 'desarrollador', fila('100000', '200000')), { ok: true, valor: 200000 })
+console.log('tarifas-publicas precedencia: ok')
