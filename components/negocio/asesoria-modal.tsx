@@ -21,6 +21,8 @@ export function AsesoriaModal({ isOpen, onClose, precio3dFormatted }: AsesoriaMo
   const [ubicacion, setUbicacion] = useState('Bogotá D.C.');
   const [nombre, setNombre] = useState('');
   const [telefono, setTelefono] = useState('');
+  // Honeypot (DT-SEC-1): campo oculto. Un humano no lo toca; un bot que lo llena es rechazado en servidor.
+  const [sitioWeb, setSitioWeb] = useState('');
   const [formStatus, setFormStatus] = useState<'idle' | 'submitting' | 'confirmado'>('idle');
   const [whatsappUrl, setWhatsappUrl] = useState('');
   const redirectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -165,6 +167,7 @@ export function AsesoriaModal({ isOpen, onClose, precio3dFormatted }: AsesoriaMo
         leadId,
         nombre,
         telefono: telefono.trim(),
+        sitio_web: sitioWeb,
         tipoProyecto: tipoProyectoTexto,
         ubicacion,
         gclid: atribucion.gclid,
@@ -276,6 +279,20 @@ export function AsesoriaModal({ isOpen, onClose, precio3dFormatted }: AsesoriaMo
           </div>
 
           {/* Teléfono WhatsApp */}
+          {/* Honeypot (DT-SEC-1): fuera de pantalla, sin foco por teclado, oculto a lectores de pantalla. */}
+          <div aria-hidden="true" style={{ position: 'absolute', left: '-10000px', width: '1px', height: '1px', overflow: 'hidden' }}>
+            <label>
+              Sitio web (no llenar)
+              <input
+                type="text"
+                name="sitio_web"
+                tabIndex={-1}
+                autoComplete="off"
+                value={sitioWeb}
+                onChange={(e) => setSitioWeb(e.target.value)}
+              />
+            </label>
+          </div>
           <div data-clarity-mask="true">
             <label className="block text-sm font-medium text-text-heading mb-2">¿A qué número enviamos tu cotización?</label>
             <input 
