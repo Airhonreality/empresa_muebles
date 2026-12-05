@@ -12,6 +12,7 @@ import {
 } from "@/lib/leads/ref";
 import { EMISOR } from "@/lib/negocio/emisor";
 import { protegerAccion } from "@/lib/auth/accion";
+import { crearClienteYPropuestaDesdeLead } from "@/lib/data/leads-proyecto";
 
 export interface SubmitLeadInput {
   /** UUID generado en el navegador: permite que la referencia del mensaje exista aunque la DB tarde. */
@@ -136,6 +137,17 @@ export const submitLeadAction = protegerAccion(
         .where(eq(leads.id, leadIdFinal))
         .limit(1);
       leadId = existente?.id;
+    }
+
+    // 2b. Cliente + propuesta en el cotizador, ligados al lead (y con él, a su clic de Google).
+    //     Best-effort: el lead ya está guardado; si esto falla no se le niega la conversación al
+    //     visitante. El error queda en logs para reparar el lead sin propuesta.
+    if (leadId) {
+      try {
+        await crearClienteYPropuestaDesdeLead(leadId);
+      } catch (error) {
+        console.error("No se pudo crear la propuesta del lead:", error);
+      }
     }
 
     // 3. Generar mensaje de WhatsApp pre-llenado (nombre real o saludo sin él; ya sin referencia corta)
