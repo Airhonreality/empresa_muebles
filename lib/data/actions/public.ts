@@ -12,6 +12,7 @@ import { aplicarContenedoresAEspacios, aplicarContenedoresAGrupos, normalizarDes
 import { publicarEspacio } from '@/lib/propuesta/publicar-espacio'
 import { cargarAcabadosPorEspacio, quitarCamposInternos } from '@/lib/propuesta/hidratacion-cliente'
 import { calcularManoObraPropuesta, type MontosManoObra } from '@/lib/propuesta/mano-obra'
+import { resolverTarifasPublicas } from '@/lib/propuesta/tarifas-publicas'
 import { filtrarSnapshotPublico } from '@/lib/propuesta/snapshot-publico'
 import type {
   Portafolio, ProductoTienda, CatalogoAcabado, AcabadoMuestra,
@@ -341,22 +342,16 @@ async function construirSnapshotPropuestaPublica(proyectoId: string): Promise<Pr
     }
   }
 
-  const valorPorClave = (clave: string): number => {
-    const p = parametrosRows.find((r) => r.clave === clave)
-    const n = Number(p?.valorNumeric ?? p?.valorTexto)
-    return Number.isFinite(n) ? n : 0
+  // Tarifas por hora: parámetro ausente => default legítimo; presente e inválido => error explícito
+  // (la propuesta no se publica). Ver lib/propuesta/tarifas-publicas.ts.
+  const filasTarifa: Record<string, { valorNumeric: string | null; valorTexto: string | null }> = {}
+  for (const r of parametrosRows) filasTarifa[r.clave] = r
+  const tarifas = resolverTarifasPublicas(filasTarifa)
+  if (!tarifas.ok) {
+    throw new Error(`Propuesta no publicable, tarifa por hora inválida: ${tarifas.errores.join('; ')}. Corríjala en el panel de Finanzas.`)
   }
-  // Mismos defaults que PARAMETROS_DEFAULT (lib/modules/finanzas) si el parámetro no existe.
-  const { PARAMETROS_DEFAULT } = await import('@/lib/modules/finanzas')
-  const valorDev = valorPorClave('valor_hora_desarrollador') || Number(PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.desarrollador)
-  const valorCarp = valorPorClave('valor_hora_carpintero') || Number(PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.carpintero)
-  const valorAux = valorPorClave('valor_hora_auxiliar') || Number(PARAMETROS_DEFAULT.jornadas.valorHoraPorRol.auxiliar)
 
-  const manoObra = calcularManoObraPropuesta(espacios as unknown as EspacioVariante[], {
-    tarifaDev: valorDev,
-    tarifaAssembly: valorCarp,
-    tarifaInstall: valorAux,
-  })
+  const manoObra = calcularManoObraPropuesta(espacios as unknown as EspacioVariante[], tarifas.tarifas)
   return {
     proyecto: proyecto as unknown as Proyecto,
     espacios: espacios as unknown as EspacioVariante[],
