@@ -2,9 +2,7 @@
 // lib/auth/accion.ts (protegerAccion). Cada permiso corresponde a un área real del código
 // (carpetas de lib/data/actions/ y app/erp/).
 //
-// DECISIÓN PENDIENTE DEL SUPERVISOR: no existe en el repo una matriz rol→permiso documentada
-// (arnes/ solo lista los 7 roles canónicos). Lo de abajo es el rol MÁS RESTRICTIVO que tiene
-// sentido por área; el Supervisor debe revisarlo antes de dar la protección por cerrada.
+// La matriz rol→permiso está al final de este archivo (PERMISOS_POR_ROL).
 import type { RolCanonico } from '@/lib/data/contracts'
 
 export const PERMISOS = [
@@ -28,16 +26,41 @@ export const PERMISOS = [
 
 export type Permiso = (typeof PERMISOS)[number]
 
-// TEMPORAL (2026-11-27): mientras el Supervisor decide la matriz rol→permiso real, todo empleado
-// autenticado conserva el alcance que tiene hoy (todos los permisos). El protocolo de guarda
-// (protegerAccion) sigue activo: sin sesión o sin permiso declarado, la acción no se ejecuta.
-// Para restringir un rol, reemplazar su entrada aquí; no cambiar protegerAccion.
+// MATRIZ rol → permiso (2026-12-05). Fuente: inventario de acciones lib/auth/inventario-acciones.json
+// (cada permiso con las acciones que lo exigen) y los módulos lib/data/actions/*.ts.
+// Decisiones de rol: ver arnes/planes/evidencia/DT-SEC-2.md. Pendiente de revisión del Supervisor.
+// - admin: todos los permisos.
+// - desarrollador: todos los permisos (rol técnico con el acceso que hoy tiene; decisión a revisar).
+// - resto: erp:acceso (entrar al ERP) más solo los permisos de su área según el código.
+// - sistema:* y equipo:escribir: solo admin (y desarrollador, por la decisión anterior).
+// - marketing:*, tienda:* y equipo:leer/sistema:leer no tienen rol canónico dueño: solo admin y desarrollador.
+// protegerAccion (lib/auth/accion.ts) no cambia: solo decide la lectura de esta matriz.
+const ACCESO_ERP: Permiso = 'erp:acceso'
+const TODOS: readonly Permiso[] = PERMISOS
+
 export const PERMISOS_POR_ROL: Record<RolCanonico, readonly Permiso[]> = {
-  admin: PERMISOS,
-  comercial: PERMISOS,
-  desarrollador: PERMISOS,
-  compras: PERMISOS,
-  taller: PERMISOS,
-  finanzas: PERMISOS,
-  supervisora_qa: PERMISOS,
+  admin: TODOS,
+  desarrollador: TODOS,
+  comercial: [
+    ACCESO_ERP,
+    'cotizador:leer', 'cotizador:escribir',
+    'proyectos:leer', 'proyectos:escribir',
+    'clientes:leer', 'clientes:escribir',
+    'contratos:escribir',
+    'catalogo:leer',
+    'comercial:leer', 'comercial:escribir',
+  ],
+  compras: [ACCESO_ERP, 'compras:leer', 'compras:escribir'],
+  taller: [
+    ACCESO_ERP,
+    'taller:leer', 'taller:escribir',
+    'produccion:leer', 'produccion:escribir',
+    'garantia:leer', 'garantia:escribir',
+  ],
+  finanzas: [ACCESO_ERP, 'finanzas:leer', 'finanzas:escribir'],
+  supervisora_qa: [
+    ACCESO_ERP,
+    'produccion:leer', 'produccion:escribir',
+    'garantia:leer', 'garantia:escribir',
+  ],
 }
