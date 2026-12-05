@@ -55,7 +55,7 @@ assert.deepStrictEqual(
     tarifaDev: 0,
     tarifaAssembly: 0,
     tarifaInstall: 0,
-    errores: ['Tarifa Auxiliar: el valor debe ser en pesos enteros; no se admiten centavos'],
+    errores: ['Tarifa Auxiliar: Ingresa pesos enteros, sin centavos'],
   }
 )
 assert.deepStrictEqual(
@@ -64,7 +64,7 @@ assert.deepStrictEqual(
     tarifaDev: 0,
     tarifaAssembly: 0,
     tarifaInstall: 0,
-    errores: ['Tarifa Carpintero: el valor debe ser en pesos enteros; no se admiten centavos'],
+    errores: ['Tarifa Carpintero: Ingresa pesos enteros, sin centavos'],
   }
 )
 // Coma con ceros ("65000,00") es entero: se acepta
