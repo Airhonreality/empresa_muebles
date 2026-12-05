@@ -86,3 +86,76 @@ Reparto por bloque y estado: el bloque de contexto mueve sus propios estados (`m
 ## Verificación de la línea base (salida real)
 - `npx tsc --noEmit` -> exit 0 (33,9 s).
 - `npx eslint <archivo>` -> exit 0.
+
+## Etapas y commits (rama `feat/cero-deuda-varcont`)
+
+| Sha | Etapa |
+|---|---|
+| 2221bd4b | docs: inventario y línea base (etapa 0-1) |
+| 334a137d | extrae `BloqueContextoEspacio` (contexto del espacio, l.171–370 original) |
+| c0f10d5b | extrae `PresupuestoReferencial` (referenciales, l.1094–1285 original) |
+| e9a04bfb | extrae `ModalesItemVariante` (modales, l.1341–1608 original) + hook `useItemLibreVariante` |
+| 21a7451c | extrae `BuscadorCatalogoItem` (búsqueda de catálogo, l.475–636 original) |
+| e752325f | extrae `FilaItemContrato` (`renderItemRow`, l.639–898 original) |
+| 47850c5d | extrae `GrupoItemNodo` (`renderGrupoNodo`, recursivo, l.903–1052 original) |
+
+Tras cada etapa: `npx tsc --noEmit` exit 0 y `npx eslint` exit 0 sobre los archivos tocados.
+Verificación de movimiento: en las etapas con JSX movido se comparó el texto de cada bloque contra HEAD (`git show HEAD:... | sed`, espacios eliminados, `diff`). Las únicas diferencias son renombres de setters a props o de `espacio.id` a `espacioId`, más un comentario de cabecera de código.
+
+## Partición final y líneas por archivo
+
+| Archivo | Líneas | Contenido |
+|---|---|---|
+| `VarianteContenido.tsx` (orquestador, firma pública intacta) | 446 | estado, derivados, handlers y composición |
+| `BloqueContextoEspacio.tsx` | 238 | contexto del espacio, artefactos (estados propios), `extensionArchivoUrl` |
+| `PresupuestoReferencial.tsx` | 246 | referenciales, fila y dropdown propios |
+| `ModalesItemVariante.tsx` | 343 | ItemEditorModal, detalles de grupo, anidar, ProductoFormModal crear/editar, ítem a medida, GalleryOverlay; exporta `ContenedorModalEstado` |
+| `BuscadorCatalogoItem.tsx` | 195 | búsqueda de catálogo (móvil bottom sheet / escritorio) |
+| `FilaItemContrato.tsx` | 303 | fila de ítem de contrato |
+| `GrupoItemNodo.tsx` | 216 | nodo de grupo/subgrupo recursivo |
+| `useItemLibreVariante.ts` | 15 | hook: estado del formulario de ítem a medida |
+
+Máximo: 446 líneas. Todos ≤ 800. `EspacioGroup.tsx` (ajeno a esta tarea) mide 447.
+
+Consumidores: `VarianteContenido` se importa solo desde `EspacioGroup.tsx:14`. Se mantiene la firma de props. `extensionArchivoUrl` se reexporta desde `VarianteContenido.tsx`.
+
+## Desviaciones respecto a la tarea (declaradas)
+
+1. **Hooks de estado.** Solo se extrajo a hook `useItemLibreVariante` (el estado del formulario de ítem a medida). El resto del estado (≈18 `useState`, `useItemSelection`, `useRef`/`useEffect` del dropdown de añadir) sigue en el orquestador y llega a los bloques por props explícitas. No se creó un hook por dominio (ítems / modales / referenciales): requiere mover estado compartido entre bloques y el criterio de tamaño ya se cumple sin ello. Es un incumplimiento parcial del paso 2 de la tarea.
+2. **Duplicación con `components/cotizador/Estancia*`.** No se unificó nada. `tests/regresion/release-cero-deuda.md` (lote 6) deja la unificación como decisión de producto abierta. Los archivos nuevos no importan de `components/cotizador/`.
+3. **Comentarios de cabecera.** Se eliminó el comentario JSX de cabecera del bloque de contexto y del de referenciales (no es texto visible).
+
+## Verificación (salida real)
+
+| Comando | Resultado |
+|---|---|
+| `npx tsc --noEmit` (final) | `TSC_EXIT=0` |
+| `npx eslint` sobre los 8 archivos tocados (final) | `ESLINT_EXIT=0`, sin avisos |
+| `npx tsx` sobre `lib/cotizador/*.test.ts` (5) y `lib/propuesta/*.test.ts` (4), con `DATABASE_URL=postgres://test:test@localhost:5432/no_connect_placeholder` y `SESSION_SECRET` placeholder | 9/9 exit 0 (`numeros`, `plantilla-estancia`, `plantilla-items`, `plantilla-nombre`, `tarifas`, `comparar-variantes`, `mano-obra`, `publicar-espacio`, `tarifas-publicas`: todos `OK`) |
+| `npx next build` (versión después) | exit 0 |
+| `npx playwright test --project=humo` (`E2E_SERVIDOR=produccion`, `next start`) | exit 0, **43 passed** |
+| `npx playwright test --project=diseno` (después) | exit 0, **4 passed** |
+| `npx playwright test --project=plantillas` (DB `localhost:55432/muebles_test`) | exit 1, **9 passed, 1 failed** (caso `d. nombre duplicado`) |
+| Misma prueba `plantillas` sobre la versión "antes" (`cf6aaa1c`) | exit 1, **9 passed, 1 failed**, el mismo caso `d` |
+
+Notas sobre `plantillas`:
+- Primer intento con `127.0.0.1` falló por el guard del helper (`contarEspaciosEnBase`), que exige el texto `localhost:55432/muebles_test`. Era error de mi entorno, no del código. Se repitió con `localhost` y los resultados de arriba son de esa corrida.
+- El caso `d` espera el texto "Ya existe otra plantilla" en la alerta. En build de producción Next oculta el mensaje del servidor ("An error occurred in the Server Components render…"). Falla igual antes y después: es preexistente y no lo causa esta partición. No se corrigió (fuera de alcance; decisión del Supervisor si el test debe correr solo en dev).
+- Las corridas de `plantillas` escriben en la base local desechable (crean espacios "Plantilla F …" en el proyecto sembrado). No se tocó producción. Antes de la comparación visual no hubo más escrituras.
+
+### Comparación visual (captura fullPage del spec `cotizador.diseno.spec.ts`)
+
+- **1280 px:** capturas "antes" (`cf6aaa1c`, build de `git archive`) y "después" **byte a byte idénticas** (`cmp`).
+- **768 px:** idénticas (`cmp`, en la corrida final consecutiva).
+- **360 px:** en la corrida final consecutiva de ambas versiones, 4 capturas (2 antes, 2 después) con **el mismo sha256** (`e84fe3…`) y alto 5.716 px. Sin diferencia de píxeles.
+- **Incidencia de estado:** en una corrida anterior el 360 px dio contenido distinto (alto 158.403 px en ambas, con una flecha ▲/▼ distinta en la primera tarjeta). Ocurrió con el mismo código de cada versión y la base compartida con cambios entre corridas. Como no pude aislar la causa, no lo presento como evidencia de equivalencia; la comparación válida es la de la corrida final (4 hashes iguales).
+
+## NO verificado
+
+- Interacciones de los modales, dropdowns, bottom sheet móvil, anidar, crear/editar producto y deshacer: no hay E2E que los recorra. Solo se verificó la carga de la página y las capturas de carga.
+- Pruebas unitarias de componentes: no existen (el runner de la línea solo cubre `lib/`). La equivalencia se apoya en la comparación de texto contra HEAD, tsc, eslint y las capturas.
+- `npx eslint .` del repositorio completo: solo se corrió sobre los archivos tocados, como pide la tarea.
+- El caso `plantillas d` falla de forma preexistente (ver arriba).
+- Se encontró un `next dev` en el puerto 50298 (`pnpm exec next dev --port 50298`) que no es de esta corrida. No se tocó. Mis procesos (`next start -p 3100`) ya no están.
+- Copia temporal de la versión "antes" en `/home/airhon/Proyectos/clones/varcont-antes` (de `git archive cf6aaa1c`): se borró al terminar. Se reproduce con el mismo comando.
+- No se hizo push. Commits solo en `feat/cero-deuda-varcont`.
