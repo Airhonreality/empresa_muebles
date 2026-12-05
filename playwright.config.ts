@@ -45,6 +45,17 @@ export default defineConfig({
       },
     },
     {
+      // Suite de humo de navegador (Riesgo 6): rutas públicas y del ERP, sin excepciones ni errores de React.
+      // Corre contra la misma base local desechable que `plantillas` (DATA_IMPL=drizzle).
+      name: 'humo',
+      testMatch: /humo\.spec\.ts/,
+      dependencies: ['plantillas-guard', 'setup'],
+      use: {
+        ...devices['Desktop Chrome'],
+        storageState: '.playwright/sesion.json',
+      },
+    },
+    {
       name: 'diseno',
       testMatch: /.*\.diseno\.spec\.ts/,
       dependencies: ['setup'],
@@ -55,7 +66,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npx next dev -p ${PUERTO}`,
+    // Por defecto `next dev`. La suite de humo (`test:e2e:humo`) define E2E_SERVIDOR=produccion y usa
+    // `next start` sobre el build: `next dev` acumula memoria entre compilaciones y el proceso fue
+    // matado por el kernel (OOM) a mitad de la suite (ver arnes/planes/evidencia/DT-E2E.md).
+    command: process.env.E2E_SERVIDOR === 'produccion' ? `npx next start -p ${PUERTO}` : `npx next dev -p ${PUERTO}`,
     url: `${URL_BASE}/erp/login`,
     // Con drizzle no se reutiliza un servidor ya levantado (podría ser mock): se arranca uno nuevo.
     reuseExistingServer: process.env.DATA_IMPL !== 'drizzle',
