@@ -40,7 +40,7 @@ export interface LongPollResult {
  * `tablas` (emitidas por el trigger en el payload, ej. "items_variante:UPDATE") permite al
  * llamador invalidar con precisión el server-state que realmente tocó el cambio.
  */
-export const longPollVersionAction = protegerAccion({ permiso: "erp:acceso" }, async function longPollVersionAction(clientVersion: string): Promise<LongPollResult> {
+export const longPollVersionAction = protegerAccion({ permiso: "erp:acceso" }, async function longPollVersionAction(clientVersion: string, signal?: AbortSignal): Promise<LongPollResult> {
   return new Promise((resolve, reject) => {
     let settled = false
     let unlistenFn: (() => void) | undefined
@@ -52,6 +52,22 @@ export const longPollVersionAction = protegerAccion({ permiso: "erp:acceso" }, a
     const timer = setTimeout(() => {
       void finish(tablas.size > 0)
     }, MAX_WAIT_MS)
+
+    // Desconexión del navegador (cambio de ruta, cierre de pestaña): cerrar la suscripción LISTEN ya,
+    // en vez de retener una conexión de Postgres hasta el timeout. Sin esto, cada navegación deja un
+    // poll colgado y el pool del servidor se agota ("sorry, too many clients already").
+    signal?.addEventListener('abort', () => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      if (flushTimer) clearTimeout(flushTimer)
+      try {
+        unlistenFn?.()
+      } catch {
+        // la conexión de listen ya pudo cerrarse; no es fatal
+      }
+      resolve({ changed: false, version: clientVersion, tablas: [] })
+    }, { once: true })
 
     async function finish(changed: boolean) {
       if (settled) return

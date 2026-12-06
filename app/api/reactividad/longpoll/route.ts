@@ -16,7 +16,7 @@ const SIN_CACHE = { 'Cache-Control': 'no-store' }
 export async function GET(request: NextRequest) {
   const version = request.nextUrl.searchParams.get('version') ?? ''
   try {
-    const result = await longPollVersionAction(version)
+    const result = await longPollVersionAction(version, request.signal)
     return NextResponse.json(result, { headers: SIN_CACHE })
   } catch (err) {
     if (err instanceof NoAutenticadoError) {

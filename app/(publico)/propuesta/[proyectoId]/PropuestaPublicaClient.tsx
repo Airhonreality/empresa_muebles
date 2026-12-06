@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo, type ReactNode } from 'react'
+import { useState, useEffect, useCallback, useMemo, type ReactNode, Fragment } from 'react'
 import { ArrowDown, LayoutGrid, Wallet } from 'lucide-react'
 import { MetaItem } from '@/components/veta/meta-item'
 import { GalleryOverlay } from '@/components/veta/gallery-lightbox'
@@ -349,7 +349,7 @@ export function PropuestaPublicaClient({ data, banner }: { data: PropuestaPublic
     <>
       {/* UI interactiva: nunca entra a la hoja. El papel lo arma PropuestaPrintDocument. */}
       <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_var(--color-bg-alt)_0%,_var(--color-bg-paper)_40%,_var(--color-bg-paper)_100%)] print:hidden">
-        {banner}
+        {banner ? <Fragment key="banner-vista-previa">{banner}</Fragment> : null}
 
         {/* HeaderPropuesta — sticky (top-16: se acopla debajo del header de AppShell, h-16) */}
         <header className="sticky top-16 z-header border-b border-border-subtle bg-bg-paper/90 backdrop-blur-xl print:static print:bg-transparent">
@@ -462,8 +462,8 @@ export function PropuestaPublicaClient({ data, banner }: { data: PropuestaPublic
               <section className="rounded-lg border border-border-subtle bg-bg-raised p-6 shadow-sm">
                 <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-text-muted">Plan de pagos</h2>
                 <div className="space-y-1">
-                  {hitosList.map((h) => (
-                    <div key={h.id} className="flex justify-between border-b border-border-subtle/50 py-1.5 text-sm last:border-0">
+                  {hitosList.map((h, i) => (
+                    <div key={`${h.id ?? 'hito'}-${i}`} className="flex justify-between border-b border-border-subtle/50 py-1.5 text-sm last:border-0">
                       <span>{h.orden}. {h.razon}</span>
                       <span className="font-mono">
                         {h.tipo === 'percentage' ? `${h.montoOPorcentaje}%` : formatCurrency(parseNum(h.montoOPorcentaje))}
@@ -510,8 +510,8 @@ export function PropuestaPublicaClient({ data, banner }: { data: PropuestaPublic
                 {anexo.porGrupo.map(([grupo, filas]) => (
                   <div key={grupo}>
                     <p className="mb-1 text-xs font-medium uppercase tracking-wide text-text-muted">{grupo}</p>
-                    {filas.map((f) => (
-                      <div key={f.id} className="flex justify-between gap-3 border-b border-border-subtle/50 py-1 text-sm">
+                    {filas.map((f, i) => (
+                      <div key={`${f.id ?? 'fila'}-${i}`} className="flex justify-between gap-3 border-b border-border-subtle/50 py-1 text-sm">
                         <span className="min-w-0 text-text-primary">
                           {f.nombre}
                           <span className="ml-2 text-xs text-text-muted">· {f.espacio}</span>
