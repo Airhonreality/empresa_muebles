@@ -13,6 +13,8 @@ import {
 import { EMISOR } from "@/lib/negocio/emisor";
 import { protegerAccion } from "@/lib/auth/accion";
 import { crearClienteYPropuestaDesdeLead } from "@/lib/data/leads-proyecto";
+import { headers } from "next/headers";
+import { extraerIp, registrarIntentoFormulario } from "@/lib/leads/limite-formulario";
 import { esEnvioHoneypot, RESPUESTA_ENVIO_RECHAZADO } from "@/lib/leads/anti-spam";
 
 export interface SubmitLeadInput {
@@ -86,6 +88,20 @@ export const submitLeadAction = protegerAccion(
   // y no deja ni lead, ni cliente, ni proyecto.
   if (esEnvioHoneypot(input)) {
     return { ...RESPUESTA_ENVIO_RECHAZADO };
+  }
+
+  // Límite por IP (0050): fuera de una petición real (pruebas) no hay cabeceras y no se limita.
+  let ip: string | null = null;
+  try {
+    ip = extraerIp(await headers());
+  } catch {
+    ip = null;
+  }
+  if (!(await registrarIntentoFormulario(ip, new Date()))) {
+    return {
+      success: false,
+      error: "Recibimos varios envíos desde tu conexión. Intenta de nuevo en unos minutos.",
+    };
   }
 
   const parsed = submitLeadSchema.safeParse(input);

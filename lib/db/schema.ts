@@ -2170,6 +2170,13 @@ export const procedenciaAsistente = pgTable("procedencia_asistente", {
 })
 
 // Migración 0041 (F2, D-G): contador de peticiones por token y minuto (límite de 60 por minuto).
+// 0050 (anti-abuso del formulario público): contador por IP hasheada y ventana de 10 minutos.
+export const limiteFormularioPublico = pgTable("limite_formulario_publico", {
+  ipHash: text("ip_hash").notNull(),
+  ventana: timestamp("ventana", { mode: 'string', withTimezone: true }).notNull(),
+  cuenta: integer().default(0).notNull(),
+}, (t) => [primaryKey({ columns: [t.ipHash, t.ventana], name: "limite_formulario_publico_pk" })])
+
 export const limiteUsoMcp = pgTable("limite_uso_mcp", {
   tokenId: uuid("token_id").notNull().references(() => tokensMcp.id),
   ventana: timestamp("ventana", { mode: 'string', withTimezone: true }).notNull(),
