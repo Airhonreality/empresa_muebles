@@ -12,6 +12,7 @@ import { aplicarContenedoresAEspacios, aplicarContenedoresAGrupos, normalizarDes
 import { publicarEspacio } from '@/lib/propuesta/publicar-espacio'
 import { cargarAcabadosPorEspacio, quitarCamposInternos } from '@/lib/propuesta/hidratacion-cliente'
 import { calcularManoObraPropuesta, type MontosManoObra } from '@/lib/propuesta/mano-obra'
+import type { CondicionesComercialesPropuesta } from '@/lib/propuesta/condiciones-comerciales'
 import { resolverTarifasPublicas } from '@/lib/propuesta/tarifas-publicas'
 import { filtrarSnapshotPublico } from '@/lib/propuesta/snapshot-publico'
 import type {
@@ -241,6 +242,12 @@ export interface PropuestaPublicaData {
    * siguen funcionando: este campo simplemente llega `undefined` y se llena en el read.
    */
   cliente?: ClientePropuestaPublica | null
+  /**
+   * Garantía, plazo y medios de pago. Se hidrata en vivo desde el contrato del proyecto (igual que
+   * `cliente`), así que también reflejan un contrato corregido después de publicar. Ausente en
+   * snapshots antiguos: quien renderiza cae a `resolverCondicionesComerciales(contrato, proyecto)`.
+   */
+  condiciones?: CondicionesComercialesPropuesta | null
 }
 
 // Lectura de la versión publicada (o en vivo si no hay versiones), por id y número opcional. Sigue

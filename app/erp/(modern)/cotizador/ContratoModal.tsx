@@ -19,6 +19,7 @@ import {
   type SeccionEspecificacion,
 } from "@/lib/data/contrato-items";
 import { textoPlazoSemanas, sugerirFechaEntrega } from "@/lib/data/contrato-fechas";
+import { PLAN_PAGO_DEFAULT } from "@/lib/propuesta/condiciones-comerciales";
 import {
   requisitosPendientes,
   type CampoContrato,
@@ -272,9 +273,7 @@ export function ContratoModal({ proyecto, cliente, clientes, espacios, itemsPorE
       }));
     }
     return [
-      { orden: 1, tipo: 'percentage', montoOPorcentaje: '50', razon: 'Anticipo al firmar contrato', fechaLimite: '' },
-      { orden: 2, tipo: 'percentage', montoOPorcentaje: '25', razon: 'Al iniciar instalación', fechaLimite: '' },
-      { orden: 3, tipo: 'percentage', montoOPorcentaje: '25', razon: 'Contra entrega y acta de satisfacción', fechaLimite: '' },
+      ...PLAN_PAGO_DEFAULT.map((h, i) => ({ orden: i + 1, ...h, fechaLimite: '' })),
     ];
   });
 

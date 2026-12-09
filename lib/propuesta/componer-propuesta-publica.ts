@@ -12,10 +12,13 @@ import type { PropuestaPublicaData } from '@/lib/data/actions/public'
 import { aplicarContenedoresAEspacios, aplicarContenedoresAGrupos, normalizarDescripcion } from '@/lib/data/contenedores'
 import type { ContenedorDescriptivo } from '@/lib/data/contracts'
 import { filtrarSnapshotPublico } from '@/lib/propuesta/snapshot-publico'
+import type { CondicionesComercialesPropuesta } from '@/lib/propuesta/condiciones-comerciales'
 
 export interface HidratacionPropuesta {
   /** Cliente leído del proyecto en base (G2). Nunca viene del snapshot. */
   cliente: PropuestaPublicaData['cliente']
+  /** Garantía, plazo y medios de pago del contrato vivo. Nunca vienen del snapshot congelado. */
+  condiciones: CondicionesComercialesPropuesta
   /** Acabados por espacio leídos de base. Solo se usan si el snapshot no los trae (snapshots antiguos). */
   acabadosPorEspacio: PropuestaPublicaData['acabadosPorEspacio']
   /** Contenedores descriptivos de los espacios del proyecto. `null` cuando la base no es drizzle. */
@@ -42,6 +45,7 @@ export function componerPropuestaPublica(
   const compuesta: PropuestaPublicaData = {
     ...snapshot,
     cliente: hidratacion.cliente,
+    condiciones: hidratacion.condiciones,
     acabadosPorEspacio: snapshot.acabadosPorEspacio ?? hidratacion.acabadosPorEspacio,
     // Markdown: se normaliza solo para la propuesta (pantalla y PDF), igual que antes.
     espacios: espacios.map((e) => ({ ...e, descripcion: normalizarDescripcion(e.descripcion) })),

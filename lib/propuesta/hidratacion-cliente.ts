@@ -11,6 +11,7 @@ import type { HidratacionPropuesta } from '@/lib/propuesta/componer-propuesta-pu
 import type { CatalogoAcabado } from '@/lib/data/contracts'
 import type { ClientePropuestaPublica, PropuestaPublicaData } from '@/lib/data/actions/public'
 import { filtrarSnapshotPublico } from '@/lib/propuesta/snapshot-publico'
+import { resolverCondicionesComerciales, type AbonoCondiciones, type CondicionesComercialesPropuesta } from '@/lib/propuesta/condiciones-comerciales'
 
 /**
  * t-167: hidrata `cliente` en un snapshot de propuesta ya construido. Se llama en el Server
@@ -88,8 +89,35 @@ async function clienteDelProyectoEnBase(proyectoId: string): Promise<ClienteProp
   return fila ? { ...fila, documento: fila.documento ?? null, telefono: fila.telefono ?? null, email: fila.email ?? null, domicilio: fila.domicilio ?? null } : null
 }
 
+// Garantía, plazo y medios de pago desde el contrato VIVO del proyecto (ver ClientePropuestaPublica:
+// no se congelan en el snapshot para que las versiones ya publicadas reflejen el contrato actual).
+async function condicionesDelProyectoEnBase(proyectoId: string): Promise<CondicionesComercialesPropuesta> {
+  const [proyecto] = await db
+    .select({ garantiaAnios: s.proyectos.garantiaAnios, diasEntregaEstimados: s.proyectos.diasEntregaEstimados })
+    .from(s.proyectos)
+    .where(eq(s.proyectos.id, proyectoId))
+    .limit(1)
+  const [contrato] = await db
+    .select({ id: s.contratos.id, garantiaAnios: s.contratos.garantiaAnios, plazoSemanas: s.contratos.plazoSemanas })
+    .from(s.contratos)
+    .where(eq(s.contratos.proyectoId, proyectoId))
+    .limit(1)
+  const abonos = contrato
+    ? await db
+        .select({ orden: s.hitosPago.orden, tipo: s.hitosPago.tipo, montoOPorcentaje: s.hitosPago.montoOPorcentaje, razon: s.hitosPago.razon })
+        .from(s.hitosPago)
+        .where(eq(s.hitosPago.contratoId, contrato.id))
+    : []
+  return resolverCondicionesComerciales(
+    contrato ? { garantiaAnios: contrato.garantiaAnios ?? 0, plazoSemanas: contrato.plazoSemanas } : null,
+    { garantiaAnios: proyecto?.garantiaAnios ?? 0, diasEntregaEstimados: proyecto?.diasEntregaEstimados ?? null },
+    abonos as AbonoCondiciones[],
+  )
+}
+
 async function hidratarPorProyecto(proyectoId: string): Promise<HidratacionPropuesta> {
   const cliente = await clienteDelProyectoEnBase(proyectoId)
+  const condiciones = await condicionesDelProyectoEnBase(proyectoId)
   const espacioRows = await db
     .select({ id: s.espacioVariantes.id })
     .from(s.espacioVariantes)
@@ -110,6 +138,7 @@ async function hidratarPorProyecto(proyectoId: string): Promise<HidratacionPropu
   ])
   return {
     cliente,
+    condiciones,
     acabadosPorEspacio,
     contenedoresEspacios: contenedoresEspacios as unknown as ContenedorDescriptivo[],
     contenedoresGrupos: contenedoresGrupos as unknown as ContenedorDescriptivo[],

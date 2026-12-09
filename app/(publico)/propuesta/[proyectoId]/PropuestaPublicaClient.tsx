@@ -12,7 +12,7 @@ import {
   type NodoEspacioPropuesta,
 } from '@/components/veta/sidebar-tree-propuesta'
 import type { EspacioVariante, GrupoItem, ItemVariante } from '@/lib/data'
-import { textoPlazoSemanas } from '@/lib/data/contrato-fechas'
+import { resolverCondicionesComerciales } from '@/lib/propuesta/condiciones-comerciales'
 import type { CatalogoItemPublico, PropuestaPublicaData } from '@/lib/data/actions/public'
 import { PropuestaPrintDocument } from './PropuestaPrintDocument'
 import { EspacioPropuestaSeccion } from './EspacioPropuestaSeccion'
@@ -43,6 +43,7 @@ type VistaMovil = 'espacios' | 'resumen'
 
 export function PropuestaPublicaClient({ data, banner }: { data: PropuestaPublicaData; banner?: ReactNode }) {
   const { proyecto, espacios: espaciosBase, items: todosLosItems, catalogoPorId, contrato, hitos: hitosList, manoObraPorVariante } = data
+  const condiciones = data.condiciones ?? resolverCondicionesComerciales(contrato, proyecto, hitosList)
   /** t-167: hidratado en vivo por el Server Component; puede no venir en snapshots antiguos. */
   const cliente = data.cliente ?? null
   // Fallback []: snapshots publicados ANTES de t-157 (2026-09-10) no tienen esta clave.
@@ -471,14 +472,35 @@ export function PropuestaPublicaClient({ data, banner }: { data: PropuestaPublic
                     </div>
                   ))}
                 </div>
-                <p className="mt-3 text-xs text-text-muted">
-                  Garantía: {contrato.garantiaAnios} años · Plazo:{' '}
-                  {textoPlazoSemanas(contrato.plazoSemanas)
-                    ?? contrato.plazoEjecucionTexto
-                    ?? 'el acordado con el Contratista'}
-                </p>
               </section>
             )}
+
+            {/* Condiciones comerciales — siempre visibles; mismos valores que el PDF de impresión. */}
+            <section className="rounded-lg border border-border-subtle bg-bg-raised p-6 shadow-sm">
+              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-text-muted">Condiciones comerciales</h2>
+              <div className="space-y-4 text-sm">
+                <div>
+                  <h3 className="mb-1 font-semibold text-text-heading">Garantía</h3>
+                  <p>{condiciones.garantiaModular}</p>
+                  <p className="mt-2 text-text-muted">{condiciones.garantiaHerrajes}</p>
+                </div>
+                <div>
+                  <h3 className="mb-1 font-semibold text-text-heading">Tiempo de entrega</h3>
+                  <p>Plazo de ejecución: <strong>{condiciones.plazoTexto}</strong>.</p>
+                </div>
+                <div>
+                  <h3 className="mb-1 font-semibold text-text-heading">Modo de pago</h3>
+                  <p className="mb-1">El valor se paga en abonos:</p>
+                  <ul className="space-y-0.5">
+                    {condiciones.modoPago.map((a) => (
+                      <li key={a.orden}>
+                        <span className="font-mono">{a.porcentaje !== null ? `${a.porcentaje}%` : '—'}</span> · {a.razon}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </section>
 
             {/* Filas extra de costos al final del scroll — sólo móvil: en escritorio
                 viven en el sidebar sticky. */}

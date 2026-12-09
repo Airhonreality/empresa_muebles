@@ -3,14 +3,14 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import Image from 'next/image'
 import type { EspacioVariante, GrupoItem, ItemVariante } from '@/lib/data'
-import { textoPlazoSemanas } from '@/lib/data/contrato-fechas'
+import { resolverCondicionesComerciales } from '@/lib/propuesta/condiciones-comerciales'
+import { EMISOR } from '@/lib/negocio/emisor'
 import { MarkdownContent } from '@/components/veta/markdown-content'
 import type { CatalogoItemPublico, PropuestaPublicaData } from '@/lib/data/actions/public'
 import { compararVariantes, type DiffEspacio, type ItemComparado } from '@/lib/propuesta/comparar-variantes'
 import type { ImagenPublica, TextoPublico } from '@/lib/imagen/publica'
 import { calcularTotalesCotizacion, repartirHitos } from '@/lib/dinero/calculo'
 import { formatCurrency } from '@/lib/utils/format'
-import { EMISOR } from '@/lib/negocio/emisor'
 import type { MontosManoObra } from '@/lib/propuesta/mano-obra'
 
 // Documento de impresión de la propuesta (rediseño 2026-10-14).
@@ -527,6 +527,7 @@ function ComparacionEspacio({
 
 export function PropuestaPrintDocument({ data }: { data: PropuestaPublicaData }) {
   const { proyecto, espacios: espaciosBase, items: todosLosItems, catalogoPorId, contrato, hitos, manoObraPorVariante, cliente } = data
+  const condiciones = data.condiciones ?? resolverCondicionesComerciales(contrato, proyecto, hitos)
   const gruposItem = data.gruposItem ?? []
   // t-172/t-175: acabados reales por espacio (imagen/hex + destino). `?? {}`: snapshots
   // publicados antes de migrar a espacio_variante_acabados no traen esta clave.
@@ -837,13 +838,34 @@ export function PropuestaPrintDocument({ data }: { data: PropuestaPublicaData })
                 })}
               </tbody>
             </table>
-            <p className="pp-nota">
-              Garantía: {contrato.garantiaAnios} años · Plazo:{' '}
-              {textoPlazoSemanas(contrato.plazoSemanas) ?? contrato.plazoEjecucionTexto ?? 'el acordado con el Contratista'}
-            </p>
           </div>
         )}
 
+        <div className="pp-bloque pp-avoid">
+          <h3 className="pp-bloque-titulo">Garantía</h3>
+          <p className="pp-nota">{condiciones.garantiaModular}</p>
+          <p className="pp-nota">{condiciones.garantiaHerrajes}</p>
+        </div>
+
+        <div className="pp-bloque pp-avoid">
+          <h3 className="pp-bloque-titulo">Tiempo de entrega</h3>
+          <p className="pp-nota">Plazo de ejecución: <strong>{condiciones.plazoTexto}</strong>.</p>
+        </div>
+
+        <div className="pp-bloque pp-avoid">
+          <h3 className="pp-bloque-titulo">Modo de pago</h3>
+          <p className="pp-nota">El valor se paga en abonos:</p>
+          <table className="pp-table">
+            <tbody>
+              {condiciones.modoPago.map((a) => (
+                <tr key={a.orden}>
+                  <td className="pp-amount">{a.porcentaje !== null ? `${a.porcentaje}%` : '—'}</td>
+                  <td>{a.razon}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       {/* ── Anexo: cuadro de otros presupuestos (fuera de los totales oficiales) ── */}
