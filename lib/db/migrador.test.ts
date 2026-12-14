@@ -306,6 +306,7 @@ const NUEVAS_ESPERADAS = [
   '0047_galerias_publicas_jsonb',
   '0048_tokens_mcp_timestamptz',
   '0049_plantillas_variantes_catalogo',
+  '0050_limite_formulario_publico',
 ];
 
 caso('la lista vigente del disco es baseline/ y luego nuevas/, en orden, con version = nombre sin .sql', () => {
@@ -316,10 +317,10 @@ caso('la lista vigente del disco es baseline/ y luego nuevas/, en orden, con ver
     assert.match(a.sha256, /^[0-9a-f]{64}$/);
   }
   const ultima = lista[lista.length - 1];
-  assert.equal(ultima.sha256, sha(readFileSync(resolve('drizzle/v3/nuevas', '0049_plantillas_variantes_catalogo.sql'), 'utf8')));
+  assert.equal(ultima.sha256, sha(readFileSync(resolve('drizzle/v3/nuevas', '0050_limite_formulario_publico.sql'), 'utf8')));
 });
 
-caso('con solo la línea base registrada, los pendientes son exactamente 0041 a 0049', () => {
+caso('con solo la línea base registrada, los pendientes son exactamente 0041 a 0050', () => {
   const lista = listaVigenteDelDisco();
   const base = lista.find((a) => a.version === LINEA_BASE)!;
   const plan = planificar(lista, [{ version: base.version, sha256: base.sha256 }]);

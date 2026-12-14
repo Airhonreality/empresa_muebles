@@ -50,7 +50,8 @@ function generarCasos(): Array<[string, () => Promise<void>]> {
       const { deps } = depsMemoria({ operaciones: registro })
       const antes = llamadas()
       await assert.rejects(
-        ejecutar(op.nombre, { entradaQueNoExiste: true }, { sesion, superficie: superficieDeclarada, conversacionId: 'c' }, { ...deps, operaciones: registro }),
+        // Admin: el permiso se valida antes que la entrada; aquí se prueba solo la validación.
+        ejecutar(op.nombre, { entradaQueNoExiste: true }, { sesion: sesionAdmin, superficie: superficieDeclarada, conversacionId: 'c' }, { ...deps, operaciones: registro }),
         EntradaInvalida,
       )
       assert.equal(llamadas(), antes, 'la lógica de la operación no debe correr')

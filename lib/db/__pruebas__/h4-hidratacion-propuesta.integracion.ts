@@ -11,7 +11,7 @@ import { SEMBRADO, sembrar } from './m2-datos'
 import { componerPropuestaPublica } from '../../propuesta/componer-propuesta-publica'
 
 // Misma forma de primer nivel que consume la propuesta pública (ver n1-propuesta-publica).
-const CLAVES_NIVEL_1 = ['acabadosPorEspacio', 'catalogoPorId', 'cliente', 'contrato', 'espacios', 'gruposItem', 'hitos', 'items', 'manoObra', 'manoObraPorVariante', 'proyecto'].sort()
+const CLAVES_NIVEL_1 = ['acabadosPorEspacio', 'catalogoPorId', 'cliente', 'condiciones', 'contrato', 'espacios', 'gruposItem', 'hitos', 'items', 'manoObra', 'manoObraPorVariante', 'proyecto'].sort()
 const CLAVE_HEREDADA = 'claveHeredadaV1'
 
 async function main() {
@@ -46,7 +46,7 @@ async function main() {
 
     // 2) Hidratación por id: cliente desde la base del proyecto.
     const hid = await hidratarClientePropuestaPorId({ proyectoId: SEMBRADO.proyecto })
-    assert.deepEqual(Object.keys(hid).sort(), ['acabadosPorEspacio', 'cliente', 'contenedoresEspacios', 'contenedoresGrupos'], 'forma de la hidratación por id')
+    assert.deepEqual(Object.keys(hid).sort(), ['acabadosPorEspacio', 'cliente', 'condiciones', 'contenedoresEspacios', 'contenedoresGrupos'], 'forma de la hidratación por id')
     assert.equal(hid.cliente?.nombre, 'Garcia Prueba', 'el cliente se lee de la base por el proyecto')
     console.log('ok   hidratarClientePropuesta({ proyectoId }) devuelve la hidratación por id')
 

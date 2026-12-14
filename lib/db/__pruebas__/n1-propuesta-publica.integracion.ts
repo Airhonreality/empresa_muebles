@@ -16,7 +16,7 @@ const INTERNOS_CONTRATO = ['proyectoId', 'emailAsunto', 'emailCuerpo', 'holguraD
 const INTERNOS_ESPACIO = ['proyectoId', 'plantillaEspacioId']
 
 // Forma de primer nivel que la propuesta pública consume hoy. DT-01: `tarifas` se sustituyó por los montos de mano de obra.
-const CLAVES_NIVEL_1 = ['acabadosPorEspacio', 'catalogoPorId', 'cliente', 'contrato', 'espacios', 'gruposItem', 'hitos', 'items', 'manoObra', 'manoObraPorVariante', 'proyecto'].sort()
+const CLAVES_NIVEL_1 = ['acabadosPorEspacio', 'catalogoPorId', 'cliente', 'condiciones', 'contrato', 'espacios', 'gruposItem', 'hitos', 'items', 'manoObra', 'manoObraPorVariante', 'proyecto'].sort()
 // Campos de presentación que deben seguir estando.
 const PRESENTACION_PROYECTO = ['id', 'codigo', 'nombreProyecto', 'direccionObra', 'estado', 'tipoProyecto', 'garantiaAnios', 'aplicaIva', 'porcentajeIva', 'costosOperativos', 'imprevistosInstalacion', 'descuentoComercial', 'ajusteArbitrario']
 

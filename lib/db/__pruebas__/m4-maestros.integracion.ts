@@ -108,8 +108,9 @@ async function main() {
 
     // Comercial: denegado en chat y mcp (la operación se trata como inexistente para él).
     const propAntesProd = await contar('propuestas_asistente')
-    await assert.rejects(proponer('catalogo.producto_crear', datosProducto, COMERCIAL, 'chat'), NoEncontrado)
-    await assert.rejects(proponer('catalogo.producto_crear', datosProducto, COMERCIAL, 'mcp'), NoEncontrado)
+    // Desde la matriz real (807ffb9f) el comercial no tiene catalogo:escribir: la respuesta es NoAutorizado.
+    await assert.rejects(proponer('catalogo.producto_crear', datosProducto, COMERCIAL, 'chat'), NoAutorizado)
+    await assert.rejects(proponer('catalogo.producto_crear', datosProducto, COMERCIAL, 'mcp'), NoAutorizado)
     // Admin desde la interfaz: superficie no declarada, no se expone.
     await assert.rejects(ejecutar('catalogo.producto_crear', datosProducto, { sesion: ADMIN, superficie: 'ui' }, deps), NoEncontrado)
     assert.equal(await contar('propuestas_asistente'), propAntesProd, 'comercial y ui: ninguna propuesta')

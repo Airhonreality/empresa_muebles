@@ -14,7 +14,8 @@ const DATOS_A = { nombre: 'Garcia Prueba', documento: '1001', telefono: '300-111
 const DATOS_B = { nombre: 'Lopez Prueba', documento: '2002', telefono: '300-222-2222', email: 'lopez@prueba.test', domicilio: 'Calle B 2-22' }
 
 // Forma de primer nivel que la propuesta pública consume. DT-01: `tarifas` se sustituyó por los montos de mano de obra.
-const CLAVES_NIVEL_1 = ['acabadosPorEspacio', 'catalogoPorId', 'cliente', 'contrato', 'espacios', 'gruposItem', 'hitos', 'items', 'manoObra', 'manoObraPorVariante', 'proyecto'].sort()
+// 'condiciones': garantía, plazo y medios de pago, hidratados en vivo desde el contrato (fc7e6515).
+const CLAVES_NIVEL_1 = ['acabadosPorEspacio', 'catalogoPorId', 'cliente', 'condiciones', 'contrato', 'espacios', 'gruposItem', 'hitos', 'items', 'manoObra', 'manoObraPorVariante', 'proyecto'].sort()
 // Campos de presentación del cliente (contratante). Ningún otro campo de clientes debe salir.
 const CLAVES_CLIENTE = ['documento', 'domicilio', 'email', 'nombre', 'telefono'].sort()
 // Ids internos y de personal que la respuesta pública no debe llevar (D-N1-2 y G2).
