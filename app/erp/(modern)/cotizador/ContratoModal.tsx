@@ -20,6 +20,7 @@ import {
 } from "@/lib/data/contrato-items";
 import { textoPlazoSemanas, sugerirFechaEntrega } from "@/lib/data/contrato-fechas";
 import { PLAN_PAGO_DEFAULT } from "@/lib/propuesta/condiciones-comerciales";
+import { guardarCondicionesComercialesAction } from "@/lib/data/actions/condiciones-comerciales";
 import {
   requisitosPendientes,
   type CampoContrato,
@@ -166,6 +167,14 @@ export function ContratoModal({ proyecto, cliente, clientes, espacios, itemsPorE
     [clientes],
   );
 
+  // Condiciones comerciales del proyecto: sirven de precarga cuando el contrato todavía no tiene valor.
+  // Orden: contrato vigente > condiciones del proyecto > columnas legadas del proyecto > default.
+  const condicionesProyecto = proyecto.condicionesComerciales ?? null;
+  const diasEntregaInicial = condicionesProyecto?.diasEntrega ?? proyecto.diasEntregaEstimados ?? null;
+  // "Guardar también en la cotización": al guardar el contrato, las mismas condiciones quedan como
+  // valor por defecto de las próximas propuestas del proyecto.
+  const [guardarTambienEnCotizacion, setGuardarTambienEnCotizacion] = useState(false);
+
   // t-166: si el contrato ya existe, TODOS los campos se siembran desde lo persistido. Es el
   // arreglo del bug reportado: antes cada `useState` nacía en sus defaults y reabrir el modal
   // mostraba plazo/garantía/especificaciones/hitos/valor en blanco.
@@ -179,8 +188,8 @@ export function ContratoModal({ proyecto, cliente, clientes, espacios, itemsPorE
     // que tenía antes el default.
     plazoSemanas: String(
       contratoExistente?.plazoSemanas
-      ?? (proyecto.diasEntregaEstimados
-        ? Math.max(1, Math.ceil(proyecto.diasEntregaEstimados / 7))
+      ?? (diasEntregaInicial
+        ? Math.max(1, Math.ceil(diasEntregaInicial / 7))
         : 7),
     ),
     // t-175: si el contrato todavía no tiene fecha de entrega, se siembra con la sugerida
@@ -192,11 +201,11 @@ export function ContratoModal({ proyecto, cliente, clientes, espacios, itemsPorE
         contratoExistente?.fechaContrato ?? new Date().toISOString().slice(0, 10),
         Number(
           contratoExistente?.plazoSemanas
-          ?? (proyecto.diasEntregaEstimados ? Math.max(1, Math.ceil(proyecto.diasEntregaEstimados / 7)) : 7),
+          ?? (diasEntregaInicial ? Math.max(1, Math.ceil(diasEntregaInicial / 7)) : 7),
         ),
       )
       ?? '',
-    garantiaAnios: contratoExistente?.garantiaAnios ?? proyecto.garantiaAnios ?? 2,
+    garantiaAnios: contratoExistente?.garantiaAnios ?? condicionesProyecto?.garantiaAnios ?? proyecto.garantiaAnios ?? 2,
     objetoItems: contratoExistente?.objetoItems ?? objetoDerivado,
     // t-168: `||` y no `??`. `core.ts` guarda este campo con `.trim() || null`, pero una fila
     // que llegó con cadena vacía (guardado por otra vía, o editada a mano en la base) hacía que
@@ -269,6 +278,16 @@ export function ContratoModal({ proyecto, cliente, clientes, espacios, itemsPorE
         tipo: h.tipo,
         montoOPorcentaje: h.montoOPorcentaje,
         razon: h.razon ?? '',
+        fechaLimite: '',
+      }));
+    }
+    // Alta sin contrato: los abonos propios del proyecto si los tiene; si no, el plan por defecto.
+    if (condicionesProyecto?.abonos && condicionesProyecto.abonos.length > 0) {
+      return condicionesProyecto.abonos.map((a, i) => ({
+        orden: i + 1,
+        tipo: 'percentage' as const,
+        montoOPorcentaje: String(a.porcentaje),
+        razon: a.razon,
         fechaLimite: '',
       }));
     }
@@ -424,6 +443,27 @@ export function ContratoModal({ proyecto, cliente, clientes, espacios, itemsPorE
           pestana?.close();
           return;
         }
+        if (guardarTambienEnCotizacion) {
+          // Solo se mandan las condiciones que el contrato define; los textos de garantía del proyecto se conservan.
+          const todosPorcentaje = hitos.length > 0 && hitos.every((h) => h.tipo === 'percentage');
+          try {
+            await guardarCondicionesComercialesAction(proyecto.id, {
+              garantiaAnios: form.garantiaAnios,
+              diasEntrega: Number.isInteger(plazoSemanasNum) ? plazoSemanasNum * 7 : null,
+              abonos: todosPorcentaje
+                ? hitos.map((h) => ({ razon: h.razon, porcentaje: parseFloat(h.montoOPorcentaje) || 0 }))
+                : (condicionesProyecto?.abonos ?? null),
+              textoGarantiaModular: condicionesProyecto?.textoGarantiaModular ?? null,
+              textoGarantiaHerrajes: condicionesProyecto?.textoGarantiaHerrajes ?? null,
+            });
+          } catch (e) {
+            // El contrato ya quedó guardado: el modal sigue abierto para que el usuario vea el aviso.
+            setErrorGuardado(
+              `El contrato se guardó, pero no las condiciones en la cotización: ${e instanceof Error ? e.message : 'error desconocido'}`,
+            );
+            return;
+          }
+        }
         onSaved(guardado);
         onClose();
         if (destino === 'contrato') {
@@ -441,7 +481,7 @@ export function ContratoModal({ proyecto, cliente, clientes, espacios, itemsPorE
         );
       }
     },
-    [clienteSeleccionado, clienteForm, store, contratoExistente, construirDatos, form.codigoContrato, proyecto.id, proyecto.clienteId, onSaved, onClose, router],
+    [clienteSeleccionado, clienteForm, store, contratoExistente, construirDatos, form.codigoContrato, proyecto.id, proyecto.clienteId, onSaved, onClose, router, guardarTambienEnCotizacion, hitos, form.garantiaAnios, plazoSemanasNum, condicionesProyecto],
   );
 
   const handleGuardarBorrador = useCallback(
@@ -929,6 +969,15 @@ export function ContratoModal({ proyecto, cliente, clientes, espacios, itemsPorE
               {errorGuardado}
             </p>
           )}
+          <label className="mb-3 flex min-h-[44px] cursor-pointer items-center gap-3 text-sm text-text-heading">
+            <input
+              type="checkbox"
+              className="size-5 accent-brand"
+              checked={guardarTambienEnCotizacion}
+              onChange={(e) => setGuardarTambienEnCotizacion(e.target.checked)}
+            />
+            Guardar también en la cotización (garantía, entrega y abonos quedan como condiciones del proyecto)
+          </label>
           <div className="flex items-center justify-end gap-3 flex-wrap">
             <Button variant="ghost" size="md" onClick={onClose} disabled={guardandoContrato}>
               Cancelar

@@ -12,7 +12,13 @@ import { aplicarContenedoresAEspacios, aplicarContenedoresAGrupos, normalizarDes
 import { publicarEspacio } from '@/lib/propuesta/publicar-espacio'
 import { cargarAcabadosPorEspacio, quitarCamposInternos } from '@/lib/propuesta/hidratacion-cliente'
 import { calcularManoObraPropuesta, type MontosManoObra } from '@/lib/propuesta/mano-obra'
-import type { CondicionesComercialesPropuesta } from '@/lib/propuesta/condiciones-comerciales'
+import {
+  CLAVES_PARAMETROS_CONDICIONES,
+  parametrosCondicionesDesdeFilas,
+  resolverCondicionesComerciales,
+  type AbonoCondiciones,
+  type CondicionesComercialesPropuesta,
+} from '@/lib/propuesta/condiciones-comerciales'
 import { resolverTarifasPublicas } from '@/lib/propuesta/tarifas-publicas'
 import { filtrarSnapshotPublico } from '@/lib/propuesta/snapshot-publico'
 import type {
@@ -285,7 +291,7 @@ async function construirSnapshotPropuestaPublica(proyectoId: string): Promise<Pr
     db.select().from(s.proyectos).where(eq(s.proyectos.id, proyectoId)).limit(1),
     db.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.proyectoId, proyectoId)),
     db.select().from(s.contratos).where(eq(s.contratos.proyectoId, proyectoId)).limit(1),
-    db.select().from(s.parametros).where(inArray(s.parametros.clave, ['valor_hora_desarrollador', 'valor_hora_carpintero', 'valor_hora_auxiliar'])),
+    db.select().from(s.parametros).where(inArray(s.parametros.clave, ['valor_hora_desarrollador', 'valor_hora_carpintero', 'valor_hora_auxiliar', ...Object.values(CLAVES_PARAMETROS_CONDICIONES)])),
   ])
 
   const [proyecto] = proyectoResult
@@ -370,6 +376,19 @@ async function construirSnapshotPropuestaPublica(proyectoId: string): Promise<Pr
     manoObra: manoObra.manoObra,
     manoObraPorVariante: manoObra.manoObraPorVariante,
     gruposItem: gruposItem as unknown as GrupoItem[],
+    // Condiciones comerciales congeladas en la versión (garantía, plazo, abonos, textos). Se resuelven
+    // UNA vez, aquí, con la jerarquía de lib/propuesta/condiciones-comerciales.ts. Las versiones
+    // publicadas ya no cambian si después se edita el contrato o el proyecto.
+    condiciones: resolverCondicionesComerciales(
+      contratoRow ? { garantiaAnios: contratoRow.garantiaAnios ?? 0, plazoSemanas: contratoRow.plazoSemanas } : null,
+      {
+        garantiaAnios: proyecto.garantiaAnios ?? 0,
+        diasEntregaEstimados: proyecto.diasEntregaEstimados ?? null,
+        condiciones: proyecto.condicionesComerciales ?? null,
+      },
+      hitos as unknown as AbonoCondiciones[],
+      parametrosCondicionesDesdeFilas(parametrosRows),
+    ),
   }
 }
 

@@ -8,7 +8,7 @@ import { calcularManoObraPropuesta, type MontosManoObra, type TarifasManoObra } 
 
 // Campos que la propuesta pública NO lleva (ids de personal, ids internos sin uso, notas y correos
 // internos del contrato, trazabilidad de plantilla).
-export const CAMPOS_INTERNOS_PROYECTO = ['comercialId', 'comercialVendedorId', 'verificadorId', 'clienteId', 'descripcionSemantica', 'fechaEntradaDesarrollo'] as const
+export const CAMPOS_INTERNOS_PROYECTO = ['comercialId', 'comercialVendedorId', 'verificadorId', 'clienteId', 'descripcionSemantica', 'fechaEntradaDesarrollo', 'condicionesComerciales'] as const
 export const CAMPOS_INTERNOS_CONTRATO = ['proyectoId', 'emailAsunto', 'emailCuerpo', 'holguraDias'] as const
 export const CAMPOS_INTERNOS_ESPACIO = ['proyectoId', 'plantillaEspacioId'] as const
 

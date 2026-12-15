@@ -11,7 +11,13 @@ import type { HidratacionPropuesta } from '@/lib/propuesta/componer-propuesta-pu
 import type { CatalogoAcabado } from '@/lib/data/contracts'
 import type { ClientePropuestaPublica, PropuestaPublicaData } from '@/lib/data/actions/public'
 import { filtrarSnapshotPublico } from '@/lib/propuesta/snapshot-publico'
-import { resolverCondicionesComerciales, type AbonoCondiciones, type CondicionesComercialesPropuesta } from '@/lib/propuesta/condiciones-comerciales'
+import {
+  CLAVES_PARAMETROS_CONDICIONES,
+  parametrosCondicionesDesdeFilas,
+  resolverCondicionesComerciales,
+  type AbonoCondiciones,
+  type CondicionesComercialesPropuesta,
+} from '@/lib/propuesta/condiciones-comerciales'
 
 /**
  * t-167: hidrata `cliente` en un snapshot de propuesta ya construido. Se llama en el Server
@@ -89,14 +95,23 @@ async function clienteDelProyectoEnBase(proyectoId: string): Promise<ClienteProp
   return fila ? { ...fila, documento: fila.documento ?? null, telefono: fila.telefono ?? null, email: fila.email ?? null, domicilio: fila.domicilio ?? null } : null
 }
 
-// Garantía, plazo y medios de pago desde el contrato VIVO del proyecto (ver ClientePropuestaPublica:
-// no se congelan en el snapshot para que las versiones ya publicadas reflejen el contrato actual).
+// Condiciones comerciales EN VIVO (contrato > proyecto > parámetros > código). Solo se usan para snapshots
+// publicados antes de que la versión congelara su propio bloque `condiciones`; las versiones nuevas ya
+// lo traen resuelto desde publicarPropuestaAction y no se recalculan (ver componerPropuestaPublica).
 async function condicionesDelProyectoEnBase(proyectoId: string): Promise<CondicionesComercialesPropuesta> {
   const [proyecto] = await db
-    .select({ garantiaAnios: s.proyectos.garantiaAnios, diasEntregaEstimados: s.proyectos.diasEntregaEstimados })
+    .select({
+      garantiaAnios: s.proyectos.garantiaAnios,
+      diasEntregaEstimados: s.proyectos.diasEntregaEstimados,
+      condicionesComerciales: s.proyectos.condicionesComerciales,
+    })
     .from(s.proyectos)
     .where(eq(s.proyectos.id, proyectoId))
     .limit(1)
+  const filasParametros = await db
+    .select()
+    .from(s.parametros)
+    .where(inArray(s.parametros.clave, Object.values(CLAVES_PARAMETROS_CONDICIONES)))
   const [contrato] = await db
     .select({ id: s.contratos.id, garantiaAnios: s.contratos.garantiaAnios, plazoSemanas: s.contratos.plazoSemanas })
     .from(s.contratos)
@@ -110,8 +125,13 @@ async function condicionesDelProyectoEnBase(proyectoId: string): Promise<Condici
     : []
   return resolverCondicionesComerciales(
     contrato ? { garantiaAnios: contrato.garantiaAnios ?? 0, plazoSemanas: contrato.plazoSemanas } : null,
-    { garantiaAnios: proyecto?.garantiaAnios ?? 0, diasEntregaEstimados: proyecto?.diasEntregaEstimados ?? null },
+    {
+      garantiaAnios: proyecto?.garantiaAnios ?? 0,
+      diasEntregaEstimados: proyecto?.diasEntregaEstimados ?? null,
+      condiciones: proyecto?.condicionesComerciales ?? null,
+    },
     abonos as AbonoCondiciones[],
+    parametrosCondicionesDesdeFilas(filasParametros),
   )
 }
 

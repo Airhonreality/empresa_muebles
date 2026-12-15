@@ -1,4 +1,5 @@
 import type { FotoRaw } from "@/lib/imagen/tipos";
+import type { CondicionesComercialesProyecto } from "@/lib/propuesta/condiciones-comerciales"
 import { pgTable, uuid, text, integer, timestamp, foreignKey, unique, numeric, boolean, jsonb, pgEnum, check, primaryKey } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
@@ -1021,6 +1022,9 @@ export const proyectos = pgTable("proyectos", {
 	ajusteArbitrario: numeric("ajuste_arbitrario", { precision: 14, scale:  2 }).default('0'),
 	garantiaAnios: integer("garantia_anios").default(2),
 	diasEntregaEstimados: integer("dias_entrega_estimados"),
+	// Condiciones comerciales propias del proyecto (garantía, entrega, abonos, textos). NULL = hereda
+	// contrato/parámetros. Ver lib/propuesta/condiciones-comerciales.ts (jerarquía de resolución).
+	condicionesComerciales: jsonb("condiciones_comerciales").$type<CondicionesComercialesProyecto>(),
 	aplicaIva: boolean("aplica_iva").default(false),
 	porcentajeIva: numeric("porcentaje_iva", { precision: 5, scale:  2 }).default('19'),
 	descripcionSemantica: text("descripcion_semantica"),

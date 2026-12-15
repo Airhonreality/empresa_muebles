@@ -17,7 +17,11 @@ import type { CondicionesComercialesPropuesta } from '@/lib/propuesta/condicione
 export interface HidratacionPropuesta {
   /** Cliente leído del proyecto en base (G2). Nunca viene del snapshot. */
   cliente: PropuestaPublicaData['cliente']
-  /** Garantía, plazo y medios de pago del contrato vivo. Nunca vienen del snapshot congelado. */
+  /**
+   * Garantía, plazo y medios de pago resueltos en vivo (contrato > proyecto > parámetros > código).
+   * Solo se usan si el snapshot NO trae su propio bloque `condiciones`: versiones publicadas antes de
+   * que el bloque se congelara. Las versiones nuevas siempre sirven el bloque del snapshot.
+   */
   condiciones: CondicionesComercialesPropuesta
   /** Acabados por espacio leídos de base. Solo se usan si el snapshot no los trae (snapshots antiguos). */
   acabadosPorEspacio: PropuestaPublicaData['acabadosPorEspacio']
@@ -45,7 +49,7 @@ export function componerPropuestaPublica(
   const compuesta: PropuestaPublicaData = {
     ...snapshot,
     cliente: hidratacion.cliente,
-    condiciones: hidratacion.condiciones,
+    condiciones: snapshot.condiciones ?? hidratacion.condiciones,
     acabadosPorEspacio: snapshot.acabadosPorEspacio ?? hidratacion.acabadosPorEspacio,
     // Markdown: se normaliza solo para la propuesta (pantalla y PDF), igual que antes.
     espacios: espacios.map((e) => ({ ...e, descripcion: normalizarDescripcion(e.descripcion) })),

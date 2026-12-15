@@ -1,3 +1,4 @@
+import type { CondicionesComercialesProyecto } from '@/lib/propuesta/condiciones-comerciales'
 import type { FotoRaw, ImagenGuardada } from '@/lib/imagen/tipos'
 import type { ImagenPublica } from '@/lib/imagen/publica'
 // Tipos de datos que las pantallas consumen.
@@ -30,6 +31,8 @@ export interface Proyecto {
   porcentajeIva: string
   garantiaAnios: number
   diasEntregaEstimados: number | null
+  /** Condiciones comerciales propias del proyecto (jsonb). null = hereda contrato/parámetros. */
+  condicionesComerciales?: CondicionesComercialesProyecto | null
   descripcionSemantica: string | null
   clienteId: string | null
   comercialId: string | null
