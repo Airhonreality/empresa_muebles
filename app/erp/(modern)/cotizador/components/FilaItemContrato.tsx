@@ -97,7 +97,8 @@ export function FilaItemContrato({
               </div>
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2 w-full sm:w-auto mt-3 sm:mt-0 bg-surface-100 sm:bg-transparent p-3 sm:p-0 rounded border border-border-subtle/50 sm:border-0">
                 <div className="grid grid-cols-12 sm:flex items-center gap-2 w-full sm:w-auto">
-                  <div className={isMobile ? 'col-span-5' : 'sm:w-28'}>
+                  {/* Móvil: el stepper ocupa la fila completa (con 3 columnas de 144px el campo quedaba en ~26px). */}
+                  <div className={isMobile ? 'col-span-12' : 'sm:w-28'}>
                     {isMobile ? (
                       <div className="flex items-center justify-between gap-1 w-full border rounded border-border-subtle bg-bg-paper">
                         <button
@@ -147,8 +148,8 @@ export function FilaItemContrato({
                       />
                     )}
                   </div>
-                  <div className="col-span-1 text-center text-text-muted text-xs">×</div>
-                  <div className="col-span-3 sm:w-28">
+                  <div className="hidden sm:block sm:col-span-1 text-center text-text-muted text-xs">×</div>
+                  <div className="col-span-6 sm:w-28">
                     <MoneyInput
                       value={item.precioUnitario}
                       onChange={(v) => actualizarItem(item.id, 'precioUnitario', v)}
@@ -157,7 +158,7 @@ export function FilaItemContrato({
                       aria-label={`Precio ${prod?.descripcion ?? item.id}`}
                     />
                   </div>
-                  <div className="col-span-3 text-right min-w-0">
+                  <div className="col-span-6 sm:col-span-3 text-right min-w-0">
                     <span className="font-mono text-sm font-semibold text-text-heading">
                       {formatCurrency(total)}
                     </span>

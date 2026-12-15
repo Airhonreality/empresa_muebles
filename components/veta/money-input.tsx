@@ -92,10 +92,17 @@ export function MoneyInput({ value, onChange, label, error, className = "", ...p
     e.target.select();
   };
 
+  // Igual que NumberInput: solo con mouse se bloquea el mouseup (la selección tras enfocar). En touch
+  // el mouseup es emulado y el preventDefault interfiere con la edición en móvil; no se toca.
+  const tipoPuntero = useRef<string>("");
+  const handlePointerDown = (e: React.PointerEvent<HTMLInputElement>) => {
+    tipoPuntero.current = e.pointerType;
+  };
+
   const handleMouseUp = (e: React.MouseEvent<HTMLInputElement>) => {
     if (!seleccionPendiente.current) return;
     seleccionPendiente.current = false;
-    e.preventDefault();
+    if (tipoPuntero.current === "mouse") e.preventDefault();
   };
 
   const handleBlur = () => {
@@ -126,9 +133,10 @@ export function MoneyInput({ value, onChange, label, error, className = "", ...p
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           onFocus={handleFocus}
+          onPointerDown={handlePointerDown}
           onMouseUp={handleMouseUp}
           onBlur={handleBlur}
-          className="w-full min-h-[44px] rounded-sm border bg-bg-paper px-3 font-mono text-text-primary outline-none border-border-subtle focus:border-brand focus:shadow-ring-focus"
+          className="w-full min-h-[44px] rounded-sm border bg-bg-paper px-3 font-mono text-base sm:text-sm text-text-primary outline-none border-border-subtle focus:border-brand focus:shadow-ring-focus"
           aria-label={props["aria-label"] || (label ? undefined : "Monto en COP")}
           {...props}
         />

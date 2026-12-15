@@ -97,7 +97,7 @@ export function NumberInput({
         onFocus={handleFocus}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
-        className={`w-full min-h-[44px] rounded-sm border bg-bg-paper px-3 font-mono ${error ? "border-error-stroke focus:border-error-stroke" : "border-border-subtle focus:border-brand"} focus:shadow-ring-focus style:font-size:[clamp(14px,4vw,16px)]`}
+        className={`w-full min-h-[44px] rounded-sm border bg-bg-paper px-3 font-mono text-base sm:text-sm ${error ? "border-error-stroke focus:border-error-stroke" : "border-border-subtle focus:border-brand"} focus:shadow-ring-focus`}
         aria-label={props["aria-label"] || "Cantidad"}
         {...props}
       />
