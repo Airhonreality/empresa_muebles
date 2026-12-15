@@ -111,7 +111,7 @@ export function SlotImagen<C extends CamposSlot>({ slot, value, onChange, r2Pref
           <Cargador
             onIngresar={ingresar}
             activo={!lleno || !slot.multiple}
-            ayuda={slot.multiple ? undefined : 'Arrastrá una foto aquí, pegala (Ctrl+V) o elegí un archivo. Reemplaza la actual.'}
+            ayuda={slot.multiple ? undefined : 'Reemplaza la foto actual.'}
           />
           {error && (
             <p role="alert" className="rounded-sm border border-red-200 bg-red-50 p-2 text-xs text-red-700">
@@ -129,38 +129,42 @@ export function SlotImagen<C extends CamposSlot>({ slot, value, onChange, r2Pref
               aplicar(quitar(items, id))
               setSeleccionadoId((actual) => (actual === id ? null : actual))
             }}
-            onAmpliar={(id) => setAmpliarIdx(items.findIndex((it) => it.clienteId === id))}
+            onAmpliar={(id) => {
+              setSeleccionadoId(id)
+              setAmpliarIdx(items.findIndex((it) => it.clienteId === id))
+            }}
+            onQuitarTodas={() => {
+              aplicar([])
+              setSeleccionadoId(null)
+            }}
           />
         </div>
 
-        <Panel
-          etiqueta={slot.etiqueta}
-          cantidad={items.length}
-          max={slot.max}
-          seleccion={seleccion}
-          onAmpliar={() => seleccion && setAmpliarIdx(seleccionIdx)}
-          onMoverAntes={() => seleccionada && aplicar(moverRelativo(items, seleccionada.clienteId, -1))}
-          onMoverDespues={() => seleccionada && aplicar(moverRelativo(items, seleccionada.clienteId, 1))}
-          onQuitar={() => {
-            if (!seleccionada) return
-            aplicar(quitar(items, seleccionada.clienteId))
-            setSeleccionadoId(null)
-          }}
-          onQuitarTodas={() => {
-            aplicar([])
-            setSeleccionadoId(null)
-          }}
-          edicion={
-            seleccionada && (
-              <CamposImagen
-                slot={slot}
-                item={seleccionada}
-                onBase={(parcial) => aplicar(actualizarBase(items, seleccionada.clienteId, parcial))}
-                onValores={(parcial) => aplicar(actualizarValores(items, seleccionada.clienteId, parcial as never, slot.campos))}
-              />
-            )
-          }
-        />
+        {(items.length > 0 || pendientes.length > 0) && (
+          <Panel
+            etiqueta={slot.etiqueta}
+            seleccion={seleccion}
+            onDeseleccionar={() => setSeleccionadoId(null)}
+            onAmpliar={() => seleccion && setAmpliarIdx(seleccionIdx)}
+            onMoverAntes={() => seleccionada && aplicar(moverRelativo(items, seleccionada.clienteId, -1))}
+            onMoverDespues={() => seleccionada && aplicar(moverRelativo(items, seleccionada.clienteId, 1))}
+            onQuitar={() => {
+              if (!seleccionada) return
+              aplicar(quitar(items, seleccionada.clienteId))
+              setSeleccionadoId(null)
+            }}
+            edicion={
+              seleccionada && (
+                <CamposImagen
+                  slot={slot}
+                  item={seleccionada}
+                  onBase={(parcial) => aplicar(actualizarBase(items, seleccionada.clienteId, parcial))}
+                  onValores={(parcial) => aplicar(actualizarValores(items, seleccionada.clienteId, parcial as never, slot.campos))}
+                />
+              )
+            }
+          />
+        )}
       </div>
 
       {ampliarIdx !== null && ampliarIdx >= 0 && (

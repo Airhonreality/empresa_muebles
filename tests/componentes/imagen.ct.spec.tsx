@@ -43,6 +43,17 @@ test.describe('SlotImagen (diseño nuevo)', () => {
       await page.setViewportSize({ width: vp.width, height: vp.height })
       await mount(<SlotHarness valorInicial={FOTOS.map((url) => ({ url }))} />)
       await page.getByRole('button', { name: /^Foto 1/ }).click()
+      // Al seleccionar en móvil el editor hace scroll suave: medir durante la animación da cajas
+      // de instantes distintos. Esperamos a que el scroll se estabilice antes de comparar.
+      await page.evaluate(() => new Promise<void>((resolver) => {
+        let previo = -1
+        const paso = () => {
+          if (window.scrollY === previo) return resolver()
+          previo = window.scrollY
+          requestAnimationFrame(paso)
+        }
+        requestAnimationFrame(paso)
+      }))
 
       // Botones de las miniaturas y del panel: ninguno debe solaparse con otro.
       const botones = await page.locator('button').all()

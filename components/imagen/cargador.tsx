@@ -2,14 +2,15 @@
 // Capa 1 (t-200): cargador. Captura entradas crudas (archivos, pegado, arrastre, URL) y las
 // entrega. No conoce colecciones, orden ni almacenamiento: no tiene grilla ni estado de slot.
 import { useId, useState, type ClipboardEvent, type DragEvent } from 'react'
+import { ImagePlus, Link2 } from 'lucide-react'
 
 export type EntradaImagen = { tipo: 'archivo'; archivo: File } | { tipo: 'url'; url: string }
 
 export interface CargadorProps {
   onIngresar: (entradas: EntradaImagen[]) => void
-  /** false = el cargador no acepta nada (ej. el slot está lleno). */
+  /** false = el cargador no acepta nada (ej. el slot está lleno). Solo muestra una línea de límite. */
   activo?: boolean
-  /** Texto de ayuda visible en la zona. */
+  /** Texto corto de ayuda visible en la zona. */
   ayuda?: string
 }
 
@@ -48,72 +49,71 @@ export function Cargador({ onIngresar, activo = true, ayuda }: CargadorProps) {
     if (texto) onIngresar([{ tipo: 'url', url: texto }])
   }
 
-  const inputArchivo = (
-    <input
-      id={`${idCampo}-archivo`}
-      type="file"
-      accept="image/*"
-      multiple
-      className="hidden"
-      disabled={!activo}
-      onChange={(e) => {
-        const archivos = archivosDe(e.target.files)
-        if (archivos.length > 0) onIngresar(archivos)
-        e.target.value = ''
-      }}
-      data-testid="cargador-archivo"
-    />
-  )
-
   return (
-    <div className="flex flex-col gap-2">
-      <div
-        role="group"
-        tabIndex={activo ? 0 : -1}
-        aria-disabled={!activo}
-        onDragOver={(e) => { e.preventDefault(); if (activo) setArrastrando(true) }}
-        onDragLeave={() => setArrastrando(false)}
-        onDrop={onDrop}
-        onPaste={onPaste}
-        className={`flex min-h-[72px] flex-wrap items-center justify-center gap-3 rounded-sm border-2 border-dashed px-4 py-3 text-center transition-colors duration-fast focus:outline-none focus:shadow-ring-focus ${
-          arrastrando ? 'border-gold-400 bg-bg-alt' : 'border-border-subtle'
-        } ${activo ? '' : 'opacity-50'}`}
-      >
-        <p className="text-xs text-text-muted">{ayuda ?? 'Arrastrá fotos aquí, pegalas (Ctrl+V) o elegí archivos'}</p>
-        {inputArchivo}
-        <label
-          htmlFor={`${idCampo}-archivo`}
-          className={`inline-flex min-h-[44px] cursor-pointer items-center rounded-sm border border-border-subtle px-4 text-sm text-text-heading transition-colors duration-fast hover:bg-bg-alt ${
-            activo ? '' : 'pointer-events-none opacity-50'
-          }`}
-        >
-          Elegir fotos
-        </label>
-      </div>
+    <div role="group" aria-label="Cargar fotos" aria-disabled={!activo} className="flex flex-col gap-2">
+      {!activo ? (
+        <p className="text-xs text-text-muted">Límite de fotos alcanzado.</p>
+      ) : (
+        <>
+          <div
+            tabIndex={0}
+            onDragOver={(e) => { e.preventDefault(); setArrastrando(true) }}
+            onDragLeave={() => setArrastrando(false)}
+            onDrop={onDrop}
+            onPaste={onPaste}
+            className={`flex h-14 items-center gap-3 rounded-sm border-2 border-dashed px-3 transition-colors duration-fast focus:outline-none focus:shadow-ring-focus ${
+              arrastrando ? 'border-gold-400 bg-bg-alt' : 'border-border-subtle'
+            }`}
+          >
+            <p className="min-w-0 flex-1 truncate text-xs text-text-muted">{ayuda ?? 'Arrastrá, pegá o elegí'}</p>
+            <input
+              id={`${idCampo}-archivo`}
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                const archivos = archivosDe(e.target.files)
+                if (archivos.length > 0) onIngresar(archivos)
+                e.target.value = ''
+              }}
+              data-testid="cargador-archivo"
+            />
+            <label
+              htmlFor={`${idCampo}-archivo`}
+              className="inline-flex h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-sm border border-border-subtle px-3 text-sm text-text-heading transition-colors duration-fast hover:bg-bg-alt"
+            >
+              <ImagePlus className="h-4 w-4" aria-hidden="true" />
+              Elegir fotos
+            </label>
+          </div>
 
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => { e.preventDefault(); if (activo) enviarUrl() }}
-      >
-        <label htmlFor={`${idCampo}-url`} className="sr-only">Pegar enlace de imagen</label>
-        <input
-          id={`${idCampo}-url`}
-          type="url"
-          inputMode="url"
-          value={borrador}
-          onChange={(e) => setBorrador(e.target.value)}
-          placeholder="https://…"
-          disabled={!activo}
-          className="min-h-[44px] flex-1 rounded-sm border border-border-subtle bg-bg-paper px-3 text-sm text-text-primary outline-none focus:border-brand focus:shadow-ring-focus"
-        />
-        <button
-          type="submit"
-          disabled={!activo || borrador.trim() === ''}
-          className="min-h-[44px] rounded-sm border border-border-subtle px-4 text-sm text-text-heading transition-colors duration-fast hover:bg-bg-alt disabled:opacity-40"
-        >
-          Agregar enlace
-        </button>
-      </form>
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => { e.preventDefault(); enviarUrl() }}
+          >
+            <label htmlFor={`${idCampo}-url`} className="sr-only">Pegar enlace de imagen</label>
+            <input
+              id={`${idCampo}-url`}
+              type="url"
+              inputMode="url"
+              value={borrador}
+              onChange={(e) => setBorrador(e.target.value)}
+              placeholder="https://…"
+              className="min-h-[44px] min-w-0 flex-1 rounded-sm border border-border-subtle bg-bg-paper px-3 text-sm text-text-primary outline-none focus:border-brand focus:shadow-ring-focus"
+            />
+            <button
+              type="submit"
+              aria-label="Agregar enlace"
+              title="Agregar enlace"
+              disabled={borrador.trim() === ''}
+              className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-sm border border-border-subtle text-text-heading transition-colors duration-fast hover:bg-bg-alt focus-visible:shadow-ring-focus focus-visible:outline-none disabled:opacity-40"
+            >
+              <Link2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </form>
+        </>
+      )}
     </div>
   )
 }
