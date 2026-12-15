@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo, type ReactNode, Fragment } from 'react'
-import { ArrowDown, LayoutGrid, Wallet } from 'lucide-react'
+import { useState, useEffect, useCallback, useMemo, type ReactNode } from 'react'
+import { LayoutGrid } from 'lucide-react'
 import { MetaItem } from '@/components/veta/meta-item'
 import { GalleryOverlay } from '@/components/veta/gallery-lightbox'
 import { ProductSheetModal } from '@/components/negocio/product-sheet-modal'
@@ -17,7 +17,10 @@ import type { CatalogoItemPublico, PropuestaPublicaData } from '@/lib/data/actio
 import { PropuestaPrintDocument } from './PropuestaPrintDocument'
 import { EspacioPropuestaSeccion } from './EspacioPropuestaSeccion'
 import { calcularResumenCostos } from '@/lib/propuesta/resumen-costos'
+import type { VersionPublicaResumen } from '@/lib/propuesta/versiones-publicas'
 import { formatCurrency } from '@/lib/utils/format'
+import { AvisoVersionNoVigente } from './VersionesPublicas'
+import { SelectorVersionesPublicas } from './SelectorVersionesPublicas'
 
 // F-08 Propuesta pública (disenio_F08_propuesta_publica.md). Ruta simplificada
 // a /propuesta/[proyectoId] en vez de /propuesta/{slug}.
@@ -41,7 +44,23 @@ type ZoomImagen = { url: string; alt: string; id: string }
 
 type VistaMovil = 'espacios' | 'resumen'
 
-export function PropuestaPublicaClient({ data, banner }: { data: PropuestaPublicaData; banner?: ReactNode }) {
+/** Lista pública de versiones (número, fecha, total) y versión mostrada. Null si no hay navegación. */
+export interface NavegacionVersiones {
+  versiones: VersionPublicaResumen[]
+  vigente: number | null
+  activa: number | null
+}
+
+export function PropuestaPublicaClient({
+  data,
+  navVersiones,
+  banner,
+}: {
+  data: PropuestaPublicaData
+  navVersiones?: NavegacionVersiones | null
+  /** Aviso superior opcional (la vista previa del ERP lo usa para marcar cambios sin publicar). */
+  banner?: ReactNode
+}) {
   const { proyecto, espacios: espaciosBase, items: todosLosItems, catalogoPorId, contrato, hitos: hitosList, manoObraPorVariante } = data
   const condiciones = data.condiciones ?? resolverCondicionesComerciales(contrato, proyecto, hitosList)
   /** t-167: hidratado en vivo por el Server Component; puede no venir en snapshots antiguos. */
@@ -238,14 +257,13 @@ export function PropuestaPublicaClient({ data, banner }: { data: PropuestaPublic
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
+  // Selector de versiones: solo si hay más de una publicada (con una sola no se muestra).
+  const hayVarias = navVersiones != null && navVersiones.vigente !== null && navVersiones.versiones.length > 1
+
   const elegirVariante = (nombreEspacio: string, varianteId: string) => {
     setVariantesSeleccionadas((prev) => ({ ...prev, [nombreEspacio]: varianteId }))
     // El ancla de la sección cambia con la versión elegida; esperar al commit.
     setTimeout(() => irA(`espacio-${varianteId}`), 0)
-  }
-
-  const scrollToContenido = () => {
-    document.getElementById('contenido-propuesta')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   // ── Receptor BroadcastChannel para modo presentación (ZN-004) ──
@@ -261,6 +279,9 @@ export function PropuestaPublicaClient({ data, banner }: { data: PropuestaPublic
     }
     return () => canal.close()
   }, [proyecto.id])
+
+  // Ambiente = materiales + mano de obra de los ambientes (sin costos operativos, imprevistos, descuento ni IVA).
+  const ambienteTotal = materialesTotal + moTotal
 
   const costos = useMemo(
     () => ({
@@ -311,35 +332,62 @@ export function PropuestaPublicaClient({ data, banner }: { data: PropuestaPublic
     <>
       {/* UI interactiva: nunca entra a la hoja. El papel lo arma PropuestaPrintDocument. */}
       <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_var(--color-bg-alt)_0%,_var(--color-bg-paper)_40%,_var(--color-bg-paper)_100%)] print:hidden">
-        {banner ? <Fragment key="banner-vista-previa">{banner}</Fragment> : null}
-
-        {/* HeaderPropuesta — sticky (top-16: se acopla debajo del header de AppShell, h-16) */}
-        <header className="sticky top-16 z-header border-b border-border-subtle bg-bg-paper/90 backdrop-blur-xl print:static print:bg-transparent">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-            <div className={`transition-all duration-500 ease-out ${tituloHeaderVisible ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-2 opacity-0'}`}>
-              <p className="text-[10px] uppercase tracking-[0.2em] text-gold-500">Propuesta</p>
-              <h1 className="mt-0.5 font-display text-2xl font-semibold text-text-heading">{proyecto.nombreProyecto}</h1>
+        {banner}
+        {/* HeaderPropuesta — sticky (top-16: se acopla debajo del header de AppShell, h-16).
+            Muestra el título al hacer scroll y el selector de versión (si hay más de una). */}
+        {(hayVarias || tituloHeaderVisible) && (
+          <header className="sticky top-16 z-header border-b border-border-subtle bg-bg-paper/90 backdrop-blur-xl print:static print:bg-transparent">
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-6 py-3">
+              {tituloHeaderVisible ? (
+                <div className="min-w-0">
+                  <p className="text-[10px] uppercase tracking-[0.2em] text-gold-500">Propuesta</p>
+                  <h1 className="mt-0.5 font-display text-2xl font-semibold text-text-heading">{proyecto.nombreProyecto}</h1>
+                </div>
+              ) : null}
+              {hayVarias && navVersiones ? (
+                <div className="ml-auto w-full sm:w-auto">
+                  <SelectorVersionesPublicas
+                    proyectoId={proyecto.id}
+                    versiones={navVersiones.versiones}
+                    vigente={navVersiones.vigente}
+                    activa={navVersiones.activa}
+                  />
+                </div>
+              ) : null}
             </div>
-            <div className="flex items-center gap-2 print:hidden"></div>
-          </div>
-        </header>
+          </header>
+        )}
 
-        {/* Hero editorial — sólo título, cantidad de ambientes y (escritorio) valor total. */}
+        {navVersiones ? (
+          <AvisoVersionNoVigente proyectoId={proyecto.id} vigente={navVersiones.vigente} activa={navVersiones.activa} />
+        ) : null}
+
+        {/* Hero editorial — título, cantidad de ambientes y desglose del valor. */}
         <section className="mx-auto max-w-7xl px-6 pb-8 pt-12 lg:pb-12 lg:pt-20">
           <div className="max-w-3xl">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-500">Propuesta comercial</p>
             <h2 className="mt-5 font-display text-[clamp(2.25rem,1.6rem+2.6vw,4.25rem)] leading-[0.96] tracking-[-0.03em] text-text-heading">
               {proyecto.nombreProyecto}
             </h2>
-            <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2">
+            <div className="mt-6 flex flex-wrap items-start gap-x-6 gap-y-3">
               <MetaItem icon={LayoutGrid}>
                 {espaciosActivos.length} {espaciosActivos.length === 1 ? 'ambiente incluido' : 'ambientes incluidos'}
               </MetaItem>
               {total > 0 && (
-                <div className="inline-flex items-center gap-1.5 text-sm text-text-muted">
-                  <Wallet size={16} strokeWidth={1.75} className="shrink-0 text-gold-400" />
-                  <span className="block text-[10px] uppercase tracking-[0.14em] text-text-muted">Inversión total</span>
-                  <strong className="text-sm text-text-heading">{formatCurrency(total)}</strong>
+                <div className="flex flex-col gap-1 text-sm text-text-muted">
+                  <span>
+                    Ambiente <strong className="text-text-heading">{formatCurrency(ambienteTotal)}</strong>
+                  </span>
+                  {costosOperativos > 0 ? (
+                    <span>
+                      Costos operativos <strong className="text-text-heading">{formatCurrency(costosOperativos)}</strong>
+                      {' · '}Total <strong className="text-text-heading">{formatCurrency(total)}</strong>
+                    </span>
+                  ) : Math.round(total) !== Math.round(ambienteTotal) ? (
+                    <span>
+                      Total <strong className="text-text-heading">{formatCurrency(total)}</strong>
+                    </span>
+                  ) : null}
                 </div>
               )}
             </div>
@@ -378,15 +426,6 @@ export function PropuestaPublicaClient({ data, banner }: { data: PropuestaPublic
               </div>
             )}
 
-            {espaciosActivos.length > 0 && (
-              <button
-                type="button"
-                onClick={scrollToContenido}
-                className="mt-6 inline-flex min-h-12 items-center gap-2.5 rounded-full border-2 border-gold-400 px-6 text-sm font-semibold text-gold-700 transition-colors duration-base hover:bg-gold-400 hover:text-white"
-              >
-                Ver propuesta <ArrowDown size={18} />
-              </button>
-            )}
           </div>
         </section>
 

@@ -134,16 +134,22 @@ export function MobileDock({ info, primary, overflow = [], overflowTitle = 'Más
 // Hoja de acciones (Action Sheet), reutilizable. Siempre por portal a body.
 // ---------------------------------------------------------------------------
 
+// Clases de ocultamiento literales (Tailwind no ve clases dinámicas).
+const OCULTAR_HOJA = { sm: 'sm:hidden', xl: 'xl:hidden' } as const
+
 export function MobileActionSheet({
   open,
   onClose,
   title,
   children,
+  ocultarDesde = 'sm',
 }: {
   open: boolean
   onClose: () => void
   title: string
   children: ReactNode
+  /** Desde qué breakpoint se oculta la hoja. Por defecto sm (solo móvil); la hoja de inversión del cotizador usa xl (tablets incluidas). */
+  ocultarDesde?: keyof typeof OCULTAR_HOJA
 }) {
   useEffect(() => {
     if (!open) return
@@ -159,7 +165,7 @@ export function MobileActionSheet({
   return createPortal(
     // Un solo contenedor fijo cubre pantalla (z-70): el clic en el fondo cierra, el clic
     // dentro del panel no burbujea a filas/padres de la página.
-    <div className="fixed inset-0 z-[70] sm:hidden" onClick={(e) => e.stopPropagation()}>
+    <div className={`fixed inset-0 z-[70] ${OCULTAR_HOJA[ocultarDesde]}`} onClick={(e) => e.stopPropagation()}>
       <button
         type="button"
         onClick={onClose}

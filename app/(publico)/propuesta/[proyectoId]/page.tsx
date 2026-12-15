@@ -7,7 +7,7 @@ import { hidratarClientePropuestaPorId } from '@/lib/propuesta/hidratacion-clien
 import { compararVersiones } from '@/lib/propuesta/diff-versiones'
 import { listarVersionesPublicas } from '@/lib/propuesta/versiones-publicas'
 import { PropuestaPublicaClient } from './PropuestaPublicaClient'
-import { VersionesPublicas } from './VersionesPublicas'
+import { SelectorVersionesPublicas } from './SelectorVersionesPublicas'
 import { ComparacionVersionesPublica } from './ComparacionVersionesPublica'
 
 // Server Component (auditoría 2026-08-15, A4): antes 'use client' con store de datos (retirado) (leía el
@@ -68,7 +68,9 @@ export default async function PropuestaPublicaPage({ params, searchParams }: Pag
     if (antes && despues) {
       return (
         <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_var(--color-bg-alt)_0%,_var(--color-bg-paper)_40%,_var(--color-bg-paper)_100%)]">
-          <VersionesPublicas proyectoId={proyectoId} versiones={versiones} vigente={vigente} activa={null} />
+          <div className="mx-auto flex w-full max-w-3xl min-w-0 justify-end px-4 pt-6 sm:px-6">
+            <SelectorVersionesPublicas proyectoId={proyectoId} versiones={versiones} vigente={vigente} activa={comparar.b} />
+          </div>
           <ComparacionVersionesPublica
             proyectoId={proyectoId}
             a={comparar.a}
@@ -110,9 +112,7 @@ export default async function PropuestaPublicaPage({ params, searchParams }: Pag
   return (
     <PropuestaPublicaClient
       data={data}
-      banner={
-        <VersionesPublicas proyectoId={proyectoId} versiones={versiones} vigente={vigente} activa={activa} />
-      }
+      navVersiones={{ versiones, vigente, activa }}
     />
   )
 }

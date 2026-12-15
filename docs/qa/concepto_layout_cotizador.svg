@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="860" viewBox="0 0 1280 860" font-family="Helvetica, Arial, sans-serif">
+  <title>Concepto de layout del cotizador (escritorio)</title>
+  <rect width="1280" height="860" fill="#F7F4EE"/>
+
+  <!-- 1. Barra de entidad (sticky, compacta) -->
+  <rect x="24" y="16" width="1232" height="64" rx="12" fill="#FFFFFF" stroke="#E4DCCB"/>
+  <text x="44" y="42" font-size="12" fill="#8A7A55">COT-2026-12-15-001</text>
+  <text x="44" y="66" font-size="20" font-weight="700" fill="#2A2418">Closet · Andrea</text>
+  <rect x="236" y="36" width="130" height="28" rx="14" fill="#EEF4FB" stroke="#B9CFE8"/>
+  <text x="252" y="55" font-size="12" fill="#2B4C73">Lead ▾</text>
+  <!-- Acciones primarias en una fila -->
+  <rect x="800" y="30" width="140" height="36" rx="8" fill="#FFFFFF" stroke="#CFC4AE"/>
+  <text x="826" y="53" font-size="13" fill="#2A2418">↑ Publicar</text>
+  <rect x="950" y="30" width="120" height="36" rx="8" fill="#FFFFFF" stroke="#CFC4AE"/>
+  <text x="976" y="53" font-size="13" fill="#2A2418">⇪ Compartir</text>
+  <rect x="1080" y="30" width="112" height="36" rx="8" fill="#8B6B1F"/>
+  <text x="1100" y="53" font-size="13" font-weight="600" fill="#FFFFFF">Contrato</text>
+  <text x="1206" y="54" font-size="18" fill="#6B5F46">⋮</text>
+
+  <!-- 2. Franja de estado de versión -->
+  <rect x="24" y="92" width="1232" height="36" rx="8" fill="#FFFFFF" stroke="#E4DCCB"/>
+  <circle cx="44" cy="110" r="5" fill="#3E8E5A"/>
+  <text x="58" y="114" font-size="13" fill="#2A2418">Versión 2 vigente · Publicada 12/12/2026 · $3.680.000</text>
+  <text x="1000" y="114" font-size="13" fill="#2B4C73" text-decoration="underline">Costos operativos</text>
+  <text x="1140" y="114" font-size="13" fill="#2B4C73">Versiones</text>
+
+  <!-- 3. Columna principal: espacios -->
+  <text x="24" y="168" font-size="12" font-weight="700" letter-spacing="1" fill="#6B5F46">ESPACIOS (1)</text>
+
+  <rect x="24" y="180" width="820" height="72" rx="12" fill="#FFFFFF" stroke="#E4DCCB"/>
+  <rect x="24" y="180" width="4" height="72" fill="#8B6B1F"/>
+  <text x="44" y="210" font-size="16" font-weight="700" fill="#2A2418">Closet</text>
+  <text x="44" y="232" font-size="12" fill="#6B5F46">Sin tipo · 2 ítems · 1 variante</text>
+  <text x="700" y="214" font-size="16" font-weight="700" fill="#2A2418">$ 2.116.000</text>
+  <text x="700" y="232" font-size="12" fill="#6B5F46" text-anchor="start">Materiales + mano de obra</text>
+  <text x="820" y="214" font-size="16" fill="#6B5F46">▾</text>
+
+  <!-- Subsecciones colapsadas, cada una con resumen -->
+  <rect x="24" y="260" width="820" height="200" rx="12" fill="#FFFFFF" stroke="#E4DCCB"/>
+  <!-- abierta por defecto: texto -->
+  <rect x="44" y="276" width="780" height="46" rx="8" fill="#FBF8F1" stroke="#E4DCCB"/>
+  <text x="60" y="304" font-size="13" font-weight="600" fill="#2A2418">Detalle del espacio (texto)</text>
+  <text x="600" y="304" font-size="12" fill="#6B5F46">Sin texto</text>
+  <text x="800" y="304" font-size="13" fill="#6B5F46">▴</text>
+  <rect x="44" y="330" width="780" height="60" rx="8" fill="#FFFFFF" stroke="#F0EADC" stroke-dasharray="4 3"/>
+  <text x="60" y="366" font-size="12" fill="#9A8E72">Describe el espacio: títulos, listas, negritas…</text>
+  <!-- colapsadas -->
+  <rect x="44" y="400" width="780" height="34" rx="8" fill="#FFFFFF" stroke="#EFE8D8"/>
+  <text x="60" y="422" font-size="13" fill="#2A2418">Ítems</text>
+  <text x="600" y="422" font-size="12" fill="#6B5F46">2 · $ 2.116.000</text>
+  <text x="800" y="422" font-size="13" fill="#6B5F46">▾</text>
+  <rect x="44" y="440" width="780" height="22" rx="6" fill="none"/>
+  <text x="60" y="458" font-size="12" fill="#9A8E72">Imágenes (0/3) · Acabados · Artefactos</text>
+
+  <!-- 4. Columna derecha: resumen fijo (sticky) -->
+  <rect x="868" y="180" width="388" height="420" rx="14" fill="#FFFFFF" stroke="#E4DCCB"/>
+  <text x="890" y="212" font-size="12" font-weight="700" letter-spacing="1" fill="#6B5F46">INVERSIÓN</text>
+  <text x="890" y="250" font-size="13" fill="#2A2418">Materiales</text>
+  <text x="1234" y="250" font-size="13" text-anchor="end" fill="#2A2418">$ 2.116.000</text>
+  <text x="890" y="278" font-size="13" fill="#2A2418">Mano de obra</text>
+  <text x="1234" y="278" font-size="13" text-anchor="end" fill="#2A2418">$ 1.414.000</text>
+  <text x="906" y="298" font-size="11" fill="#6B5F46">Desarrollo técnico · Ensamblaje · Instalación</text>
+  <text x="890" y="326" font-size="13" fill="#2A2418">Costos operativos</text>
+  <text x="1234" y="326" font-size="13" text-anchor="end" fill="#2A2418">$ 150.000</text>
+  <line x1="890" y1="346" x2="1234" y2="346" stroke="#E4DCCB"/>
+  <text x="890" y="380" font-size="12" fill="#6B5F46">Total</text>
+  <text x="890" y="414" font-size="30" font-weight="700" fill="#8B6B1F">$ 3.680.000</text>
+  <text x="890" y="446" font-size="11" fill="#6B5F46">IVA y garantía en ⋮ → Parámetros</text>
+  <rect x="890" y="466" width="344" height="40" rx="8" fill="#FBF8F1" stroke="#E4DCCB"/>
+  <text x="906" y="491" font-size="12" fill="#2B4C73">Ver desglose por espacio ›</text>
+
+  <!-- 5. Móvil: nota -->
+  <rect x="24" y="640" width="1232" height="190" rx="14" fill="#FFFFFF" stroke="#E4DCCB" stroke-dasharray="6 4"/>
+  <text x="44" y="672" font-size="14" font-weight="700" fill="#2A2418">Móvil (390 px) — mismo contenido, otro orden</text>
+  <text x="44" y="700" font-size="13" fill="#2A2418">1. Barra de entidad compacta (código oculto; nombre + estado).</text>
+  <text x="44" y="724" font-size="13" fill="#2A2418">2. Franja de versión, una línea. Acciones principales en barra inferior fija:</text>
+  <text x="44" y="746" font-size="13" fill="#2A2418">    [ Publicar ]  [ Compartir ]  [ Costos ]  [ Total $3.680.000 ▴ ]</text>
+  <text x="44" y="770" font-size="13" fill="#2A2418">3. Tocar "Total" abre el resumen como hoja inferior (sheet), no ocupa la pantalla.</text>
+  <text x="44" y="794" font-size="13" fill="#2A2418">4. Espacios en lista vertical; subsecciones colapsadas; nada de tablas anchas.</text>
+  <text x="44" y="818" font-size="12" fill="#6B5F46">Objetivo: cada acción en 1 toque, cada número en 1 lugar, altura táctil ≥ 44 px.</text>
+</svg>

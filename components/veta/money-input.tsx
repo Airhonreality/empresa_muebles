@@ -128,7 +128,7 @@ export function MoneyInput({ value, onChange, label, error, className = "", ...p
           onFocus={handleFocus}
           onMouseUp={handleMouseUp}
           onBlur={handleBlur}
-          className="w-full min-h-[44px] rounded-sm border bg-bg-paper px-3 font-mono text-text-primary outline-none border-border-subtle focus:border-brand focus:shadow-ring-focus style:font-size:[clamp(14px,4vw,16px)]"
+          className="w-full min-h-[44px] rounded-sm border bg-bg-paper px-3 font-mono text-text-primary outline-none border-border-subtle focus:border-brand focus:shadow-ring-focus"
           aria-label={props["aria-label"] || (label ? undefined : "Monto en COP")}
           {...props}
         />

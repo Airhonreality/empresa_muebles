@@ -13,17 +13,30 @@ type ProyectoCostos = {
   id: string
   costosOperativos: string
   imprevistosInstalacion: string
+  descuentoComercial: string
+  ajusteArbitrario: string
 }
 
-// Costos operativos e imprevistos: UN solo punto de edición (el popover de BotonCostosOperativos,
-// en la fila de acciones del encabezado). La columna de inversión solo los muestra (F3, O5).
-// Descuento y ajuste siguen editables en la columna: no tienen acceso propio en el encabezado.
+type Borradores = {
+  costosOperativos: string
+  imprevistosInstalacion: string
+  descuentoComercial: string
+  ajusteArbitrario: string
+}
+
+// Costos e imprevistos: UN solo punto de edición de los parámetros de costo del cotizador
+// (costos operativos, imprevistos de instalación, descuento comercial y ajuste). Vive en la
+// fila de acciones del encabezado. La columna de inversión solo los lee.
 export function BotonCostosOperativos({ proyecto, className = '' }: { proyecto: ProyectoCostos; className?: string }) {
   const { store } = useCotizadorCompat()
   const { mostrarError } = useToast()
   const [abierto, setAbierto] = useState(false)
-  const [borradorCostos, setBorradorCostos] = useState('')
-  const [borradorImprevistos, setBorradorImprevistos] = useState('')
+  const [borradores, setBorradores] = useState<Borradores>({
+    costosOperativos: '',
+    imprevistosInstalacion: '',
+    descuentoComercial: '',
+    ajusteArbitrario: '',
+  })
   const wrapRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -44,8 +57,12 @@ export function BotonCostosOperativos({ proyecto, className = '' }: { proyecto: 
 
   const alternar = () => {
     if (!abierto) {
-      setBorradorCostos(aDigitos(proyecto.costosOperativos))
-      setBorradorImprevistos(aDigitos(proyecto.imprevistosInstalacion))
+      setBorradores({
+        costosOperativos: aDigitos(proyecto.costosOperativos),
+        imprevistosInstalacion: aDigitos(proyecto.imprevistosInstalacion),
+        descuentoComercial: aDigitos(proyecto.descuentoComercial),
+        ajusteArbitrario: aDigitos(proyecto.ajusteArbitrario),
+      })
     }
     setAbierto((v) => !v)
   }
@@ -54,14 +71,28 @@ export function BotonCostosOperativos({ proyecto, className = '' }: { proyecto: 
     // Misma escritura parcial (PATCH) que usaba la barra: pasa por la función de la entidad.
     store.proyectos
       .actualizarParametrosFinancieros(proyecto.id, {
-        costosOperativos: borradorCostos || '0',
-        imprevistosInstalacion: borradorImprevistos || '0',
+        costosOperativos: borradores.costosOperativos || '0',
+        imprevistosInstalacion: borradores.imprevistosInstalacion || '0',
+        descuentoComercial: borradores.descuentoComercial || '0',
+        ajusteArbitrario: borradores.ajusteArbitrario || '0',
       })
       .catch((err) => {
         mostrarError(err instanceof Error ? err.message : 'No se pudieron guardar los costos. Revisa tu conexión e intenta de nuevo.')
       })
     setAbierto(false)
   }
+
+  const campo = (clave: keyof Borradores, etiqueta: string) => (
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-xs text-text-muted shrink-0">{etiqueta}</span>
+      <MoneyInput
+        value={borradores[clave]}
+        onChange={(v) => setBorradores((prev) => ({ ...prev, [clave]: v }))}
+        className="w-36 [&_input]:text-base sm:[&_input]:text-sm"
+        aria-label={etiqueta}
+      />
+    </div>
+  )
 
   return (
     <div ref={wrapRef} className={`relative shrink-0 ${className}`}>
@@ -73,41 +104,31 @@ export function BotonCostosOperativos({ proyecto, className = '' }: { proyecto: 
         onClick={alternar}
         aria-expanded={abierto}
         aria-haspopup="dialog"
-        aria-label="Costos operativos"
-        title="Costos operativos e imprevistos"
+        aria-label="Costos e imprevistos"
+        title="Costos e imprevistos"
       >
         <Calculator className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="hidden sm:inline">Costos operativos</span>
+        <span className="sm:hidden">Costos</span>
+        <span className="hidden sm:inline">Costos e imprevistos</span>
       </Button>
       {abierto && (
         <div
           role="dialog"
-          aria-label="Costos operativos"
-          className="absolute right-0 top-full z-20 mt-1 w-72 max-w-[calc(100vw-2rem)] space-y-3 rounded-md border border-border-subtle bg-bg-raised p-3 shadow-md"
+          aria-label="Costos e imprevistos"
+          className="absolute right-0 top-full z-20 mt-1 w-80 max-w-[calc(100vw-2rem)] space-y-3 rounded-md border border-border-subtle bg-bg-raised p-3 shadow-md"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-text-muted shrink-0">Costos operativos</span>
-            <MoneyInput
-              value={borradorCostos}
-              onChange={setBorradorCostos}
-              className="w-36 [&_input]:text-base sm:[&_input]:text-sm"
-              aria-label="Costos operativos"
-            />
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-text-muted shrink-0">Imprevistos de instalación</span>
-            <MoneyInput
-              value={borradorImprevistos}
-              onChange={setBorradorImprevistos}
-              className="w-36 [&_input]:text-base sm:[&_input]:text-sm"
-              aria-label="Imprevistos de instalación"
-            />
-          </div>
+          {campo('costosOperativos', 'Costos operativos')}
+          {campo('imprevistosInstalacion', 'Imprevistos de instalación')}
+          {campo('descuentoComercial', 'Descuento comercial')}
+          {campo('ajusteArbitrario', 'Ajuste')}
+          <p className="text-xs text-text-muted">
+            Ajuste: monto que se suma al subtotal. Para restar, usa Descuento comercial.
+          </p>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setAbierto(false)}>
+            <Button type="button" variant="ghost" size="md" onClick={() => setAbierto(false)}>
               Cancelar
             </Button>
-            <Button type="button" variant="primary" size="sm" onClick={guardar}>
+            <Button type="button" variant="primary" size="md" onClick={guardar}>
               Guardar
             </Button>
           </div>
@@ -126,10 +147,10 @@ function FilaCifra({ etiqueta, valor, clase = '' }: { etiqueta: string; valor: s
   )
 }
 
-// Columna lateral de inversión (F3 / rediseño de layout): ÚNICO resumen de costos del cotizador.
-// Materiales, mano de obra con desglose, costos operativos, imprevistos (solo lectura),
-// descuento y ajuste (editables), subtotal, IVA y total. Se usa en la columna sticky de escritorio
-// y dentro de la hoja de móvil (mismo componente, sin duplicar lógica).
+// Columna lateral de inversión (solo lectura). Materiales, mano de obra con desglose,
+// costos operativos, subtotal, IVA y total. Descuento, ajuste e imprevistos se editan en
+// "Costos e imprevistos" (encabezado). Se usa en la columna sticky (xl+) y dentro de la hoja
+// de inversión (menor de xl). Mismo componente, sin duplicar lógica.
 export function ResumenFinancieroCotizador({
   proyecto,
   materialesTotal,
@@ -141,7 +162,7 @@ export function ResumenFinancieroCotizador({
   iva,
   total,
 }: {
-  proyecto: { costosOperativos: string; imprevistosInstalacion: string; descuentoComercial: string; ajusteArbitrario: string; porcentajeIva: string; id: string }
+  proyecto: { costosOperativos: string; porcentajeIva: string; id: string }
   materialesTotal: number
   moTotal: number
   moDev: number
@@ -151,10 +172,8 @@ export function ResumenFinancieroCotizador({
   iva: number
   total: number
 }) {
-  const { store } = useCotizadorCompat()
   const idTitulo = useId()
   const costosOperativos = Number(aDigitos(proyecto.costosOperativos)) || 0
-  const imprevistos = Number(aDigitos(proyecto.imprevistosInstalacion)) || 0
 
   return (
     <section
@@ -178,42 +197,13 @@ export function ResumenFinancieroCotizador({
 
       <FilaCifra etiqueta="Costos operativos" valor={formatCurrency(costosOperativos)} />
 
-      {/* Solo lectura: el valor se edita desde "Costos operativos" en el encabezado. */}
-      <div className="flex items-center justify-between gap-3 pl-3 text-xs">
-        <span className="text-text-muted">
-          Imprevistos de instalación
-          <span className="block text-[11px] text-text-muted/80">Se edita en Costos operativos</span>
-        </span>
-        <span className="font-mono tabular-nums text-text-muted">{formatCurrency(imprevistos)}</span>
-      </div>
-
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-text-muted">Descuento</span>
-        <MoneyInput
-          value={aDigitos(proyecto.descuentoComercial)}
-          onChange={(v) => store.proyectos.actualizarParametrosFinancieros(proyecto.id, { descuentoComercial: v || '0' })}
-          className="w-36 [&_input]:text-base sm:[&_input]:text-sm"
-          aria-label="Descuento comercial"
-        />
-      </div>
-
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-text-muted">Ajuste</span>
-        <MoneyInput
-          value={aDigitos(proyecto.ajusteArbitrario)}
-          onChange={(v) => store.proyectos.actualizarParametrosFinancieros(proyecto.id, { ajusteArbitrario: v || '0' })}
-          className="w-36 [&_input]:text-base sm:[&_input]:text-sm"
-          aria-label="Ajuste arbitrario"
-        />
-      </div>
-
       <hr className="border-border-subtle" />
 
       <FilaCifra etiqueta="Subtotal" valor={formatCurrency(subtotal)} />
       {iva > 0 && <FilaCifra etiqueta={`IVA (${proyecto.porcentajeIva}%)`} valor={formatCurrency(iva)} />}
 
       <div className="border-l-2 border-gold-400 pl-3 pt-1">
-        <span className="block text-xs font-medium text-text-muted">Inversión total</span>
+        <span className="block text-xs font-medium text-text-muted">Total del proyecto</span>
         <span className="block font-mono tabular-nums text-2xl font-semibold text-brand">{formatCurrency(total)}</span>
       </div>
     </section>

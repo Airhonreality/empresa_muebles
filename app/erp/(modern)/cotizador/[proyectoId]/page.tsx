@@ -17,8 +17,7 @@ import { ModalPresentador } from '@/components/negocio/ModalPresentador'
 import { generarSlides, type EspacioVariante } from '@/lib/data'
 import { CotizadorCompatProvider, useCotizadorCompat } from '@/lib/data/queries/cotizador-compat'
 import { eliminarProyectoAction, listarPlantillasEspacioAction } from '@/lib/data/actions/core'
-import { useCrearNotaReunionMutation, usePublicarPropuestaMutation, useVersionesPropuesta } from '@/lib/data/queries/useCotizadorQueries'
-import { resumirUltimasVersiones } from '@/lib/propuesta/ultima-version-lista'
+import { useCrearNotaReunionMutation, usePublicarPropuestaMutation } from '@/lib/data/queries/useCotizadorQueries'
 import { TIPOS_ESPACIO } from '@/lib/catalogos/tipos-espacio'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { useIsMobile } from '@/lib/hooks/useMediaQuery'
@@ -65,8 +64,6 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
   const { data: estadoPublicacion } = useEstadoPublicacionPropuesta(proyectoId)
   // F3: "Compartir" publica directo si no hay versión (mismo hook que el modal de versiones).
   const publicarPropuesta = usePublicarPropuestaMutation(proyectoId)
-  // F3: el chip de la fila 2 muestra el total de la última versión (el snapshot publicado, no el vivo).
-  const { data: versionesPropuesta } = useVersionesPropuesta(proyectoId)
 
   const proyecto = store.proyectos.obtenerPorId(proyectoId)
   const cliente = proyecto?.clienteId ? store.clientes.obtenerPorId(proyecto.clienteId) : undefined
@@ -122,8 +119,10 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
   const [plantillasCatalogo, setPlantillasCatalogo] = useState<{ id: string; nombre: string; tipoEspacio: string; descripcion: string | null; icono: string | null }[]>([])
   const [cargandoPlantillas, setCargandoPlantillas] = useState(false)
   const [modalPresentacionAbierto, setModalPresentacionAbierto] = useState(false)
-  // Móvil: el detalle de inversión se abre como hoja desde el total de la barra inferior.
+  // Hoja de inversión (menor de xl): se abre desde el botón "Inversión" de la fila 2 o el total del dock.
   const [mostrarResumenMovil, setMostrarResumenMovil] = useState(false)
+  // Confirmación de "Compartir" cuando no hay versión publicada (DISENIO 1.13 / D3: modal existente).
+  const [confirmarPublicarCompartir, setConfirmarPublicarCompartir] = useState(false)
 
   // Auto-abrir modo presentación si la URL tiene ?presentar=1
   // (disparado desde el botón "▶ Presentar" en la propuesta pública)
@@ -302,39 +301,42 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
     )
   }
 
-  // F3 · fila 2: versión vigente. El total sale del snapshot publicado (última versión), no del
-  // cálculo vivo: así el chip coincide con lo que el cliente ya vio.
-  const ultimaVersionPublicada = versionesPropuesta && versionesPropuesta.length > 0
-    ? versionesPropuesta.reduce((a, b) => (b.version > a.version ? b : a))
-    : null
-  const totalUltimaVersion = ultimaVersionPublicada
-    ? resumirUltimasVersiones([{
-        proyectoId: ultimaVersionPublicada.proyectoId,
-        version: ultimaVersionPublicada.version,
-        publicadaEn: ultimaVersionPublicada.publicadaEn,
-        snapshotJson: ultimaVersionPublicada.snapshotJson,
-      }])[ultimaVersionPublicada.proyectoId]?.total ?? null
-    : null
+  // Fila 2: solo la versión vigente (sin total; el total vive en la columna de inversión y en el dock).
   const chipVersion = !estadoPublicacion
     ? 'Cargando estado de la propuesta…'
     : !estadoPublicacion.tieneVersionPublicada || !estadoPublicacion.publicadaEn
       ? 'Sin propuesta publicada'
-      : `v${estadoPublicacion.ultimaVersion} · Publicada ${formatRelativeDate(estadoPublicacion.publicadaEn)}${totalUltimaVersion != null ? ` · ${formatCurrency(totalUltimaVersion)}` : ''}`
+      : `v${estadoPublicacion.ultimaVersion} · Publicada ${formatRelativeDate(estadoPublicacion.publicadaEn)}`
 
-  // F3 · "Compartir": copia el enlace público. Si no hay versión publicada, pide confirmación,
-  // publica con el mismo hook que el modal de versiones y luego copia el enlace.
-  const compartirPropuesta = async () => {
-    if (!estadoPublicacion) return
+  // "Compartir": copia el enlace público. Sin versión publicada, primero confirma con el modal
+  // existente (DISENIO 1.13 / D3) y publica con el mismo hook que el modal de versiones.
+  const copiarEnlacePropuesta = async () => {
     try {
-      if (!estadoPublicacion.tieneVersionPublicada) {
-        if (!window.confirm('Esta cotización no tiene versión publicada. ¿Publicar y copiar enlace?')) return
-        await publicarPropuesta.mutateAsync(undefined)
-      }
       await navigator.clipboard.writeText(`${window.location.origin}/propuesta/${proyecto.id}`)
       mostrarInfo('Enlace de la propuesta copiado')
     } catch (err) {
       mostrarError(err instanceof Error ? err.message : 'No se pudo copiar el enlace. Revisa tu conexión e intenta de nuevo.')
     }
+  }
+
+  const compartirPropuesta = () => {
+    if (!estadoPublicacion) return
+    if (!estadoPublicacion.tieneVersionPublicada) {
+      setConfirmarPublicarCompartir(true)
+      return
+    }
+    void copiarEnlacePropuesta()
+  }
+
+  const publicarYCopiarEnlace = async () => {
+    setConfirmarPublicarCompartir(false)
+    try {
+      await publicarPropuesta.mutateAsync(undefined)
+    } catch (err) {
+      mostrarError(err instanceof Error ? err.message : 'No se pudo publicar la propuesta. Revisa tu conexión e intenta de nuevo.')
+      return
+    }
+    await copiarEnlacePropuesta()
   }
 
   // EntityActionsBar (t-155, decision_axiomatica_2026-09-10 Decisión 1): reemplaza la
@@ -361,20 +363,6 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
       label: '$ IVA y garantía',
       variant: 'secondary',
       onClick: () => setMostrarParametrosFinancieros(true),
-    },
-    {
-      id: 'propuesta-publica',
-      label: 'Propuesta pública',
-      variant: 'secondary',
-      onClick: () => window.open(`/propuesta/${proyecto.id}`, '_blank'),
-    },
-    {
-      // F3: "Publicar nueva versión" sale del menú a la fila 3 (acción directa). Aquí queda el
-      // acceso al histórico (solo lectura con "Ver"), que usa el mismo modal.
-      id: 'versiones-anteriores',
-      label: 'Versiones anteriores',
-      variant: 'secondary',
-      onClick: () => setMostrarVersionesPropuesta(true),
     },
     {
       id: 'solo-lectura',
@@ -468,8 +456,8 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
           <EntityActionsBar actions={accionesCotizador} />
         </EntityHeader>
 
-        {/* Fila 2: versión vigente (izquierda) y acciones compactas con ícono en una sola línea
-            (derecha). Móvil: solo ícono visible; desde sm: ícono + etiqueta. 44px mínimo táctil. */}
+        {/* Fila 2: versión vigente (izquierda) y acciones con ícono y etiqueta corta en una sola línea
+            (derecha). 44px mínimo táctil. "Inversión · $X" solo existe bajo xl (abre la hoja). */}
         <div className="flex items-center gap-2 px-4 sm:px-6 py-1.5">
           <p
             className="min-w-0 flex-1 truncate text-xs text-text-muted"
@@ -482,12 +470,24 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
               type="button"
               variant="secondary"
               size="md"
+              className="xl:hidden min-h-11 px-2.5 whitespace-nowrap font-mono tabular-nums"
+              onClick={() => setMostrarResumenMovil(true)}
+              aria-haspopup="dialog"
+              title="Ver el detalle de la inversión"
+            >
+              Inversión · {formatCurrency(total)}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
               className="min-h-11 min-w-11 px-2.5 whitespace-nowrap"
               onClick={() => setMostrarVersionesPropuesta(true)}
               aria-label={estadoPublicacion?.tieneVersionPublicada ? 'Publicar nueva versión' : 'Publicar'}
               title={estadoPublicacion?.tieneVersionPublicada ? 'Publicar nueva versión' : 'Publicar'}
             >
               <UploadCloud className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="sm:hidden">Publicar</span>
               <span className="hidden sm:inline">
                 {estadoPublicacion?.tieneVersionPublicada ? 'Publicar nueva versión' : 'Publicar'}
               </span>
@@ -503,7 +503,7 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
               title="Copia el enlace de la propuesta pública"
             >
               <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">Compartir</span>
+              <span>Compartir</span>
             </Button>
             <BotonCostosOperativos proyecto={proyecto} />
           </div>
@@ -511,7 +511,7 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
       </div>
 
       {/* Contenido: columna principal (espacios) + columna lateral de inversión en lg+. */}
-      <div className="px-3 sm:px-6 py-6 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
+      <div className="px-3 sm:px-6 py-6 xl:grid xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start xl:gap-6">
       <div className="min-w-0">
         {(proyecto.direccionObra || proyecto.descripcionSemantica) && (
           <div className="mb-4 space-y-1">
@@ -795,6 +795,33 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
           />
         )}
 
+        {/* Confirmación de "Compartir" sin versión publicada (DISENIO 1.13 / D3). */}
+        <Modal
+          open={confirmarPublicarCompartir}
+          onClose={() => setConfirmarPublicarCompartir(false)}
+          title="Publicar la propuesta"
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-text-muted">
+              Esta cotización no tiene una versión publicada. Al publicarla, el cliente podrá ver la propuesta con el enlace que se copia.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" size="md" onClick={() => setConfirmarPublicarCompartir(false)}>
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                onClick={() => void publicarYCopiarEnlace()}
+                disabled={publicarPropuesta.isPending}
+              >
+                Publicar y copiar enlace
+              </Button>
+            </div>
+          </div>
+        </Modal>
+
         {/* Modo Presentación Comercial (ZN-004 / F-08-ext) */}
         {modalPresentacionAbierto && proyecto && (
           <ModalPresentador
@@ -814,8 +841,9 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
         )}
       </div>
 
-        {/* Columna lateral de inversión (lg+): sticky bajo el encabezado. Único resumen de costos. */}
-        <aside className="hidden lg:block lg:sticky lg:top-40 lg:self-start">
+        {/* Columna lateral de inversión (xl+): sticky bajo el encabezado (dos filas, ~7rem). Solo lectura.
+            Menor de xl: el mismo resumen vive en la hoja que abre el botón "Inversión · $X". */}
+        <aside className="hidden xl:block xl:sticky xl:top-28 xl:self-start">
           <ResumenFinancieroCotizador
             proyecto={proyecto}
             materialesTotal={materialesTotal}
@@ -830,11 +858,12 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
         </aside>
       </div>
 
-      {/* Móvil: detalle de inversión como hoja, abierta desde el total de la barra inferior. */}
+      {/* Menor de xl (móvil y tablet): detalle de inversión como hoja, desde el botón de la fila 2 o el dock. */}
       <MobileActionSheet
         open={mostrarResumenMovil}
         onClose={() => setMostrarResumenMovil(false)}
         title="Inversión"
+        ocultarDesde="xl"
       >
         <ResumenFinancieroCotizador
           proyecto={proyecto}
@@ -858,7 +887,7 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
             aria-haspopup="dialog"
             className="flex min-h-11 flex-col items-start justify-center text-left"
           >
-            <span className="text-[10px] text-text-muted">Total del proyecto ▴</span>
+            <span className="text-xs text-text-muted">Total del proyecto ▴</span>
             <span className="font-mono font-semibold text-text-heading text-clamp-money">
               {formatCurrency(total)}
             </span>
