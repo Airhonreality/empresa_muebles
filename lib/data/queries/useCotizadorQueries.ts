@@ -253,7 +253,13 @@ export function useActualizarParametrosFinancierosMutation(proyectoId: string) {
 export function useActualizarEstadoProyectoMutation(proyectoId: string) {
   return useMutationOptGenerico<CotizadorSnapshot, { id: string; estado: string }, Proyecto | null>(
     cotizadorKeys.detalle(proyectoId),
-    ({ id, estado }) => encolarCotizador('actualizarEstadoProyectoAction', proyectoId, id, estado),
+    ({ id, estado }) =>
+      encolarCotizador('actualizarEstadoProyectoAction', proyectoId, id, estado).then((r) => {
+        // Transición rechazada: se lanza con el motivo para que la mutación revierta el optimismo
+        // y el header lo muestre (antes el null volvía en silencio).
+        if (!r.ok) throw new Error(r.motivo)
+        return r.proyecto
+      }),
     (snap, { id, estado }) => actualizarProyecto(snap, id, { estado: estado as Proyecto['estado'] }),
     (snap, r) => (r ? upsertProyecto(snap, r) : snap),
     { revertirOptimista: (actual, { id }, previo) => revertirProyecto(actual, id, previo) },

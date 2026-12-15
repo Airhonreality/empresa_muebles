@@ -401,12 +401,22 @@ export const listarVersionesPropuestaAction = protegerAccion({ permiso: "cotizad
 // "Ver" una versión puntual del histórico (2026-09-11, control de versiones) — a diferencia de
 // obtenerPropuestaPublicaAction (siempre la última), esto sirve cualquier versión pasada por su
 // número, para que el empleado pueda revisar/comparar antes de decidir si la elimina.
-export const obtenerVersionPropuestaPorNumeroAction = protegerAccion({ publica: true, motivo: "Link público de propuesta, versión por número (?version=N)." }, async function obtenerVersionPropuestaPorNumeroAction(proyectoId: string, version: number): Promise<PropuestaVersion | null> {
+// F4 (O1): es pública, así que NO devuelve `nombre` (texto libre interno) ni `publicadaPorId` (id de usuario).
+export const obtenerVersionPropuestaPorNumeroAction = protegerAccion({ publica: true, motivo: "Link público de propuesta, versión por número (?version=N)." }, async function obtenerVersionPropuestaPorNumeroAction(proyectoId: string, version: number): Promise<VersionPropuestaPublica | null> {
   const todas = await leerVersionesPropuesta(proyectoId)
   const fila = todas.find((v) => v.version === version) ?? null
+  if (!fila) return null
   // G2: el snapshot se devuelve sin campos internos (clienteId, ids de personal), como la vista en vivo.
-  return fila ? { ...fila, snapshotJson: quitarCamposInternos(fila.snapshotJson as PropuestaPublicaData) } : null
+  return {
+    id: fila.id,
+    proyectoId: fila.proyectoId,
+    version: fila.version,
+    snapshotJson: quitarCamposInternos(fila.snapshotJson as PropuestaPublicaData),
+    publicadaEn: fila.publicadaEn,
+  }
 });
+
+export type VersionPropuestaPublica = Omit<PropuestaVersion, 'nombre' | 'publicadaPorId'>
 
 // Elimina una versión puntual (2026-09-11, control de versiones amigable): las versiones de
 // prueba pueden contaminar el histórico que ve el cliente final — se permite retirarlas. No

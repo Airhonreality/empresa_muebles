@@ -3,6 +3,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
+  actualizarEstadoProyectoAction,
   actualizarProyectoAction,
   crearClienteAction,
   crearProyectoAction,
@@ -20,6 +21,8 @@ export interface CotizadorListaCompatStore {
     listar(): Proyecto[]
     crear(data: Partial<Proyecto> & { nombreProyecto: string }): Promise<Proyecto>
     actualizar(id: string, partial: Partial<Proyecto>): Promise<Proyecto | null>
+    /** Rechaza con Error(motivo) cuando la transición no es válida (O10). */
+    actualizarEstado(id: string, estado: string): Promise<Proyecto>
     eliminar(id: string): Promise<boolean>
   }
   clientes: {
@@ -32,6 +35,10 @@ export interface CotizadorListaCompatStore {
 interface CotizadorListaCompatContexto {
   store: CotizadorListaCompatStore
   cargando: boolean
+  /** proyectoId -> última versión publicada (O9). Ausente = sin propuesta publicada. */
+  ultimasVersiones: CotizadorListaSnapshot['ultimasVersiones']
+  /** Parámetro `transiciones_proyecto` crudo (mismo origen que el encabezado del cotizador). */
+  transicionesProyecto: string | null
 }
 
 const CotizadorListaCompatContext = createContext<CotizadorListaCompatContexto | null>(null)
@@ -45,6 +52,33 @@ export function useCotizadorListaSnapshot() {
     retry: 1,
     placeholderData: keepPreviousData,
   })
+}
+
+export function useActualizarEstadoProyectoListaMutation() {
+  return useMutationOptGenerico<
+    CotizadorListaSnapshot,
+    { id: string; estado: string },
+    Proyecto
+  >(
+    cotizadorListaKeys.all,
+    ({ id, estado }) =>
+      actualizarEstadoProyectoAction(id, estado).then((r) => {
+        // Transición rechazada: se lanza con el motivo; la mutación revierte el optimismo.
+        if (!r.ok) throw new Error(r.motivo)
+        return r.proyecto
+      }),
+    (snap, { id, estado }) => ({
+      ...snap,
+      proyectos: snap.proyectos.map((p) => (p.id === id ? { ...p, estado: estado as Proyecto['estado'] } : p)),
+    }),
+    (snap, row) => ({ ...snap, proyectos: upsertPorId(snap.proyectos, row) }),
+    {
+      revertirOptimista: (actual, { id }, previo) => {
+        const anterior = previo.proyectos.find((p) => p.id === id)
+        return anterior ? { ...actual, proyectos: upsertPorId(actual.proyectos, anterior) } : actual
+      },
+    },
+  )
 }
 
 export function useCrearProyectoListaMutation() {
@@ -116,6 +150,7 @@ export function CotizadorListaCompatProvider({ children }: { children: ReactNode
   const crearProyecto = useCrearProyectoListaMutation()
   const actualizarProyecto = useActualizarProyectoListaMutation()
   const eliminarProyecto = useEliminarProyectoListaMutation()
+  const actualizarEstadoProyecto = useActualizarEstadoProyectoListaMutation()
   const crearCliente = useCrearClienteListaMutation()
   const version = snapshot.dataUpdatedAt
 
@@ -123,11 +158,14 @@ export function CotizadorListaCompatProvider({ children }: { children: ReactNode
     const data = snapshot.data ?? COTIZADOR_LISTA_VACIO
     return {
       cargando: snapshot.isLoading && !snapshot.data,
+      ultimasVersiones: data.ultimasVersiones,
+      transicionesProyecto: data.transicionesProyecto,
       store: {
         proyectos: {
           listar: () => data.proyectos,
           crear: (values) => crearProyecto.mutateAsync(values),
           actualizar: (id, partial) => actualizarProyecto.mutateAsync({ id, partial }),
+          actualizarEstado: (id, estado) => actualizarEstadoProyecto.mutateAsync({ id, estado }),
           eliminar: (id) => eliminarProyecto.mutateAsync(id),
         },
         clientes: {
@@ -137,7 +175,7 @@ export function CotizadorListaCompatProvider({ children }: { children: ReactNode
         getVersion: () => version,
       },
     }
-  }, [snapshot.data, snapshot.isLoading, crearProyecto, actualizarProyecto, eliminarProyecto, crearCliente, version])
+  }, [snapshot.data, snapshot.isLoading, crearProyecto, actualizarProyecto, actualizarEstadoProyecto, eliminarProyecto, crearCliente, version])
 
   return <CotizadorListaCompatContext.Provider value={value}>{children}</CotizadorListaCompatContext.Provider>
 }

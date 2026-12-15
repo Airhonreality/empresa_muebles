@@ -25,7 +25,10 @@ export function useComercialSnapshot() {
 export function useActualizarEstadoComercialMutation() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, estado }: { id: string; estado: string }) => actualizarEstadoProyectoAction(id, estado),
+    // Se mantiene el contrato de siempre (Proyecto | null) para el kanban: una transición rechazada
+    // sigue resolviendo null. El motivo ya viaja en el resultado y la lista lo muestra.
+    mutationFn: ({ id, estado }: { id: string; estado: string }) =>
+      actualizarEstadoProyectoAction(id, estado).then((r) => (r.ok ? r.proyecto : null)),
     onSettled: () => { void qc.invalidateQueries({ queryKey: comercialKeys.all }) },
   })
 }

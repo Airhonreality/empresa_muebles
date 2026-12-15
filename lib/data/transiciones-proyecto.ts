@@ -88,3 +88,9 @@ export function esTransicionValidaMacroFase(estadoActual: string, estadoDestino:
   if (!macroActual || !macroDestino) return false
   return macroActual === macroDestino || sonMacrosAdyacentes(macroActual, macroDestino)
 }
+
+/** Resultado de cambiar el estado de un proyecto. Una transición rechazada NO es un `null`
+ *  silencioso: trae el motivo para que la UI lo muestre. */
+export type ResultadoCambioEstadoProyecto<P> =
+  | { ok: true; proyecto: P }
+  | { ok: false; motivo: string }

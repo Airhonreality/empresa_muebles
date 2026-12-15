@@ -424,6 +424,7 @@ export function EspacioGroup({
           )}
 
           <VarianteContenido
+            key={variante.id}
             espacio={variante}
             catalogo={catalogo}
             jornadas={jornadasMap[variante.id] ?? { dev: '0', ens: '0', inst: '0' }}

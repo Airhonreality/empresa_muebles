@@ -6,8 +6,7 @@ import { useParams, useSearchParams, useRouter } from 'next/navigation'
 import { Button } from '@/components/veta/button'
 import { EntityHeader } from '@/components/veta/entity-header'
 import { EntityActionsBar, type EntityAction } from '@/components/veta/entity-actions-bar'
-import { Package, Copy } from 'lucide-react'
-import { calcularTotalesCotizacion } from '@/lib/dinero/calculo'
+import { Package, Copy, UploadCloud, Share2 } from 'lucide-react'
 import { Modal } from '@/components/veta/modal'
 
 import { ContratoModal } from '../ContratoModal'
@@ -18,7 +17,8 @@ import { ModalPresentador } from '@/components/negocio/ModalPresentador'
 import { generarSlides, type EspacioVariante } from '@/lib/data'
 import { CotizadorCompatProvider, useCotizadorCompat } from '@/lib/data/queries/cotizador-compat'
 import { eliminarProyectoAction, listarPlantillasEspacioAction } from '@/lib/data/actions/core'
-import { useCrearNotaReunionMutation } from '@/lib/data/queries/useCotizadorQueries'
+import { useCrearNotaReunionMutation, usePublicarPropuestaMutation, useVersionesPropuesta } from '@/lib/data/queries/useCotizadorQueries'
+import { resumirUltimasVersiones } from '@/lib/propuesta/ultima-version-lista'
 import { TIPOS_ESPACIO } from '@/lib/catalogos/tipos-espacio'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { useIsMobile } from '@/lib/hooks/useMediaQuery'
@@ -26,13 +26,15 @@ import { useToast } from '@/components/veta/toast-provider'
 import { useEstadoPublicacionPropuesta } from '@/lib/data/queries/useCotizadorQueries'
 import { VersionesPropuestaModal } from '@/components/negocio/versiones-propuesta-modal'
 import { formatRelativeDate } from '@/lib/utils/format'
-import { derivarTarifas, buildJornadasMap, destinosEstadoValidos, parseNum, type JornadasTuple } from '@/lib/cotizador/tarifas'
+import { derivarTarifas, buildJornadasMap, destinosEstadoValidos, type JornadasTuple } from '@/lib/cotizador/tarifas'
 import { EspacioGroupMemo } from '../components/EspacioGroup'
 import { VistaSoloLectura } from '../components/VistaSoloLectura'
 import { formatCurrency } from '@/lib/utils/format'
-import { montosManoObra, sumarMontosManoObra } from '@/lib/propuesta/mano-obra'
+import { montosManoObra } from '@/lib/propuesta/mano-obra'
+import { calcularResumenCostos, seleccionarContractuales } from '@/lib/propuesta/resumen-costos'
+import { ResumenCostosPropuesta } from '@/components/veta/sidebar-tree-propuesta'
 import { ETIQUETA_ESTADO_PROYECTO_ERP as ESTADO_LABELS_HEADER } from '@/lib/dominio/estados-proyecto'
-import { ResumenFinancieroCotizador } from '../components/ResumenFinancieroCotizador'
+import { ResumenFinancieroCotizador, BotonCostosOperativos } from '../components/ResumenFinancieroCotizador'
 import { ContratoResumen } from '../components/ContratoResumen'
 
 // Selector de estado del header (2026-10-01): mismo mapeo de labels que el Kanban comercial
@@ -62,6 +64,10 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
   // t-156: hooks incondicionales (usan la prop proyectoId, no proyecto.id — proyecto
   // puede no existir aún) para no violar rules-of-hooks contra el early-return de `readonly`.
   const { data: estadoPublicacion } = useEstadoPublicacionPropuesta(proyectoId)
+  // F3: "Compartir" publica directo si no hay versión (mismo hook que el modal de versiones).
+  const publicarPropuesta = usePublicarPropuestaMutation(proyectoId)
+  // F3: el chip de la fila 2 muestra el total de la última versión (el snapshot publicado, no el vivo).
+  const { data: versionesPropuesta } = useVersionesPropuesta(proyectoId)
 
   const proyecto = store.proyectos.obtenerPorId(proyectoId)
   const cliente = proyecto?.clienteId ? store.clientes.obtenerPorId(proyecto.clienteId) : undefined
@@ -137,7 +143,7 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
     if (isMobile) setGruposExpandidos(new Set())
   }, [isMobile])
   const { guard: guardCrearEspacio, isPending: creandoEspacio } = usePendingGuard()
-  const { mostrarError } = useToast()
+  const { mostrarError, mostrarInfo } = useToast()
 
   const cargarPlantillasCatalogo = useCallback(async () => {
     setCargandoPlantillas(true)
@@ -257,30 +263,17 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
   )
 }
 
-  const materialesTotal = espaciosActivos.reduce((sum, esp) => {
-    const items = store.items.porVariante(esp.id).filter((it) => !it.esReferencial)
-    return sum + items.reduce((s, it) => s + parseNum(it.totalLinea), 0)
-  }, 0)
-
-  // DT-01: misma fórmula que la propuesta pública y el comparador (lib/propuesta/mano-obra).
-  const manoObraCotizacion = sumarMontosManoObra(espaciosActivos.map((e) => montosManoObra(jornadasMap[e.id] ?? {}, tarifas)))
-  const { dev: moDev, ens: moEns, inst: moInst, total: moTotal } = manoObraCotizacion
-
-  const costosOperativos = parseNum(proyecto.costosOperativos)
-  const imprevistos = parseNum(proyecto.imprevistosInstalacion)
-  const descuento = parseNum(proyecto.descuentoComercial)
-  const ajuste = parseNum(proyecto.ajusteArbitrario)
-  // t-195: un solo cálculo (lib/dinero/calculo). Mismas reglas que el servidor y el PDF.
-  const { subtotal, iva, total } = calcularTotalesCotizacion({
-    materiales: materialesTotal,
-    manoObra: moTotal,
-    costosOperativos,
-    imprevistos,
-    descuento,
-    ajuste,
-    aplicaIva: proyecto.aplicaIva,
-    porcentajeIva: parseNum(proyecto.porcentajeIva),
-  })
+  // O6/F2: mismo cálculo que la propuesta pública (lib/propuesta/resumen-costos). La selección
+  // contractual excluye las variantes ocultas en la propuesta, igual que la pantalla pública.
+  const resumenCostos = calcularResumenCostos(
+    seleccionarContractuales(espaciosBase).map((e) => ({
+      id: e.id,
+      items: store.items.porVariante(e.id),
+      manoObra: montosManoObra(jornadasMap[e.id] ?? {}, tarifas),
+    })),
+    proyecto,
+  )
+  const { materialesTotal, moDev, moEns, moInst, moTotal, costosOperativos, imprevistos, descuento, ajuste, subtotal, iva, total } = resumenCostos.costos
 
   if (readonly) {
     return (
@@ -306,6 +299,41 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
         total={total}
       />
     )
+  }
+
+  // F3 · fila 2: versión vigente. El total sale del snapshot publicado (última versión), no del
+  // cálculo vivo: así el chip coincide con lo que el cliente ya vio.
+  const ultimaVersionPublicada = versionesPropuesta && versionesPropuesta.length > 0
+    ? versionesPropuesta.reduce((a, b) => (b.version > a.version ? b : a))
+    : null
+  const totalUltimaVersion = ultimaVersionPublicada
+    ? resumirUltimasVersiones([{
+        proyectoId: ultimaVersionPublicada.proyectoId,
+        version: ultimaVersionPublicada.version,
+        publicadaEn: ultimaVersionPublicada.publicadaEn,
+        snapshotJson: ultimaVersionPublicada.snapshotJson,
+      }])[ultimaVersionPublicada.proyectoId]?.total ?? null
+    : null
+  const chipVersion = !estadoPublicacion
+    ? 'Cargando estado de la propuesta…'
+    : !estadoPublicacion.tieneVersionPublicada || !estadoPublicacion.publicadaEn
+      ? 'Sin propuesta publicada'
+      : `v${estadoPublicacion.ultimaVersion} · Publicada ${formatRelativeDate(estadoPublicacion.publicadaEn)}${totalUltimaVersion != null ? ` · ${formatCurrency(totalUltimaVersion)}` : ''}`
+
+  // F3 · "Compartir": copia el enlace público. Si no hay versión publicada, pide confirmación,
+  // publica con el mismo hook que el modal de versiones y luego copia el enlace.
+  const compartirPropuesta = async () => {
+    if (!estadoPublicacion) return
+    try {
+      if (!estadoPublicacion.tieneVersionPublicada) {
+        if (!window.confirm('Esta cotización no tiene versión publicada. ¿Publicar y copiar enlace?')) return
+        await publicarPropuesta.mutateAsync(undefined)
+      }
+      await navigator.clipboard.writeText(`${window.location.origin}/propuesta/${proyecto.id}`)
+      mostrarInfo('Enlace de la propuesta copiado')
+    } catch (err) {
+      mostrarError(err instanceof Error ? err.message : 'No se pudo copiar el enlace. Revisa tu conexión e intenta de nuevo.')
+    }
   }
 
   // EntityActionsBar (t-155, decision_axiomatica_2026-09-10 Decisión 1): reemplaza la
@@ -340,11 +368,10 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
       onClick: () => window.open(`/propuesta/${proyecto.id}`, '_blank'),
     },
     {
-      // 2026-09-30 (diagnóstico UX): antes 'primary' igual que 'presentar' y 'generar-contrato'
-      // — tres botones del mismo peso visual no dejaban claro cuál seguía. 'generar-contrato'
-      // queda como el único primary (es el paso terminal del flujo); el resto baja a secondary.
-      id: 'versiones-propuesta',
-      label: estadoPublicacion?.tieneVersionPublicada ? 'Crear nueva versión' : 'Publicar',
+      // F3: "Publicar nueva versión" sale del menú a la fila 3 (acción directa). Aquí queda el
+      // acceso al histórico (solo lectura con "Ver"), que usa el mismo modal.
+      id: 'versiones-anteriores',
+      label: 'Versiones anteriores',
       variant: 'secondary',
       onClick: () => setMostrarVersionesPropuesta(true),
     },
@@ -441,13 +468,45 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
             })()
           }
         >
-          {estadoPublicacion?.tieneVersionPublicada && estadoPublicacion.publicadaEn && (
-            <span className="hidden lg:inline text-xs text-text-muted shrink-0 truncate max-w-[220px]" title="Última vez que el cliente vio una versión publicada de esta propuesta">
-              v{estadoPublicacion.ultimaVersion}{estadoPublicacion.ultimoNombre ? ` · ${estadoPublicacion.ultimoNombre}` : ''} · publicada {formatRelativeDate(estadoPublicacion.publicadaEn)}
-            </span>
-          )}
           <EntityActionsBar actions={accionesCotizador} />
         </EntityHeader>
+
+        {/* Fila 2 (F3, O4): versión vigente. Visible también en móvil (sin hidden lg:inline). */}
+        <div className="px-4 sm:px-6 pt-1.5 space-y-2">
+          <p
+            className="text-xs text-text-muted truncate"
+            title="Versión que el cliente ve en la propuesta pública"
+          >
+            {chipVersion}
+          </p>
+          {/* Fila 3 (F3, O4/O5): acciones directas con ícono y etiqueta. Móvil: grilla de 3 columnas
+              sin scroll horizontal (44px mínimo). "Actualizar versión" no se muestra: es checkpoint C1. */}
+          <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center pb-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              className="min-h-11 w-full justify-center text-xs sm:text-sm whitespace-normal text-center"
+              onClick={() => setMostrarVersionesPropuesta(true)}
+            >
+              <UploadCloud className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {estadoPublicacion?.tieneVersionPublicada ? 'Publicar nueva versión' : 'Publicar'}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              className="min-h-11 w-full justify-center text-xs sm:text-sm whitespace-normal text-center"
+              onClick={compartirPropuesta}
+              disabled={!estadoPublicacion || publicarPropuesta.isPending}
+              title="Copia el enlace de la propuesta pública"
+            >
+              <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Compartir
+            </Button>
+            <BotonCostosOperativos proyecto={proyecto} className="w-full sm:w-auto" />
+          </div>
+        </div>
 
         <ResumenFinancieroCotizador
           proyecto={proyecto}
@@ -464,6 +523,10 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
 
       {/* Contenido scrolleable */}
       <div className="px-3 sm:px-6 py-6">
+        <div className="mb-6 max-w-md">
+          <ResumenCostosPropuesta costos={resumenCostos.costos} />
+        </div>
+
         {(proyecto.direccionObra || proyecto.descripcionSemantica) && (
           <div className="mb-4 space-y-1">
             {proyecto.direccionObra && <p className="text-xs text-text-muted">{proyecto.direccionObra}</p>}

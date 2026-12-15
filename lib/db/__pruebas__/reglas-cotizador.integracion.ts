@@ -36,14 +36,16 @@ async function main() {
     await caso('transición válida activa -> enviada: cambia el estado y deja una fila de historial', async () => {
       const p = await nuevoProyecto('Transición válida')
       const r = await core.actualizarEstadoProyectoAction(p.id, 'enviada')
-      assert.equal(r?.estado, 'enviada')
+      assert.equal(r.ok ? r.proyecto.estado : r.motivo, 'enviada')
       assert.equal(await estadoDe(p.id), 'enviada')
       assert.deepEqual((await historial(p.id)).map((h) => [h.estadoAnterior, h.estadoNuevo]), [['activa', 'enviada']])
     })
 
-    await caso('transición inválida activa -> entregado: devuelve null, no cambia estado ni historial', async () => {
+    await caso('transición inválida activa -> entregado: devuelve ok false con motivo, no cambia estado ni historial', async () => {
       const p = await nuevoProyecto('Transición inválida')
-      assert.equal(await core.actualizarEstadoProyectoAction(p.id, 'entregado'), null)
+      const r = await core.actualizarEstadoProyectoAction(p.id, 'entregado')
+      assert.equal(r.ok, false)
+      assert.ok(!r.ok && r.motivo.trim().length > 0, 'el rechazo trae un motivo no vacío')
       assert.equal(await estadoDe(p.id), 'activa')
       assert.equal((await historial(p.id)).length, 0)
     })
@@ -51,25 +53,25 @@ async function main() {
     await caso('retrocesos de columna del kanban son válidos (enviada->activa, en_contrato->negociacion, produccion->pre_produccion)', async () => {
       const a = await nuevoProyecto('Retroceso A')
       await core.actualizarEstadoProyectoAction(a.id, 'enviada')
-      assert.equal((await core.actualizarEstadoProyectoAction(a.id, 'activa'))?.estado, 'activa')
+      assert.equal(await core.actualizarEstadoProyectoAction(a.id, 'activa').then((r) => (r.ok ? r.proyecto.estado : r.motivo)), 'activa')
 
       const b = await nuevoProyecto('Retroceso B')
       await core.actualizarEstadoProyectoAction(b.id, 'enviada')
       await core.actualizarEstadoProyectoAction(b.id, 'en_contrato')
-      assert.equal((await core.actualizarEstadoProyectoAction(b.id, 'negociacion'))?.estado, 'negociacion')
+      assert.equal(await core.actualizarEstadoProyectoAction(b.id, 'negociacion').then((r) => (r.ok ? r.proyecto.estado : r.motivo)), 'negociacion')
 
       const c = await nuevoProyecto('Retroceso C')
       await core.actualizarEstadoProyectoAction(c.id, 'enviada')
       await core.actualizarEstadoProyectoAction(c.id, 'en_contrato')
       await core.actualizarEstadoProyectoAction(c.id, 'pre_produccion')
       await core.actualizarEstadoProyectoAction(c.id, 'produccion')
-      assert.equal((await core.actualizarEstadoProyectoAction(c.id, 'pre_produccion'))?.estado, 'pre_produccion')
+      assert.equal(await core.actualizarEstadoProyectoAction(c.id, 'pre_produccion').then((r) => (r.ok ? r.proyecto.estado : r.motivo)), 'pre_produccion')
     })
 
     await caso('parámetro transiciones_proyecto roto: cae a la matriz por defecto y el proyecto no queda congelado', async () => {
       await raw`INSERT INTO parametros (clave, tipo, valor_texto) VALUES ('transiciones_proyecto', 'texto', 'no-es-json')`
       const p = await nuevoProyecto('Parámetro roto')
-      assert.equal((await core.actualizarEstadoProyectoAction(p.id, 'enviada'))?.estado, 'enviada')
+      assert.equal(await core.actualizarEstadoProyectoAction(p.id, 'enviada').then((r) => (r.ok ? r.proyecto.estado : r.motivo)), 'enviada')
       await raw`DELETE FROM parametros WHERE clave = 'transiciones_proyecto'`
     })
 

@@ -53,18 +53,30 @@ export function NumberInput({
     onBlurLocal();
   };
 
-  // t-194: el primer clic tras enfocar deshace la selección; se bloquea una vez.
+  // t-194 / O8: en mouse, el primer mouseup tras enfocar deshace la selección; se bloquea una vez.
+  // La intercepción es solo para mouse (pointerType): en touch/pen no se toca nada, porque el
+  // preventDefault sobre el toque emulado impedía editar cantidades en móvil. Con toque, el
+  // foco deja la selección nativa del SO.
+  const tipoPuntero = useRef<string>("");
   const seleccionPendiente = useRef(false);
 
+  const handlePointerDown: React.PointerEventHandler<HTMLInputElement> = (e) => {
+    tipoPuntero.current = e.pointerType;
+  };
+
   const handleFocus: React.FocusEventHandler<HTMLInputElement> = (e) => {
-    seleccionPendiente.current = true;
+    const tipo = tipoPuntero.current;
+    tipoPuntero.current = "";
+    // Sin puntero previo (teclado/Tab) o con mouse: seleccionar todo. Con touch/pen: no.
+    if (tipo !== "" && tipo !== "mouse") return;
+    seleccionPendiente.current = tipo === "mouse";
     e.target.select();
   };
 
-  const handleMouseUp: React.MouseEventHandler<HTMLInputElement> = (e) => {
+  const handlePointerUp: React.PointerEventHandler<HTMLInputElement> = (e) => {
     if (!seleccionPendiente.current) return;
     seleccionPendiente.current = false;
-    e.preventDefault();
+    if (e.pointerType === "mouse") e.preventDefault();
   };
 
   return (
@@ -83,7 +95,8 @@ export function NumberInput({
         onKeyDown={handleKeyDown}
         onBlur={handleBlur}
         onFocus={handleFocus}
-        onMouseUp={handleMouseUp}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
         className={`w-full min-h-[44px] rounded-sm border bg-bg-paper px-3 font-mono ${error ? "border-error-stroke focus:border-error-stroke" : "border-border-subtle focus:border-brand"} focus:shadow-ring-focus style:font-size:[clamp(14px,4vw,16px)]`}
         aria-label={props["aria-label"] || "Cantidad"}
         {...props}

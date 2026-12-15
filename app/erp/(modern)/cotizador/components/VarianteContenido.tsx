@@ -8,7 +8,9 @@ import { type ProductoCatalogo, type ItemVariante, type EspacioVariante, type Gr
 import { useCotizadorCompat } from '@/lib/data/queries/cotizador-compat'
 import { useIsMobile } from '@/lib/hooks/useMediaQuery'
 import { parseNum } from '@/lib/cotizador/tarifas'
-import { BloqueContextoEspacio } from './BloqueContextoEspacio'
+import { SeccionArtefactosEspacio } from './BloqueContextoEspacio'
+import { useFormDetallesEspacio, SeccionTextoEspacio, SeccionImagenesEspacio, SeccionAcabadosEspacio } from './FormDetallesEspacio'
+import { SeccionColapsable } from './SeccionColapsable'
 import { PresupuestoReferencial } from './PresupuestoReferencial'
 import { ModalesItemVariante } from './ModalesItemVariante'
 import { BuscadorCatalogoItem } from './BuscadorCatalogoItem'
@@ -20,6 +22,7 @@ import { BulkActionsBar } from '@/components/cotizador/BulkActionsBar'
 import { useItemSelection } from '@/lib/hooks/useItemSelection'
 import { formatCurrency } from '@/lib/utils/format'
 import { montosManoObra } from '@/lib/propuesta/mano-obra'
+import { totalesEspacio } from '@/lib/propuesta/resumen-costos'
 /**
  * Contenido de UNA variante (la seleccionada en las tabs del EspacioGroup).
  * Sin borde/collapse propio — ese lo maneja el contenedor.
@@ -72,18 +75,12 @@ export function VarianteContenido({
   // abajo) reemplaza los dos botones por un único camino.
   const [modoBusquedaItem, setModoBusquedaItem] = useState<'off' | 'normal'>('off')
   const [busquedaEsReferencial, setBusquedaEsReferencial] = useState(false)
-  // 2026-09-30 (diagnóstico UX, simulación del flujo "definir un espacio desde cero"): antes
-  // este bloque (fusión de "Detalles del espacio" + "Artefactos del espacio" en un solo
-  // "Contexto del espacio") arrancaba siempre colapsado, al fondo de la tarjeta, después de
-  // Ítems/Presupuesto Adicional/Subtotal -- pero el contexto físico del espacio (fotos,
-  // acabados, artefactos determinantes) es lo primero que se conoce en la práctica, antes de
-  // poder elegir bien qué ítems de catálogo corresponden. `contextoForzado` es el override
-  // manual del usuario (null = todavía no tocó el toggle esta sesión); mientras no lo toque,
-  // el bloque se calcula solo: expandido si el espacio está vacío de contexto (nada que
-  // ocultar), colapsado a una fila de preview en cuanto ya tiene algo guardado -- así no
-  // penaliza el caso más común (reabrir una cotización ya poblada) con una sección vacía
-  // forzando scroll de más.
-  const [contextoForzado, setContextoForzado] = useState<boolean | null>(null)
+  // O3 (propuesta cotizador, F1): cada subsección del espacio tiene su propio estado
+  // colapsado (SeccionColapsable). Solo "Detalle de espacio (texto)" arranca abierta. Los
+  // detalles (texto, imágenes, acabados) comparten un único hook para que sus autoguardados
+  // sigan siendo los mismos y no se re-hidraten al abrir o cerrar una subsección. Las
+  // subsecciones colapsadas siguen montadas (solo ocultas), así el estado no guardado persiste.
+  const formDetalles = useFormDetallesEspacio(espacio)
   const itemLibre = useItemLibreVariante()
   const [modalItemId, setModalItemId] = useState<string | null>(null)
   const [contenedorModal, setContenedorModal] = useState<{
@@ -107,15 +104,15 @@ export function VarianteContenido({
   const [itemAnidando, setItemAnidando] = useState<string | null>(null)
 
   const artefactosList = store.artefactos.porEspacio(espacio.id)
-  const tieneContexto = Boolean(espacio.descripcion) || ( espacio.fotosEspacio ?? [] ).length > 0 ||
-    ( espacio.fotosDisenio ?? [] ).length > 0 || ( espacio.fotosReferencia ?? [] ).length > 0 ||
-    acabadosDelEspacio.length > 0 || artefactosList.length > 0
-  const mostrarContexto = contextoForzado ?? !tieneContexto
+  const cantImagenes = formDetalles.fotosEspacio.length + formDetalles.fotosDisenio.length + formDetalles.fotosReferencia.length
+  const artefactosPendientes = artefactosList.some((a) => a.requiereVerificacion)
 
   const modalItem = modalItemId ? items.find((i) => i.id === modalItemId) : undefined
   const modalProd = modalItem?.catalogoId ? productMap.get(modalItem.catalogoId) : undefined
 
   const { total: moSubtotal } = montosManoObra(jornadas, tarifas)
+  // O6/F2: totales del espacio desde la función compartida (materiales sin referenciales + MO).
+  const totalesDelEspacio = totalesEspacio(items, montosManoObra(jornadas, tarifas))
 
   const actualizarItem = async (id: string, field: keyof Pick<ItemVariante, 'cantidad' | 'precioUnitario' | 'nombrePersonalizado' | 'esReferencial' | 'fuenteReferencial' | 'grupoReferencial'>, value: string | boolean) => {
     await store.items.actualizar(id, { [field]: value } as Partial<Pick<ItemVariante, 'cantidad' | 'precioUnitario' | 'nombrePersonalizado' | 'esReferencial' | 'fuenteReferencial' | 'grupoReferencial'>>)
@@ -140,19 +137,23 @@ export function VarianteContenido({
 
   return (
     <div className="border-t border-border-subtle px-4 py-3 space-y-3">
-      <BloqueContextoEspacio
-        espacio={espacio}
-        artefactosList={artefactosList}
-        nombresAcabadosDelEspacio={nombresAcabadosDelEspacio}
-        mostrarContexto={mostrarContexto}
-        onCambiarContexto={setContextoForzado}
-        onAbrirZoomFotos={setZoomFotosArtefacto}
-      />
+      {/* Orden O3: texto (abierta por defecto) → ítems → imágenes → acabados → artefactos → resto */}
+      <SeccionColapsable
+        primera
+        titulo="Detalle de espacio (texto)"
+        resumen={espacio.descripcion ? 'Con texto' : 'Sin texto'}
+        abiertaPorDefecto
+      >
+        <SeccionTextoEspacio form={formDetalles} />
+      </SeccionColapsable>
 
       {/* Items (Tabla) — solo el objeto de contrato real; los referenciales viven abajo, en su propia zona */}
-      <div className="border-t border-border-subtle pt-3">
-        <div className="flex items-center justify-between mb-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Ítems</p>
+      <SeccionColapsable
+        titulo="Ítems"
+        resumen={`${itemsContractuales.length} ítem(es) · ${formatCurrency(subtotalItems)}`}
+      >
+        <div>
+          <div className="flex items-center justify-end mb-2">
           {/* 2026-10-01 (diagnóstico UX, ronda 2): antes los 3 botones compartían el mismo peso
               visual ghost -- ninguno se leía como "la acción principal de esta sección" pese a
               que buscar en catálogo es, por lejos, la más frecuente (feedback directo de
@@ -347,7 +348,33 @@ export function VarianteContenido({
             </>
           )
         })()}
-      </div>
+        </div>
+      </SeccionColapsable>
+
+      <SeccionColapsable
+        titulo="Imágenes"
+        resumen={`${cantImagenes} imagen(es)`}
+      >
+        <SeccionImagenesEspacio form={formDetalles} />
+      </SeccionColapsable>
+
+      <SeccionColapsable
+        titulo="Colores y acabados"
+        resumen={nombresAcabadosDelEspacio.join(', ') || 'Sin acabados'}
+      >
+        <SeccionAcabadosEspacio form={formDetalles} />
+      </SeccionColapsable>
+
+      <SeccionColapsable
+        titulo="Artefactos del espacio"
+        resumen={`${artefactosList.length} artefacto(s)${artefactosPendientes ? ' · pendiente' : ''}`}
+      >
+        <SeccionArtefactosEspacio
+          espacioId={espacio.id}
+          artefactosList={artefactosList}
+          onAbrirZoomFotos={setZoomFotosArtefacto}
+        />
+      </SeccionColapsable>
 
       <PresupuestoReferencial
         itemsReferenciales={itemsReferenciales}
@@ -365,24 +392,30 @@ export function VarianteContenido({
       />
 
       {/* Subtotal Espacio (Materiales + MO) */}
-      <div className="border-t border-border-subtle pt-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-2">Subtotal Espacio</p>
-        <div className="flex justify-between text-sm">
-          <span className="text-text-muted">Materiales</span>
-          <span className="font-mono text-text-heading">{formatCurrency(subtotalItems)}</span>
+      <SeccionColapsable
+        titulo="Subtotal Espacio"
+        resumen={formatCurrency(totalesDelEspacio.total)}
+      >
+        <div>
+          <div className="flex justify-between text-sm">
+            <span className="text-text-muted">Materiales</span>
+            <span className="font-mono text-text-heading">{formatCurrency(totalesDelEspacio.materiales)}</span>
+          </div>
+          <div className="flex justify-between text-sm mt-1">
+            <span className="text-text-muted">Mano de Obra</span>
+            <span className="font-mono text-text-heading">{formatCurrency(totalesDelEspacio.manoObra)}</span>
+          </div>
+          <div className="flex justify-between text-sm font-semibold mt-1 border-t border-border-subtle pt-2">
+            <span className="text-text-heading">Total Espacio</span>
+            <span className="font-mono text-text-heading">{formatCurrency(totalesDelEspacio.total)}</span>
+          </div>
         </div>
-        <div className="flex justify-between text-sm mt-1">
-          <span className="text-text-muted">Mano de Obra</span>
-          <span className="font-mono text-text-heading">{formatCurrency(moSubtotal)}</span>
-        </div>
-        <div className="flex justify-between text-sm font-semibold mt-1 border-t border-border-subtle pt-2">
-          <span className="text-text-heading">Total Espacio</span>
-          <span className="font-mono text-text-heading">{formatCurrency(subtotalItems + moSubtotal)}</span>
-        </div>
-      </div>
+      </SeccionColapsable>
 
-      <div className="border-t border-border-subtle pt-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-4 sm:mb-2">Jornadas de Mano de Obra</p>
+      <SeccionColapsable
+        titulo="Jornadas de Mano de Obra"
+        resumen={formatCurrency(moSubtotal)}
+      >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-2">
           <NumberInput
             label="Desarrollo"
@@ -416,7 +449,7 @@ export function VarianteContenido({
             <span className="text-[11px] text-text-muted">Total MO (jornadas × tarifa):</span>
             <span className="font-mono text-xs font-medium text-brand">{formatCurrency(moSubtotal)}</span>
           </div>
-        </div>
+      </SeccionColapsable>
 
       <ModalesItemVariante
         store={store}

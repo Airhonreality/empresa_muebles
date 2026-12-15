@@ -13,13 +13,12 @@ import { AcabadoPicker, type AcabadoSeleccionado } from '@/components/veta/acaba
 import { useAutosave, combinarEstados } from '@/lib/hooks/autosave'
 import { AutosaveStatus } from '@/components/veta/autosave-status'
 
-export function FormDetallesEspacio({
-  espacio,
-  onGuardado,
-}: {
-  espacio: EspacioVariante
-  onGuardado: () => void
-}) {
+/**
+ * Estado y autoguardado de los detalles de un espacio (texto, imágenes y acabados).
+ * Vive en el padre (VarianteContenido) para que las subsecciones puedan abrirse y cerrarse
+ * sin perder ni re-hidratar el estado; los autoguardados se vacían al desmontar el padre.
+ */
+export function useFormDetallesEspacio(espacio: EspacioVariante) {
   const { store } = useCotizadorCompat()
   const [descripcion, setDescripcion] = useState(espacio.descripcion ?? '')
   // t-175 (2026-09-30): catálogo de acabados leído una sola vez al abrir el form — se usa tanto
@@ -80,64 +79,71 @@ export function FormDetallesEspacio({
     autosaveDetalles.reintentar()
     autosaveAcabados.reintentar()
   }
-  const cerrarSeccion = () => {
-    autosaveDetalles.flush()
-    autosaveAcabados.flush()
-    onGuardado()
+
+  return {
+    descripcion,
+    setDescripcion,
+    fotosEspacio,
+    setFotosEspacio,
+    fotosDisenio,
+    setFotosDisenio,
+    fotosReferencia,
+    setFotosReferencia,
+    colores,
+    setColores,
+    catalogoAcabadosDisponibles,
+    estadoAutosave,
+    reintentarAutosave,
   }
+}
 
-  const ayudaCls = 'text-[11px] text-text-muted'
+export type FormDetallesEspacioState = ReturnType<typeof useFormDetallesEspacio>
 
+/** Subsección "Detalle de espacio (texto)": descripción en markdown + estado de autoguardado. */
+export function SeccionTextoEspacio({ form }: { form: FormDetallesEspacioState }) {
   return (
-    <div className="space-y-3 rounded border border-border-subtle bg-bg-paper p-3">
-      {/* 2026-09-30 (diagnóstico UX): "Nombre del espacio"/"Variante" se quitaron de este form --
-          eran un tercer camino redundante para lo mismo que ya edita el ícono de lápiz en el
-          header de la tarjeta (mismo patrón de "dos UI para un solo dato" ya corregido en el
-          flujo de referenciales). Queda un solo lugar para renombrar: el lápiz del header. */}
+    <div className="space-y-3">
+      <MarkdownField
+        label="Descripción"
+        value={form.descripcion}
+        onChange={form.setDescripcion}
+        height={150}
+        placeholder="Describe el espacio: títulos, listas, negritas…"
+        helpText="Se muestra en la propuesta pública y en el PDF."
+      />
 
-      {/* Fotos del espacio por tipo (t-200): cada slot a ancho completo, con su colección y su panel */}
-      <div className="flex flex-col gap-4">
-        <SlotImagen slot={SLOT_ESPACIO_FOTOS} value={fotosEspacio} onChange={setFotosEspacio} r2Prefix={PREFIJO_COTIZADOR_ESPACIO_FOTOS} />
-        <SlotImagen slot={SLOT_ESPACIO_DISENIO} value={fotosDisenio} onChange={setFotosDisenio} r2Prefix={PREFIJO_COTIZADOR_ESPACIO_DISENIO} />
-        <SlotImagen slot={SLOT_ESPACIO_REFERENCIA} value={fotosReferencia} onChange={setFotosReferencia} r2Prefix={PREFIJO_COTIZADOR_ESPACIO_REFERENCIA} />
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <div className="col-span-2">
-          <MarkdownField
-            label="Descripción"
-            value={descripcion}
-            onChange={setDescripcion}
-            height={150}
-            placeholder="Describe el espacio: títulos, listas, negritas…"
-            helpText="Se muestra en la propuesta pública y en el PDF."
-          />
-        </div>
-      </div>
-
-      <p className={ayudaCls}>
+      <p className="text-[11px] text-text-muted">
         La variante activa se controla desde el header del espacio, junto al ícono de ojo y el tab con punto verde.
       </p>
 
-      {/* Selector visual de acabados de catálogo (ZU_04), relacional + alta rápida (t-175) */}
-      <AcabadoPicker
-        label="Colores y Acabados de la Variante"
-        acabadosDisponibles={catalogoAcabadosDisponibles}
-        value={colores}
-        onChange={setColores}
-        onCrearAcabado={(data) => store.catalogoAcabados.crear(data)}
-      />
-
-      <div className="flex items-center justify-between gap-2 pt-1">
-        <AutosaveStatus estado={estadoAutosave} onReintentar={reintentarAutosave} />
-        <button
-          type="button"
-          onClick={cerrarSeccion}
-          className="rounded border border-border-subtle px-3 py-1 text-xs text-text-muted hover:bg-bg-alt transition-colors duration-fast"
-        >
-          Listo
-        </button>
+      <div className="flex justify-end">
+        <AutosaveStatus estado={form.estadoAutosave} onReintentar={form.reintentarAutosave} />
       </div>
     </div>
+  )
+}
+
+/** Subsección "Imágenes": los tres slots de imagen del espacio, a ancho completo. */
+export function SeccionImagenesEspacio({ form }: { form: FormDetallesEspacioState }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <SlotImagen slot={SLOT_ESPACIO_FOTOS} value={form.fotosEspacio} onChange={form.setFotosEspacio} r2Prefix={PREFIJO_COTIZADOR_ESPACIO_FOTOS} />
+      <SlotImagen slot={SLOT_ESPACIO_DISENIO} value={form.fotosDisenio} onChange={form.setFotosDisenio} r2Prefix={PREFIJO_COTIZADOR_ESPACIO_DISENIO} />
+      <SlotImagen slot={SLOT_ESPACIO_REFERENCIA} value={form.fotosReferencia} onChange={form.setFotosReferencia} r2Prefix={PREFIJO_COTIZADOR_ESPACIO_REFERENCIA} />
+    </div>
+  )
+}
+
+/** Subsección "Colores y acabados": selector relacional de acabados de catálogo (ZU_04, t-175). */
+export function SeccionAcabadosEspacio({ form }: { form: FormDetallesEspacioState }) {
+  const { store } = useCotizadorCompat()
+  return (
+    <AcabadoPicker
+      label="Colores y Acabados de la Variante"
+      acabadosDisponibles={form.catalogoAcabadosDisponibles}
+      value={form.colores}
+      onChange={form.setColores}
+      onCrearAcabado={(data) => store.catalogoAcabados.crear(data)}
+    />
   )
 }

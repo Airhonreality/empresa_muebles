@@ -16,7 +16,7 @@ import { resolverCondicionesComerciales } from '@/lib/propuesta/condiciones-come
 import type { CatalogoItemPublico, PropuestaPublicaData } from '@/lib/data/actions/public'
 import { PropuestaPrintDocument } from './PropuestaPrintDocument'
 import { EspacioPropuestaSeccion } from './EspacioPropuestaSeccion'
-import { calcularTotalesCotizacion } from '@/lib/dinero/calculo'
+import { calcularResumenCostos } from '@/lib/propuesta/resumen-costos'
 import { formatCurrency } from '@/lib/utils/format'
 
 // F-08 Propuesta pública (disenio_F08_propuesta_publica.md). Ruta simplificada
@@ -157,54 +157,15 @@ export function PropuestaPublicaClient({ data, banner }: { data: PropuestaPublic
     [itemsPorVariante, manoObraPorVariante],
   )
 
-  const { materialesTotal, moDev, moEns, moInst, moTotal, subtotal, total, iva, costosOperativos, imprevistos, descuento, ajuste } = useMemo(() => {
-    let mTotal = 0
-    let vDev = 0
-    let vEns = 0
-    let vInst = 0
-
-    espaciosProyectados.forEach((esp) => {
-      const contractuales = itemsPorVariante(esp.id).filter((it) => !it.esReferencial)
-      mTotal += contractuales.reduce((s, it) => s + parseNum(it.totalLinea), 0)
-      const mo = manoObraPorVariante[esp.id]
-      vDev += mo?.dev ?? 0
-      vEns += mo?.ens ?? 0
-      vInst += mo?.inst ?? 0
-    })
-
-    const mOperativos = parseNum(proyecto.costosOperativos)
-    const mImprevistos = parseNum(proyecto.imprevistosInstalacion)
-    const mDescuento = parseNum(proyecto.descuentoComercial)
-    const mAjuste = parseNum(proyecto.ajusteArbitrario)
-
-    const moT = vDev + vEns + vInst
-    // t-196: mismo cálculo que el ERP y el PDF (lib/dinero/calculo). Antes sumaba aquí por su cuenta.
-    const { subtotal: sTotal, iva: mIva, total: tTotal } = calcularTotalesCotizacion({
-      materiales: mTotal,
-      manoObra: moT,
-      costosOperativos: mOperativos,
-      imprevistos: mImprevistos,
-      descuento: mDescuento,
-      ajuste: mAjuste,
-      aplicaIva: proyecto.aplicaIva,
-      porcentajeIva: parseNum(proyecto.porcentajeIva),
-    })
-
-    return {
-      materialesTotal: mTotal,
-      moDev: vDev,
-      moEns: vEns,
-      moInst: vInst,
-      moTotal: moT,
-      costosOperativos: mOperativos,
-      imprevistos: mImprevistos,
-      descuento: mDescuento,
-      ajuste: mAjuste,
-      subtotal: sTotal,
-      iva: mIva,
-      total: tTotal,
-    }
-  }, [espaciosProyectados, itemsPorVariante, manoObraPorVariante, proyecto])
+  // O6/F2: totales desde la función compartida que también usa el cotizador (lib/propuesta/resumen-costos).
+  const { materialesTotal, moDev, moEns, moInst, moTotal, subtotal, total, iva, costosOperativos, imprevistos, descuento, ajuste } = useMemo(
+    () =>
+      calcularResumenCostos(
+        espaciosProyectados.map((esp) => ({ id: esp.id, items: itemsPorVariante(esp.id), manoObra: manoObraPorVariante[esp.id] })),
+        proyecto,
+      ).costos,
+    [espaciosProyectados, itemsPorVariante, manoObraPorVariante, proyecto],
+  )
 
   // Árbol del sidebar: espacio + grupos/subgrupos + versiones, con su valor.
   const nodos = useMemo<NodoEspacioPropuesta[]>(() => {

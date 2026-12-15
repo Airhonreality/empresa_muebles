@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Button } from "@/components/veta/button";
 import { InputField } from "@/components/veta/input-field";
 import { formatRelativeDate } from "@/lib/utils/format";
+import type { PropuestaVersion } from "@/lib/data/contracts";
+import { VisorVersionPropuesta } from "@/components/negocio/visor-version-propuesta";
 import {
   useVersionesPropuesta,
   usePublicarPropuestaMutation,
@@ -32,9 +34,21 @@ export function VersionesPropuestaModal({ proyectoId, onClose }: VersionesPropue
   const eliminar = useEliminarVersionPropuestaMutation(proyectoId);
   const [nombreNueva, setNombreNueva] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // F5 (O2): versión anterior abierta en el visor de solo lectura del cotizador (no es la vigente).
+  const [visor, setVisor] = useState<PropuestaVersion | null>(null);
 
   const versionesDesc = [...(versiones ?? [])].sort((a, b) => b.version - a.version);
   const hayVersiones = versionesDesc.length > 0;
+  const vigente = versionesDesc[0] ?? null;
+
+  // "Ver": la vigente sigue abriendo la vista pública; una versión anterior se muestra aquí, en solo lectura.
+  const verVersion = (v: PropuestaVersion) => {
+    if (vigente && v.version === vigente.version) {
+      window.open(`/propuesta/${proyectoId}?version=${v.version}`, '_blank');
+      return;
+    }
+    setVisor(v);
+  };
 
   // t-177: ambas mutaciones ya son optimistas (la versión nueva aparece / la eliminada
   // desaparece de la lista al instante) — ya no hace falta esperar el roundtrip del servidor
@@ -56,6 +70,27 @@ export function VersionesPropuestaModal({ proyectoId, onClose }: VersionesPropue
       setError(err instanceof Error ? err.message : 'No se pudo eliminar la versión. Revisa tu conexión e intenta de nuevo.');
     });
   };
+
+  if (visor && vigente) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="visor-version-title">
+        <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto overflow-x-hidden rounded-lg border border-border-subtle bg-bg-paper p-4 shadow-lg sm:p-6">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 id="visor-version-title" className="font-display text-lg font-semibold text-text-heading">
+              Versión de la propuesta
+            </h2>
+            <Button variant="ghost" size="md" onClick={onClose} aria-label="Cerrar">✕</Button>
+          </div>
+          <VisorVersionPropuesta
+            version={visor}
+            versionVigente={vigente.version}
+            onVolverVigente={() => setVisor(vigente)}
+            onVolverHistorico={() => setVisor(null)}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="versiones-propuesta-title">
@@ -102,7 +137,7 @@ export function VersionesPropuestaModal({ proyectoId, onClose }: VersionesPropue
                       variant="ghost"
                       size="md"
                       className="h-7 px-2 text-xs"
-                      onClick={() => window.open(`/propuesta/${proyectoId}?version=${v.version}`, '_blank')}
+                      onClick={() => verVersion(v)}
                     >
                       Ver
                     </Button>

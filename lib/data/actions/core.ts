@@ -21,7 +21,8 @@ import { num, sanitizarCamposPersonalizados } from './mappers'
 import { registrarConversionOfflineDeContrato } from '../conversion-offline'
 import { generarCodigoCotizacion, prefijoCodigoFecha } from '../codigos-cotizacion'
 import { generarSkuUnico } from '../skus'
-import { destinosProyectoValidos } from '../transiciones-proyecto'
+import { destinosProyectoValidos, type ResultadoCambioEstadoProyecto } from '../transiciones-proyecto'
+import { ETIQUETA_ESTADO_PROYECTO_ERP } from '@/lib/dominio/estados-proyecto'
 import { validarEntrada } from '@/lib/validacion/validar'
 import { parteEnteraDb } from '@/lib/utils/dinero'
 import {
@@ -44,17 +45,27 @@ import type {
 import { VarianteNoEliminableError } from '../errors'
 import { protegerAccion } from '@/lib/auth/accion'
 
-export const actualizarEstadoProyectoAction = protegerAccion({ permiso: "proyectos:escribir" }, async function actualizarEstadoProyectoAction(id: string, estado: string): Promise<Proyecto | null> {
-  return db.transaction(async (tx) => {
+const etiquetaEstado = (e: string) => ETIQUETA_ESTADO_PROYECTO_ERP[e] ?? e
+
+export const actualizarEstadoProyectoAction = protegerAccion({ permiso: "proyectos:escribir" }, async function actualizarEstadoProyectoAction(id: string, estado: string): Promise<ResultadoCambioEstadoProyecto<Proyecto>> {
+  return db.transaction(async (tx): Promise<ResultadoCambioEstadoProyecto<Proyecto>> => {
     const [actual] = await tx.select().from(s.proyectos).where(eq(s.proyectos.id, id))
-    if (!actual) return null
+    if (!actual) return { ok: false, motivo: 'La cotización no existe o ya fue eliminada.' }
     const estadoAnterior = actual.estado
 
+    if (estadoAnterior === estado) {
+      return { ok: false, motivo: `La cotización ya está en ${etiquetaEstado(estado)}.` }
+    }
     const [paramTransiciones] = await tx.select().from(s.parametros).where(eq(s.parametros.clave, 'transiciones_proyecto'))
     // Si el parámetro no existe o quedó roto, cae en la matriz default: antes devolvía
     // null para CUALQUIER transición y los proyectos quedaban congelados en Lead.
     const estadosValidos = destinosProyectoValidos(estadoAnterior, paramTransiciones?.valorTexto)
-    if (!estadosValidos.includes(estado)) return null
+    if (!estadosValidos.includes(estado)) {
+      return {
+        ok: false,
+        motivo: `No se puede pasar de ${etiquetaEstado(estadoAnterior)} a ${etiquetaEstado(estado)}.`,
+      }
+    }
 
     const [actualizado] = await tx.update(s.proyectos)
       .set({ estado: estado as EstadoProyecto, updatedAt: new Date().toISOString() })
@@ -63,7 +74,7 @@ export const actualizarEstadoProyectoAction = protegerAccion({ permiso: "proyect
     await tx.insert(s.proyectosEstadosHistorial).values({
       proyectoId: id, estadoAnterior: estadoAnterior as EstadoProyecto, estadoNuevo: estado as EstadoProyecto, cambiadoPor: null, razon: null,
     })
-    return actualizado as unknown as Proyecto
+    return { ok: true, proyecto: actualizado as unknown as Proyecto }
   })
 });
 
