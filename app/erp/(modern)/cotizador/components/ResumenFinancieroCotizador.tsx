@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { MoneyInput } from '@/components/veta/money-input'
 import { Button } from '@/components/veta/button'
 import { formatCurrency } from '@/lib/utils/format'
@@ -16,8 +16,8 @@ type ProyectoCostos = {
 }
 
 // Costos operativos e imprevistos: UN solo punto de edición (el popover de BotonCostosOperativos,
-// en la fila 3 del encabezado). La barra y el desglose solo muestran el valor (F3, O5).
-// Descuento y ajuste siguen editables en el desglose: no tienen acceso propio en la fila 3.
+// en la fila de acciones del encabezado). La columna de inversión solo los muestra (F3, O5).
+// Descuento y ajuste siguen editables en la columna: no tienen acceso propio en el encabezado.
 export function BotonCostosOperativos({ proyecto, className = '' }: { proyecto: ProyectoCostos; className?: string }) {
   const { store } = useCotizadorCompat()
   const { mostrarError } = useToast()
@@ -69,26 +69,28 @@ export function BotonCostosOperativos({ proyecto, className = '' }: { proyecto: 
         type="button"
         variant="secondary"
         size="md"
-        className="min-h-11 w-full justify-center text-xs sm:text-sm whitespace-normal text-center"
+        className="min-h-11 min-w-11 px-2.5 whitespace-nowrap"
         onClick={alternar}
         aria-expanded={abierto}
         aria-haspopup="dialog"
+        aria-label="Costos operativos"
+        title="Costos operativos e imprevistos"
       >
         <Calculator className="h-4 w-4 shrink-0" aria-hidden="true" />
-        Costos operativos
+        <span className="hidden sm:inline">Costos operativos</span>
       </Button>
       {abierto && (
         <div
           role="dialog"
           aria-label="Costos operativos"
-          className="absolute left-0 right-0 sm:left-auto sm:right-0 top-full z-20 mt-1 w-full sm:w-72 space-y-3 rounded border border-border-subtle bg-bg-raised p-3 shadow-md"
+          className="absolute right-0 top-full z-20 mt-1 w-72 max-w-[calc(100vw-2rem)] space-y-3 rounded-md border border-border-subtle bg-bg-raised p-3 shadow-md"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-text-muted shrink-0">Costos operativos</span>
             <MoneyInput
               value={borradorCostos}
               onChange={setBorradorCostos}
-              className="w-36"
+              className="w-36 [&_input]:text-base sm:[&_input]:text-sm"
               aria-label="Costos operativos"
             />
           </div>
@@ -97,7 +99,7 @@ export function BotonCostosOperativos({ proyecto, className = '' }: { proyecto: 
             <MoneyInput
               value={borradorImprevistos}
               onChange={setBorradorImprevistos}
-              className="w-36"
+              className="w-36 [&_input]:text-base sm:[&_input]:text-sm"
               aria-label="Imprevistos de instalación"
             />
           </div>
@@ -115,8 +117,19 @@ export function BotonCostosOperativos({ proyecto, className = '' }: { proyecto: 
   )
 }
 
-// Barra de resumen financiero del cotizador (fila de Total/Subtotal + Costos Operativos de solo lectura
-// + desglose colapsable). Los costos operativos se editan desde BotonCostosOperativos (fila 3).
+function FilaCifra({ etiqueta, valor, clase = '' }: { etiqueta: string; valor: string; clase?: string }) {
+  return (
+    <div className={`flex items-center justify-between gap-3 ${clase}`}>
+      <span className="text-text-muted">{etiqueta}</span>
+      <span className="font-mono tabular-nums text-text-heading">{valor}</span>
+    </div>
+  )
+}
+
+// Columna lateral de inversión (F3 / rediseño de layout): ÚNICO resumen de costos del cotizador.
+// Materiales, mano de obra con desglose, costos operativos, imprevistos (solo lectura),
+// descuento y ajuste (editables), subtotal, IVA y total. Se usa en la columna sticky de escritorio
+// y dentro de la hoja de móvil (mismo componente, sin duplicar lógica).
 export function ResumenFinancieroCotizador({
   proyecto,
   materialesTotal,
@@ -139,104 +152,70 @@ export function ResumenFinancieroCotizador({
   total: number
 }) {
   const { store } = useCotizadorCompat()
-  const [mostrarDesgloseFooter, setMostrarDesgloseFooter] = useState(false)
+  const idTitulo = useId()
   const costosOperativos = Number(aDigitos(proyecto.costosOperativos)) || 0
-  return (
-    <>
-        {/* Resumen financiero: Total/Subtotal y Costos Op. (solo lectura, se editan en la fila 3);
-            el resto del desglose se abre con el toggle, sin bloquear espacio de pantalla. */}
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 border-t border-border-subtle px-4 py-1.5 sm:px-6 gap-y-2">
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <span className="shrink-0 text-sm">
-              <span className="text-text-muted">Total</span>{' '}
-              <span className="font-mono font-semibold text-brand">{formatCurrency(total)}</span>
-            </span>
-            <span className="hidden shrink-0 text-xs text-text-muted sm:inline">
-              Subtotal <span className="font-mono text-text-heading">{formatCurrency(subtotal)}</span>
-            </span>
-          </div>
-          <div className="ml-auto flex items-center gap-1.5 w-full sm:w-auto">
-            <span className="text-xs text-text-muted">Costos Op.</span>
-            <span className="font-mono text-xs text-text-heading">{formatCurrency(costosOperativos)}</span>
-          </div>
-          <div className="w-full sm:w-auto flex justify-end sm:justify-start">
-            <button
-              type="button"
-              onClick={() => setMostrarDesgloseFooter((v) => !v)}
-              className="flex shrink-0 items-center gap-1 text-xs text-text-muted hover:text-text-heading transition-colors duration-fast"
-              aria-expanded={mostrarDesgloseFooter}
-              aria-label="Ver desglose de la cotización"
-            >
-              {mostrarDesgloseFooter ? '▲' : '▼'} Desglose
-            </button>
-          </div>
-        </div>
+  const imprevistos = Number(aDigitos(proyecto.imprevistosInstalacion)) || 0
 
-        {mostrarDesgloseFooter && (
-          <div className="max-h-[50vh] overflow-y-auto border-t border-border-subtle px-4 py-4 sm:px-6">
-            <div className="mx-auto max-w-5xl space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span className="text-text-muted">Materiales</span>
-                <span className="font-mono text-text-heading">{formatCurrency(materialesTotal)}</span>
-              </div>
-              <div>
-                <div className="flex justify-between">
-                  <span className="text-text-muted">Mano de Obra</span>
-                  <span className="font-mono text-text-heading">{formatCurrency(moTotal)}</span>
-                </div>
-                <div className="pl-3 mt-1 space-y-0.5 text-xs text-text-muted">
-                  <div className="flex justify-between">
-                    <span>Desarrollo técnico</span>
-                    <span className="font-mono">{formatCurrency(moDev)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Ensamblaje taller</span>
-                    <span className="font-mono">{formatCurrency(moEns)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Instalación obra</span>
-                    <span className="font-mono">{formatCurrency(moInst)}</span>
-                  </div>
-                </div>
-              </div>
-              <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2 pt-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-text-muted shrink-0">Imprevistos (en Costos operativos)</span>
-                  <span className="font-mono text-text-heading">{formatCurrency(Number(aDigitos(proyecto.imprevistosInstalacion)) || 0)}</span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-text-muted shrink-0">Descuento</span>
-                  <MoneyInput
-                    value={aDigitos(proyecto.descuentoComercial)}
-                    onChange={(v) => store.proyectos.actualizarParametrosFinancieros(proyecto.id, { descuentoComercial: v || '0' })}
-                    className="w-32"
-                    aria-label="Descuento comercial"
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-text-muted shrink-0">Ajuste</span>
-                  <MoneyInput
-                    value={aDigitos(proyecto.ajusteArbitrario)}
-                    onChange={(v) => store.proyectos.actualizarParametrosFinancieros(proyecto.id, { ajusteArbitrario: v || '0' })}
-                    className="w-32"
-                    aria-label="Ajuste arbitrario"
-                  />
-                </div>
-              </div>
-              <hr className="border-border-subtle" />
-              <div className="flex justify-between font-semibold">
-                <span className="text-text-heading">Subtotal</span>
-                <span className="font-mono text-text-heading">{formatCurrency(subtotal)}</span>
-              </div>
-              {iva > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-text-muted">IVA ({proyecto.porcentajeIva}%)</span>
-                  <span className="font-mono text-text-heading">{formatCurrency(iva)}</span>
-                </div>
-          )}
+  return (
+    <section
+      aria-labelledby={idTitulo}
+      className="rounded-lg border border-border-subtle bg-bg-raised p-4 shadow-sm text-sm space-y-3"
+    >
+      <h2 id={idTitulo} className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+        Inversión
+      </h2>
+
+      <FilaCifra etiqueta="Materiales" valor={formatCurrency(materialesTotal)} />
+
+      <div className="space-y-1">
+        <FilaCifra etiqueta="Mano de obra" valor={formatCurrency(moTotal)} />
+        <div className="pl-3 space-y-0.5 text-xs">
+          <FilaCifra etiqueta="Desarrollo técnico" valor={formatCurrency(moDev)} />
+          <FilaCifra etiqueta="Ensamblaje taller" valor={formatCurrency(moEns)} />
+          <FilaCifra etiqueta="Instalación obra" valor={formatCurrency(moInst)} />
         </div>
-        </div>
-        )}
-    </>
+      </div>
+
+      <FilaCifra etiqueta="Costos operativos" valor={formatCurrency(costosOperativos)} />
+
+      {/* Solo lectura: el valor se edita desde "Costos operativos" en el encabezado. */}
+      <div className="flex items-center justify-between gap-3 pl-3 text-xs">
+        <span className="text-text-muted">
+          Imprevistos de instalación
+          <span className="block text-[11px] text-text-muted/80">Se edita en Costos operativos</span>
+        </span>
+        <span className="font-mono tabular-nums text-text-muted">{formatCurrency(imprevistos)}</span>
+      </div>
+
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-text-muted">Descuento</span>
+        <MoneyInput
+          value={aDigitos(proyecto.descuentoComercial)}
+          onChange={(v) => store.proyectos.actualizarParametrosFinancieros(proyecto.id, { descuentoComercial: v || '0' })}
+          className="w-36 [&_input]:text-base sm:[&_input]:text-sm"
+          aria-label="Descuento comercial"
+        />
+      </div>
+
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-text-muted">Ajuste</span>
+        <MoneyInput
+          value={aDigitos(proyecto.ajusteArbitrario)}
+          onChange={(v) => store.proyectos.actualizarParametrosFinancieros(proyecto.id, { ajusteArbitrario: v || '0' })}
+          className="w-36 [&_input]:text-base sm:[&_input]:text-sm"
+          aria-label="Ajuste arbitrario"
+        />
+      </div>
+
+      <hr className="border-border-subtle" />
+
+      <FilaCifra etiqueta="Subtotal" valor={formatCurrency(subtotal)} />
+      {iva > 0 && <FilaCifra etiqueta={`IVA (${proyecto.porcentajeIva}%)`} valor={formatCurrency(iva)} />}
+
+      <div className="border-l-2 border-gold-400 pl-3 pt-1">
+        <span className="block text-xs font-medium text-text-muted">Inversión total</span>
+        <span className="block font-mono tabular-nums text-2xl font-semibold text-brand">{formatCurrency(total)}</span>
+      </div>
+    </section>
   )
 }

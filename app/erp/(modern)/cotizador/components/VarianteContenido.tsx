@@ -150,7 +150,7 @@ export function VarianteContenido({
       {/* Items (Tabla) — solo el objeto de contrato real; los referenciales viven abajo, en su propia zona */}
       <SeccionColapsable
         titulo="Ítems"
-        resumen={`${itemsContractuales.length} ítem(es) · ${formatCurrency(subtotalItems)}`}
+        resumen={`${itemsContractuales.length} · ${formatCurrency(subtotalItems)}`}
       >
         <div>
           <div className="flex items-center justify-end mb-2">
@@ -353,7 +353,7 @@ export function VarianteContenido({
 
       <SeccionColapsable
         titulo="Imágenes"
-        resumen={`${cantImagenes} imagen(es)`}
+        resumen={`${cantImagenes}/3`}
       >
         <SeccionImagenesEspacio form={formDetalles} />
       </SeccionColapsable>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
-import { MobileDock } from '@/components/veta/mobile-dock'
+import { MobileDock, MobileActionSheet } from '@/components/veta/mobile-dock'
 import { useParams, useSearchParams, useRouter } from 'next/navigation'
 import { Button } from '@/components/veta/button'
 import { EntityHeader } from '@/components/veta/entity-header'
@@ -32,7 +32,6 @@ import { VistaSoloLectura } from '../components/VistaSoloLectura'
 import { formatCurrency } from '@/lib/utils/format'
 import { montosManoObra } from '@/lib/propuesta/mano-obra'
 import { calcularResumenCostos, seleccionarContractuales } from '@/lib/propuesta/resumen-costos'
-import { ResumenCostosPropuesta } from '@/components/veta/sidebar-tree-propuesta'
 import { ETIQUETA_ESTADO_PROYECTO_ERP as ESTADO_LABELS_HEADER } from '@/lib/dominio/estados-proyecto'
 import { ResumenFinancieroCotizador, BotonCostosOperativos } from '../components/ResumenFinancieroCotizador'
 import { ContratoResumen } from '../components/ContratoResumen'
@@ -123,6 +122,8 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
   const [plantillasCatalogo, setPlantillasCatalogo] = useState<{ id: string; nombre: string; tipoEspacio: string; descripcion: string | null; icono: string | null }[]>([])
   const [cargandoPlantillas, setCargandoPlantillas] = useState(false)
   const [modalPresentacionAbierto, setModalPresentacionAbierto] = useState(false)
+  // Móvil: el detalle de inversión se abre como hoja desde el total de la barra inferior.
+  const [mostrarResumenMovil, setMostrarResumenMovil] = useState(false)
 
   // Auto-abrir modo presentación si la URL tiene ?presentar=1
   // (disparado desde el botón "▶ Presentar" en la propuesta pública)
@@ -420,18 +421,14 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
   ]
 
   return (
-    <div className="mx-auto max-w-5xl">
+    // Ancho: max-w-7xl solo en esta pantalla, para alojar la columna de inversión (20rem) en lg+.
+    <div className="mx-auto max-w-7xl">
       {/*
-        2026-10-01 (diagnóstico UX, ronda 2): header + footer fusionados en un solo bloque
-        sticky arriba -- antes eran 4 filas de chrome persistente repartidas en dos extremos de
-        la pantalla (header de 2 filas arriba, footer de 2 filas abajo, este último además
-        chocando con el tab-bar del ERP en mobile), "desperdiciando mucho espacio" (feedback
-        directo de Javier) y obligando a mirar en dos lugares distintos para una sola cosa
-        (identidad+acciones+plata de ESTA cotización). Ahora son 2 filas, las dos arriba:
-        identidad/acciones (EntityHeader, igual que antes) y una fila de resumen financiero
-        compacta con Costos Operativos SIEMPRE visible (ya no detrás de un desglose colapsado
-        ni de un modal) y un desglose opcional que se abre hacia abajo sin ser una barra sticky
-        aparte. Nada queda fijo al fondo de la pantalla.
+        Layout (rediseño cotizador): el encabezado sticky tiene dos filas. Fila 1: identidad y
+        acciones de la entidad (EntityHeader). Fila 2: versión vigente a la izquierda y tres
+        acciones compactas con ícono (Publicar, Compartir, Costos operativos) en una sola línea.
+        El resumen de inversión NO está en el encabezado: vive en la columna lateral derecha
+        (lg+, sticky) o, en móvil, en una hoja que se abre desde el total de la barra inferior.
       */}
       <div className="sm:sticky top-0 z-10 bg-bg-raised shadow-sm">
         <EntityHeader
@@ -471,62 +468,51 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
           <EntityActionsBar actions={accionesCotizador} />
         </EntityHeader>
 
-        {/* Fila 2 (F3, O4): versión vigente. Visible también en móvil (sin hidden lg:inline). */}
-        <div className="px-4 sm:px-6 pt-1.5 space-y-2">
+        {/* Fila 2: versión vigente (izquierda) y acciones compactas con ícono en una sola línea
+            (derecha). Móvil: solo ícono visible; desde sm: ícono + etiqueta. 44px mínimo táctil. */}
+        <div className="flex items-center gap-2 px-4 sm:px-6 py-1.5">
           <p
-            className="text-xs text-text-muted truncate"
+            className="min-w-0 flex-1 truncate text-xs text-text-muted"
             title="Versión que el cliente ve en la propuesta pública"
           >
             {chipVersion}
           </p>
-          {/* Fila 3 (F3, O4/O5): acciones directas con ícono y etiqueta. Móvil: grilla de 3 columnas
-              sin scroll horizontal (44px mínimo). "Actualizar versión" no se muestra: es checkpoint C1. */}
-          <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center pb-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             <Button
               type="button"
               variant="secondary"
               size="md"
-              className="min-h-11 w-full justify-center text-xs sm:text-sm whitespace-normal text-center"
+              className="min-h-11 min-w-11 px-2.5 whitespace-nowrap"
               onClick={() => setMostrarVersionesPropuesta(true)}
+              aria-label={estadoPublicacion?.tieneVersionPublicada ? 'Publicar nueva versión' : 'Publicar'}
+              title={estadoPublicacion?.tieneVersionPublicada ? 'Publicar nueva versión' : 'Publicar'}
             >
               <UploadCloud className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {estadoPublicacion?.tieneVersionPublicada ? 'Publicar nueva versión' : 'Publicar'}
+              <span className="hidden sm:inline">
+                {estadoPublicacion?.tieneVersionPublicada ? 'Publicar nueva versión' : 'Publicar'}
+              </span>
             </Button>
             <Button
               type="button"
               variant="secondary"
               size="md"
-              className="min-h-11 w-full justify-center text-xs sm:text-sm whitespace-normal text-center"
+              className="min-h-11 min-w-11 px-2.5 whitespace-nowrap"
               onClick={compartirPropuesta}
               disabled={!estadoPublicacion || publicarPropuesta.isPending}
+              aria-label="Compartir"
               title="Copia el enlace de la propuesta pública"
             >
               <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Compartir
+              <span className="hidden sm:inline">Compartir</span>
             </Button>
-            <BotonCostosOperativos proyecto={proyecto} className="w-full sm:w-auto" />
+            <BotonCostosOperativos proyecto={proyecto} />
           </div>
         </div>
-
-        <ResumenFinancieroCotizador
-          proyecto={proyecto}
-          materialesTotal={materialesTotal}
-          moTotal={moTotal}
-          moDev={moDev}
-          moEns={moEns}
-          moInst={moInst}
-          subtotal={subtotal}
-          iva={iva}
-          total={total}
-        />
       </div>
 
-      {/* Contenido scrolleable */}
-      <div className="px-3 sm:px-6 py-6">
-        <div className="mb-6 max-w-md">
-          <ResumenCostosPropuesta costos={resumenCostos.costos} />
-        </div>
-
+      {/* Contenido: columna principal (espacios) + columna lateral de inversión en lg+. */}
+      <div className="px-3 sm:px-6 py-6 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
+      <div className="min-w-0">
         {(proyecto.direccionObra || proyecto.descripcionSemantica) && (
           <div className="mb-4 space-y-1">
             {proyecto.direccionObra && <p className="text-xs text-text-muted">{proyecto.direccionObra}</p>}
@@ -828,15 +814,55 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
         )}
       </div>
 
-      {/* Dock móvil: total acumulado + CTA. Se dibuja en la pila inferior del shell (mobile-dock.tsx). */}
+        {/* Columna lateral de inversión (lg+): sticky bajo el encabezado. Único resumen de costos. */}
+        <aside className="hidden lg:block lg:sticky lg:top-40 lg:self-start">
+          <ResumenFinancieroCotizador
+            proyecto={proyecto}
+            materialesTotal={materialesTotal}
+            moTotal={moTotal}
+            moDev={moDev}
+            moEns={moEns}
+            moInst={moInst}
+            subtotal={subtotal}
+            iva={iva}
+            total={total}
+          />
+        </aside>
+      </div>
+
+      {/* Móvil: detalle de inversión como hoja, abierta desde el total de la barra inferior. */}
+      <MobileActionSheet
+        open={mostrarResumenMovil}
+        onClose={() => setMostrarResumenMovil(false)}
+        title="Inversión"
+      >
+        <ResumenFinancieroCotizador
+          proyecto={proyecto}
+          materialesTotal={materialesTotal}
+          moTotal={moTotal}
+          moDev={moDev}
+          moEns={moEns}
+          moInst={moInst}
+          subtotal={subtotal}
+          iva={iva}
+          total={total}
+        />
+      </MobileActionSheet>
+
+      {/* Dock móvil: total acumulado (abre la hoja de inversión) + CTA. Se dibuja en la pila inferior del shell. */}
       <MobileDock
         info={
-          <>
-            <span className="text-[10px] text-text-muted">Total acumulado del proyecto</span>
+          <button
+            type="button"
+            onClick={() => setMostrarResumenMovil(true)}
+            aria-haspopup="dialog"
+            className="flex min-h-11 flex-col items-start justify-center text-left"
+          >
+            <span className="text-[10px] text-text-muted">Total del proyecto ▴</span>
             <span className="font-mono font-semibold text-text-heading text-clamp-money">
               {formatCurrency(total)}
             </span>
-          </>
+          </button>
         }
         primary={[{
           key: 'cta',
