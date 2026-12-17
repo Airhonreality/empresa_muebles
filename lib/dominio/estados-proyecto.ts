@@ -10,6 +10,7 @@ export const ETIQUETA_ESTADO_PROYECTO_ERP: Record<string, string> = {
   en_contrato: 'En Contrato',
   retoma: 'Retoma de Medidas',
   pre_produccion: 'Pre-Producción',
+  desarrollo: 'Desarrollo',
   produccion: 'Producción',
   entregado: 'Entregado',
   perdida: 'Perdida',

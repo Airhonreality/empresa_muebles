@@ -5,6 +5,7 @@ import * as s from '@/lib/db/schema'
 import { protegerAccion } from '@/lib/auth/accion'
 import { masRecientePrimero } from '../orden'
 import type { ComercialSnapshot } from '../queries/comercial-types'
+import { normalizarMatrizTransicionesProyecto } from '../transiciones-proyecto'
 
 // Lectura del tablero comercial (kanban de proyectos): proyectos, clientes, espacios activos e ítems
 // vigentes (para los conteos de cada tarjeta) y las transiciones de estado configuradas. Solo select.
@@ -17,12 +18,9 @@ export const obtenerSnapshotComercialAction = protegerAccion({ permiso: "comerci
     db.select({ clave: s.parametros.clave, valorTexto: s.parametros.valorTexto }).from(s.parametros),
   ])
 
-  // Misma regla que parametros.transicionesProyecto() de la fachada anterior: parámetro JSON o vacío.
+  // Parseo único de la matriz (D6, lib/data/transiciones-proyecto.ts): parámetro válido o vacío.
   const param = parametros.find((p) => p.clave === 'transiciones_proyecto')
-  let transicionesProyecto: ComercialSnapshot['transicionesProyecto'] = {}
-  if (param?.valorTexto) {
-    try { transicionesProyecto = JSON.parse(param.valorTexto) } catch { /* sin transiciones configuradas */ }
-  }
+  const transicionesProyecto: ComercialSnapshot['transicionesProyecto'] = normalizarMatrizTransicionesProyecto(param?.valorTexto) ?? {}
 
   return {
     proyectos: masRecientePrimero(proyectos) as unknown as ComercialSnapshot['proyectos'],

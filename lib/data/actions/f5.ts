@@ -15,10 +15,19 @@ function fotosGuardadas(raw: unknown) {
 import { P24, rangoInstalacionValido, dentroGarantiaContractual } from '@/lib/modules/f4f5f6/gates'
 import type { PedidoWeb, CitacionCalidad, Reproceso, OrigenReproceso, Instalacion, ActaEntrega, CasoGarantia, CitaGarantia, EstadoProyecto } from '../contracts'
 import { protegerAccion } from '@/lib/auth/accion'
+import { validarCambioEstadoProyecto } from '../transiciones-proyecto'
 
+/**
+ * Único punto de cambio de estado de proyecto en f5 (D6). Valida la matriz (parámetro `transiciones_proyecto`
+ * + tramo de producción) y lanza un error con el motivo si no es válida: como va dentro de la transacción del
+ * llamador, la escritura de ese llamador se revierte.
+ */
 async function setProyectoEstado(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], id: string, estado: EstadoProyecto): Promise<void> {
   const [actual] = await tx.select().from(s.proyectos).where(eq(s.proyectos.id, id))
   if (!actual) return
+  const [param] = await tx.select({ valorTexto: s.parametros.valorTexto }).from(s.parametros).where(eq(s.parametros.clave, 'transiciones_proyecto'))
+  const validacion = validarCambioEstadoProyecto(actual.estado, estado, param?.valorTexto)
+  if (!validacion.ok) throw new Error(validacion.motivo)
   await tx.update(s.proyectos).set({ estado, updatedAt: new Date().toISOString() }).where(eq(s.proyectos.id, id))
   await tx.insert(s.proyectosEstadosHistorial).values({
     proyectoId: id, estadoAnterior: actual.estado, estadoNuevo: estado, cambiadoPor: null, razon: null,

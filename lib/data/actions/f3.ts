@@ -12,6 +12,7 @@ import { sanitizarUrlsFotos } from '@/lib/r2/sanitize'
 import { fotosInternas } from '@/lib/imagen/interno'
 import type { DesfaseCronograma, CausaDesfase, CheckProduccion, DesenlaceCheck, NovedadCritica, EstadoNovedadCritica, ComunicacionProgreso, SchemaProyecto, EstadoSchema, BomMaterial, OrigenBom, Verificacion, TipoGate, VeredictoGate, Retoma, CambioContrato, Persona, PersonaRol, RolCanonico, Modulo, EstadoProyecto } from '../contracts'
 import { protegerAccion } from '@/lib/auth/accion'
+import { validarCambioEstadoProyecto } from '../transiciones-proyecto'
 import { DocumentoDuplicado, esViolacionDocumentoDuplicado } from '../errors'
 import { requireSesionEmpleado } from '@/lib/auth/session'
 import { autorDeDecision } from '@/lib/auth/autoria'
@@ -158,46 +159,62 @@ export const crearBomAction = protegerAccion({ permiso: "produccion:escribir" },
   return nuevo as unknown as BomMaterial
 });
 
+/** Gate que no se supera después de insertar la verificación: se lanza dentro de la transacción para que el
+ * rollback deshaga el insert. Se captura fuera para mantener el contrato `null` ante un gate no superado. */
+class GateNoSuperadoEnVeredicto extends Error {}
+
 export const emitirVeredictoAction = protegerAccion({ permiso: "produccion:escribir" }, async function emitirVeredictoAction(data: { proyectoId: string; tipoGate: TipoGate; veredicto: VeredictoGate; verificadorId: string }): Promise<Verificacion | null> {
   // El verificador debe ser un empleado activo con rol de verificador (D3/I-035). Si no, lanza.
   await exigirVerificadorValido(data.verificadorId)
-  return db.transaction(async (tx) => {
-    const [proyecto] = await tx.select().from(s.proyectos).where(eq(s.proyectos.id, data.proyectoId))
-    if (!proyecto) return null
+  try {
+    return await db.transaction(async (tx) => {
+      const [proyecto] = await tx.select().from(s.proyectos).where(eq(s.proyectos.id, data.proyectoId))
+      if (!proyecto) return null
 
-    if (data.tipoGate === 'calidad') {
-      const citaciones = await tx.select().from(s.citacionesCalidad).where(eq(s.citacionesCalidad.proyectoId, data.proyectoId))
-      if (!puedeEmitirVeredictoCalidad(proyecto, citaciones, data.verificadorId)) return null
-    }
-
-    const [nuevo] = await tx.insert(s.verificaciones).values({
-      proyectoId: data.proyectoId, tipoGate: data.tipoGate, veredicto: data.veredicto, verificadorId: data.verificadorId,
-    }).returning()
-
-    if (data.tipoGate === 'calidad' && data.veredicto === 'rechazado') {
-      await tx.insert(s.reprocesos).values({
-        proyectoId: data.proyectoId, origen: 'calidad', descripcion: 'Rechazo de calidad (E-24)', estado: 'abierto',
-      })
-    }
-
-    if (data.tipoGate === 'schema') {
-      if (data.veredicto === 'aprobado') {
-        const verificacionesProyecto = await tx.select().from(s.verificaciones).where(eq(s.verificaciones.proyectoId, data.proyectoId))
-        if (!P18(proyecto, verificacionesProyecto)) return null
-        await tx.update(s.proyectos).set({ estado: 'aprobado_compras' as EstadoProyecto, updatedAt: new Date().toISOString() }).where(eq(s.proyectos.id, data.proyectoId))
-        await tx.insert(s.proyectosEstadosHistorial).values({
-          proyectoId: data.proyectoId, estadoAnterior: proyecto.estado, estadoNuevo: 'aprobado_compras' as EstadoProyecto, cambiadoPor: null, razon: null,
-        })
-        const [ultimoSchema] = await tx.select().from(s.schemasProyecto).where(eq(s.schemasProyecto.proyectoId, data.proyectoId)).orderBy(desc(s.schemasProyecto.version)).limit(1)
-        if (ultimoSchema) await tx.update(s.schemasProyecto).set({ estado: 'aprobado_compras' }).where(eq(s.schemasProyecto.id, ultimoSchema.id))
-      } else {
-        const [ultimoSchema] = await tx.select().from(s.schemasProyecto).where(eq(s.schemasProyecto.proyectoId, data.proyectoId)).orderBy(desc(s.schemasProyecto.version)).limit(1)
-        if (ultimoSchema) await tx.update(s.schemasProyecto).set({ estado: 'en_reproceso' }).where(eq(s.schemasProyecto.id, ultimoSchema.id))
+      if (data.tipoGate === 'calidad') {
+        const citaciones = await tx.select().from(s.citacionesCalidad).where(eq(s.citacionesCalidad.proyectoId, data.proyectoId))
+        if (!puedeEmitirVeredictoCalidad(proyecto, citaciones, data.verificadorId)) return null
       }
-    }
 
-    return nuevo as unknown as Verificacion
-  })
+      const [nuevo] = await tx.insert(s.verificaciones).values({
+        proyectoId: data.proyectoId, tipoGate: data.tipoGate, veredicto: data.veredicto, verificadorId: data.verificadorId,
+      }).returning()
+
+      if (data.tipoGate === 'calidad' && data.veredicto === 'rechazado') {
+        await tx.insert(s.reprocesos).values({
+          proyectoId: data.proyectoId, origen: 'calidad', descripcion: 'Rechazo de calidad (E-24)', estado: 'abierto',
+        })
+      }
+
+      if (data.tipoGate === 'schema') {
+        if (data.veredicto === 'aprobado') {
+          // P18 se evalúa con la verificación recién insertada. Si no se supera, se lanza para revertir el insert
+          // (antes se devolvía null y la verificación quedaba escrita).
+          const verificacionesProyecto = await tx.select().from(s.verificaciones).where(eq(s.verificaciones.proyectoId, data.proyectoId))
+          if (!P18(proyecto, verificacionesProyecto)) throw new GateNoSuperadoEnVeredicto()
+          // D6: el paso a aprobado_compras pasa por la matriz de transiciones. Si no es válido, lanza y la
+          // transacción (incluida la verificación recién insertada) se revierte.
+          const [paramTransiciones] = await tx.select({ valorTexto: s.parametros.valorTexto }).from(s.parametros).where(eq(s.parametros.clave, 'transiciones_proyecto'))
+          const validacion = validarCambioEstadoProyecto(proyecto.estado, 'aprobado_compras', paramTransiciones?.valorTexto)
+          if (!validacion.ok) throw new Error(validacion.motivo)
+          await tx.update(s.proyectos).set({ estado: 'aprobado_compras' as EstadoProyecto, updatedAt: new Date().toISOString() }).where(eq(s.proyectos.id, data.proyectoId))
+          await tx.insert(s.proyectosEstadosHistorial).values({
+            proyectoId: data.proyectoId, estadoAnterior: proyecto.estado, estadoNuevo: 'aprobado_compras' as EstadoProyecto, cambiadoPor: null, razon: null,
+          })
+          const [ultimoSchema] = await tx.select().from(s.schemasProyecto).where(eq(s.schemasProyecto.proyectoId, data.proyectoId)).orderBy(desc(s.schemasProyecto.version)).limit(1)
+          if (ultimoSchema) await tx.update(s.schemasProyecto).set({ estado: 'aprobado_compras' }).where(eq(s.schemasProyecto.id, ultimoSchema.id))
+        } else {
+          const [ultimoSchema] = await tx.select().from(s.schemasProyecto).where(eq(s.schemasProyecto.proyectoId, data.proyectoId)).orderBy(desc(s.schemasProyecto.version)).limit(1)
+          if (ultimoSchema) await tx.update(s.schemasProyecto).set({ estado: 'en_reproceso' }).where(eq(s.schemasProyecto.id, ultimoSchema.id))
+        }
+      }
+
+      return nuevo as unknown as Verificacion
+    })
+  } catch (err) {
+    if (err instanceof GateNoSuperadoEnVeredicto) return null
+    throw err
+  }
 });
 
 /** Descripción del cambio de contrato que abre una anomalía de retoma. Es la misma constante para escribirlo y para

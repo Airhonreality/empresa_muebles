@@ -24,6 +24,7 @@ import {
 import { useProyectoCompat } from '@/lib/data/queries/proyecto-compat'
 import { formatCurrency } from '@/lib/utils/format'
 import { urlsDe } from '@/lib/imagen/persistencia'
+import { subtotalMaterialesDeEspacios } from '@/lib/dinero/materiales'
 import { ETIQUETA_ESTADO_MODULO, ETIQUETA_ESTADO_INSTALACION } from '@/lib/dominio/estados-taller'
 
 // Etiquetas de módulo: las cuatro de taller más dos estados propios de la ficha de proyecto.
@@ -761,15 +762,11 @@ export default function ProyectoHubPage() {
   const notasSinEspacio = notasReunion.filter((n) => !n.espacioVarianteId)
   const nombreItem = (item: { nombrePersonalizado: string | null; catalogoId: string | null }) =>
     item.nombrePersonalizado ?? catalogo.find((p) => p.id === item.catalogoId)?.descripcion ?? 'Ítem sin nombre'
-  // Misma fórmula que el cotizador (materialesTotal): solo variantes activas, excluye referenciales.
-  // No incluye mano de obra/IVA/ajustes — ese total completo vive únicamente en el cotizador,
-  // para no mantener dos fórmulas del mismo número en dos pantallas.
-  const materialesTotal = espacios
-    .filter((e) => e.activa)
-    .reduce((sum, esp) => {
-      const items = itemsPorEspacio(esp.id).filter((it) => !it.esReferencial)
-      return sum + items.reduce((s, it) => s + numDe(it.totalLinea), 0)
-    }, 0)
+  // Regla única de materiales (lib/dinero/materiales.ts, D5): solo espacios activos, sin anulados ni referenciales.
+  // No incluye mano de obra/IVA/ajustes — ese total completo vive únicamente en el cotizador.
+  const materialesTotal = subtotalMaterialesDeEspacios(
+    espacios.map((esp) => ({ activa: esp.activa, items: itemsPorEspacio(esp.id) })),
+  )
 
   const toggleVault = (espacioId: string) => {
     setEspaciosVaultAbiertos((prev) => {

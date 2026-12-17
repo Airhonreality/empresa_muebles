@@ -163,6 +163,18 @@ async function main() {
     })
 
     // ── Instalaciones (R40, P24, R4) ──
+    // Camino real hasta "instalada": programada → (calidad aprobada) → en_curso con proyecto en en_instalacion → instalada.
+    // La matriz de estados de proyecto no admite armado → instalado directo (la UI tampoco lo permite), así que las
+    // pruebas que necesitan una instalación ya marcada pasan por esta secuencia.
+    const llevarAInstalacionEnCurso = async (proyectoId: string, rangoFin: string) => {
+      const inst = (await f5.programarInstalacionAction({ proyectoId, rangoFechaInicio: '2026-08-10', rangoFechaFin: rangoFin }))!
+      await f5.crearCitacionCalidadAction({ proyectoId, modulosIds: [], fecha: FECHA_CITACION })
+      await f3.emitirVeredictoAction({ proyectoId, tipoGate: 'calidad', veredicto: 'aprobado', verificadorId: verificadorA })
+      const enCurso = (await f5.iniciarInstalacionAction(inst.id))!
+      assert.equal(await estadoDe(proyectoId), 'en_instalacion', 'la instalación en curso deja el proyecto en en_instalacion')
+      return enCurso
+    }
+
     await caso('programar instalación rechaza rangos de más de 5 días (R40); un rango válido queda programada', async () => {
       const p = await proyectoEn('armado')
       assert.equal(await f5.programarInstalacionAction({ proyectoId: p, rangoFechaInicio: '2026-08-10', rangoFechaFin: '2026-08-16' }), null)
@@ -194,7 +206,7 @@ async function main() {
 
     await caso('marcar instalada pasa el proyecto a instalado; marcar fallida abre un reproceso de instalación', async () => {
       const p = await proyectoEn('armado')
-      const inst = (await f5.programarInstalacionAction({ proyectoId: p, rangoFechaInicio: '2026-08-10', rangoFechaFin: '2026-08-11' }))!
+      const inst = await llevarAInstalacionEnCurso(p, '2026-08-11')
       assert.equal((await f5.marcarInstaladaAction(inst.id))?.estado, 'instalada')
       assert.equal(await estadoDe(p), 'instalado')
 
@@ -209,7 +221,7 @@ async function main() {
     await caso('acta de entrega solo se genera con instalación instalada; firmarla mueve el proyecto a entregado (E-26)', async () => {
       const p = await proyectoEn('armado')
       assert.equal(await f5.generarActaEntregaAction(p), null, 'sin instalación instalada no se genera')
-      const inst = (await f5.programarInstalacionAction({ proyectoId: p, rangoFechaInicio: '2026-08-10', rangoFechaFin: '2026-08-11' }))!
+      const inst = await llevarAInstalacionEnCurso(p, '2026-08-11')
       await f5.marcarInstaladaAction(inst.id)
       const acta = await f5.generarActaEntregaAction(p)
       assert.equal(acta?.estado, 'generada')

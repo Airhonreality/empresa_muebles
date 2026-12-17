@@ -10,7 +10,7 @@ import { definir } from '../definir'
 import type { Ejecutor } from '../repositorio'
 import { buscarEnLista } from '../busqueda'
 import { esquemaLimite, limiteDe } from '../limites'
-import { aNumero, calcularTotalesCotizacion } from '../dinero'
+import { subtotalMaterialesDeSumas } from '@/lib/dinero/materiales'
 import { ErrorRevalidacion } from '../errores'
 import {
   esquemaCotizacionCompleta,
@@ -34,17 +34,9 @@ export const ESTADOS_PROYECTO = [
  * línea, redondeo a pesos una sola vez. Sin mano de obra, costos, imprevistos, descuento ni IVA.
  */
 export function subtotalMateriales(totalesLinea: ReadonlyArray<string | number | null | undefined>): number {
-  const materiales = totalesLinea.reduce<number>((suma, t) => suma + aNumero(t), 0)
-  return calcularTotalesCotizacion({
-    materiales,
-    manoObra: 0,
-    costosOperativos: 0,
-    imprevistos: 0,
-    descuento: 0,
-    ajuste: 0,
-    aplicaIva: false,
-    porcentajeIva: 0,
-  }).subtotal
+  // Misma regla de redondeo que la ficha y la presentación (lib/dinero/materiales.ts, D5).
+  // Los filtros (espacio activo, no anulado, no referencial) ya vienen aplicados en la consulta.
+  return subtotalMaterialesDeSumas(totalesLinea)
 }
 
 const NOTA_MATERIALES =

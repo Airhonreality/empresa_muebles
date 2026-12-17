@@ -39,6 +39,7 @@ assert.deepEqual(ETIQUETA_ESTADO_PROYECTO_ERP, {
   en_contrato: 'En Contrato',
   retoma: 'Retoma de Medidas',
   pre_produccion: 'Pre-Producción',
+  desarrollo: 'Desarrollo',
   produccion: 'Producción',
   entregado: 'Entregado',
   perdida: 'Perdida',

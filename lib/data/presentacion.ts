@@ -2,6 +2,7 @@
 // Genera la lista de slides para el modo presentación comercial (ZN-004).
 // Pura: sin side-effects, sin React, testeable con tsx.
 import type { Proyecto, Cliente, EspacioVariante, ItemVariante, ProductoCatalogo } from './contracts'
+import { subtotalMaterialesDeItems } from '@/lib/dinero/materiales'
 
 export type TipoSlide =
   | { tipo: 'portada_proyecto'; proyecto: Proyecto; cliente: Cliente | null }
@@ -22,10 +23,10 @@ export type TipoSlide =
     }
   | { tipo: 'cierre'; proyecto: Proyecto; renderHero: string | null }
 
+// Regla base de materiales (lib/dinero/materiales.ts, D5): excluye anulados y referenciales.
+// Esta pantalla añade su propio filtro de visibilidad pública (visibleEnPropuestaPublica) sobre espacios.
 function calcSubtotal(items: ItemVariante[]): number {
-  return items
-    .filter((it) => !it.anulado && !it.esReferencial)
-    .reduce((acc, it) => acc + (Number(it.totalLinea) || 0), 0)
+  return subtotalMaterialesDeItems(items)
 }
 
 function formatCOP(n: number): string {
