@@ -6,6 +6,7 @@
 // Es puro: no lee base de datos ni React.
 
 import { calcularTotalSnapshot, type SnapshotComparable } from './diff-versiones'
+import { esItemMaterial } from '../dinero/materiales'
 import { filtrarSnapshotPublico, type SnapshotPublicoLegible } from './snapshot-publico'
 
 /** Total de un snapshot publicado. null si el snapshot no se puede interpretar. */
@@ -32,11 +33,11 @@ function importe(valor: string | null | undefined): number {
 }
 
 /**
- * Suma de materiales contractuales de la lista recibida: excluye anulados y referenciales.
- * El llamador filtra antes por espacio (varianteId). `anulado` ausente se trata como no anulado.
+ * Suma de materiales contractuales de la lista recibida. La regla de qué cuenta es la canónica de
+ * lib/dinero/materiales (`esItemMaterial`: no anulado y no referencial). Se suma sin redondear para
+ * conservar el resultado histórico de los componentes públicos (la función canónica `subtotalMaterialesDeItems`
+ * redondea a pesos y no se usa aquí a propósito). El llamador filtra antes por espacio (varianteId).
  */
 export function sumarMaterialesContractuales(items: readonly ItemParaSuma[]): number {
-  return items
-    .filter((it) => !it.anulado && !it.esReferencial)
-    .reduce((acc, it) => acc + importe(it.totalLinea), 0)
+  return items.filter(esItemMaterial).reduce((acc, it) => acc + importe(it.totalLinea), 0)
 }

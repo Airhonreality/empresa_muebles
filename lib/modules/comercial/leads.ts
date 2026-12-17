@@ -64,40 +64,6 @@ export function motivoTransicionLeadInvalida(actual: string, destino: LeadEtapa,
   return `El lead está en "${actual}" y no puede pasar a "${destino}".`
 }
 
-/**
- * Valida una matriz de transiciones que venga del parámetro `transiciones_lead`.
- * Devuelve `null` si no es un objeto plano de etapa→etapas legítimas, para que el llamador
- * caiga en la matriz por defecto en vez de dejar al sistema sin transiciones válidas.
- */
-export function normalizarMatrizTransiciones(valor: unknown): Record<string, LeadEtapa[]> | null {
-  if (typeof valor === 'string') {
-    try {
-      return normalizarMatrizTransiciones(JSON.parse(valor))
-    } catch {
-      return null
-    }
-  }
-  if (typeof valor !== 'object' || valor === null || Array.isArray(valor)) return null
-
-  const salida: Record<string, LeadEtapa[]> = {}
-  for (const [origen, destinos] of Object.entries(valor as Record<string, unknown>)) {
-    if (!esLeadEtapa(origen)) return null
-    if (!Array.isArray(destinos)) return null
-    const lista: LeadEtapa[] = []
-    for (const destino of destinos) {
-      if (!esLeadEtapa(destino)) return null
-      if (destino === origen) return null
-      lista.push(destino)
-    }
-    salida[origen] = lista
-  }
-  // Toda etapa debe tener entrada: si falta una, ese lead no podría transicionar nunca.
-  for (const etapa of LEAD_ETAPAS) {
-    if (!(etapa in salida)) return null
-  }
-  return salida
-}
-
 // ── Detección de riesgo ────────────────────────────────────────────────────────
 
 export type NivelRiesgoLead = 'critico' | 'atencion'

@@ -55,6 +55,15 @@ function base(over: Partial<SnapshotComparable> = {}): SnapshotComparable {
     ],
   })
   assert.equal(calcularTotalSnapshot(s).materiales, 500, 'el referencial de 999 no suma')
+  // Regla canónica de materiales (lib/dinero/materiales): un ítem anulado tampoco suma al total del snapshot.
+  const conAnulado = {
+    ...s,
+    items: [
+      ...s.items,
+      { varianteId: 'v-cocina', catalogoId: null, nombrePersonalizado: 'Anulado', cantidad: '1', precioUnitario: '777', totalLinea: '777', esReferencial: false, anulado: true },
+    ],
+  }
+  assert.equal(calcularTotalSnapshot(conAnulado).materiales, 500, 'el anulado de 777 no suma')
 }
 
 // 3) Sin cambios: misma versión contra sí misma.

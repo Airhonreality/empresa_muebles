@@ -3,7 +3,7 @@
 // 1) Si PRUEBA_INT_DATABASE_URL ya está definida (Postgres de prueba desechable), la usa.
 // 2) Si no, levanta un contenedor Docker efímero `postgres:18` (misma versión que producción) en un puerto libre,
 //    con contraseña aleatoria que vive solo en memoria y en el entorno del proceso.
-// 3) Corre cada *.integracion.ts de CARPETAS_PRUEBAS (lib/db/__pruebas__ y luego lib/ops/__pruebas__) en su propio
+// 3) Corre cada *.integracion.ts de CARPETAS_PRUEBAS (lib/db, lib/ops y lib/data) en su propio
 //    proceso. La primera que falle detiene la suite. Agregar una carpeta nueva con pruebas de integración va aquí.
 // 4) Destruye el contenedor al final, aunque falle. Nunca apunta a producción (ver verificarUrlSegura).
 
@@ -13,8 +13,9 @@ import { readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const IMAGEN = 'postgres:18';
-// Todas las carpetas con suites de integración. Antes solo se recorría la primera: las de lib/ops/ quedaban fuera.
-const CARPETAS_PRUEBAS = [resolve('lib/db/__pruebas__'), resolve('lib/ops/__pruebas__')];
+// Todas las carpetas con suites de integración. Antes solo se recorría la primera: las de lib/ops/ quedaban fuera,
+// y las de lib/data/ (leads, conversión offline, concurrencia de clientes) tampoco se corrían.
+const CARPETAS_PRUEBAS = [resolve('lib/db/__pruebas__'), resolve('lib/ops/__pruebas__'), resolve('lib/data/__pruebas__')];
 
 function docker(args: string[], opciones: { silencioso?: boolean } = {}) {
   return spawnSync('docker', args, { encoding: 'utf8', stdio: opciones.silencioso ? 'pipe' : ['ignore', 'pipe', 'pipe'] });

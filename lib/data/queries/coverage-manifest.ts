@@ -213,6 +213,8 @@ export const ACCIONES_CON_HOOK: readonly string[] = [
 /** WS-G2-0: consultas sin efecto de escritura (ver criterio arriba). Sin hook de invalidación. */
 export const ACCIONES_SOLO_LECTURA: readonly string[] = [
   // WS-G2-2 lote 5: snapshots de lectura de pantallas del ERP (sin escritura).
+  // Condiciones comerciales (b97f199a): solo un select sobre parámetros.
+  'obtenerParametrosCondicionesAction',
   'obtenerSnapshotComprasAction',
   'obtenerUsuarioActualAction',
   'obtenerSnapshotEquipoAction',
@@ -263,4 +265,9 @@ export const ACCIONES_SOLO_LECTURA: readonly string[] = [
  * con estado local sin query TanStack del dominio (plantillas), o bien requieren decisión de
  * dominio antes de cablear la invalidación. Mover una entrada de acá a ACCIONES_CON_HOOK cuando
  * su pantalla se migre a TanStack en Fase 2+. */
-export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [] as const
+export const ACCIONES_PENDIENTE_MIGRACION: readonly string[] = [
+  // Condiciones comerciales por proyecto (b97f199a). Es escritura, pero hoy la llaman directo
+  // CondicionesComercialesCard.tsx y ContratoModal.tsx sin hook TanStack. Mover a ACCIONES_CON_HOOK
+  // cuando esas pantallas se migren a TanStack (Fase 2+). Deuda explícita, no invisible.
+  'guardarCondicionesComercialesAction',
+] as const

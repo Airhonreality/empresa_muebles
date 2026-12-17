@@ -6,7 +6,6 @@ import {
   UMBRALES_RIESGO_LEAD,
   esLeadEtapa,
   evaluarRiesgoLead,
-  normalizarMatrizTransiciones,
   transicionLeadValida,
   type LeadParaEvaluar,
 } from './leads'
@@ -56,21 +55,6 @@ function run(): void {
   assert.equal(esLeadEtapa('cotizado'), true, 'etapa válida')
   assert.equal(esLeadEtapa('en_revision'), false, 'estado de proyecto no es de lead')
   assert.equal(esLeadEtapa(null), false, 'null no es etapa')
-
-  // --- normalizarMatrizTransiciones -----------------------------------------
-  const override = JSON.stringify({ cotizado: ['descartado'] })
-  // Incompleta (faltan etapas) → null, para que el llamador use la matriz por defecto.
-  assert.equal(normalizarMatrizTransiciones(override), null, 'matriz incompleta se rechaza')
-  assert.equal(normalizarMatrizTransiciones('no-json'), null, 'json inválido se rechaza')
-  assert.equal(normalizarMatrizTransiciones('["cotizado"]'), null, 'array se rechaza')
-  assert.equal(normalizarMatrizTransiciones({ cotizado: ['inventada'] }), null, 'destino desconocido se rechaza')
-  assert.equal(normalizarMatrizTransiciones({ cotizado: ['cotizado'] }), null, 'auto-transición se rechaza')
-
-  const completa = normalizarMatrizTransiciones(
-    JSON.stringify(Object.fromEntries(LEAD_ETAPAS.map((e) => [e, []]))),
-  )
-  assert.ok(completa !== null, 'matriz completa se acepta')
-  assert.equal(transicionLeadValida('cotizado', 'contactado', completa!), false, 'la override manda')
 
   // --- evaluarRiesgoLead: regla 1, la del incidente ---------------------------
   const enSilencio = evaluarRiesgoLead(

@@ -51,14 +51,6 @@ export const PARAMETROS: Parametro[] = [
   // Nacen del incidente del 2026-09-30 (Cocina Integral Chía, $73.078.700 COP perdidos): un
   // lead en `cotizado` quedó 24 h sin respuesta y el cliente cerró con otro proveedor. Antes
   // de estos parámetros el riesgo era invisible porque `leads.etapa` nunca se movía.
-  { id: UUID('par26'), clave: 'transiciones_lead', grupo: 'comercial', tipo: 'texto', valorNumeric: null, valorTexto: JSON.stringify({
-    nuevo_lead: ['contactado', 'descartado'],
-    contactado: ['asesoria_agendada', 'cotizado', 'descartado'],
-    asesoria_agendada: ['cotizado', 'descartado'],
-    cotizado: ['contrato_firmado', 'descartado'],
-    contrato_firmado: [],
-    descartado: [],
-  }), valorBooleano: null, unidad: null, descripcion: 'Matriz de transiciones de leads. Espejo del enum estado_lead; override por parámetro de TRANSICIONES_LEAD en lib/modules/comercial/leads.ts' },
   { id: UUID('par27'), clave: 'lead_cotizado_silencio_horas', grupo: 'comercial', tipo: 'numerico', valorNumeric: '48', valorTexto: null, valorBooleano: null, unidad: 'horas', descripcion: 'Lead cotizado sin avanzar la etapa durante este tiempo = crítico. Corrección post-incidente: el umbral de 24 h del caso real seelvió porque el detector necesita margen para que el comercial responda primero' },
   { id: UUID('par28'), clave: 'lead_nuevo_sin_contacto_horas', grupo: 'comercial', tipo: 'numerico', valorNumeric: '24', valorTexto: null, valorBooleano: null, unidad: 'horas', descripcion: 'Lead nuevo sin ningún contacto en este tiempo = atención' },
   { id: UUID('par29'), clave: 'lead_ventana_abierta_horas', grupo: 'comercial', tipo: 'numerico', valorNumeric: '72', valorTexto: null, valorBooleano: null, unidad: 'horas', descripcion: 'Antigüedad máxima de un lead para seguir apareciendo en la bandeja de seguimiento comercial' },

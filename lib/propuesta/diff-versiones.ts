@@ -11,6 +11,7 @@
 // calcularTotalesCotizacion (lib/dinero/calculo).
 
 import { calcularTotalesCotizacion } from '../dinero/calculo'
+import { esItemMaterial } from '../dinero/materiales'
 
 /** Subconjunto estructural del snapshot que usa el diff. PropuestaPublicaData es asignable a este tipo. */
 export interface SnapshotComparable {
@@ -36,6 +37,8 @@ export interface SnapshotComparable {
     precioUnitario: string
     totalLinea: string | null
     esReferencial: boolean
+    /** Opcional: el snapshot publicado ya se guarda sin anulados (public.ts filtra en la consulta); se respeta si llega. */
+    anulado?: boolean
   }>
   manoObraPorVariante: Record<string, { dev: number; ens: number; inst: number; total: number }>
   catalogoPorId?: Record<string, { descripcion: string }>
@@ -109,8 +112,9 @@ export function calcularTotalSnapshot(s: SnapshotComparable): TotalesSnapshot {
   let materiales = 0
   let manoObra = 0
   for (const varianteId of variantesElegidas(s).values()) {
+    // Regla de materiales canónica (lib/dinero/materiales): excluye anulados y referenciales, igual que la ficha.
     materiales += s.items
-      .filter((it) => it.varianteId === varianteId && !it.esReferencial)
+      .filter((it) => it.varianteId === varianteId && esItemMaterial(it))
       .reduce((acc, it) => acc + num(it.totalLinea), 0)
     const mo = s.manoObraPorVariante[varianteId]
     manoObra += (mo?.dev ?? 0) + (mo?.ens ?? 0) + (mo?.inst ?? 0)
@@ -139,7 +143,7 @@ function indexarItems(s: SnapshotComparable): Map<string, ItemIndexado> {
   const contador = new Map<string, number>()
   for (const [espacio, varianteId] of variantesElegidas(s)) {
     for (const it of s.items) {
-      if (it.varianteId !== varianteId || it.esReferencial) continue
+      if (it.varianteId !== varianteId || !esItemMaterial(it)) continue
       const descripcion = descripcionItem(s, it)
       const base = `${espacio}\u0000${descripcion}`
       const n = (contador.get(base) ?? 0) + 1

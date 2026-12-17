@@ -101,26 +101,8 @@ const PARAMETROS_BASE = [
     unidad: 'dias',
     descripcion: 'Desfase (días) que dispara el check de los 15 días (E-59). V1 estimado ≥3 días.',
   },
-  // par26-par33 (2026-10-01): mismas 8 claves ya definidas en lib/data/fixtures.ts (par26-par33,
-  // único consumidor hoy del mock-store) -- fixtures.ts no se lee acá a propósito (seed-dev.ts es
-  // autocontenido, dev-only, con guard propio contra producción; acoplarlo a fixtures de ejemplo
-  // mezclaría dos cosas con ciclos de vida distintos). `transiciones_lead` sigue el mismo patrón
-  // que `transiciones_proyecto` (par08): tipo 'texto' con JSON.stringify -- el schema no admite
-  // un tipo 'jsonb' real (CHECK parametros_exclusion_valores solo permite numerico/texto/booleano).
-  {
-    clave: 'transiciones_lead',
-    grupo: 'comercial',
-    tipo: 'texto',
-    valorTexto: JSON.stringify({
-      nuevo_lead: ['contactado', 'descartado'],
-      contactado: ['asesoria_agendada', 'cotizado', 'descartado'],
-      asesoria_agendada: ['cotizado', 'descartado'],
-      cotizado: ['contrato_firmado', 'descartado'],
-      contrato_firmado: [],
-      descartado: [],
-    }),
-    descripcion: 'Reglas de transición de etapa de lead (matriz mínima). Sobrescribe el default de lib/modules/comercial/leads.ts si está presente.',
-  },
+  // par27-par33 (2026-10-01): mismas claves que lib/data/fixtures.ts. transiciones_lead (par26) se retiró:
+  // ningún código la leía; la matriz vive en TRANSICIONES_LEAD de lib/modules/comercial/leads.ts.
   {
     clave: 'lead_cotizado_silencio_horas',
     grupo: 'comercial',

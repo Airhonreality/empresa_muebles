@@ -50,6 +50,13 @@ export async function prepararAcciones(url: string, opciones: { clienteId?: stri
   require.cache[rutaSesion]!.exports = sobreescritura
 
   const dbClient = await import('../client')
+  // Guarda: lib/db/client.ts carga .env.local con dotenv. Si por cualquier motivo el cliente conectó a otro host
+  // distinto del de la base efímera, se aborta antes de escribir nada.
+  const hostEsperado = new URL(url).hostname
+  const hostsCliente = (dbClient.client as unknown as { options: { host: string[] } }).options.host
+  if (!hostsCliente.includes(hostEsperado)) {
+    throw new Error(`ABORTADO: el cliente de BD conecta a ${hostsCliente.join(',')} y no a la base efímera (${hostEsperado}).`)
+  }
   const core = await import('../../data/actions/core')
   const f3 = await import('../../data/actions/f3')
   const f4 = await import('../../data/actions/f4')
