@@ -3,9 +3,9 @@
 // se generan en especificacion.ts. Reglas portadas de la versión anterior (lib/ops/entidades/clientes.ts en 8fbdde4),
 // con la misma entrada, salida y efectos (prueba de equivalencia en lib/db/__pruebas__/m4-equivalencia.integracion.ts).
 import { z } from 'zod'
-import { eq } from 'drizzle-orm'
 import * as s from '@/lib/db/schema'
 import type { Ejecutor } from '../repositorio'
+import { mensajeDocumentoDuplicado, verificarDocumentoUnicoBloqueado } from '@/lib/validacion/clientes-reglas'
 import { definirOperacionesMaestro, type EspecificacionMaestro } from './especificacion'
 
 /** Alta de cliente. Sin precio ni identidad: el documento, si viene, no puede repetirse. */
@@ -41,11 +41,9 @@ const clientes = {
   reglas: {
     unico: {
       campo: 'documento',
-      buscar: async (ex: Ejecutor, documento: string) => {
-        const [f] = await ex.select({ id: s.clientes.id }).from(s.clientes).where(eq(s.clientes.documento, documento)).limit(1)
-        return f?.id ?? null
-      },
-      mensaje: (id: string) => `Ya existe un cliente con ese documento (id ${id}). Úsalo en la cotización en lugar de crear otro.`,
+      // Bloqueo de transacción antes de comprobar (ver bloquearDocumentoCliente). Proponer y aplicar pasan por aquí.
+      buscar: (ex: Ejecutor, documento: string) => verificarDocumentoUnicoBloqueado(ex, documento),
+      mensaje: mensajeDocumentoDuplicado,
     },
   },
   insertar: async (tx: Ejecutor, e: z.infer<typeof esquemaClienteCrear>) => {

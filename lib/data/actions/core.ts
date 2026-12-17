@@ -17,13 +17,15 @@ function fotosAGuardar(imagenes: unknown, fotosLegacy: unknown) {
   return sanitizarGuardadas(origen, (u) => sanitizarUrlsFotos([u])?.[0] ?? null)
 }
 import { exigirVerificadorValido } from '@/lib/auth/verificadores'
-import { num, sanitizarCamposPersonalizados } from './mappers'
+import { sanitizarCamposPersonalizados } from './mappers'
 import { registrarConversionOfflineDeContrato } from '../conversion-offline'
 import { generarCodigoCotizacion, prefijoCodigoFecha } from '../codigos-cotizacion'
 import { generarSkuUnico } from '../skus'
 import { destinosProyectoValidos, type ResultadoCambioEstadoProyecto } from '../transiciones-proyecto'
 import { ETIQUETA_ESTADO_PROYECTO_ERP } from '@/lib/dominio/estados-proyecto'
 import { validarEntrada } from '@/lib/validacion/validar'
+import { mensajeDocumentoDuplicado, verificarDocumentoUnicoBloqueado } from '@/lib/validacion/clientes-reglas'
+import { validarPreciosProducto } from '@/lib/validacion/productos-reglas'
 import { parteEnteraDb } from '@/lib/utils/dinero'
 import {
   itemCrearSchema, itemActualizarSchema, espacioCrearSchema, espacioActualizarSchema,
@@ -315,14 +317,21 @@ async function siguienteCodigoCotizacion(): Promise<string> {
 
 export const crearClienteAction = protegerAccion({ permiso: "clientes:escribir" }, async function crearClienteAction(data: Partial<Cliente> & { nombre: string }): Promise<Cliente> {
   const validado = validarEntrada(clienteCrearSchema, data)
-  const [nuevo] = await db.insert(s.clientes).values({
-    nombre: validado.nombre,
-    documento: validado.documento ?? null,
-    telefono: validado.telefono ?? null,
-    email: validado.email ?? null,
-    domicilio: validado.domicilio ?? null,
-  }).returning()
-  return nuevo as unknown as Cliente
+  return db.transaction(async (tx) => {
+    // D3: documento único (misma regla que el MCP). Se comprueba dentro de la transacción, antes del insert.
+    if (validado.documento) {
+      const existente = await verificarDocumentoUnicoBloqueado(tx, validado.documento)
+      if (existente) throw new Error(mensajeDocumentoDuplicado(existente))
+    }
+    const [nuevo] = await tx.insert(s.clientes).values({
+      nombre: validado.nombre,
+      documento: validado.documento ?? null,
+      telefono: validado.telefono ?? null,
+      email: validado.email ?? null,
+      domicilio: validado.domicilio ?? null,
+    }).returning()
+    return nuevo as unknown as Cliente
+  })
 });
 
 // t-143: edición de datos maestros del cliente. Actualiza solo los campos pasados
@@ -332,10 +341,17 @@ export const actualizarClienteAction = protegerAccion({ permiso: "clientes:escri
   partial: Partial<Omit<Cliente, 'id'>>
 ): Promise<Cliente | null> {
   const validado = validarEntrada(clienteActualizarSchema, partial)
-  const [actualizado] = await db.update(s.clientes)
-    .set({ ...validado, updatedAt: new Date().toISOString() })
-    .where(eq(s.clientes.id, id)).returning()
-  return (actualizado as unknown as Cliente) ?? null
+  return db.transaction(async (tx) => {
+    // D3: si cambia el documento, no puede coincidir con el de otro cliente (el propio se excluye).
+    if (validado.documento) {
+      const existente = await verificarDocumentoUnicoBloqueado(tx, validado.documento, id)
+      if (existente) throw new Error(mensajeDocumentoDuplicado(existente))
+    }
+    const [actualizado] = await tx.update(s.clientes)
+      .set({ ...validado, updatedAt: new Date().toISOString() })
+      .where(eq(s.clientes.id, id)).returning()
+    return (actualizado as unknown as Cliente) ?? null
+  })
 });
 
 export const crearEspacioAction = protegerAccion({ permiso: "proyectos:escribir" }, async function crearEspacioAction(data: Partial<EspacioVariante> & { proyectoId: string; nombreEspacio: string }): Promise<EspacioVariante> {
@@ -924,11 +940,9 @@ export const crearProductoCatalogoAction = protegerAccion({ permiso: "catalogo:e
     const sku = generarSkuUnico(data.descripcion, new Date(), existentes.map((r) => r.sku))
     const precioDirecto = data.precioDirecto ?? null
     const precioPublico = data.precioPublico ?? null
-    if (precioDirecto !== null && num(precioDirecto) < 0) return null
-    if (precioPublico !== null && num(precioPublico) < 0) return null
-    if (precioDirecto !== null && precioPublico !== null && num(precioDirecto) > num(precioPublico)) return null
     const stockActual = data.stockActual ?? 0
-    if (stockActual < 0) return null
+    // D2: reglas de precio y stock compartidas con el MCP (lib/validacion/productos-reglas.ts).
+    if (validarPreciosProducto({ precioPublico, precioDirecto, stock: stockActual })) return null
     const publicadoWeb = data.publicadoWeb ?? false
     const imagenUrl = sanitizarUrlIndividual(data.imagenUrl)
     const galeriaImagenesUrl = galeriaAGuardar(data.galeriaImagenesUrl)
@@ -973,10 +987,13 @@ export const actualizarProductoCatalogoAction = protegerAccion({ permiso: "catal
       setData.fichaTecnicaUrls = sanitizarUrlsFotos(partial.fichaTecnicaUrls, { permitirExternas: false }) ?? []
       actualizado.fichaTecnicaUrls = setData.fichaTecnicaUrls
     }
-    if (actualizado.precioDirecto !== null && num(actualizado.precioDirecto) < 0) return null
-    if (actualizado.precioPublico !== null && num(actualizado.precioPublico) < 0) return null
-    if (actualizado.precioDirecto !== null && actualizado.precioPublico !== null && num(actualizado.precioDirecto) > num(actualizado.precioPublico)) return null
-    if ((actualizado.stockActual ?? 0) < 0) return null
+    // D2: solo se valida si el parche toca precio o stock (un producto legado no bloquea ediciones de nombre).
+    const tocaPrecios = partial.precioPublico !== undefined || partial.precioDirecto !== undefined || partial.stockActual !== undefined
+    if (tocaPrecios && validarPreciosProducto({
+      precioPublico: actualizado.precioPublico,
+      precioDirecto: actualizado.precioDirecto,
+      stock: actualizado.stockActual ?? 0,
+    })) return null
     const galeriaLen = Array.isArray(actualizado.galeriaImagenesUrl) ? actualizado.galeriaImagenesUrl.length : 0
     if (actualizado.publicadoWeb && (!actualizado.precioPublico || !(actualizado.imagenUrl || galeriaLen > 0))) return null
     const [row] = await tx.update(s.productosCatalogo).set(setData).where(eq(s.productosCatalogo.id, id)).returning()

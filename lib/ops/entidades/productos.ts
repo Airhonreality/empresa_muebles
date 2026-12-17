@@ -11,6 +11,7 @@ import * as s from '@/lib/db/schema'
 import type { Ejecutor } from '../repositorio'
 import { generarSkuUnico } from '../../data/skus'
 import { formatoPesos } from './cotizacion-logica'
+import { validarPreciosProducto } from '@/lib/validacion/productos-reglas'
 import { definirOperacionesMaestro, type EspecificacionMaestro } from './especificacion'
 
 const PRECIO = /^\d{1,12}(\.\d{1,2})?$/
@@ -48,13 +49,7 @@ const productos = {
   },
   claveIdAlta: 'productoId',
   reglas: {
-    validar: (e) => {
-      if (Number(e.precioPublico) <= 0) return 'El precio público debe ser mayor que cero.'
-      if (e.precioDirecto !== undefined && Number(e.precioDirecto) > Number(e.precioPublico)) {
-        return 'El precio directo no puede ser mayor que el precio público.'
-      }
-      return null
-    },
+    validar: (e) => validarPreciosProducto({ precioPublico: e.precioPublico, precioDirecto: e.precioDirecto }),
   },
   insertar: async (tx: Ejecutor, e: z.infer<typeof esquemaProductoCrear>) => {
     // SKU único contra los existentes, dentro de la transacción (mismo criterio que crearProductoCatalogoAction).
