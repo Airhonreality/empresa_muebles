@@ -16,6 +16,8 @@ import { validarEntrada } from '@/lib/validacion/validar'
 import type { Cliente, Lead } from '../contracts'
 import { registrarConversionOfflineDeContrato } from '../conversion-offline'
 import { protegerAccion } from '@/lib/auth/accion'
+import { motivoTransicionLeadInvalida } from '@/lib/modules/comercial/leads'
+import { resolverClienteDeLead } from '../leads-cliente'
 
 const asociarSchema = z.object({
   leadId: z.uuid(),
@@ -69,15 +71,17 @@ export const asociarLeadAClienteAction = protegerAccion({ permiso: "comercial:es
     }
   }
 
-  // Solo se avanza la etapa hacia adelante: vincular un clic a un proyecto ya cotizado no debe
-  // degradar un lead que ya estaba más avanzado.
+  // Etapa: cada movimiento se valida con la matriz de lib/modules/comercial/leads.ts (D8b).
+  // - Con contrato, el destino es contrato_firmado. Si la matriz no lo permite desde la etapa actual
+  //   (p. ej. descartado o nuevo_lead), se rechaza la escritura completa: nada se modifica.
+  // - Solo con proyecto, el destino es cotizado. Es opcional: si la matriz no lo permite desde la
+  //   etapa actual, la etapa se queda como está.
   let etapa = leadActual.etapa
   if (contratoId) {
+    const motivo = motivoTransicionLeadInvalida(leadActual.etapa, 'contrato_firmado')
+    if (motivo) throw new Error(`No se puede asociar el contrato: ${motivo}`)
     etapa = 'contrato_firmado'
-  } else if (
-    proyectoId &&
-    (etapa === 'nuevo_lead' || etapa === 'contactado' || etapa === 'asesoria_agendada')
-  ) {
+  } else if (proyectoId && etapa !== 'cotizado' && motivoTransicionLeadInvalida(etapa, 'cotizado') === null) {
     etapa = 'cotizado'
   }
 
@@ -113,32 +117,17 @@ export const convertirLeadEnClienteAction = protegerAccion({ permiso: "comercial
     const [lead] = await tx.select().from(s.leads).where(eq(s.leads.id, leadId)).limit(1)
     if (!lead) return null
 
-    if (lead.clienteId) {
-      const [existente] = await tx
-        .select()
-        .from(s.clientes)
-        .where(eq(s.clientes.id, lead.clienteId))
-        .limit(1)
-      if (existente) return existente as unknown as Cliente
+    // Misma regla de cliente que el formulario web (D8a): reutiliza el de mismo teléfono.
+    const cliente = await resolverClienteDeLead(tx, lead)
+
+    // Solo se toca el lead si cambia el enlace: reescribir updated_at en un lead sin cambios
+    // reiniciaría el reloj de silencio de la regla de riesgo `cotizado`.
+    if (cliente.id !== lead.clienteId) {
+      await tx
+        .update(s.leads)
+        .set({ clienteId: cliente.id, updatedAt: new Date().toISOString() })
+        .where(eq(s.leads.id, leadId))
     }
-
-    const nombre =
-      lead.nombre?.trim() ||
-      (lead.telefonoWhatsapp ? `Cliente ${lead.telefonoWhatsapp}` : 'Cliente web')
-
-    const [cliente] = await tx
-      .insert(s.clientes)
-      .values({
-        nombre,
-        telefono: lead.telefonoWhatsapp,
-        email: lead.email,
-      })
-      .returning()
-
-    await tx
-      .update(s.leads)
-      .set({ clienteId: cliente.id, updatedAt: new Date().toISOString() })
-      .where(eq(s.leads.id, leadId))
 
     return cliente as unknown as Cliente
   })

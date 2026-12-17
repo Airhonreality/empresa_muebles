@@ -15,6 +15,7 @@ import { and, eq, gte, isNotNull, like, ne } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
 import { generarCodigoCotizacion, prefijoCodigoFecha } from './codigos-cotizacion'
+import { resolverClienteDeLead } from './leads-cliente'
 
 const MAX_INTENTOS_CODIGO = 5
 /** Ventana de deduplicación por teléfono (DT-SEC-1): un segundo envío en 24 h no crea otra propuesta. */
@@ -169,32 +170,9 @@ export async function crearClienteYPropuestaDesdeLead(leadId: string): Promise<R
           }
         }
 
-        // Cliente: reutiliza el existente con el mismo teléfono (el teléfono es la llave del
-        // enlace lead -> persona), si no lo hay crea uno nuevo.
-        let clienteId: string | null = lead.clienteId ?? null
-        if (!clienteId && lead.telefonoWhatsapp) {
-          const [porTelefono] = await tx
-            .select({ id: s.clientes.id })
-            .from(s.clientes)
-            .where(eq(s.clientes.telefono, lead.telefonoWhatsapp))
-            .limit(1)
-          clienteId = porTelefono?.id ?? null
-        }
-        if (!clienteId) {
-          const nombre =
-            lead.nombre?.trim() ||
-            (lead.telefonoWhatsapp ? `Cliente ${lead.telefonoWhatsapp}` : 'Cliente web')
-          const [nuevoCliente] = await tx
-            .insert(s.clientes)
-            .values({
-              nombre,
-              telefono: lead.telefonoWhatsapp,
-              email: lead.email,
-              origen: 'web',
-            })
-            .returning({ id: s.clientes.id })
-          clienteId = nuevoCliente.id
-        }
+        // Cliente: regla compartida con convertirLeadEnClienteAction (D8a). Reutiliza el de mismo teléfono.
+        const cliente = await resolverClienteDeLead(tx, lead, 'web')
+        const clienteId = cliente.id
 
         // Propuesta: código generado en el server, mismo formato que el cotizador manual.
         const ahora = new Date()

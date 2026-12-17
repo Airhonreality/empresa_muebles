@@ -53,6 +53,18 @@ export function transicionLeadValida(actual: string, destino: string, matriz: Re
 }
 
 /**
+ * Para las escrituras que mueven `leads.etapa` (asociación, conversión de contrato): devuelve `null`
+ * si la transición es válida o no cambia nada, y un motivo legible si no lo es. Las acciones lo usan
+ * para rechazar la escritura antes de tocar la base.
+ */
+export function motivoTransicionLeadInvalida(actual: string, destino: LeadEtapa, matriz: Record<string, string[]> = TRANSICIONES_LEAD): string | null {
+  if (!esLeadEtapa(actual)) return `Etapa de lead desconocida: ${actual}.`
+  if (actual === destino) return null
+  if (transicionLeadValida(actual, destino, matriz)) return null
+  return `El lead está en "${actual}" y no puede pasar a "${destino}".`
+}
+
+/**
  * Valida una matriz de transiciones que venga del parámetro `transiciones_lead`.
  * Devuelve `null` si no es un objeto plano de etapa→etapas legítimas, para que el llamador
  * caiga en la matriz por defecto en vez de dejar al sistema sin transiciones válidas.

@@ -9,6 +9,7 @@
 import { and, desc, eq } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
+import { motivoTransicionLeadInvalida } from '@/lib/modules/comercial/leads'
 
 /**
  * Encola `contrato_firmado` para el lead que originó el proyecto del contrato.
@@ -63,11 +64,17 @@ export async function registrarConversionOfflineDeContrato(
       estadoEnvio: 'pendiente',
     })
 
-    if (lead.etapa !== 'contrato_firmado') {
+    // La etapa avanza solo si la matriz de lib/modules/comercial/leads.ts lo permite (D8b): un lead
+    // descartado no vuelve a contrato_firmado. El evento de conversión ya quedó encolado: el contrato
+    // firmado es un hecho aunque la etapa no se mueva.
+    const motivo = motivoTransicionLeadInvalida(lead.etapa, 'contrato_firmado')
+    if (motivo === null && lead.etapa !== 'contrato_firmado') {
       await db
         .update(s.leads)
         .set({ etapa: 'contrato_firmado', updatedAt: new Date().toISOString() })
         .where(eq(s.leads.id, lead.id))
+    } else if (motivo) {
+      console.warn(`Conversión offline encolada sin mover la etapa del lead ${lead.id}: ${motivo}`)
     }
 
     return true
