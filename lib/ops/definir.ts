@@ -1,6 +1,10 @@
 // lib/ops/definir.ts
 // definir(): la única forma de declarar una operación. Valida la definición al crearla y congela el
-// resultado. Una escritura exige proponer y aplicar; una lectura exige ejecutar (plan MCP axiomático §3.1).
+// resultado. Tres tipos (plan MCP axiomático §3.1, decisión D1 de docs/mision_fase2.md):
+//  - lectura: ejecuta directo y no escribe.
+//  - accion: ejecuta directo, sin propuesta (p. ej. confirmar o cancelar una propuesta). Requiere permiso y sesión
+//    como cualquier operación; no declara consume, proponer ni aplicar.
+//  - escritura: proponer y aplicar. Nunca escribe sin una propuesta confirmada.
 import { z } from 'zod'
 import { PERMISOS, type Permiso } from '../auth/permisos'
 import type { SesionEmpleado } from '../auth/session'
@@ -23,11 +27,16 @@ interface ContextoBase {
   producir(tipo: string, valor: string): Promise<void>
 }
 
+/** Contexto de una lectura: solo lo común. Las lecturas no pueden cambiar el estado de las propuestas. */
+export type ContextoLectura = ContextoBase
+
 /**
- * Contexto de una lectura. `ciclo` expone el ciclo de propuestas (confirmar/cancelar) SOLO a las operaciones que lo
- * necesitan (propuestas.*): estas la usan con la sesión del llamador, y el núcleo revisa dueño y permiso.
+ * Contexto de una acción. `ciclo` expone el ciclo de propuestas (confirmar/cancelar) SOLO a las acciones que lo
+ * necesitan (propuestas.*). `superficie` es la que hizo la llamada, para que el núcleo revise el permiso de la
+ * escritura propuesta con la misma superficie.
  */
-export interface ContextoLectura extends ContextoBase {
+export interface ContextoAccion extends ContextoBase {
+  readonly superficie: Superficie
   readonly ciclo: DepsEscrituras
 }
 
@@ -64,6 +73,12 @@ export interface Lectura<E extends z.ZodType, S extends z.ZodType> extends Base<
   ejecutar(entrada: z.output<E>, ctx: ContextoLectura): Promise<z.input<S>>
 }
 
+/** Acción: ejecuta directo, sin propuesta. Para cambios de estado de la propia sesión (confirmar, cancelar). */
+export interface Accion<E extends z.ZodType, S extends z.ZodType> extends Base<E, S> {
+  readonly tipo: 'accion'
+  ejecutar(entrada: z.output<E>, ctx: ContextoAccion): Promise<z.input<S>>
+}
+
 export interface Escritura<E extends z.ZodType, S extends z.ZodType> extends Base<E, S> {
   readonly tipo: 'escritura'
   /**
@@ -77,7 +92,7 @@ export interface Escritura<E extends z.ZodType, S extends z.ZodType> extends Bas
   aplicar(payload: unknown, tx: Ejecutor, ctx: ContextoAplicar): Promise<z.input<S>>
 }
 
-export type Operacion<E extends z.ZodType = z.ZodType, S extends z.ZodType = z.ZodType> = Lectura<E, S> | Escritura<E, S>
+export type Operacion<E extends z.ZodType = z.ZodType, S extends z.ZodType = z.ZodType> = Lectura<E, S> | Accion<E, S> | Escritura<E, S>
 
 /** Cualquier operación, para registros y colecciones. */
 export type OperacionDefinida = Operacion<z.ZodType, z.ZodType>
@@ -123,18 +138,23 @@ function validar(def: Operacion<z.ZodType, z.ZodType>): void {
     if (consume.length > 0) fallo(nombre, 'una lectura no puede declarar consume')
     if ('proponer' in def || 'aplicar' in def) fallo(nombre, 'una lectura no puede declarar proponer ni aplicar')
     if ('reintentaCodigoRepetido' in def) fallo(nombre, 'una lectura no puede declarar reintentaCodigoRepetido')
+  } else if (def.tipo === 'accion') {
+    if (typeof def.ejecutar !== 'function') fallo(nombre, 'una acción exige ejecutar')
+    if (consume.length > 0) fallo(nombre, 'una acción no puede declarar consume')
+    if ('proponer' in def || 'aplicar' in def) fallo(nombre, 'una acción no puede declarar proponer ni aplicar')
+    if ('reintentaCodigoRepetido' in def) fallo(nombre, 'una acción no puede declarar reintentaCodigoRepetido')
   } else if (def.tipo === 'escritura') {
     if (typeof def.proponer !== 'function' || typeof def.aplicar !== 'function') {
       fallo(nombre, 'una escritura exige proponer y aplicar')
     }
     if ('ejecutar' in def) fallo(nombre, 'una escritura no puede declarar ejecutar')
   } else {
-    fallo(nombre, 'tipo debe ser "lectura" o "escritura"')
+    fallo(nombre, 'tipo debe ser "lectura", "accion" o "escritura"')
   }
 }
 
 /** Declara una operación. Valida, copia y congela. Cualquier inconsistencia lanza ConfiguracionInvalida. */
-export function definir<E extends z.ZodType, S extends z.ZodType>(def: Lectura<E, S> | Escritura<E, S>): Readonly<Operacion<E, S>> {
+export function definir<E extends z.ZodType, S extends z.ZodType>(def: Lectura<E, S> | Accion<E, S> | Escritura<E, S>): Readonly<Operacion<E, S>> {
   validar(def as unknown as Operacion<z.ZodType, z.ZodType>)
   return Object.freeze({
     ...def,

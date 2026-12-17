@@ -48,6 +48,19 @@ const casos: Array<[string, () => void]> = [
     assert.doesNotThrow(() => definir({ ...base, nombre: 'clientes.crear', tipo: 'escritura', proponer, aplicar, produce: ['clientes'] }))
     assert.throws(() => definir({ ...base, tipo: 'lectura', ejecutar, consume: ['clientes'] }), /no puede declarar consume/)
   }],
+  ['una acción válida se congela y no es lectura ni escritura', () => {
+    const op = definir({ ...base, nombre: 'propuestas.confirmar', dominio: 'propuestas', permiso: 'erp:acceso', superficies: ['chat', 'mcp'], tipo: 'accion', ejecutar })
+    assert.equal(op.tipo, 'accion')
+    assert.ok(Object.isFrozen(op))
+  }],
+  ['una acción sin ejecutar, con consume, o con proponer/aplicar se rechaza', () => {
+    assert.throws(() => definir({ ...base, tipo: 'accion' } as never), /una acción exige ejecutar/)
+    assert.throws(() => definir({ ...base, tipo: 'accion', ejecutar, consume: ['clientes'] }), /no puede declarar consume/)
+    assert.throws(() => definir({ ...base, tipo: 'accion', ejecutar, proponer } as never), /no puede declarar proponer ni aplicar/)
+  }],
+  ['un tipo desconocido se rechaza y lo nombra', () => {
+    assert.throws(() => definir({ ...base, tipo: 'mutacion' } as never), /"lectura", "accion" o "escritura"/)
+  }],
   ['un tipo de procedencia desconocido se rechaza', () => {
     assert.throws(() => definir({ ...base, tipo: 'lectura', ejecutar, produce: ['marcianos'] }), /tipo de procedencia desconocido/)
   }],

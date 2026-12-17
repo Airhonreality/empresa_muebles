@@ -1,17 +1,18 @@
 // lib/ops/entidades/propuestas.ts
-// Operaciones sobre propuestas (plan M2): propuestas.listar (lectura), propuestas.confirmar y propuestas.cancelar.
-// Portadas desde lib/asistente/ops/propuestas.ts. Confirmar y cancelar llaman al ciclo del núcleo
-// (lib/ops/escrituras.ts). La forma de salida se conserva: en la versión anterior, pedir confirmar o cancelar una
-// propuesta que ya no está pendiente NO es un error, responde el estado actual con sinCambios: true.
+// Operaciones sobre propuestas (plan M2, decisión D1): propuestas.listar (lectura), y propuestas.confirmar y
+// propuestas.cancelar (acciones: ejecutan directo, sin propuesta, con permiso y registro). Portadas desde
+// lib/asistente/ops/propuestas.ts. Confirmar y cancelar llaman al ciclo del núcleo (lib/ops/escrituras.ts), que
+// revisa dueño y estado. Confirmar una propuesta ya resuelta responde el estado actual con sinCambios: true (idempotente).
+// Cancelar una propuesta ya ejecutada, fallida o vencida lanza ConflictoEstado (decisión del orquestador).
 import { z } from 'zod'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray } from 'drizzle-orm'
 import * as s from '@/lib/db/schema'
 import { definir } from '../definir'
 import type { Ejecutor } from '../repositorio'
 import { cancelar, confirmar } from '../escrituras'
 import { ConflictoEstado } from '../errores'
 
-/** Estados que expone la operación listar. `vencida` existe en el núcleo pero no se lista. */
+/** Estados que expone la operación listar. `vencida` existe en el núcleo pero no se lista (decisión D9). */
 export const ESTADOS_LISTABLES = ['pendiente', 'ejecutada', 'cancelada', 'fallida'] as const
 const LIMITE_LISTA = 20
 
@@ -28,11 +29,13 @@ export const propuestasListar = definir({
   }),
   ejecutar: async ({ estado }, ctx) => {
     const filtro = estado ?? 'pendiente'
-    // Solo las propias del usuario de la sesión, las más recientes primero.
+    // Solo las propias del usuario de la sesión, las más recientes primero. Las pendientes vencidas (venceEn ≤ ahora)
+    // no se listan: se filtran en lectura, sin tocar la base (decisión D9).
+    const vigente = filtro === 'pendiente' ? [gt(s.propuestasAsistente.venceEn, ctx.ahora().toISOString())] : []
     const filas = await ctx.ex
       .select()
       .from(s.propuestasAsistente)
-      .where(and(eq(s.propuestasAsistente.usuarioId, ctx.usuario.usuarioId), inArray(s.propuestasAsistente.estado, [filtro])))
+      .where(and(eq(s.propuestasAsistente.usuarioId, ctx.usuario.usuarioId), inArray(s.propuestasAsistente.estado, [filtro]), ...vigente))
       .orderBy(desc(s.propuestasAsistente.creadaEn))
       .limit(LIMITE_LISTA)
     return {
@@ -59,14 +62,14 @@ export const propuestasConfirmar = definir({
   nombre: 'propuestas.confirmar',
   descripcion: `Confirma una propuesta tuya y ejecuta la escritura (revalida antes). Idempotente: confirmar dos veces no escribe dos veces.`,
   dominio: 'propuestas',
-  tipo: 'lectura',
+  tipo: 'accion',
   permiso: 'erp:acceso',
   superficies: ['chat', 'mcp'],
   entrada: esquemaId,
   salida: z.object({ estado: z.string(), resultado: z.unknown().nullable(), sinCambios: z.boolean() }),
   ejecutar: async ({ id }, ctx) => {
     try {
-      const r = await confirmar(id, ctx.usuario, 'mcp', ctx.ciclo)
+      const r = await confirmar(id, ctx.usuario, ctx.superficie, ctx.ciclo)
       return { estado: r.estado, resultado: r.salida ?? null, sinCambios: r.sinCambios }
     } catch (error) {
       // Ya resuelta (cancelada, fallida o vencida): no es un error para el llamador.
@@ -80,18 +83,16 @@ export const propuestasCancelar = definir({
   nombre: 'propuestas.cancelar',
   descripcion: `Cancela una propuesta tuya pendiente. Idempotente.`,
   dominio: 'propuestas',
-  tipo: 'lectura',
+  tipo: 'accion',
   permiso: 'erp:acceso',
   superficies: ['chat', 'mcp'],
   entrada: esquemaId,
   salida: z.object({ estado: z.string(), sinCambios: z.boolean() }),
+  // Decisión (orquestador, ronda de cierre): cancelar una propuesta ya ejecutada, fallida o vencida es un error
+  // explícito (ConflictoEstado, HTTP 409), no una respuesta "sin cambios". Cancelar una ya cancelada sigue siendo
+  // idempotente: lo resuelve el núcleo (sinCambios: true).
   ejecutar: async ({ id }, ctx) => {
-    try {
-      const r = await cancelar(id, ctx.usuario, ctx.ciclo)
-      return { estado: r.estado, sinCambios: r.sinCambios }
-    } catch (error) {
-      if (error instanceof ConflictoEstado) return { estado: await estadoActual(ctx, id), sinCambios: true }
-      throw error
-    }
+    const r = await cancelar(id, ctx.usuario, ctx.ciclo)
+    return { estado: r.estado, sinCambios: r.sinCambios }
   },
 })

@@ -5,12 +5,13 @@
 //   2. hay sesión (NoAutenticado) y el rol tiene el permiso (NoAutorizado); después, disponible para la sesión (NoEncontrado)
 //   3. la entrada cumple su esquema (EntradaInvalida) — antes de tocar nada
 //   4. lectura: ejecuta y registra la procedencia de lo que produce
+//      acción: ejecuta directo (sin propuesta), con el ciclo de propuestas y la superficie de la llamada
 //      escritura: verifica la procedencia de lo que consume, y solo entonces propone
 import { z } from 'zod'
 import type { SesionEmpleado } from '../auth/session'
 import { tienePermiso, type Superficie } from './autorizar'
 import { buscarOperacion, dentroDeAlcance, OPERACIONES } from './registro'
-import type { ContextoLectura, OperacionDefinida } from './definir'
+import type { ContextoAccion, ContextoLectura, OperacionDefinida } from './definir'
 import { ConfiguracionInvalida, EntradaInvalida, NoAutenticado, NoAutorizado, NoEncontrado } from './errores'
 import { IDS_CONSUMIDOS, registrarProduccion, verificarConsumo, type RepositorioProcedenciaOps } from './procedencia'
 import { proponer, type DepsEscrituras, type RepositorioPropuestasOps } from './escrituras'
@@ -36,6 +37,7 @@ export interface DepsOps {
 
 export type ResultadoEjecutar =
   | { tipo: 'lectura'; salida: unknown }
+  | { tipo: 'accion'; salida: unknown }
   | { tipo: 'escritura'; propuestaId: string; resumen: string; venceEn: Date }
 
 function mensajeDeEntrada(error: z.ZodError): string {
@@ -66,12 +68,11 @@ export async function ejecutar(
 
   const procedencia = { repo: deps.procedencia, ex: deps.ex, ahora: deps.ahora }
 
-  if (op.tipo === 'lectura') {
-    const ctx: ContextoLectura = {
+  if (op.tipo === 'lectura' || op.tipo === 'accion') {
+    const base: ContextoLectura = {
       usuario: sesion,
       ex: deps.ex,
       ahora: deps.ahora,
-      ciclo: { repo: deps.propuestas, procedencia: deps.procedencia, ex: deps.ex, transaccion: deps.transaccion, ahora: deps.ahora, operaciones: ops },
       producir: async (tipo, valor) => {
         if (!op.produce?.includes(tipo)) {
           throw new ConfiguracionInvalida(`Operación "${op.nombre}" produce "${tipo}" sin declararlo en produce`)
@@ -79,10 +80,17 @@ export async function ejecutar(
         await registrarProduccion(sesion.usuarioId, tipo, valor, procedencia)
       },
     }
-    const salida = await op.ejecutar(entrada.data as never, ctx)
+    const salida =
+      op.tipo === 'accion'
+        ? await op.ejecutar(entrada.data as never, {
+            ...base,
+            superficie: opciones.superficie,
+            ciclo: { repo: deps.propuestas, procedencia: deps.procedencia, ex: deps.ex, transaccion: deps.transaccion, ahora: deps.ahora, operaciones: ops },
+          } satisfies ContextoAccion)
+        : await op.ejecutar(entrada.data as never, base)
     const valida = op.salida.safeParse(salida)
     if (!valida.success) throw new ConfiguracionInvalida(`Operación "${op.nombre}": la salida no cumple su esquema`)
-    return { tipo: 'lectura', salida: valida.data }
+    return { tipo: op.tipo, salida: valida.data }
   }
 
   // Escritura: primero la procedencia de todo lo que consume; si falla, no se propone nada.

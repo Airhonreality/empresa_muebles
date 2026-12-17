@@ -21,7 +21,8 @@ export async function resolverPropuestaUi(
   deps: DepsOps,
 ): Promise<RespuestaPropuestaUi> {
   const r = await ejecutar(`propuestas.${accion}`, { id }, { sesion, superficie: 'chat' }, deps)
-  if (r.tipo !== 'lectura') throw new Error('propuestas: se esperaba una lectura')
+  // Confirmar y cancelar son acciones (decisión D1): ejecutan directo, sin propuesta, con permiso y registro.
+  if (r.tipo !== 'accion') throw new Error(`propuestas: se esperaba una acción y llegó ${r.tipo}`)
   const salida = r.salida as { estado: string; sinCambios: boolean; resultado?: unknown }
   return {
     estado: salida.estado,

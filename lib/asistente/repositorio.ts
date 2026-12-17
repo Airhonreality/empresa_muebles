@@ -1,7 +1,7 @@
 // lib/asistente/repositorio.ts
 // Implementación Drizzle de las interfaces del asistente (claves, uso) y carga de configuración.
 // Es el ÚNICO archivo del asistente que toca la base. No se prueba con base real: los tests usan mocks.
-import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, gte, inArray, sql } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
 import { z } from 'zod'
@@ -191,8 +191,11 @@ export const conversaciones: RepositorioConversaciones = {
 }
 
 
-/** Propuestas pendientes y vigentes de una conversación del usuario (null si no es suya). */
-export async function propuestasPendientes(conversacionId: string, usuarioId: string) {
+/**
+ * Propuestas pendientes y vigentes de una conversación del usuario (null si no es suya). Una pendiente con
+ * venceEn ≤ ahora no se devuelve; la base no se modifica (decisión D9: el filtro es de lectura).
+ */
+export async function propuestasPendientes(conversacionId: string, usuarioId: string, ahora: Date = new Date()) {
   const [propia] = await db
     .select({ id: s.conversacionesAsistente.id })
     .from(s.conversacionesAsistente)
@@ -206,7 +209,13 @@ export async function propuestasPendientes(conversacionId: string, usuarioId: st
       venceEn: s.propuestasAsistente.venceEn,
     })
     .from(s.propuestasAsistente)
-    .where(and(eq(s.propuestasAsistente.conversacionId, conversacionId), eq(s.propuestasAsistente.estado, 'pendiente')))
+    .where(
+      and(
+        eq(s.propuestasAsistente.conversacionId, conversacionId),
+        eq(s.propuestasAsistente.estado, 'pendiente'),
+        gt(s.propuestasAsistente.venceEn, ahora.toISOString()),
+      ),
+    )
 }
 
 /** Vista de configuración para el panel de administración. Nunca incluye claves en claro. */

@@ -9,7 +9,7 @@ import { z } from 'zod'
 import type { SesionEmpleado } from '../../auth/session'
 import { conPermisosRestringidos } from '../../asistente/__pruebas__/prueba-permisos'
 import { SUPERFICIES, type Superficie } from '../autorizar'
-import { definir, type OperacionDefinida } from '../definir'
+import { definir, type Accion, type ContextoAccion, type Lectura, type OperacionDefinida } from '../definir'
 import { ejecutar } from '../ejecutar'
 import { NoAutorizado, NoEncontrado, EntradaInvalida, ConfiguracionInvalida } from '../errores'
 import { OPERACIONES, buscarOperacion, crearRegistro, operacionesDeDominio } from '../registro'
@@ -25,13 +25,18 @@ const sesionPara = (op: OperacionDefinida): SesionEmpleado => (op.disponible?.(s
 /** Copia de la operación que cuenta cada invocación de su lógica. La definición se revalida con definir(). */
 function conEspia(op: OperacionDefinida) {
   let llamadas = 0
-  const espiada = op.tipo === 'lectura'
-    ? definir({ ...op, ejecutar: async (e, c) => { llamadas++; return op.ejecutar(e, c) } })
-    : definir({
-        ...op,
-        proponer: async (e, c) => { llamadas++; return op.proponer(e, c) },
-        aplicar: async (p, tx, c) => { llamadas++; return op.aplicar(p, tx, c) },
-      })
+  // Lecturas y acciones ejecutan directo; las escrituras cuentan proponer y aplicar.
+  let espiada: OperacionDefinida
+  if (op.tipo === 'escritura') {
+    espiada = definir({
+      ...op,
+      proponer: async (e, c) => { llamadas++; return op.proponer(e, c) },
+      aplicar: async (p, tx, c) => { llamadas++; return op.aplicar(p, tx, c) },
+    })
+  } else {
+    const original = op as Lectura<z.ZodType, z.ZodType> | Accion<z.ZodType, z.ZodType>
+    espiada = definir({ ...original, ejecutar: async (e: unknown, c: ContextoAccion) => { llamadas++; return original.ejecutar(e as never, c) } })
+  }
   return { op: espiada as OperacionDefinida, llamadas: () => llamadas }
 }
 

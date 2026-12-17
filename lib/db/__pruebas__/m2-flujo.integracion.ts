@@ -45,7 +45,12 @@ async function main() {
       assert.equal(r.tipo, 'escritura', `${nombre} debe proponer`)
       return r as { propuestaId: string; resumen: string }
     }
-    const confirmar = (id: string) => lectura('propuestas.confirmar', { id }, 'mcp')
+    // propuestas.confirmar es una acción (decisión D1), no una lectura.
+    const confirmar = async (id: string) => {
+      const r = await correr('propuestas.confirmar', { id }, 'mcp')
+      assert.equal(r.tipo, 'accion', 'propuestas.confirmar debe ser accion')
+      return (r as { salida: { estado: string; sinCambios: boolean; resultado?: unknown } }).salida
+    }
 
     // 1) Crear cliente: propuesta, confirmación, fila por id.
     const propCliente = await proponer('clientes.crear', { nombre: 'Flujo Prueba', documento: '9090', telefono: '3001234567' })
