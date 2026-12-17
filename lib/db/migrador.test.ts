@@ -295,36 +295,46 @@ function listaVigenteDelDisco(): ArchivoMigracion[] {
   return construirMigraciones(entradas);
 }
 
+// Invariante de la cadena vigente, no una lista fija: la prueba lee baseline/ y nuevas/ del disco y verifica
+// propiedades. Así agregar una migración nueva no obliga a editar este archivo, pero un hueco (0041, 0043)
+// o una versión repetida sí lo rompe. No se usa drizzle/v3/meta/_journal.json: solo cubre la cadena histórica
+// 0000–0040 y no incluye baseline/ ni nuevas/.
 const LINEA_BASE = '0001_linea_base_produccion';
-const NUEVAS_ESPERADAS = [
-  '0041_control_mcp',
-  '0042_personas_foto_jsonb',
-  '0043_herramientas_foto_jsonb',
-  '0044_documentos_proyecto_url_jsonb',
-  '0045_espacios_artefactos_fotos_jsonb',
-  '0046_contenedores_artefactos_fotos_jsonb',
-  '0047_galerias_publicas_jsonb',
-  '0048_tokens_mcp_timestamptz',
-  '0049_plantillas_variantes_catalogo',
-  '0050_limite_formulario_publico',
-];
 
-caso('la lista vigente del disco es baseline/ y luego nuevas/, en orden, con version = nombre sin .sql', () => {
+/** Versiones de nuevas/ del disco, en el orden de ejecución. */
+function nuevasDelDisco(): string[] {
+  return listaVigenteDelDisco()
+    .map((a) => a.version)
+    .filter((v) => v !== LINEA_BASE);
+}
+
+caso('la cadena vigente del disco es baseline/ y luego nuevas/, en orden, con version = nombre sin .sql', () => {
   const lista = listaVigenteDelDisco();
-  assert.deepEqual(lista.map((a) => a.version), [LINEA_BASE, ...NUEVAS_ESPERADAS]);
+  assert.equal(lista[0].version, LINEA_BASE, 'la línea base va primero');
+  assert.ok(lista.length > 1, 'hay al menos una migración en nuevas/');
   for (const a of lista) {
     assert.equal(a.nombre, `${a.version}.sql`);
     assert.match(a.sha256, /^[0-9a-f]{64}$/);
   }
   const ultima = lista[lista.length - 1];
-  assert.equal(ultima.sha256, sha(readFileSync(resolve('drizzle/v3/nuevas', '0050_limite_formulario_publico.sql'), 'utf8')));
+  const archivoUltima = readdirSync(resolve('drizzle/v3/nuevas')).filter((f) => f.endsWith('.sql')).sort().pop()!;
+  assert.equal(ultima.nombre, archivoUltima, 'la última de la cadena es el último archivo de nuevas/');
+  assert.equal(ultima.sha256, sha(readFileSync(resolve('drizzle/v3/nuevas', archivoUltima), 'utf8')));
 });
 
-caso('con solo la línea base registrada, los pendientes son exactamente 0041 a 0050', () => {
+caso('nuevas/ es un rango contiguo sin huecos: cada prefijo numérico es el anterior + 1', () => {
+  const numeros = nuevasDelDisco().map((v) => Number(v.slice(0, 4)));
+  assert.ok(numeros.length > 0, 'nuevas/ no puede estar vacío en este test');
+  for (let i = 1; i < numeros.length; i++) {
+    assert.equal(numeros[i], numeros[i - 1] + 1, `hueco o salto entre ${numeros[i - 1]} y ${numeros[i]}`);
+  }
+});
+
+caso('con solo la línea base registrada, los pendientes son exactamente nuevas/ del disco', () => {
   const lista = listaVigenteDelDisco();
   const base = lista.find((a) => a.version === LINEA_BASE)!;
   const plan = planificar(lista, [{ version: base.version, sha256: base.sha256 }]);
-  assert.deepEqual(plan.pendientes.map((a) => a.version), NUEVAS_ESPERADAS);
+  assert.deepEqual(plan.pendientes.map((a) => a.version), nuevasDelDisco());
   assert.deepEqual(plan.discrepancias, []);
   assert.deepEqual(plan.huerfanas, []);
 });
@@ -347,17 +357,15 @@ caso('ejecutar sobre baseline ya registrada aplica nuevas/ en orden y registra v
     { modo: 'ejecutar', confirmar: hashConfirmacion(pendientes) },
     sinLog,
   );
-  assert.deepEqual(r.escritas, NUEVAS_ESPERADAS);
+  assert.deepEqual(r.escritas, nuevasDelDisco());
   assert.deepEqual(
     falsa.registro?.map((f) => f.version),
-    [LINEA_BASE, ...NUEVAS_ESPERADAS],
+    [LINEA_BASE, ...nuevasDelDisco()],
   );
-  const fila = falsa.registro?.find((f) => f.version === '0041_control_mcp');
-  assert.deepEqual(fila, {
-    version: '0041_control_mcp',
-    nombre: '0041_control_mcp.sql',
-    sha256: lista.find((a) => a.version === '0041_control_mcp')!.sha256,
-  });
+  for (const a of pendientes) {
+    const fila: Registro | undefined = falsa.registro?.find((f) => f.version === a.version);
+    assert.deepEqual(fila, { version: a.version, nombre: a.nombre, sha256: a.sha256 });
+  }
   // Segunda pasada: ya no hay nada pendiente.
   const otra = await migrar(falsa.conexion(), lista, { modo: 'listar' }, sinLog);
   assert.deepEqual(otra.pendientes, []);

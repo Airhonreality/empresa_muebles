@@ -3,7 +3,8 @@
 // 1) Si PRUEBA_INT_DATABASE_URL ya está definida (Postgres de prueba desechable), la usa.
 // 2) Si no, levanta un contenedor Docker efímero `postgres:18` (misma versión que producción) en un puerto libre,
 //    con contraseña aleatoria que vive solo en memoria y en el entorno del proceso.
-// 3) Corre cada lib/db/__pruebas__/*.integracion.ts en su propio proceso. La primera que falle detiene la suite.
+// 3) Corre cada *.integracion.ts de CARPETAS_PRUEBAS (lib/db/__pruebas__ y luego lib/ops/__pruebas__) en su propio
+//    proceso. La primera que falle detiene la suite. Agregar una carpeta nueva con pruebas de integración va aquí.
 // 4) Destruye el contenedor al final, aunque falle. Nunca apunta a producción (ver verificarUrlSegura).
 
 import { spawnSync } from 'node:child_process';
@@ -12,7 +13,8 @@ import { readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const IMAGEN = 'postgres:18';
-const PRUEBAS = resolve('lib/db/__pruebas__');
+// Todas las carpetas con suites de integración. Antes solo se recorría la primera: las de lib/ops/ quedaban fuera.
+const CARPETAS_PRUEBAS = [resolve('lib/db/__pruebas__'), resolve('lib/ops/__pruebas__')];
 
 function docker(args: string[], opciones: { silencioso?: boolean } = {}) {
   return spawnSync('docker', args, { encoding: 'utf8', stdio: opciones.silencioso ? 'pipe' : ['ignore', 'pipe', 'pipe'] });
@@ -69,10 +71,16 @@ function main(): number {
 
   let codigo = 0;
   try {
-    const archivos = readdirSync(PRUEBAS)
-      .filter((f) => f.endsWith('.integracion.ts'))
-      .sort()
-      .map((f) => join(PRUEBAS, f));
+    const archivos = CARPETAS_PRUEBAS.flatMap((carpeta) =>
+      readdirSync(carpeta)
+        .filter((f) => f.endsWith('.integracion.ts'))
+        .sort()
+        .map((f) => join(carpeta, f)),
+    );
+    if (archivos.length === 0) {
+      console.error('❌ no se encontró ninguna suite *.integracion.ts (revisar CARPETAS_PRUEBAS)');
+      return 1;
+    }
     for (const archivo of archivos) {
       console.log(`\n▶ ${archivo.split(/[\\/]/).pop()}`);
       const r = spawnSync('npx', ['tsx', archivo], {

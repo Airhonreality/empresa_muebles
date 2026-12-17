@@ -22,6 +22,11 @@ const eslintConfig = [
     "playwright-report/**",
     "test-results/**",
     ".playwright/**",
+    // Caché de Vite/Playwright con bundles minificados (generado en cada corrida de pruebas de componentes).
+    // Solo el caché: playwright/index.html y playwright/index.tsx son fuente y siguen en lint.
+    "playwright/.cache/**",
+    "coverage/**",
+    ".vercel/**",
   ]),
   {
     // Contrato de reactividad (M-07): ninguna pantalla lee el store fuera de

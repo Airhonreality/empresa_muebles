@@ -16,7 +16,7 @@ const MODALES_NEGOCIO = [
   'item-descriptor-modal', 'item-editor-modal', 'movimiento-financiero-modal',
   'parametros-financieros-modal', 'producto-form-modal', 'product-sheet-modal',
   'proveedor-form-modal', 'proyecto-rapido-modal', 'reportar-garantia-modal',
-  'versiones-propuesta-modal',
+  'versiones-propuesta-modal', 'visor-version-propuesta',
 ]
 
 const listar = (dir: string) => readdirSync(path.join(RAIZ, dir)).filter((f) => statSync(path.join(RAIZ, dir, f)).isFile())
