@@ -3,8 +3,7 @@
 // trae UNA fila por proyecto (DISTINCT ON, la de mayor version) y aquí se calcula el total con la misma
 // regla que ve el cliente (filtrarSnapshotPublico + calcularTotalSnapshot). No se devuelve el snapshot.
 
-import { calcularTotalSnapshot, type SnapshotComparable } from './diff-versiones'
-import { filtrarSnapshotPublico, type SnapshotPublicoLegible } from './snapshot-publico'
+import { totalDeSnapshot } from './totales-snapshot'
 
 export interface FilaUltimaVersion {
   proyectoId: string
@@ -19,15 +18,6 @@ export interface UltimaVersionLista {
   publicadaEn: string
   /** Total tal como lo ve el cliente. null si el snapshot no se puede interpretar. */
   total: number | null
-}
-
-function totalDeSnapshot(snapshotJson: unknown): number | null {
-  try {
-    const publico = filtrarSnapshotPublico(snapshotJson as SnapshotPublicoLegible)
-    return calcularTotalSnapshot(publico as SnapshotComparable).total
-  } catch {
-    return null
-  }
 }
 
 /** proyectoId -> resumen de su última versión. Proyectos sin versiones no aparecen en el mapa. */

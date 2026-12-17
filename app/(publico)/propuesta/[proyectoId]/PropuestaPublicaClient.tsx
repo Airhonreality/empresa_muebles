@@ -1,5 +1,6 @@
 'use client'
 
+import { sumarMaterialesContractuales } from '@/lib/propuesta/totales-snapshot'
 import { useState, useEffect, useCallback, useMemo, type ReactNode } from 'react'
 import { LayoutGrid } from 'lucide-react'
 import { MetaItem } from '@/components/veta/meta-item'
@@ -168,9 +169,7 @@ export function PropuestaPublicaClient({
 
   const totalAmbiente = useCallback(
     (esp: EspacioVariante): number => {
-      const mat = itemsPorVariante(esp.id)
-        .filter((it) => !it.esReferencial)
-        .reduce((s, it) => s + parseNum(it.totalLinea), 0)
+      const mat = sumarMaterialesContractuales(itemsPorVariante(esp.id))
       return mat + (manoObraPorVariante[esp.id]?.total ?? 0)
     },
     [itemsPorVariante, manoObraPorVariante],
@@ -190,7 +189,7 @@ export function PropuestaPublicaClient({
   const nodos = useMemo<NodoEspacioPropuesta[]>(() => {
     return Array.from(grupos.entries()).map(([nombre, variantes]) => {
       const esp = varianteProyectada(nombre, variantes)
-      const itemsEsp = todosLosItems.filter((it) => it.varianteId === esp.id && !it.esReferencial)
+      const itemsEsp = todosLosItems.filter((it) => it.varianteId === esp.id && !it.anulado && !it.esReferencial)
       const gruposEsp = gruposItemTodos.filter((g) => g.espacioVarianteId === esp.id)
 
       const sumaGrupo = (grupoId: string): number => {

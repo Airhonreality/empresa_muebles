@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import {
   leerVersionPublica,
 } from '@/lib/data/actions/public'
@@ -99,6 +100,17 @@ export default async function PropuestaPublicaPage({ params, searchParams }: Pag
     : null
 
   if (!data) {
+    // D7: un link ?version=N puede apuntar a una versión que se retiró. Estado propio, no un error.
+    if (sp.version && vigente !== null) {
+      return (
+        <div className="mx-auto max-w-2xl px-6 py-24 text-center">
+          <p className="text-text-muted">La versión solicitada ya no está disponible.</p>
+          <p className="mt-4">
+            <Link className="underline" href={`/propuesta/${proyectoId}`}>Ver la propuesta vigente</Link>
+          </p>
+        </div>
+      )
+    }
     return (
       <div className="mx-auto max-w-2xl px-6 py-24 text-center">
         <p className="text-text-muted">Propuesta no encontrada.</p>

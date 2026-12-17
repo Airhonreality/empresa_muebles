@@ -1,5 +1,6 @@
 'use client'
 
+import { sumarMaterialesContractuales } from '@/lib/propuesta/totales-snapshot'
 import { useEffect, useState, type ReactElement } from 'react'
 import Image from 'next/image'
 import type { EspacioVariante, GrupoItem, ItemVariante } from '@/lib/data'
@@ -557,7 +558,7 @@ export function PropuestaPrintDocument({ data }: { data: PropuestaPublicaData })
   let moInst = 0
   espaciosActivos.forEach((esp) => {
     const contract = todosLosItems.filter((it) => it.varianteId === esp.id && !it.esReferencial)
-    materialesTotal += contract.reduce((s, it) => s + parseNum(it.totalLinea), 0)
+    materialesTotal += sumarMaterialesContractuales(contract)
     moDev += manoObraPorVariante[esp.id]?.dev ?? 0
     moEns += manoObraPorVariante[esp.id]?.ens ?? 0
     moInst += manoObraPorVariante[esp.id]?.inst ?? 0
@@ -679,7 +680,7 @@ export function PropuestaPrintDocument({ data }: { data: PropuestaPublicaData })
         const items = todosLosItems.filter((it) => it.varianteId === esp.id)
         const contractuales = items.filter((it) => !it.esReferencial)
         const gruposDelEspacio = gruposItem.filter((g) => g.espacioVarianteId === esp.id)
-        const espMateriales = contractuales.reduce((s, it) => s + parseNum(it.totalLinea), 0)
+        const espMateriales = sumarMaterialesContractuales(contractuales)
         const montosEsp = manoObraPorVariante[esp.id] ?? { dev: 0, ens: 0, inst: 0, total: 0 }
         const espMo = montosEsp.total
         const espSubtotal = espMateriales + espMo

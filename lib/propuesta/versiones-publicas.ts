@@ -6,8 +6,7 @@
 import { eq } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
-import { calcularTotalSnapshot, type SnapshotComparable } from './diff-versiones'
-import { filtrarSnapshotPublico, type SnapshotPublicoLegible } from './snapshot-publico'
+import { totalDeSnapshot } from './totales-snapshot'
 
 export interface VersionPublicaResumen {
   version: number
@@ -15,15 +14,6 @@ export interface VersionPublicaResumen {
   publicadaEn: string
   /** Total de la propuesta tal como se muestra al cliente. null si el snapshot no se puede interpretar. */
   total: number | null
-}
-
-function totalDeSnapshot(snapshotJson: unknown): number | null {
-  try {
-    const publico = filtrarSnapshotPublico(snapshotJson as SnapshotPublicoLegible)
-    return calcularTotalSnapshot(publico as SnapshotComparable).total
-  } catch {
-    return null
-  }
 }
 
 /** Versiones publicadas del proyecto, orden ascendente. Vacío si nunca se publicó. */

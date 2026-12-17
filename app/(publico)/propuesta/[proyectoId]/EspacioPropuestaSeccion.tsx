@@ -1,5 +1,6 @@
 'use client'
 
+import { sumarMaterialesContractuales } from '@/lib/propuesta/totales-snapshot'
 import { urlsDe } from '@/lib/imagen/persistencia';
 import { useMemo, useState } from 'react'
 import Image from 'next/image'
@@ -288,13 +289,11 @@ export function EspacioPropuestaSeccion({
   const acabadosEspacio = acabados[varianteActual.id] ?? []
 
   const totalAmbiente = (esp: EspacioVariante): number => {
-    const mat = items
-      .filter((it) => it.varianteId === esp.id && !it.esReferencial)
-      .reduce((s, it) => s + parseNum(it.totalLinea), 0)
+    const mat = sumarMaterialesContractuales(items.filter((it) => it.varianteId === esp.id))
     return mat + (manoObra[esp.id]?.total ?? 0)
   }
 
-  const espMateriales = contractuales.reduce((s, it) => s + parseNum(it.totalLinea), 0)
+  const espMateriales = sumarMaterialesContractuales(contractuales)
   const espMo = manoObra[varianteActual.id]?.total ?? 0
   const espSubtotal = espMateriales + espMo
 

@@ -439,11 +439,36 @@ export type VersionPropuestaPublica = Omit<PropuestaVersion, 'nombre' | 'publica
 
 // Elimina una versión puntual (2026-09-11, control de versiones amigable): las versiones de
 // prueba pueden contaminar el histórico que ve el cliente final — se permite retirarlas. No
-// reescribe ninguna otra fila (insert-only sigue intacto para las que quedan); "la vigente"
-// vuelve a ser MAX(version) de lo que sobreviva (DP6), o el fallback en vivo si se borran todas.
+// reescribe ninguna otra fila (insert-only sigue intacto para las que quedan). La vigente (MAX(version))
+// no se puede borrar (D7, ver abajo).
+// D7 (misión fase 2): la versión vigente (la de MAX(version) del proyecto, la misma que muestra la página
+// pública sin ?version=) NUNCA se elimina: es lo que el cliente ve hoy. Para retirarla primero se publica una
+// versión nueva. La comprobación y el borrado van en una transacción para no retirar la vigente por error.
+// `codigo` viaja también en el mensaje: las acciones de Next no siempre conservan propiedades al cliente.
+class VersionVigenteNoEliminableError extends Error {
+  readonly codigo = 'VERSION_VIGENTE_NO_ELIMINABLE' as const
+  constructor(version: number) {
+    super(`No se puede eliminar la versión vigente (v${version}): es la más reciente publicada. Publica una versión nueva antes de retirar esta.`)
+    this.name = 'VersionVigenteNoEliminableError'
+  }
+}
+
 export const eliminarVersionPropuestaAction = protegerAccion({ permiso: "cotizador:escribir" }, async function eliminarVersionPropuestaAction(id: string): Promise<boolean> {
-  const eliminadas = await db.delete(s.propuestasVersiones).where(eq(s.propuestasVersiones.id, id)).returning()
-  return eliminadas.length > 0
+  return db.transaction(async (tx) => {
+    const [fila] = await tx
+      .select({ proyectoId: s.propuestasVersiones.proyectoId, version: s.propuestasVersiones.version })
+      .from(s.propuestasVersiones)
+      .where(eq(s.propuestasVersiones.id, id))
+      .limit(1)
+    if (!fila) return false
+    const [{ maxVersion }] = await tx
+      .select({ maxVersion: sql<number | null>`max(${s.propuestasVersiones.version})` })
+      .from(s.propuestasVersiones)
+      .where(eq(s.propuestasVersiones.proyectoId, fila.proyectoId))
+    if (fila.version === maxVersion) throw new VersionVigenteNoEliminableError(fila.version)
+    const eliminadas = await tx.delete(s.propuestasVersiones).where(eq(s.propuestasVersiones.id, id)).returning()
+    return eliminadas.length > 0
+  })
 });
 
 export interface EstadoPublicacionPropuesta {
