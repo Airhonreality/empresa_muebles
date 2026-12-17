@@ -53,7 +53,7 @@ async function main() {
 
     // 2) Confirmar: todas las filas por id, saldo ajustado en la transacción.
     const conf = await ejecutar('propuestas.confirmar', { id: (propuesta as { propuestaId: string }).propuestaId }, { sesion: SESION, superficie: 'mcp' }, deps)
-    assert.equal(conf.tipo, 'lectura')
+    assert.equal(conf.tipo, 'accion', 'propuestas.confirmar debe ser accion (decisión D1)')
     const salida = (conf as { salida: { estado: string; resultado: { filasInsertadas: number; movimientoIds: string[] }; sinCambios: boolean } }).salida
     assert.equal(salida.estado, 'ejecutada')
     assert.equal(salida.sinCambios, false)

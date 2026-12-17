@@ -10,6 +10,7 @@ import { cuentaFinancieraCrearSchema, movimientoEdicionSchema, movimientoManualS
 import { num } from './mappers'
 import type { CuentaFinanciera, ObligacionPendiente, EstadoObligacion, OrdenCompra, EstadoOrdenCompra, MovimientoFinanciero, MovimientoManualInput, MovimientoManualEdicionInput, Proveedor, ProveedorCuentaBancaria, Banco } from '../contracts'
 import { protegerAccion } from '@/lib/auth/accion'
+import { registrarMovimientoManual } from '@/lib/ops/movimientos-manuales'
 
 export const crearCuentaFinancieraAction = protegerAccion({ permiso: "finanzas:escribir" }, async function crearCuentaFinancieraAction(
   data: { id?: string; nombre: string; tipo: string; saldoInicial?: string; saldoActual?: string },
@@ -38,56 +39,8 @@ export const crearCuentaFinancieraAction = protegerAccion({ permiso: "finanzas:e
  *  Se permite saldo negativo a propósito (decisión de Supervisor 2026-10-17). */
 export const crearMovimientoManualAction = protegerAccion({ permiso: "finanzas:escribir" }, async function crearMovimientoManualAction(data: MovimientoManualInput): Promise<MovimientoFinanciero> {
   const validado = validarEntrada(movimientoManualSchema, data)
-  const esEntrada = validado.tipo === 'entrada'
-
-  return db.transaction(async (tx) => {
-    if (validado.id) {
-      const [existente] = await tx
-        .select()
-        .from(s.movimientosFinancieros)
-        .where(eq(s.movimientosFinancieros.id, validado.id))
-      if (existente) return existente as unknown as MovimientoFinanciero
-    }
-
-    const [cuenta] = await tx
-      .select()
-      .from(s.cuentasFinancieras)
-      .where(eq(s.cuentasFinancieras.id, validado.cuentaId))
-    if (!cuenta) throw new Error('La cuenta financiera no existe.')
-
-    const [movimiento] = await tx.insert(s.movimientosFinancieros).values({
-      ...(validado.id ? { id: validado.id } : {}),
-      fecha: validado.fecha,
-      descripcion: validado.descripcion,
-      tipo: esEntrada ? 'credito' : 'debito',
-      monto: validado.monto,
-      estado: 'asentado',
-      cuentaOrigenId: esEntrada ? null : cuenta.id,
-      cuentaDestinoId: esEntrada ? cuenta.id : null,
-      proyectoId: validado.proyectoId ?? null,
-      proveedorId: validado.proveedorId ?? null,
-      medioPago: null,
-      comprobanteUrl: validado.comprobanteUrl ?? null,
-    }).onConflictDoNothing({ target: s.movimientosFinancieros.id }).returning()
-
-    if (!movimiento) {
-      if (!validado.id) throw new Error('No se pudo registrar el movimiento.')
-      const [existente] = await tx
-        .select()
-        .from(s.movimientosFinancieros)
-        .where(eq(s.movimientosFinancieros.id, validado.id))
-      if (!existente) throw new Error('No se pudo registrar el movimiento.')
-      return existente as unknown as MovimientoFinanciero
-    }
-
-    await tx.update(s.cuentasFinancieras).set({
-      saldoActual: esEntrada
-        ? sql`${s.cuentasFinancieras.saldoActual} + ${validado.monto}::numeric`
-        : sql`${s.cuentasFinancieras.saldoActual} - ${validado.monto}::numeric`,
-    }).where(eq(s.cuentasFinancieras.id, cuenta.id))
-
-    return movimiento as unknown as MovimientoFinanciero
-  })
+  // La regla vive en lib/ops/movimientos-manuales.ts (compartida con el MCP, D4).
+  return db.transaction(async (tx) => (await registrarMovimientoManual(tx, validado)) as unknown as MovimientoFinanciero)
 });
 
 /** t-181: completa/corrige un movimiento ya registrado. No cambia tipo ni cuenta; si el

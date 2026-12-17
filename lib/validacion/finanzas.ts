@@ -18,7 +18,8 @@ const montoPositivoTexto = z
 
 const idNoVacio = z.string().trim().min(1, 'no puede estar vacío')
 const idOpcional = z.uuid().optional()
-const textoOpcional = z.string().nullable().optional()
+// Relación opcional (proyecto/proveedor): si viene, debe ser un UUID válido. Nunca texto libre.
+const idRelacionOpcional = z.uuid('debe ser un identificador UUID válido').nullable().optional()
 
 const fechaISO = z
   .string()
@@ -32,8 +33,8 @@ export const movimientoManualSchema = z
     descripcion: z.string().trim().min(1, 'no puede estar vacía').max(500, 'máximo 500 caracteres'),
     monto: montoPositivoTexto,
     cuentaId: idNoVacio,
-    proyectoId: textoOpcional,
-    proveedorId: textoOpcional,
+    proyectoId: idRelacionOpcional,
+    proveedorId: idRelacionOpcional,
     comprobanteUrl: z.string().trim().min(1).nullable().optional(),
   })
   .refine((v) => v.tipo === 'salida' || !v.proveedorId, {
@@ -48,8 +49,8 @@ export const movimientoEdicionSchema = z.object({
   fecha: fechaISO,
   descripcion: z.string().trim().min(1, 'no puede estar vacía').max(500, 'máximo 500 caracteres'),
   monto: montoPositivoTexto,
-  proyectoId: textoOpcional,
-  proveedorId: textoOpcional,
+  proyectoId: idRelacionOpcional,
+  proveedorId: idRelacionOpcional,
   comprobanteUrl: z.string().trim().min(1).nullable().optional(),
 })
 export type MovimientoEdicionValidado = z.infer<typeof movimientoEdicionSchema>

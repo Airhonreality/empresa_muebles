@@ -4,13 +4,14 @@
 // movimiento replica crearMovimientoManualAction: entrada = crédito a la cuenta, salida = débito; saldo ajustado
 // en la MISMA transacción de la confirmación.
 import { z } from 'zod'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import * as s from '@/lib/db/schema'
 import { definir } from '../definir'
 import type { Ejecutor } from '../repositorio'
 import { EntradaInvalida, NoEncontrado } from '../errores'
 import { sumarMontos } from '../dinero'
 import { movimientoManualSchema } from '../../validacion/finanzas'
+import { registrarMovimientoManual } from '../movimientos-manuales'
 import { formatoPesos } from './cotizacion-logica'
 import { leerTopesMovimientos } from '../topes-movimientos'
 
@@ -27,6 +28,14 @@ export const esquemaMovimiento = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'fecha AAAA-MM-DD')
     .refine((f) => new Date(`${f}T00:00:00Z`).toISOString().slice(0, 10) === f, 'fecha inexistente'),
   descripcion: z.string().trim().min(1, 'la descripción no puede estar vacía').max(200),
+  // D4: mismos campos y validación que el alta manual de la UI (movimientoManualSchema).
+  id: movimientoManualSchema.shape.id,
+  proyectoId: movimientoManualSchema.shape.proyectoId,
+  proveedorId: movimientoManualSchema.shape.proveedorId,
+  comprobanteUrl: movimientoManualSchema.shape.comprobanteUrl,
+}).refine((v) => v.tipo === 'salida' || !v.proveedorId, {
+  path: ['proveedorId'],
+  message: 'solo se puede asociar un proveedor a una salida',
 })
 
 /** Tope por movimiento leído de configuracion_asistente (topes_movimientos). Falla cerrado si falta. */
@@ -91,31 +100,8 @@ export const finanzasMovimientoRegistrar = definir({
   aplicar: async (payload, tx) => {
     const entrada = esquemaMovimiento.parse((payload as { entrada: unknown }).entrada)
     await verificarTope(tx, entrada.monto)
-    const cuenta = await buscarCuenta(tx, entrada.cuentaId)
-    if (!cuenta) throw new NoEncontrado('La cuenta indicada ya no existe.')
-    // Misma regla que crearMovimientoManualAction (lib/data/actions/f6.ts): entrada = crédito, salida = débito.
-    const esEntrada = entrada.tipo === 'entrada'
-    const [movimiento] = await tx
-      .insert(s.movimientosFinancieros)
-      .values({
-        fecha: entrada.fecha,
-        descripcion: entrada.descripcion,
-        tipo: esEntrada ? 'credito' : 'debito',
-        monto: entrada.monto,
-        estado: 'asentado',
-        cuentaOrigenId: esEntrada ? null : cuenta.id,
-        cuentaDestinoId: esEntrada ? cuenta.id : null,
-        medioPago: null,
-      })
-      .returning({ id: s.movimientosFinancieros.id })
-    await tx
-      .update(s.cuentasFinancieras)
-      .set({
-        saldoActual: esEntrada
-          ? sql`${s.cuentasFinancieras.saldoActual} + ${entrada.monto}::numeric`
-          : sql`${s.cuentasFinancieras.saldoActual} - ${entrada.monto}::numeric`,
-      })
-      .where(eq(s.cuentasFinancieras.id, cuenta.id))
+    // Regla compartida con la UI (crearMovimientoManualAction): lib/ops/movimientos-manuales.ts.
+    const movimiento = await registrarMovimientoManual(tx, entrada)
     return { movimientoId: movimiento.id }
   },
 })

@@ -8,12 +8,13 @@
 // La procedencia de cuentaId la verifica el núcleo (consume: ['cuentas']) antes de proponer.
 // Fuera de esta versión: proyecto, proveedor, cuentas múltiples en un lote y subida de archivos.
 import { z } from 'zod'
-import { and, eq, inArray, ne, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, ne, or } from 'drizzle-orm'
 import * as s from '@/lib/db/schema'
 import { definir } from '../definir'
 import type { Ejecutor } from '../repositorio'
 import { EntradaInvalida, NoEncontrado } from '../errores'
 import { movimientoManualSchema } from '../../validacion/finanzas'
+import { registrarMovimientoManual } from '../movimientos-manuales'
 import { formatoPesos } from './cotizacion-logica'
 import { leerTopesMovimientos } from '../topes-movimientos'
 
@@ -213,30 +214,16 @@ async function existentesEnCuenta(ex: Ejecutor, cuentaId: string, fechas: readon
   return filas.map((f) => ({ fecha: f.fecha, tipo: f.tipo === 'credito' ? 'entrada' : 'salida', monto: String(f.monto) }))
 }
 
-/** Inserta un movimiento y ajusta el saldo, en la transacción recibida. Misma regla que movimiento_registrar. */
+/** Inserta un movimiento y ajusta el saldo, en la transacción recibida. Regla compartida con la UI y el MCP
+ *  (registrarMovimientoManual, lib/ops/movimientos-manuales.ts). Sin id: no hay idempotencia por id en el lote. */
 async function insertarMovimiento(tx: Ejecutor, cuentaId: string, f: FilaLote): Promise<string> {
-  const esEntrada = f.tipo === 'entrada'
-  const [movimiento] = await tx
-    .insert(s.movimientosFinancieros)
-    .values({
-      fecha: f.fecha,
-      descripcion: componerDescripcion(f),
-      tipo: esEntrada ? 'credito' : 'debito',
-      monto: f.monto,
-      estado: 'asentado',
-      cuentaOrigenId: esEntrada ? null : cuentaId,
-      cuentaDestinoId: esEntrada ? cuentaId : null,
-      medioPago: null,
-    })
-    .returning({ id: s.movimientosFinancieros.id })
-  await tx
-    .update(s.cuentasFinancieras)
-    .set({
-      saldoActual: esEntrada
-        ? sql`${s.cuentasFinancieras.saldoActual} + ${f.monto}::numeric`
-        : sql`${s.cuentasFinancieras.saldoActual} - ${f.monto}::numeric`,
-    })
-    .where(eq(s.cuentasFinancieras.id, cuentaId))
+  const movimiento = await registrarMovimientoManual(tx, {
+    tipo: f.tipo,
+    fecha: f.fecha,
+    descripcion: componerDescripcion(f),
+    monto: f.monto,
+    cuentaId,
+  })
   return movimiento.id
 }
 

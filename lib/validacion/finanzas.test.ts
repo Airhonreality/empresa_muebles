@@ -34,20 +34,20 @@ test('movimientoManualSchema: acepta entrada con proyecto y sin proveedor', () =
     ...base,
     tipo: 'entrada',
     proveedorId: null,
-    proyectoId: 'proj-1',
+    proyectoId: '7f1c2a9e-4b3d-4e8f-9a1b-2c3d4e5f6a7b',
   })
   assert.equal(r.tipo, 'entrada')
-  assert.equal(r.proyectoId, 'proj-1')
+  assert.equal(r.proyectoId, '7f1c2a9e-4b3d-4e8f-9a1b-2c3d4e5f6a7b')
 })
 
 test('movimientoManualSchema: acepta salida con proveedor', () => {
-  const r = validarEntrada(movimientoManualSchema, { ...base, proveedorId: 'prov-1' })
-  assert.equal(r.proveedorId, 'prov-1')
+  const r = validarEntrada(movimientoManualSchema, { ...base, proveedorId: 'b3e9d1f2-6c4a-4d7b-8e2f-1a9c5d3e7b60' })
+  assert.equal(r.proveedorId, 'b3e9d1f2-6c4a-4d7b-8e2f-1a9c5d3e7b60')
 })
 
 test('movimientoManualSchema: rechaza proveedor en una entrada', () => {
   fallaCon(
-    () => validarEntrada(movimientoManualSchema, { ...base, tipo: 'entrada', proveedorId: 'prov-1' }),
+    () => validarEntrada(movimientoManualSchema, { ...base, tipo: 'entrada', proveedorId: 'b3e9d1f2-6c4a-4d7b-8e2f-1a9c5d3e7b60' }),
     'solo se puede asociar un proveedor a una salida',
   )
 })
