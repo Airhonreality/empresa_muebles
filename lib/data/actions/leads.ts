@@ -16,7 +16,7 @@ import { validarEntrada } from '@/lib/validacion/validar'
 import type { Cliente, Lead } from '../contracts'
 import { registrarConversionOfflineDeContrato } from '../conversion-offline'
 import { protegerAccion } from '@/lib/auth/accion'
-import { motivoTransicionLeadInvalida } from '@/lib/modules/comercial/leads'
+import { etapaTrasAsociar } from '@/lib/modules/comercial/leads'
 import { resolverClienteDeLead } from '../leads-cliente'
 
 const asociarSchema = z.object({
@@ -71,27 +71,22 @@ export const asociarLeadAClienteAction = protegerAccion({ permiso: "comercial:es
     }
   }
 
-  // Etapa: cada movimiento se valida con la matriz de lib/modules/comercial/leads.ts (D8b).
-  // - Con contrato, el destino es contrato_firmado. Si la matriz no lo permite desde la etapa actual
-  //   (p. ej. descartado o nuevo_lead), se rechaza la escritura completa: nada se modifica.
-  // - Solo con proyecto, el destino es cotizado. Es opcional: si la matriz no lo permite desde la
-  //   etapa actual, la etapa se queda como está.
-  let etapa = leadActual.etapa
-  if (contratoId) {
-    const motivo = motivoTransicionLeadInvalida(leadActual.etapa, 'contrato_firmado')
-    if (motivo) throw new Error(`No se puede asociar el contrato: ${motivo}`)
-    etapa = 'contrato_firmado'
-  } else if (proyectoId && etapa !== 'cotizado' && motivoTransicionLeadInvalida(etapa, 'cotizado') === null) {
-    etapa = 'cotizado'
-  }
+  // Etapa: reglas de lib/modules/comercial/leads.ts (`etapaTrasAsociar`). Sin matriz: el contrato
+  // firmado manda desde cualquier etapa (incluida descartado), y el proyecto solo lleva a cotizado
+  // a un lead que todavía no tiene cotización.
+  const proyectoFinal = proyectoId ?? leadActual.proyectoId
+  const etapa = etapaTrasAsociar(leadActual.etapa, { conContrato: contratoId !== null, conProyecto: proyectoId != null })
+  const cambio =
+    clienteId !== leadActual.clienteId || proyectoFinal !== leadActual.proyectoId || etapa !== leadActual.etapa
 
+  // updated_at solo se mueve si algo cambió: reescribirlo reinicia el reloj de silencio del detector.
   const [actualizado] = await db
     .update(s.leads)
     .set({
       clienteId,
-      proyectoId: proyectoId ?? leadActual.proyectoId,
+      proyectoId: proyectoFinal,
       etapa,
-      updatedAt: new Date().toISOString(),
+      ...(cambio ? { updatedAt: new Date().toISOString() } : {}),
     })
     .where(eq(s.leads.id, leadId))
     .returning()

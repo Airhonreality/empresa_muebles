@@ -20,7 +20,7 @@
 | D5 | Total de materiales en ficha | Excluye anulados, referenciales e inactivos (regla canónica `lib/ops/entidades/cotizacion.ts`). |
 | D6 | Transición de estado de proyecto | Se valida con `transiciones_proyecto` en todas las rutas que cambian estado. |
 | D7 | Eliminar versión pública | No se puede eliminar la versión vigente. |
-| D8 | Lead → cliente | Deduplica por teléfono; `contrato_firmado` no sale de `descartado`. |
+| D8 | Lead → cliente | Deduplica por teléfono. (La parte "`contrato_firmado` no sale de `descartado`" queda SUPERADA por "Reglas de lead (decisión 2026-12-17)".) |
 | D9 | Propuestas pendientes | Solo listar las no vencidas (`venceEn > ahora`). |
 | D10 | Higiene | Arreglar fixture de migraciones; excluir `playwright/.cache` del lint; registrar suite de finanzas; SKU de prueba sin riesgo de medianoche. |
 
@@ -41,3 +41,13 @@
 
 ## Pendiente de decisión del orquestador
 _(vacío)_
+
+## Reglas de lead (decisión 2026-12-17)
+
+Reemplaza la fila D8 de la tabla de decisiones ("contrato_firmado no sale de descartado"). Contexto: `descartado` = el lead no califica (zona, tipo de proyecto, no-show). Es una etiqueta que pone una persona, no un estado terminal. La etapa es una etiqueta de seguimiento, no una máquina de estados.
+
+- **R1. Movimientos manuales libres.** Cualquier etapa a cualquier etapa. Se eliminó la matriz `TRANSICIONES_LEAD` (y `transicionLeadValida`, `motivoTransicionLeadInvalida`, sus tests). La asociación ya no rechaza por etapa.
+- **R2. Firma de contrato manda.** Si el lead tiene contrato firmado, su etapa pasa a `contrato_firmado` desde cualquier etapa, incluida `descartado`. El evento de Ads se encola solo con gclid/wbraid/gbraid y es idempotente por (lead, contrato). Un lead ya en `contrato_firmado` no reescribe `updated_at`.
+- **R3. `descartado` fuera del detector.** `evaluarRiesgoLead` devuelve `null` para `descartado`. Si vuelve a `cotizado`, entra de nuevo. Nota: el detector no tiene llamadores de producción y el parámetro `lead_cotizado_silencio_horas` no se lee en ningún lado (el umbral 48 h está fijo en `UMBRALES_RIESGO_LEAD`). Pendiente de cableado, fuera de este cambio.
+- **R4. Matriz eliminada.** `LEAD_ETAPAS` y `esLeadEtapa` se mantienen (espejo del enum de BD; sin cambios de enum ni migraciones). `ETAPAS_TERMINALES_LEAD` también se eliminó: ya no existen etapas terminales.
+- **R5. Única regla condicional conservada al asociar:** `etapaTrasAsociar` (lib/modules/comercial/leads.ts). Asociar un proyecto lleva el lead a `cotizado` desde cualquier etapa, incluida `descartado`: una cotización hecha para el lead es un hecho y deja de estar descartado. Nunca degrada `contrato_firmado`. (Corregido el mismo día: la versión anterior dejaba un descartado sin mover.)

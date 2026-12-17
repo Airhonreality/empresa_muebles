@@ -9,17 +9,16 @@
 import { and, desc, eq } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
-import { motivoTransicionLeadInvalida } from '@/lib/modules/comercial/leads'
 
 /**
- * Encola `contrato_firmado` para el lead que originó el proyecto del contrato.
+ * Marca `contrato_firmado` en el lead que originó el proyecto del contrato, desde cualquier etapa
+ * (incluida `descartado`: un lead descartado que firma es cliente real).
  *
- * Solo escribe si el lead tiene identificador de clic de Google: un lead orgánico no se puede
- * subir a Ads. Es idempotente por (lead, contrato), así que re-editar el contrato o re-asociar
- * la conversión no duplica el evento.
+ * Además encola el evento de conversión para Ads, pero solo si el lead tiene identificador de clic
+ * de Google (un lead orgánico no se puede subir a Ads). El evento es idempotente por (lead, contrato).
  *
- * Cualquier fallo acá NUNCA debe tumbar la firma del contrato ni la asociación: por eso el
- * error se registra y se devuelve `false`.
+ * Devuelve `true` solo si encoló un evento nuevo. Cualquier fallo acá NUNCA debe tumbar la firma del
+ * contrato ni la asociación: por eso el error se registra y se devuelve `false`.
  */
 export async function registrarConversionOfflineDeContrato(
   contrato: {
@@ -40,44 +39,44 @@ export async function registrarConversionOfflineDeContrato(
           .limit(1)
 
     if (!lead) return false
-    if (!lead.gclid && !lead.wbraid && !lead.gbraid) return false
 
-    const [existente] = await db
-      .select({ id: s.eventosConversionOffline.id })
-      .from(s.eventosConversionOffline)
-      .where(
-        and(
-          eq(s.eventosConversionOffline.leadId, lead.id),
-          eq(s.eventosConversionOffline.contratoId, contrato.id)
+    // Evento de Ads: solo con identificador de clic, y una sola vez por (lead, contrato).
+    let encolado = false
+    if (lead.gclid || lead.wbraid || lead.gbraid) {
+      const [existente] = await db
+        .select({ id: s.eventosConversionOffline.id })
+        .from(s.eventosConversionOffline)
+        .where(
+          and(
+            eq(s.eventosConversionOffline.leadId, lead.id),
+            eq(s.eventosConversionOffline.contratoId, contrato.id)
+          )
         )
-      )
-      .limit(1)
-    if (existente) return false
+        .limit(1)
+      if (!existente) {
+        await db.insert(s.eventosConversionOffline).values({
+          leadId: lead.id,
+          contratoId: contrato.id,
+          nombreEventoGoogle: 'contrato_firmado',
+          valorConversion: contrato.valorTotal ?? '0',
+          gclidUsado: lead.gclid ?? lead.wbraid ?? lead.gbraid,
+          hashedPhoneUsado: lead.hashedPhone,
+          estadoEnvio: 'pendiente',
+        })
+        encolado = true
+      }
+    }
 
-    await db.insert(s.eventosConversionOffline).values({
-      leadId: lead.id,
-      contratoId: contrato.id,
-      nombreEventoGoogle: 'contrato_firmado',
-      valorConversion: contrato.valorTotal ?? '0',
-      gclidUsado: lead.gclid ?? lead.wbraid ?? lead.gbraid,
-      hashedPhoneUsado: lead.hashedPhone,
-      estadoEnvio: 'pendiente',
-    })
-
-    // La etapa avanza solo si la matriz de lib/modules/comercial/leads.ts lo permite (D8b): un lead
-    // descartado no vuelve a contrato_firmado. El evento de conversión ya quedó encolado: el contrato
-    // firmado es un hecho aunque la etapa no se mueva.
-    const motivo = motivoTransicionLeadInvalida(lead.etapa, 'contrato_firmado')
-    if (motivo === null && lead.etapa !== 'contrato_firmado') {
+    // Etapa: contrato firmado manda desde cualquier etapa, incluida descartado (un lead descartado
+    // que firma es cliente real). Con ya en contrato_firmado no se reescribe updated_at.
+    if (lead.etapa !== 'contrato_firmado') {
       await db
         .update(s.leads)
         .set({ etapa: 'contrato_firmado', updatedAt: new Date().toISOString() })
         .where(eq(s.leads.id, lead.id))
-    } else if (motivo) {
-      console.warn(`Conversión offline encolada sin mover la etapa del lead ${lead.id}: ${motivo}`)
     }
 
-    return true
+    return encolado
   } catch (error) {
     console.error('No se pudo encolar la conversión offline del contrato:', error)
     return false

@@ -1,11 +1,10 @@
 // Prueba de integración de la conversión offline de contrato firmado (t-188/t-189, WS6 / D8).
-// Cubre lib/data/conversion-offline.ts contra Postgres efímero real:
+// Cubre lib/data/conversion-offline.ts contra Postgres efímero real (reglas de etapa, decisión 2026-12-17):
 //  - cotizado con clic de Google -> contrato_firmado: encola el evento y mueve la etapa;
-//  - re-ejecutar la misma conversión es idempotente (no duplica el evento, no mueve nada más);
-//  - descartado -> contrato_firmado: la etapa NO se mueve (matriz D8b). El evento SÍ queda encolado:
-//    es el diseño actual (un contrato firmado es un hecho aunque la etapa no avance) y lo fija también
-//    lib/data/__pruebas__/leads-cliente.integracion.ts. Ver nota en el caso.
-//  - lead sin identificador de clic: no encola nada.
+//  - re-ejecutar la misma conversión es idempotente: no duplica el evento y la etapa ya no se reescribe;
+//  - descartado con clic -> contrato_firmado: encola el evento Y mueve la etapa (un lead descartado que
+//    firma es cliente real). Lo fija también lib/data/__pruebas__/leads-cliente.integracion.ts;
+//  - lead orgánico (sin clic): no encola evento, pero la etapa sí pasa a contrato_firmado.
 // Base efímera: npm run test:integracion (lo orquesta scripts/test-integracion.ts), o PRUEBA_INT_DATABASE_URL.
 import assert from 'node:assert/strict'
 import postgres from 'postgres'
@@ -65,22 +64,27 @@ async function main() {
     assert.equal(await eventosDe(cotizado), 1, 'queda un solo evento para (lead, contrato)')
     assert.equal(await etapaDe(cotizado), 'contrato_firmado')
 
-    // ── Descartado: la etapa no sale de descartado (D8b) ──
-    // Nota: el evento sí se encola (diseño actual, ver cabecera). Lo que este caso garantiza es que la etapa no cambia.
+    // ── Descartado con clic: contrato firmado manda desde cualquier etapa ──
     const ctr2 = await contrato('PRUEBA-CONV-2')
     const descartado = await lead('Beto descartado', 'descartado', 'gclid-conv-2')
-    assert.equal(await llamar(ctr2, descartado), true, 'el evento se encola aunque la etapa no se mueva')
-    assert.equal(await etapaDe(descartado), 'descartado', 'descartado -> contrato_firmado no ocurre')
+    assert.equal(await llamar(ctr2, descartado), true, 'descartado con clic encola el evento')
+    assert.equal(await etapaDe(descartado), 'contrato_firmado', 'descartado -> contrato_firmado sí ocurre')
     assert.equal(await eventosDe(descartado), 1)
 
-    // ── Sin identificador de clic: nada que subir a Ads ──
+    // ── Sin identificador de clic: no hay evento para Ads, pero la etapa sí avanza ──
     const ctr3 = await contrato('PRUEBA-CONV-3')
     const organico = await lead('Carla orgánica', 'cotizado', null)
-    assert.equal(await llamar(ctr3, organico), false, 'lead orgánico no encola')
-    assert.equal(await eventosDe(organico), 0)
-    assert.equal(await etapaDe(organico), 'cotizado', 'lead orgánico no cambia de etapa')
+    assert.equal(await llamar(ctr3, organico), false, 'lead orgánico no encola evento')
+    assert.equal(await eventosDe(organico), 0, 'orgánico: ningún evento de Ads')
+    assert.equal(await etapaDe(organico), 'contrato_firmado', 'orgánico firmado sí pasa a contrato_firmado')
 
-    console.log('ok   conversion-offline: cotizado avanza, idempotente, descartado no mueve etapa, orgánico no encola')
+    // ── Lead ya firmado: la etapa no se reescribe ni se toca updated_at ──
+    const [antes] = await raw<{ updated_at: string }[]>`SELECT updated_at::text AS updated_at FROM leads WHERE id = ${organico}`
+    assert.equal(await llamar(ctr3, organico), false, 'repetir no encola de nuevo')
+    const [despues] = await raw<{ updated_at: string }[]>`SELECT updated_at::text AS updated_at FROM leads WHERE id = ${organico}`
+    assert.equal(despues.updated_at, antes.updated_at, 'lead ya firmado: updated_at no se reescribe')
+
+    console.log('ok   conversion-offline: cotizado avanza, idempotente, descartado con clic avanza y encola, orgánico avanza sin evento')
   } finally {
     if (acciones) await acciones.cerrar()
     await raw.end()

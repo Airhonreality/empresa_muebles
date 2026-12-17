@@ -1,4 +1,4 @@
-// Lógica de la fila `leads`: matriz de transiciones y detección de riesgo comercial.
+// Lógica de la fila `leads`: reglas de etapa y detección de riesgo comercial.
 // Funciones puras: no dependen del store ni del reloj real (el instante entra por parámetro),
 // se testean en aislamiento con `npx tsx lib/modules/comercial/leads.test.ts`.
 //
@@ -10,6 +10,11 @@
 // Estas funciones NO detectan el silencio por sí solas (eso requiere los mensajes de WhatsApp,
 // ver arnes/lineas/respuesta_cliente/plan_respuesta_cliente.md). Lo que hacen es acotar la pregunta: una vez que
 // la etapa avance, el lead en riesgo se detecta por reloj en vez de por lectura de texto.
+//
+// Reglas de etapa vigentes (decisión 2026-12-17, ver docs/mision_fase2.md "Reglas de lead"):
+// la etapa es una etiqueta de seguimiento, no una máquina de estados. No hay matriz de transiciones:
+// un movimiento manual puede ir de cualquier etapa a cualquier etapa. Lo que sí se fuerza son los
+// hechos: contrato firmado y asociación con proyecto (ver `etapaTrasAsociar`).
 
 /** Espejo 1:1 del enum `estado_lead` de lib/db/schema.ts. */
 export const LEAD_ETAPAS = [
@@ -27,41 +32,21 @@ export function esLeadEtapa(valor: unknown): valor is LeadEtapa {
   return typeof valor === 'string' && (LEAD_ETAPAS as readonly string[]).includes(valor)
 }
 
-/** Estados sin salida: no se transicionan, y un lead aquí ya no se monitorea. */
-export const ETAPAS_TERMINALES_LEAD: readonly LeadEtapa[] = ['contrato_firmado', 'descartado']
-
 /**
- * Matriz por defecto. Es el mismo criterio del kanban comercial (`transiciones_proyecto`):
- * se puede sobreescribir por parámetro con `normalizarMatrizTransiciones`.
- *
- * `cotizado → descartado` está permitido a propósito: es la transición que usó el incidente de
- * Chía. Si no existiera, el lead que se perdió quedaría atrapado en `cotizado` para siempre y
- * el detector de silencio lo seguiría marcando como crítico. Descartar un lead es una decisión
- * comercial legítima y tiene que poder registrarse aunque duela.
+ * Etapa que deja la asociación lead ↔ proyecto (acción `asociarLeadAClienteAction`).
+ *  - Con contrato del proyecto: `contrato_firmado`, desde cualquier etapa, incluida `descartado`
+ *    (un lead descartado que firma es un cliente real).
+ *  - Solo con proyecto: `cotizado` desde cualquier etapa que no sea `contrato_firmado`. Una cotización
+ *    hecha para el lead es un hecho: deja de estar descartado. Nunca degrada un contrato firmado.
+ *  - En cualquier otro caso la etapa no cambia.
  */
-export const TRANSICIONES_LEAD: Record<LeadEtapa, LeadEtapa[]> = {
-  nuevo_lead: ['contactado', 'descartado'],
-  contactado: ['asesoria_agendada', 'cotizado', 'descartado'],
-  asesoria_agendada: ['cotizado', 'descartado'],
-  cotizado: ['contrato_firmado', 'descartado'],
-  contrato_firmado: [],
-  descartado: [],
-}
-
-export function transicionLeadValida(actual: string, destino: string, matriz: Record<string, string[]> = TRANSICIONES_LEAD): boolean {
-  return (matriz[actual] ?? []).includes(destino)
-}
-
-/**
- * Para las escrituras que mueven `leads.etapa` (asociación, conversión de contrato): devuelve `null`
- * si la transición es válida o no cambia nada, y un motivo legible si no lo es. Las acciones lo usan
- * para rechazar la escritura antes de tocar la base.
- */
-export function motivoTransicionLeadInvalida(actual: string, destino: LeadEtapa, matriz: Record<string, string[]> = TRANSICIONES_LEAD): string | null {
-  if (!esLeadEtapa(actual)) return `Etapa de lead desconocida: ${actual}.`
-  if (actual === destino) return null
-  if (transicionLeadValida(actual, destino, matriz)) return null
-  return `El lead está en "${actual}" y no puede pasar a "${destino}".`
+export function etapaTrasAsociar(
+  actual: LeadEtapa,
+  vinculo: { conContrato: boolean; conProyecto: boolean },
+): LeadEtapa {
+  if (vinculo.conContrato) return 'contrato_firmado'
+  if (vinculo.conProyecto && actual !== 'contrato_firmado') return 'cotizado'
+  return actual
 }
 
 // ── Detección de riesgo ────────────────────────────────────────────────────────
@@ -127,6 +112,10 @@ export function evaluarRiesgoLead(
   umbrales: UmbralesRiesgoLead = UMBRALES_RIESGO_LEAD,
 ): RiesgoLead | null {
   if (!esLeadEtapa(lead.etapa)) return null
+
+  // `descartado` es una etiqueta de seguimiento (no califica), no un estado vivo: nunca entra al
+  // detector. Si el lead vuelve a `cotizado`, la regla 1 lo vuelve a evaluar desde ese momento.
+  if (lead.etapa === 'descartado') return null
 
   if (lead.etapa === 'cotizado') {
     const horas = horasDesde(lead.updatedAt, ahoraIso)

@@ -1,4 +1,4 @@
-// Prueba de integración de leads -> cliente (D8a) y de la matriz de etapa en asociación y conversión (D8b).
+// Prueba de integración de leads -> cliente (D8a) y de las reglas de etapa en asociación y conversión (D8b, decisión 2026-12-17).
 // Base efímera. Correr: PRUEBA_INT_DATABASE_URL=<postgres efímero> npx tsx lib/data/__pruebas__/leads-cliente.integracion.ts
 // Los módulos de aplicación leen DATABASE_URL al cargarse: se fija la base efímera ANTES de importarlos.
 import assert from 'node:assert/strict'
@@ -84,12 +84,14 @@ async function main() {
       const leadNuevo = await lead('Nico nuevo', '573100000005', 'nuevo_lead')
       const leadContactado = await lead('Lu contactada', '573100000006', 'contactado')
 
+      // Asociar un proyecto (cotización hecha) reactiva un descartado: ya no es un lead descartado.
       const enDescartado = await acciones.asociarLeadAClienteAction({ leadId: leadDescartado, clienteId: cB.id, proyectoId: proyectoB })
-      assert.equal(enDescartado?.etapa, 'descartado', 'asociar no saca de descartado')
+      assert.equal(enDescartado?.etapa, 'cotizado', 'asociar un proyecto a un descartado lo pasa a cotizado')
       assert.equal(enDescartado?.clienteId, cB.id, 'el enlace de cliente sí se guarda')
 
+      // Sin matriz: nuevo_lead -> cotizado directo, sin pasar por contactado.
       const enNuevo = await acciones.asociarLeadAClienteAction({ leadId: leadNuevo, clienteId: cB.id, proyectoId: proyectoB })
-      assert.equal(enNuevo?.etapa, 'nuevo_lead', 'nuevo_lead no salta a cotizado: la matriz exige contactado antes')
+      assert.equal(enNuevo?.etapa, 'cotizado', 'nuevo_lead -> cotizado directo es válido (sin matriz)')
 
       const enContactado = await acciones.asociarLeadAClienteAction({ leadId: leadContactado, clienteId: cB.id, proyectoId: proyectoB })
       assert.equal(enContactado?.etapa, 'cotizado', 'contactado -> cotizado sí es válido')
@@ -99,15 +101,16 @@ async function main() {
       const [ctr] = await raw<{ id: string }[]>`INSERT INTO contratos (proyecto_id, codigo_contrato, valor_total) VALUES (${proyectoB}, 'PRUEBA-WS6-CTR-1', 1000000) RETURNING id`
       const leadDescartadoGclid = await lead('Dani con clic', '573100000007', 'descartado', 'gclid-prueba-1')
       await raw`UPDATE leads SET proyecto_id = ${proyectoB} WHERE id = ${leadDescartadoGclid}`
+      // Descartado con clic: un contrato firmado manda desde cualquier etapa. Encola el evento y mueve la etapa.
       const encolado = await conversion.registrarConversionOfflineDeContrato(
         { id: ctr.id, proyectoId: proyectoB, valorTotal: '1000000' },
         leadDescartadoGclid,
       )
-      assert.equal(encolado, true, 'la conversión se encola aunque la etapa no se mueva')
+      assert.equal(encolado, true, 'la conversión de un descartado con clic se encola')
       const [{ n: eventos }] = await raw<{ n: number }[]>`SELECT count(*)::int AS n FROM eventos_conversion_offline WHERE lead_id = ${leadDescartadoGclid}`
       assert.equal(eventos, 1, 'queda un evento de conversión pendiente')
       const [etapaDescartado] = await raw<{ etapa: string }[]>`SELECT etapa::text AS etapa FROM leads WHERE id = ${leadDescartadoGclid}`
-      assert.equal(etapaDescartado.etapa, 'descartado', 'descartado -> contrato_firmado no ocurre')
+      assert.equal(etapaDescartado.etapa, 'contrato_firmado', 'descartado -> contrato_firmado sí ocurre (el lead firmó)')
 
       const leadCotizadoGclid = await lead('Eva con clic', '573100000008', 'cotizado', 'gclid-prueba-2')
       await raw`UPDATE leads SET proyecto_id = ${proyectoB} WHERE id = ${leadCotizadoGclid}`
@@ -118,17 +121,19 @@ async function main() {
       const [etapaCotizado] = await raw<{ etapa: string }[]>`SELECT etapa::text AS etapa FROM leads WHERE id = ${leadCotizadoGclid}`
       assert.equal(etapaCotizado.etapa, 'contrato_firmado', 'cotizado -> contrato_firmado sí ocurre')
 
-      // Asociación con el contrato real del proyecto: desde descartado se rechaza y no escribe nada.
+      // Asociación con el contrato real del proyecto: desde descartado también pasa a contrato_firmado.
       const leadDescartadoAsoc = await lead('Fer descartado', '573100000009', 'descartado')
-      await assert.rejects(
-        () => acciones.asociarLeadAClienteAction({ leadId: leadDescartadoAsoc, clienteId: cB.id, proyectoId: proyectoB }),
-        /No se puede asociar el contrato: .*descartado.*contrato_firmado/,
-      )
-      const [sinCambio] = await raw<{ etapa: string; cliente_id: string | null }[]>`SELECT etapa::text AS etapa, cliente_id FROM leads WHERE id = ${leadDescartadoAsoc}`
-      assert.equal(sinCambio.etapa, 'descartado', 'el rechazo no cambia la etapa')
-      assert.equal(sinCambio.cliente_id, null, 'el rechazo no enlaza el cliente')
+      const firmadoAsoc = await acciones.asociarLeadAClienteAction({ leadId: leadDescartadoAsoc, clienteId: cB.id, proyectoId: proyectoB })
+      assert.equal(firmadoAsoc?.etapa, 'contrato_firmado', 'descartado + contrato del proyecto -> contrato_firmado')
+      assert.equal(firmadoAsoc?.clienteId, cB.id, 'la asociación enlaza el cliente')
 
-      console.log('ok   leads-cliente: D8a (mismo cliente por teléfono en ambos caminos) y D8b (matriz en asociación y conversión)')
+      // Repetir la misma asociación en un lead ya firmado no reescribe updated_at (no reinicia el reloj).
+      const [antesRepetir] = await raw<{ updated_at: string }[]>`SELECT updated_at::text AS updated_at FROM leads WHERE id = ${leadDescartadoAsoc}`
+      await acciones.asociarLeadAClienteAction({ leadId: leadDescartadoAsoc, clienteId: cB.id, proyectoId: proyectoB })
+      const [despuesRepetir] = await raw<{ updated_at: string }[]>`SELECT updated_at::text AS updated_at FROM leads WHERE id = ${leadDescartadoAsoc}`
+      assert.equal(despuesRepetir.updated_at, antesRepetir.updated_at, 'repetir la asociación no toca updated_at')
+
+      console.log('ok   leads-cliente: D8a (mismo cliente por teléfono en ambos caminos) y D8b (reglas de etapa en asociación y conversión)')
     } finally {
       await dbClient.client.end()
     }

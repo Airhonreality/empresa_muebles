@@ -102,7 +102,7 @@ const PARAMETROS_BASE = [
     descripcion: 'Desfase (días) que dispara el check de los 15 días (E-59). V1 estimado ≥3 días.',
   },
   // par27-par33 (2026-10-01): mismas claves que lib/data/fixtures.ts. transiciones_lead (par26) se retiró:
-  // ningún código la leía; la matriz vive en TRANSICIONES_LEAD de lib/modules/comercial/leads.ts.
+  // ningún código la leía. Las reglas de etapa (sin matriz) viven en lib/modules/comercial/leads.ts.
   {
     clave: 'lead_cotizado_silencio_horas',
     grupo: 'comercial',

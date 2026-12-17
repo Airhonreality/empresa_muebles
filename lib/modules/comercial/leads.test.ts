@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict'
 import {
-  ETAPAS_TERMINALES_LEAD,
   LEAD_ETAPAS,
-  TRANSICIONES_LEAD,
   UMBRALES_RIESGO_LEAD,
   esLeadEtapa,
+  etapaTrasAsociar,
   evaluarRiesgoLead,
-  transicionLeadValida,
   type LeadParaEvaluar,
 } from './leads'
 
@@ -27,34 +25,32 @@ function lead(over: Partial<LeadParaEvaluar> = {}): LeadParaEvaluar {
 }
 
 function run(): void {
-  // --- Integridad de la matriz ----------------------------------------------
-  for (const etapa of LEAD_ETAPAS) {
-    assert.ok(Array.isArray(TRANSICIONES_LEAD[etapa]), `${etapa} tiene lista de destinos`)
-    for (const destino of TRANSICIONES_LEAD[etapa]) {
-      assert.ok(LEAD_ETAPAS.includes(destino), `${etapa} → ${destino} es una etapa real`)
-      assert.notEqual(destino, etapa, `${etapa} no se auto-transiciona`)
-    }
-  }
-  // Toda etapa terminal no tiene salida: si la tuviera, un lead descartado podría volver.
-  for (const etapa of ETAPAS_TERMINALES_LEAD) {
-    assert.deepEqual(TRANSICIONES_LEAD[etapa], [], `${etapa} es terminal`)
-  }
-
-  // --- transicionLeadValida --------------------------------------------------
-  assert.equal(transicionLeadValida('nuevo_lead', 'contactado'), true, 'camino normal')
-  assert.equal(transicionLeadValida('cotizado', 'contrato_firmado'), true, 'cierre de venta')
-  // El incidente de Chía se resolvió como `cotizado → descartada`. Si esto fuera inválido,
-  // el lead perdido quedaría atrapado y el detector lo marcaría crítico para siempre.
-  assert.equal(transicionLeadValida('cotizado', 'descartado'), true, 'pérdida registrable')
-  assert.equal(transicionLeadValida('nuevo_lead', 'contrato_firmado'), false, 'no salta etapas')
-  assert.equal(transicionLeadValida('contrato_firmado', 'cotizado'), false, 'terminal no sale')
-  assert.equal(transicionLeadValida('inventada', 'cotizado'), false, 'origen desconocido')
-  assert.equal(transicionLeadValida('cotizado', 'inventada'), false, 'destino desconocido')
-
-  // --- esLeadEtapa -----------------------------------------------------------
+  // --- esLeadEtapa: espejo del enum de BD -------------------------------------
+  assert.equal(LEAD_ETAPAS.length, 6, 'el enum tiene 6 etapas')
   assert.equal(esLeadEtapa('cotizado'), true, 'etapa válida')
+  assert.equal(esLeadEtapa('descartado'), true, 'descartado es una etapa válida')
   assert.equal(esLeadEtapa('en_revision'), false, 'estado de proyecto no es de lead')
   assert.equal(esLeadEtapa(null), false, 'null no es etapa')
+
+  // --- etapaTrasAsociar: sin matriz, movimientos libres ----------------------
+  // Asociar solo con proyecto: nuevo_lead pasa directo a cotizado (no hay que pasar por contactado).
+  assert.equal(etapaTrasAsociar('nuevo_lead', { conContrato: false, conProyecto: true }), 'cotizado', 'nuevo_lead -> cotizado directo')
+  assert.equal(etapaTrasAsociar('contactado', { conContrato: false, conProyecto: true }), 'cotizado', 'contactado -> cotizado')
+  assert.equal(etapaTrasAsociar('asesoria_agendada', { conContrato: false, conProyecto: true }), 'cotizado', 'asesoría -> cotizado')
+  assert.equal(etapaTrasAsociar('cotizado', { conContrato: false, conProyecto: true }), 'cotizado', 'ya cotizado no cambia')
+  // Una cotización hecha para un lead descartado lo reactiva a cotizado; un contrato firmado no se degrada.
+  assert.equal(etapaTrasAsociar('descartado', { conContrato: false, conProyecto: true }), 'cotizado', 'descartado con cotización vuelve a cotizado')
+  assert.equal(etapaTrasAsociar('contrato_firmado', { conContrato: false, conProyecto: true }), 'contrato_firmado', 'contrato firmado no se degrada')
+  assert.equal(etapaTrasAsociar('nuevo_lead', { conContrato: false, conProyecto: false }), 'nuevo_lead', 'sin proyecto no cambia')
+
+  // Contrato firmado manda desde cualquier etapa, incluida descartado.
+  for (const etapa of LEAD_ETAPAS) {
+    assert.equal(
+      etapaTrasAsociar(etapa, { conContrato: true, conProyecto: true }),
+      'contrato_firmado',
+      `${etapa} + contrato -> contrato_firmado`,
+    )
+  }
 
   // --- evaluarRiesgoLead: regla 1, la del incidente ---------------------------
   const enSilencio = evaluarRiesgoLead(
@@ -65,7 +61,7 @@ function run(): void {
   assert.equal(enSilencio?.regla, 'lead_cotizado_silencio_horas', 'dispara la regla 1')
   assert.equal(enSilencio?.horasTranscurridas, 49, 'horas redondeadas hacia abajo')
 
-  // Exactamente en el umbral todavía no es crítico (límite es inclusivo desde el umbral).
+  // Exactamente en el umbral ya es crítico (límite inclusivo).
   assert.equal(evaluarRiesgoLead(lead({ etapa: 'cotizado', updatedAt: horasAtras(48) }), AHORA)?.nivel, 'critico', 'en el umbral ya es crítico')
   assert.equal(evaluarRiesgoLead(lead({ etapa: 'cotizado', updatedAt: horasAtras(47) }), AHORA), null, '47 h todavía no')
 
@@ -75,6 +71,23 @@ function run(): void {
     evaluarRiesgoLead(lead({ etapa: 'cotizado', createdAt: horasAtras(200), updatedAt: horasAtras(2) }), AHORA),
     null,
     'silencio se cuenta desde updatedAt',
+  )
+
+  // --- descartado fuera del detector, y vuelve a entrar al cotizarse ----------
+  assert.equal(
+    evaluarRiesgoLead(lead({ etapa: 'descartado', updatedAt: horasAtras(500) }), AHORA),
+    null,
+    'descartado no entra al detector aunque lleve 500 h sin tocarse',
+  )
+  assert.equal(
+    evaluarRiesgoLead(lead({ etapa: 'descartado', createdAt: horasAtras(500), updatedAt: horasAtras(500) }), AHORA),
+    null,
+    'descartado tampoco cae en la regla de nuevo sin contacto',
+  )
+  assert.equal(
+    evaluarRiesgoLead(lead({ etapa: 'cotizado', updatedAt: horasAtras(60) }), AHORA)?.regla,
+    'lead_cotizado_silencio_horas',
+    'un descartado que vuelve a cotizado sí entra al detector',
   )
 
   // --- evaluarRiesgoLead: regla 2, contrato sin proyecto ----------------------
@@ -98,7 +111,6 @@ function run(): void {
   // --- no falsos positivos en etapas sanas ------------------------------------
   assert.equal(evaluarRiesgoLead(lead({ etapa: 'contactado' }), AHORA), null, 'contactado no es riesgo')
   assert.equal(evaluarRiesgoLead(lead({ etapa: 'asesoria_agendada' }), AHORA), null, 'asesoría agendada no es riesgo')
-  assert.equal(evaluarRiesgoLead(lead({ etapa: 'descartado' }), AHORA), null, 'descartado ya no se monitorea')
 
   // --- datos sucios no rompen -----------------------------------------------
   assert.equal(evaluarRiesgoLead(lead({ etapa: 'cotizado', updatedAt: 'no-fecha' }), AHORA), null, 'fecha inválida no inventa riesgo')
