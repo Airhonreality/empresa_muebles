@@ -25,7 +25,7 @@ function repoMemoria() {
   let n = 0
   const repo: RepositorioTokensMcp = {
     insertar: async (f) => {
-      const fila: FilaTokenMcp = { ...f, id: `tok-${++n}`, ultimoUsoEn: null, revocadoEn: null, dominios: null }
+      const fila: FilaTokenMcp = { ...f, id: `tok-${++n}`, ultimoUsoEn: null, revocadoEn: null }
       filas.push(fila)
       return { ...fila }
     },

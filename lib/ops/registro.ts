@@ -50,11 +50,6 @@ export function crearRegistro(ops: readonly OperacionDefinida[]): readonly Opera
   return Object.freeze([...ops])
 }
 
-/** ¿La operación cae dentro del alcance de dominios? `null` significa sin restricción adicional. */
-export function dentroDeAlcance(op: Pick<OperacionDefinida, 'dominio'>, dominiosPermitidos: readonly string[] | null | undefined): boolean {
-  return dominiosPermitidos == null || dominiosPermitidos.includes(op.dominio)
-}
-
 export function buscarOperacion(nombre: string, ops: readonly OperacionDefinida[] = OPERACIONES): OperacionDefinida | null {
   return ops.find((o) => o.nombre === nombre) ?? null
 }
@@ -65,8 +60,7 @@ export function operacionesDeDominio(
   sesion: SesionEmpleado | null,
   superficie: Superficie,
   ops: readonly OperacionDefinida[] = OPERACIONES,
-  dominiosPermitidos?: readonly string[] | null,
 ): OperacionDefinida[] {
-  return ops.filter((o) => o.dominio === dominio && dentroDeAlcance(o, dominiosPermitidos) && puedeEjecutar(sesion, o, superficie))
+  return ops.filter((o) => o.dominio === dominio && puedeEjecutar(sesion, o, superficie))
 }
 

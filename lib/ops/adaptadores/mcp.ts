@@ -1,7 +1,7 @@
 // lib/ops/adaptadores/mcp.ts
 // Adaptador MCP sobre el registro lib/ops (plan MCP axiomático §3.3, M3). Expone TRES herramientas fijas, con el
 // SDK oficial de MCP (McpServer.registerTool, API verificada en node_modules/@modelcontextprotocol/sdk 1.32.2):
-//   dominios()                               -> dominios que el token puede usar
+//   dominios()                               -> dominios que el rol del token puede usar
 //   operaciones(dominio)                     -> operaciones del dominio, con el JSON Schema de sus argumentos
 //   ejecutar(dominio, operacion, argumentos) -> lectura: datos; escritura: PROPUESTA (no se aplica hasta confirmar)
 // Este archivo NO conoce operaciones concretas: todo sale de lib/ops (lo compartido está en comun.ts).
@@ -9,7 +9,7 @@
 // Orden en cada petición HTTP (sin estado: un servidor MCP nuevo por petición):
 //   1. Bearer token: sin token, inválido, revocado, vencido o de usuario inactivo -> 401 (no se ejecuta nada).
 //   2. Límite de 60 peticiones por token y minuto -> 429 con Retry-After.
-//   3. El alcance de dominios del token (D-G) filtra lo que se lista y lo que se ejecuta.
+//   3. El rol del usuario del token (permisos, lib/auth/permisos.ts) filtra lo que se lista y lo que se ejecuta.
 import { z } from 'zod'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
@@ -41,7 +41,7 @@ const MENSAJE_NO_AUTORIZADO = 'Token MCP inválido, revocado o ausente.'
 const DOMINIO = z.string().trim().min(1).max(60)
 
 /** Construye el servidor MCP de una petición con sus tres herramientas, acotadas a la sesión y al token. */
-function construirServidor(sesion: SesionEmpleado, dominios: readonly string[] | null, deps: DepsAdaptadorMcp): McpServer {
+function construirServidor(sesion: SesionEmpleado, deps: DepsAdaptadorMcp): McpServer {
   const servidor = new McpServer({ name: 'veta-erp', version: '2.0.0' })
   const conversacion: { id: Promise<string> | null } = { id: null }
   const texto = (r: Resultado) => ({ isError: r.esError, content: [{ type: 'text' as const, text: r.texto }] })
@@ -53,7 +53,7 @@ function construirServidor(sesion: SesionEmpleado, dominios: readonly string[] |
   servidor.registerTool(
     'dominios',
     { description: 'Lista los dominios del ERP a los que tienes acceso. Empieza por aquí.' },
-    async () => texto(ok(JSON.stringify(dominiosVisibles(sesion, 'mcp', { dominios })))),
+    async () => texto(ok(JSON.stringify(dominiosVisibles(sesion, 'mcp', {})))),
   )
   servidor.registerTool(
     'operaciones',
@@ -61,7 +61,7 @@ function construirServidor(sesion: SesionEmpleado, dominios: readonly string[] |
       description: 'Lista las operaciones de un dominio, con su tipo y el JSON Schema de sus argumentos.',
       inputSchema: { dominio: DOMINIO.describe('Nombre del dominio devuelto por dominios.') },
     },
-    async ({ dominio }) => texto(ok(JSON.stringify(operacionesVisibles(dominio, sesion, 'mcp', { dominios })))),
+    async ({ dominio }) => texto(ok(JSON.stringify(operacionesVisibles(dominio, sesion, 'mcp', {})))),
   )
   servidor.registerTool(
     'ejecutar',
@@ -81,7 +81,7 @@ function construirServidor(sesion: SesionEmpleado, dominios: readonly string[] |
           argumentos,
           sesion,
           superficie: 'mcp',
-          alcance: { dominios },
+          alcance: {},
           nucleo: deps.nucleo,
           conversacion: conversacionDeLaPeticion,
         }),
@@ -123,7 +123,7 @@ export async function manejarMcpOps(request: Request, deps: DepsAdaptadorMcp): P
   const peticiones = await deps.limite.incrementar(alcance.tokenId, ventanaDeMinuto(deps.ahora()))
   if (peticiones > LIMITE_PETICIONES_POR_MINUTO) return respuesta429(segundosHastaSiguienteVentana(deps.ahora()))
 
-  const servidor = construirServidor(alcance.sesion, alcance.dominios, deps)
+  const servidor = construirServidor(alcance.sesion, deps)
   const transporte = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
   await servidor.connect(transporte)
   return transporte.handleRequest(request)

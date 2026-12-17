@@ -6,7 +6,7 @@ import { z } from 'zod'
 import type { SesionEmpleado } from '../../auth/session'
 import { MAX_CARACTERES_RESULTADO, acotarElementos } from '../limites'
 import { ejecutar, type DepsOps } from '../ejecutar'
-import { OPERACIONES, dentroDeAlcance } from '../registro'
+import { OPERACIONES } from '../registro'
 import { puedeEjecutar, type Superficie } from '../autorizar'
 import { ErrorOperacion } from '../errores'
 import type { OperacionDefinida } from '../definir'
@@ -23,11 +23,11 @@ export const ok = (texto: string): Resultado => ({ texto, esError: false })
 export const error = (texto: string): Resultado => ({ texto, esError: true })
 
 /**
- * Alcance de una lista o ejecución. `dominios` (token MCP) y `habilitadas` (configuración del asistente, por nombre
- * "dominio.operacion") solo pueden REDUCIR lo que el permiso y la superficie ya permiten. null/ausente = sin límite.
+ * Alcance de una lista o ejecución: `habilitadas` (configuración del asistente, por nombre "dominio.operacion")
+ * solo puede REDUCIR lo que el rol y la superficie ya permiten. null/ausente = sin límite.
+ * (El MCP no usa alcance: lo que ve y ejecuta cada token depende solo del rol de su usuario.)
  */
 export interface Alcance {
-  dominios?: readonly string[] | null
   habilitadas?: readonly string[] | null
 }
 
@@ -36,7 +36,6 @@ export function operacionesDelAlcance(sesion: SesionEmpleado, superficie: Superf
   return OPERACIONES.filter(
     (op) =>
       puedeEjecutar(sesion, op, superficie) &&
-      dentroDeAlcance(op, alcance.dominios) &&
       (alcance.habilitadas == null || alcance.habilitadas.includes(op.nombre)) &&
       (op.disponible?.(sesion) ?? true),
   )
@@ -111,7 +110,7 @@ export async function ejecutarOperacion(p: ParamsEjecutar): Promise<Resultado> {
     const r = await ejecutar(
       p.nombre,
       p.argumentos ?? {},
-      { sesion: p.sesion, superficie: p.superficie, conversacionId, dominiosPermitidos: p.alcance.dominios ?? null },
+      { sesion: p.sesion, superficie: p.superficie, conversacionId },
       p.nucleo,
     )
     if (r.tipo === 'escritura') {

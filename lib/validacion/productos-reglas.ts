@@ -18,6 +18,8 @@ export const MENSAJE_PRECIO_PUBLICO = 'El precio público debe ser mayor que cer
 export const MENSAJE_PRECIO_DIRECTO_NEGATIVO = 'El precio directo no puede ser negativo.'
 export const MENSAJE_PRECIO_DIRECTO_MAYOR = 'El precio directo no puede ser mayor que el precio público.'
 export const MENSAJE_STOCK_NEGATIVO = 'El stock no puede ser negativo.'
+/** R5 (t-139): publicar en la web exige precio público e imagen (o galería). Lo usan la acción y la UI. */
+export const MENSAJE_PUBLICAR_SIN_PRECIO_O_IMAGEN = 'Para publicar en la web el producto necesita precio público e imagen.'
 const MENSAJE_NO_NUMERICO = 'El valor debe ser un número.'
 
 /** Devuelve el primer motivo de rechazo en español, o null si los valores cumplen las reglas. */

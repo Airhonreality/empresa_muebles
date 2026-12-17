@@ -1,8 +1,8 @@
 // Flujo completo por el servidor MCP REAL (plan M3, pruebas obligatorias): HTTP de verdad (servidor Node local),
 // cliente oficial del SDK de MCP, token personal válido, base efímera con las migraciones reales.
 // Recorrido: clientes.buscar -> catalogo.productos_buscar -> cotizacion.crear_completa (propuesta) ->
-// propuestas.confirmar -> filas por id en base. Además: segunda confirmación no escribe; token revocado -> 401;
-// token con alcance de dominios no ejecuta fuera de su dominio.
+// propuestas.confirmar -> filas por id en base. Además: segunda confirmación no escribe; token revocado -> 401.
+// El alcance de un token lo da su rol (permisos), y eso se prueba en lib/ops/__pruebas__/mcp.test.ts.
 // La app (lib/ops/composicion.ts) lee DATABASE_URL al cargarse, así que la base efímera se fija ANTES de importarla.
 // Correr: npm run test:integracion (lo orquesta scripts/test-integracion.ts).
 import assert from 'node:assert/strict'
@@ -67,12 +67,12 @@ async function main() {
       return { ok: !r.isError, texto: r.content[0].text, json: r.isError ? null : JSON.parse(r.content[0].text) }
     }
 
-    // 0) Las herramientas fijas y el registro: tres herramientas, dominios del token.
+    // 0) Las herramientas fijas y el registro: tres herramientas, dominios según el rol del token.
     const herramientas = await cliente.listTools()
     assert.deepEqual(herramientas.tools.map((t) => t.name).sort(), ['dominios', 'ejecutar', 'operaciones'])
     const dom = await llamar('dominios', {})
     assert.ok(dom.ok && (dom.json as Array<{ dominio: string }>).some((d) => d.dominio === 'cotizacion'), 'el token ve el dominio cotizacion')
-    console.log('ok   tres herramientas fijas por el SDK real y dominios del token')
+    console.log('ok   tres herramientas fijas por el SDK real y dominios según el rol')
 
     // 1) Buscar cliente existente.
     const buscar = await llamar('ejecutar', { dominio: 'clientes', operacion: 'buscar', argumentos: { texto: 'garcia' } })
@@ -118,15 +118,6 @@ async function main() {
     const cuentaProyectos = await raw`SELECT count(*)::int AS n FROM proyectos WHERE nombre_proyecto = 'Cocina MCP'`
     assert.equal(cuentaProyectos[0].n, 1, 'confirmar dos veces deja una sola cotización')
     console.log('ok   confirmar dos veces: no-op')
-
-    // 6) Alcance por dominio: un token limitado a clientes no ejecuta cotización.
-    const limitado = await crearTokenMcp(SEMBRADO.usuario, 'solo clientes', depsTokens)
-    await raw`UPDATE tokens_mcp SET dominios = ${['clientes']} WHERE id = (SELECT id FROM tokens_mcp WHERE etiqueta = 'solo clientes')`
-    const cliente2 = await conectar(url, limitado.token)
-    const fuera = (await cliente2.callTool({ name: 'ejecutar', arguments: { dominio: 'finanzas', operacion: 'cuentas', argumentos: {} } })) as Texto
-    assert.equal(fuera.isError, true, 'ejecutar fuera del alcance del token se rechaza')
-    await cliente2.close()
-    console.log('ok   token con alcance de dominios: ejecutar fuera de alcance se rechaza')
 
     // 7) Token revocado: 401 en la siguiente llamada.
     const fila = await raw`SELECT id, usuario_id FROM tokens_mcp WHERE etiqueta = 'prueba m3'`

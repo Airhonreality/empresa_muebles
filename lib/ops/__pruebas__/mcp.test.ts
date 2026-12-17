@@ -1,6 +1,6 @@
 // Pruebas del adaptador MCP (lib/ops/adaptadores/mcp.ts) con repositorios en memoria. Cubren el orden de seguridad
-// de cada petición: 401 sin token, token vencido o revocado, límite 429, dominios filtrados por el alcance del token,
-// y ejecutar de una operación fuera de alcance. Las pruebas con base real están en m3-mcp.integracion.ts.
+// de cada petición: 401 sin token, token vencido o revocado, límite 429, dominios y operaciones filtrados por el
+// rol del usuario del token, y ejecutar fuera de su permiso. Las pruebas con base real están en m3-mcp.integracion.ts.
 // Uso: npx tsx lib/ops/__pruebas__/mcp.test.ts
 import assert from 'node:assert/strict'
 import type { SesionEmpleado } from '../../auth/session'
@@ -22,8 +22,9 @@ interface Entorno {
   limiteActual: { n: number }
 }
 
-/** Entorno en memoria: un token activo del usuario (con alcance `dominios`), y límite configurable. */
-function entorno(opciones: { dominios?: string[] | null; expiraEn?: Date; revocadoEn?: Date | null; usuarioActivo?: boolean } = {}): Entorno {
+/** Entorno en memoria: un token activo de un usuario con el rol indicado (por defecto comercial), y límite configurable. */
+function entorno(opciones: { rol?: SesionEmpleado['rol']; expiraEn?: Date; revocadoEn?: Date | null; usuarioActivo?: boolean } = {}): Entorno {
+  const sesionDeRol: SesionEmpleado = { ...sesion, rol: opciones.rol ?? 'comercial' }
   const { token, hash } = generarToken()
   const filas: FilaTokenMcp[] = [
     {
@@ -35,7 +36,6 @@ function entorno(opciones: { dominios?: string[] | null; expiraEn?: Date; revoca
       ultimoUsoEn: null,
       revocadoEn: opciones.revocadoEn ?? null,
       expiraEn: opciones.expiraEn ?? new Date(AHORA.getTime() + 90 * 86_400_000),
-      dominios: opciones.dominios ?? null,
     },
   ]
   const repo: RepositorioTokensMcp = {
@@ -54,7 +54,7 @@ function entorno(opciones: { dominios?: string[] | null; expiraEn?: Date; revoca
   const limite: RepositorioLimiteMcp = { incrementar: async () => limiteActual.n }
   const propuestas = repoPropuestasMemoria()
   const deps: DepsAdaptadorMcp = {
-    tokens: { repo, ahora: () => AHORA, cargarUsuario: async () => (opciones.usuarioActivo === false ? null : sesion) },
+    tokens: { repo, ahora: () => AHORA, cargarUsuario: async () => (opciones.usuarioActivo === false ? null : sesionDeRol) },
     limite,
     nucleo: {
       ex: EJECUTOR_FALSO as never,
@@ -141,50 +141,52 @@ casos.push(['con token válido, tools/list expone exactamente tres herramientas 
   assert.deepEqual(cuerpo.result.tools.map((t) => t.name).sort(), ['dominios', 'ejecutar', 'operaciones'])
 }])
 
-casos.push(['dominios: solo devuelve los dominios permitidos al token', async () => {
-  const e = entorno({ dominios: ['clientes'] })
+casos.push(['dominios: el rol comercial sí ve clientes y no ve finanzas', async () => {
+  const e = entorno({ rol: 'comercial' })
   const r = await llamar(e.deps, e.token, 'dominios', {})
   assert.ok(!r.isError)
-  assert.deepEqual(JSON.parse(r.content[0].text).map((d: { dominio: string }) => d.dominio), ['clientes'])
-}])
-
-casos.push(['dominios sin restricción: solo los que el rol puede usar desde MCP', async () => {
-  const e = entorno()
-  const r = await llamar(e.deps, e.token, 'dominios', {})
   const dominios = (JSON.parse(r.content[0].text) as Array<{ dominio: string }>).map((d) => d.dominio)
   assert.ok(dominios.includes('clientes'))
-  assert.ok(dominios.every((d) => ['clientes', 'proveedores', 'catalogo', 'cotizacion', 'finanzas', 'ayuda', 'propuestas'].includes(d)))
+  assert.ok(!dominios.includes('finanzas'))
 }])
 
-casos.push(['operaciones: un dominio fuera de alcance responde lista vacía', async () => {
-  const e = entorno({ dominios: ['clientes'] })
+casos.push(['dominios: el rol admin ve finanzas (sin restricción adicional por el token)', async () => {
+  const e = entorno({ rol: 'admin' })
+  const r = await llamar(e.deps, e.token, 'dominios', {})
+  const dominios = (JSON.parse(r.content[0].text) as Array<{ dominio: string }>).map((d) => d.dominio)
+  assert.ok(dominios.includes('finanzas'))
+  assert.ok(dominios.includes('clientes'))
+}])
+
+casos.push(['operaciones: un dominio sin permiso del rol responde lista vacía', async () => {
+  const e = entorno({ rol: 'compras' })
   const r = await llamar(e.deps, e.token, 'operaciones', { dominio: 'finanzas' })
   assert.deepEqual(JSON.parse(r.content[0].text), [])
 }])
 
 casos.push(['operaciones: lista con tipo y JSON Schema de los argumentos', async () => {
-  const e = entorno({ dominios: ['clientes'] })
+  const e = entorno({ rol: 'comercial' })
   const r = await llamar(e.deps, e.token, 'operaciones', { dominio: 'clientes' })
   const ops = JSON.parse(r.content[0].text) as Array<{ nombre: string; tipo: string; argumentos: { type?: string } }>
   assert.ok(ops.some((o) => o.nombre === 'clientes.buscar' && o.tipo === 'lectura'))
   assert.ok(ops.every((o) => o.argumentos.type === 'object'))
 }])
 
-casos.push(['ejecutar fuera del alcance del token: rechazo, sin ejecutar la operación', async () => {
-  const e = entorno({ dominios: ['clientes'] })
+casos.push(['ejecutar fuera del permiso del rol: rechazo, sin ejecutar la operación', async () => {
+  const e = entorno({ rol: 'compras' })
   const r = await llamar(e.deps, e.token, 'ejecutar', { dominio: 'finanzas', operacion: 'cuentas', argumentos: {} })
   assert.equal(r.isError, true)
-  assert.match(r.content[0].text, /no está disponible|no disponible/i)
+  assert.match(r.content[0].text, /autoriz|disponible/i)
 }])
 
-casos.push(['ejecutar una operación de otro dominio por nombre compuesto: rechazo', async () => {
-  const e = entorno({ dominios: ['clientes'] })
+casos.push(['ejecutar una operación inexistente por nombre compuesto: rechazo', async () => {
+  const e = entorno({ rol: 'comercial' })
   const r = await llamar(e.deps, e.token, 'ejecutar', { dominio: 'clientes', operacion: 'no_existe', argumentos: {} })
   assert.equal(r.isError, true)
 }])
 
 casos.push(['ejecutar: argumentos que no cumplen el esquema se rechazan antes de tocar la base', async () => {
-  const e = entorno({ dominios: ['clientes'] })
+  const e = entorno({ rol: 'comercial' })
   const r = await llamar(e.deps, e.token, 'ejecutar', { dominio: 'clientes', operacion: 'buscar', argumentos: {} })
   assert.equal(r.isError, true)
   assert.match(r.content[0].text, /Entrada inválida/)

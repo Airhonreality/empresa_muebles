@@ -23,8 +23,6 @@ export interface FilaTokenMcp {
   revocadoEn: Date | null
   /** Vencimiento (D-G): 90 días desde la creación. Pasado este instante el token se rechaza (401). */
   expiraEn: Date
-  /** Alcance por dominio (D-G). null = todos los dominios que el usuario ya tiene permitidos. */
-  dominios: readonly string[] | null
 }
 
 /** Vida de un token MCP nuevo, en días (D-G). */
@@ -109,12 +107,10 @@ export async function crearTokenMcp(usuarioId: string, etiqueta: string, deps: D
   return { token, vista: vistaDeToken(fila) }
 }
 
-/** Resultado de verificar un token: sesión del usuario, id del token y alcance por dominio. */
+/** Resultado de verificar un token: sesión del usuario (su rol decide permisos) e id del token. */
 export interface AlcanceTokenMcp {
   sesion: SesionEmpleado
   tokenId: string
-  /** null = sin restricción adicional; lista = solo esos dominios se exponen y se ejecutan. */
-  dominios: readonly string[] | null
 }
 
 /**
@@ -129,7 +125,7 @@ export async function verificarTokenMcp(token: string, deps: DepsVerificacionMcp
   const sesion = await deps.cargarUsuario(fila.usuarioId)
   if (!sesion) return null
   await deps.repo.marcarUso(fila.id, deps.ahora())
-  return { sesion, tokenId: fila.id, dominios: fila.dominios ?? null }
+  return { sesion, tokenId: fila.id }
 }
 
 export async function revocarTokenMcp(usuarioId: string, id: string, deps: DepsTokensMcp): Promise<boolean> {

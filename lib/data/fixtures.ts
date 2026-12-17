@@ -60,7 +60,6 @@ export const PARAMETROS: Parametro[] = [
   // no escribe a ningún cliente) hasta que exista la bandeja de WhatsApp que la revise.
   { id: UUID('par30'), clave: 'regla_ack_minutos', grupo: 'comercial', tipo: 'numerico', valorNumeric: '5', valorTexto: null, valorBooleano: null, unidad: 'minutos', descripcion: 'Regla de oro: todo requerimiento del cliente se confirma en menos de este tiempo con acuse de recibo y hora exacta de entrega' },
   { id: UUID('par31'), clave: 'alerta_comercial_horas', grupo: 'comercial', tipo: 'numerico', valorNumeric: '2', valorTexto: null, valorBooleano: null, unidad: 'horas', descripcion: 'Sin respuesta del comercial tras este tiempo, el caso escala a alerta de urgencia' },
-  { id: UUID('par32'), clave: 'autonomia_ia', grupo: 'comercial', tipo: 'numerico', valorNumeric: '0', valorTexto: null, valorBooleano: null, unidad: 'nivel 0-3', descripcion: 'Escalera de autonomía de la IA sobre mensajes de clientes: 0=detecta y avisa, 1=redacta borrador para aprobación, 2=envía solo acuses de lista blanca, 3=envía cualquier borrador. Arranca en 0 a propósito' },
   { id: UUID('par33'), clave: 'tope_mensajes_ia_dia', grupo: 'comercial', tipo: 'numerico', valorNumeric: '3', valorTexto: null, valorBooleano: null, unidad: 'mensajes/día', descripcion: 'Tope duro de mensajes automáticos por conversación por día. Sin tope, un bucle de "sigo trabajando" se convierte en spam a un cliente que ya se fue' },
 ]
 

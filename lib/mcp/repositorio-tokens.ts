@@ -19,7 +19,6 @@ function aFila(f: typeof s.tokensMcp.$inferSelect): FilaTokenMcp {
     ultimoUsoEn: f.ultimoUsoEn ? new Date(f.ultimoUsoEn) : null,
     revocadoEn: f.revocadoEn ? new Date(f.revocadoEn) : null,
     expiraEn: new Date(f.expiraEn),
-    dominios: f.dominios ?? null,
   }
 }
 

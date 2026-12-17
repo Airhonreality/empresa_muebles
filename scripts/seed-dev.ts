@@ -144,14 +144,6 @@ const PARAMETROS_BASE = [
     descripcion: 'Sin respuesta del comercial tras este tiempo, el caso escala a alerta de urgencia.',
   },
   {
-    clave: 'autonomia_ia',
-    grupo: 'comercial',
-    tipo: 'numerico',
-    valorNumeric: '0',
-    unidad: 'nivel 0-3',
-    descripcion: 'Escalera de autonomía de la IA sobre mensajes de clientes. Arranca en 0 a propósito.',
-  },
-  {
     clave: 'tope_mensajes_ia_dia',
     grupo: 'comercial',
     tipo: 'numerico',

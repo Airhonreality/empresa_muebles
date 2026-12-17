@@ -25,7 +25,7 @@ import { destinosProyectoValidos, type ResultadoCambioEstadoProyecto } from '../
 import { ETIQUETA_ESTADO_PROYECTO_ERP } from '@/lib/dominio/estados-proyecto'
 import { validarEntrada } from '@/lib/validacion/validar'
 import { mensajeDocumentoDuplicado, verificarDocumentoUnicoBloqueado } from '@/lib/validacion/clientes-reglas'
-import { validarPreciosProducto } from '@/lib/validacion/productos-reglas'
+import { MENSAJE_PUBLICAR_SIN_PRECIO_O_IMAGEN, validarPreciosProducto } from '@/lib/validacion/productos-reglas'
 import { parteEnteraDb } from '@/lib/utils/dinero'
 import {
   itemCrearSchema, itemActualizarSchema, espacioCrearSchema, espacioActualizarSchema,
@@ -949,8 +949,8 @@ export const crearProductoCatalogoAction = protegerAccion({ permiso: "catalogo:e
     const camposPersonalizados = sanitizarCamposPersonalizados(data.camposPersonalizados)
     // Ficha técnica: solo URLs de R2 (ley R2) — las sube el FilePicker al bucket.
     const fichaTecnicaUrls = sanitizarUrlsFotos(data.fichaTecnicaUrls, { permitirExternas: false }) ?? []
-    // R5 (t-139): publicar exige precioPublico + (imagenUrl OR galería no vacía).
-    if (publicadoWeb && (!precioPublico || !(imagenUrl || galeriaImagenesUrl.length > 0))) return null
+    // R5 (t-139): publicar exige precioPublico + (imagenUrl OR galería no vacía). Error explícito, no null mudo.
+    if (publicadoWeb && (!precioPublico || !(imagenUrl || galeriaImagenesUrl.length > 0))) throw new Error(MENSAJE_PUBLICAR_SIN_PRECIO_O_IMAGEN)
     const [nuevo] = await tx.insert(s.productosCatalogo).values({
       sku, descripcion: data.descripcion, tipo: data.tipo ?? null, unidadMedida: data.unidadMedida,
       precioDirecto, precioPublico, stockActual, proveedorId: data.proveedorId ?? null, imagenUrl, galeriaImagenesUrl,
@@ -995,7 +995,8 @@ export const actualizarProductoCatalogoAction = protegerAccion({ permiso: "catal
       stock: actualizado.stockActual ?? 0,
     })) return null
     const galeriaLen = Array.isArray(actualizado.galeriaImagenesUrl) ? actualizado.galeriaImagenesUrl.length : 0
-    if (actualizado.publicadoWeb && (!actualizado.precioPublico || !(actualizado.imagenUrl || galeriaLen > 0))) return null
+    // R5 (t-139): misma regla que en el alta; error explícito, no null mudo.
+    if (actualizado.publicadoWeb && (!actualizado.precioPublico || !(actualizado.imagenUrl || galeriaLen > 0))) throw new Error(MENSAJE_PUBLICAR_SIN_PRECIO_O_IMAGEN)
     const [row] = await tx.update(s.productosCatalogo).set(setData).where(eq(s.productosCatalogo.id, id)).returning()
     return row as unknown as ProductoCatalogo
   })

@@ -7,6 +7,7 @@ import postgres from 'postgres'
 import { crearBaseEfimera, verificarUrlSegura } from './base-efimera'
 import { SEMBRADO, sembrar } from './m2-datos'
 import { prepararAcciones, type AccionesPrueba } from './acciones-prueba'
+import { MENSAJE_PUBLICAR_SIN_PRECIO_O_IMAGEN } from '@/lib/validacion/productos-reglas'
 
 let pasadas = 0
 async function caso(nombre: string, fn: () => Promise<void>): Promise<void> {
@@ -60,7 +61,18 @@ async function main() {
 
     await caso('publicar en la web exige precio público y al menos una imagen o galería (R5, t-139)', async () => {
       const sinImagen = await productoBase('Sin imagen para publicar')
-      assert.equal(await core.actualizarProductoCatalogoAction(sinImagen.id, { publicadoWeb: true }), null, 'sin imagen no se publica')
+      await assert.rejects(
+        core.actualizarProductoCatalogoAction(sinImagen.id, { publicadoWeb: true }),
+        { message: MENSAJE_PUBLICAR_SIN_PRECIO_O_IMAGEN },
+        'sin imagen no se publica, y el servidor dice por qué (error, no null mudo)',
+      )
+      const [sigueSinPublicar] = await raw<{ publicado_web: boolean }[]>`SELECT publicado_web FROM productos_catalogo WHERE id = ${sinImagen.id}`
+      assert.equal(sigueSinPublicar.publicado_web, false, 'el rechazo no deja una escritura parcial')
+      await assert.rejects(
+        core.crearProductoCatalogoAction({ descripcion: 'Publicar sin imagen', unidadMedida: 'ud', precioPublico: '100', publicadoWeb: true }),
+        { message: MENSAJE_PUBLICAR_SIN_PRECIO_O_IMAGEN },
+        'el alta también exige imagen para publicar',
+      )
       const conGaleria = await productoBase('Con galería', { galeriaImagenesUrl: ['https://r2.prueba/catalogo/g1.jpg'] })
       const publicado = await core.actualizarProductoCatalogoAction(conGaleria.id, { publicadoWeb: true })
       assert.equal(publicado?.publicadoWeb, true, 'con galería y sin imagen principal sí se publica')

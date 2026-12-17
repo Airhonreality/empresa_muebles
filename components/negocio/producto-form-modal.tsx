@@ -17,6 +17,7 @@ import {
   type Proveedor,
 } from '@/lib/data'
 import { generarSkuUnico } from '@/lib/data/skus'
+import { MENSAJE_PUBLICAR_SIN_PRECIO_O_IMAGEN } from '@/lib/validacion/productos-reglas'
 import { formatRelativeDate } from '@/lib/utils/format'
 import { urlsDe } from '@/lib/imagen/persistencia'
 import { conservarAtributos } from '@/lib/imagen/galerias'
@@ -226,11 +227,8 @@ export function ProductoFormModal({
     }
     // R6: stock ≥ 0.
     if (parseNum(form.stockActual) < 0) return 'El stock no puede ser negativo'
-    // R5: publicar exige precio público e imagen o galería.
-    if (form.publicadoWeb) {
-      if (!form.precioPublico.trim()) return 'El precio público es obligatorio para publicar'
-      if (form.imagenes.length === 0) return 'La imagen o galería es obligatoria para publicar'
-    }
+    // R5: publicar exige precio público e imagen o galería (misma regla y texto que la acción del servidor).
+    if (form.publicadoWeb && (!form.precioPublico.trim() || form.imagenes.length === 0)) return MENSAJE_PUBLICAR_SIN_PRECIO_O_IMAGEN
     return null
   }
 
@@ -258,9 +256,16 @@ export function ProductoFormModal({
       publicadoWeb: form.publicadoWeb,
       proyectoOrigenId: form.proyectoOrigenId || null,
     }
-    const resultado = producto
-      ? await actualizar(producto.id, payload)
-      : await crear(payload)
+    // Un rechazo del servidor (p. ej. R5 en la acción) llega como error: se muestra en el formulario.
+    // En producción Next oculta el mensaje de una Server Action, así que cae al texto genérico.
+    let resultado: ProductoCatalogo | null
+    try {
+      resultado = producto ? await actualizar(producto.id, payload) : await crear(payload)
+    } catch (err) {
+      const mensaje = err instanceof Error && err.message ? err.message : 'No se pudo guardar el producto. Inténtalo de nuevo.'
+      setForm((prev) => ({ ...prev, error: mensaje }))
+      return
+    }
 
     if (!resultado) {
       setForm((prev) => ({ ...prev, error: 'No se pudo guardar el producto: alguna regla de validación falló' }))

@@ -1,7 +1,7 @@
 // lib/ops/ejecutar.ts
 // Entrada única del núcleo: ejecutar(nombre, entrada, opciones, deps). Es el orden de comprobación de
 // cualquier operación, desde cualquier superficie:
-//   1. existe, está en alcance de dominios y declarada para la superficie (si no, NoEncontrado)
+//   1. existe y está declarada para la superficie (si no, NoEncontrado)
 //   2. hay sesión (NoAutenticado) y el rol tiene el permiso (NoAutorizado); después, disponible para la sesión (NoEncontrado)
 //   3. la entrada cumple su esquema (EntradaInvalida) — antes de tocar nada
 //   4. lectura: ejecuta y registra la procedencia de lo que produce
@@ -10,7 +10,7 @@
 import { z } from 'zod'
 import type { SesionEmpleado } from '../auth/session'
 import { tienePermiso, type Superficie } from './autorizar'
-import { buscarOperacion, dentroDeAlcance, OPERACIONES } from './registro'
+import { buscarOperacion, OPERACIONES } from './registro'
 import type { ContextoAccion, ContextoLectura, OperacionDefinida } from './definir'
 import { ConfiguracionInvalida, EntradaInvalida, NoAutenticado, NoAutorizado, NoEncontrado } from './errores'
 import { IDS_CONSUMIDOS, registrarProduccion, verificarConsumo, type RepositorioProcedenciaOps } from './procedencia'
@@ -22,8 +22,6 @@ export interface OpcionesEjecutar {
   superficie: Superficie
   /** Obligatoria para escrituras: la propuesta se guarda dentro de esta conversación. */
   conversacionId?: string
-  /** Alcance por dominio (token MCP, D-G). null o ausente = sin restricción adicional. */
-  dominiosPermitidos?: readonly string[] | null
 }
 
 export interface DepsOps {
@@ -53,7 +51,7 @@ export async function ejecutar(
   const ops = deps.operaciones ?? OPERACIONES
   const op = buscarOperacion(nombre, ops)
   // Inexistente, fuera de alcance y no declarada para la superficie dan el mismo mensaje.
-  if (!op || !dentroDeAlcance(op, opciones.dominiosPermitidos) || !op.superficies.includes(opciones.superficie)) {
+  if (!op || !op.superficies.includes(opciones.superficie)) {
     throw new NoEncontrado(`Operación no disponible: ${nombre}`)
   }
   const sesion = opciones.sesion
