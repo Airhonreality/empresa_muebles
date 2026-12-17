@@ -56,6 +56,16 @@ export default defineConfig({
       },
     },
     {
+      // Flujo del asistente (configuración guiada y chat). Mock de /api/asistente/** en page.route; sin base.
+      name: 'asistente',
+      testMatch: /asistente\.spec\.ts/,
+      dependencies: ['setup'],
+      use: {
+        ...devices['Desktop Chrome'],
+        storageState: '.playwright/sesion.json',
+      },
+    },
+    {
       name: 'diseno',
       testMatch: /.*\.diseno\.spec\.ts/,
       dependencies: ['setup'],

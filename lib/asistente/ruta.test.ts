@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import type { SesionEmpleado } from '../auth/session'
 import { ErrorTopesNoConfigurados, MENSAJE_TOPES_NO_CONFIGURADOS } from './bucle'
 import { ErrorSinClavesDisponibles } from './claves'
+import { probarClaveHttp } from './ruta'
 import {
   agregarClaveHttp,
   guardarConfiguracionHttp,
@@ -112,7 +113,7 @@ const casos: Array<[string, () => Promise<void>]> = [
   }],
   ['configuración: no admin -> 403 y no lee ni guarda', async () => {
     let tocado = false
-    const deps = { leer: async () => { tocado = true; return {} }, guardar: async () => { tocado = true }, modelos: async () => { tocado = true; return [] }, herramientas: () => [] }
+    const deps = { leer: async () => { tocado = true; return {} }, guardar: async () => { tocado = true }, modelos: async () => { tocado = true; return [] }, herramientas: () => [], proveedoresConClave: async () => ['openrouter'] }
     assert.equal((await leerConfiguracionHttp(COMERCIAL, deps)).status, 403)
     assert.equal((await guardarConfiguracionHttp(COMERCIAL, { topes: { usuarioDiaUsd: 1, globalDiaUsd: 2, alertaFraccion: 0.8 } }, deps)).status, 403)
     assert.equal(tocado, false)
@@ -124,6 +125,7 @@ const casos: Array<[string, () => Promise<void>]> = [
       guardar: async (clave: string) => { guardados.push(clave) },
       modelos: async () => [{ id: 'modelo/prueba', nombre: 'P', gratis: true, precioPor1MEntradaUsd: 0, precioPor1MSalidaUsd: 0, contexto: 1 }],
       herramientas: () => [],
+      proveedoresConClave: async () => ['openrouter'],
     }
     const r = await guardarConfiguracionHttp(ADMIN, CONFIG_VALIDA, deps)
     assert.equal(r.status, 200)
@@ -147,10 +149,38 @@ const casos: Array<[string, () => Promise<void>]> = [
     assert.equal((await agregarClaveHttp(ADMIN, { proveedor: 'openrouter', etiqueta: 'e'.repeat(41), clave: SECRETO }, DEPS_CLAVES)).status, 400)
   }],
   ['lectura de configuración de admin pasa el resultado sin claves en claro', async () => {
-    const r = await leerConfiguracionHttp(ADMIN, { leer: async () => ({ claves: [{ ultimos4: '1234' }] }), guardar: async () => {}, modelos: async () => [], herramientas: () => [] })
+    const r = await leerConfiguracionHttp(ADMIN, { leer: async () => ({ claves: [{ ultimos4: '1234' }] }), guardar: async () => {}, modelos: async () => [], herramientas: () => [], proveedoresConClave: async () => ['openrouter'] })
     assert.equal(r.status, 200)
     assert.ok(!JSON.stringify(r.body).includes(SECRETO))
   }],
+  ['clave: prueba antes de guardar y coherencia clave-modelo', async () => {
+  // No admin: no puede probar claves.
+  const r = await probarClaveHttp(COMERCIAL, { proveedor: 'openrouter', clave: SECRETO }, { probar: async () => 'valida' })
+  assert.equal(r.status, 403)
+  // Proveedor no configurable (anthropic): se rechaza antes de llamar al proveedor.
+  let llamado = false
+  const noConfig = await probarClaveHttp(ADMIN, { proveedor: 'anthropic', clave: SECRETO }, { probar: async () => { llamado = true; return 'valida' } })
+  assert.equal(noConfig.status, 400)
+  assert.equal(llamado, false)
+  // Respuesta válida: resultado y mensaje, nunca la clave.
+  const ok = await probarClaveHttp(ADMIN, { proveedor: 'openrouter', clave: SECRETO }, { probar: async () => 'valida' })
+  assert.equal(ok.status, 200)
+  assert.equal(ok.body.resultado, 'valida')
+  assert.ok(!JSON.stringify(ok.body).includes(SECRETO))
+  // Clave que el proveedor rechaza: el mensaje lo dice con claridad.
+  const mala = await probarClaveHttp(ADMIN, { proveedor: 'openrouter', clave: SECRETO }, { probar: async () => 'invalida' })
+  assert.equal(mala.body.resultado, 'invalida')
+  assert.match(String(mala.body.mensaje), /rechazó/)
+
+  // Clave: solo OpenRouter. Anthropic/Google no se guardan porque no tienen catálogo ni uso verificado.
+  const claveOtro = await agregarClaveHttp(ADMIN, { proveedor: 'anthropic', etiqueta: '', clave: SECRETO }, { cifrar: (t) => t, agregar: async () => ({ id: 'x', ultimos4: '9876', orden: 1 }), eliminar: async () => true })
+  assert.equal(claveOtro.status, 400)
+
+  // Guardar un modelo sin clave activa de su proveedor: 409 con mensaje accionable.
+  const sinClave = await guardarConfiguracionHttp(ADMIN, CONFIG_VALIDA, { leer: async () => ({}), guardar: async () => {}, modelos: async () => [{ id: 'modelo/prueba', nombre: 'P', gratis: true, precioPor1MEntradaUsd: 0, precioPor1MSalidaUsd: 0, contexto: 1000 }], herramientas: () => [], proveedoresConClave: async () => [] })
+  assert.equal(sinClave.status, 409)
+  assert.match(String(sinClave.body.error), /Agrega una clave activa de OpenRouter/)
+}],
 ]
 
 async function principal(): Promise<void> {
@@ -158,7 +188,8 @@ async function principal(): Promise<void> {
   for (const [nombre, fn] of casos) {
     try {
       await fn()
-      console.log(`ok - ${nombre}`)
+      
+console.log(`ok - ${nombre}`)
     } catch (err) {
       fallos++
       console.error(`FALLA - ${nombre}\n${(err as Error).stack ?? err}`)

@@ -14,7 +14,8 @@ import type { ProveedorAsistente } from './modelo'
 import { ErrorCatalogoNoDisponible, PROVEEDORES_CON_CATALOGO, type CatalogoModelos, type ModeloCatalogo, type ProveedorConCatalogo } from './catalogo-modelos'
 import { herramientasHabilitables as herramientasDelRegistro } from '../ops/adaptadores/comun'
 import { esquemaConfiguracion, type ConfiguracionAsistenteCuerpo } from './configuracion-esquema'
-import { CLAVE_MIN_CARACTERES, ETIQUETA_MAX_CARACTERES } from './opciones-configuracion'
+import { CLAVE_MIN_CARACTERES, ETIQUETA_MAX_CARACTERES, PROVEEDORES_CONFIGURABLES } from './opciones-configuracion'
+import { MENSAJE_PRUEBA, probarClave, type ResultadoPruebaClave } from './proveedor-clave'
 
 export interface Respuesta {
   status: number
@@ -24,9 +25,9 @@ export interface Respuesta {
 export const MENSAJE_SIN_BASE = 'Asistente pendiente de activación de base de datos'
 const MENSAJE_GENERICO = 'No se pudo completar la solicitud del asistente.'
 const MENSAJE_SIN_SESION = 'Inicia sesión en el ERP para usar el asistente.'
+const NOMBRE_PROVEEDOR: Record<string, string> = { openrouter: 'OpenRouter', anthropic: 'Anthropic', google: 'Google' }
 const MENSAJE_SOLO_ADMIN = 'Solo un administrador puede cambiar la configuración del asistente.'
 
-const PROVEEDORES = ['openrouter', 'anthropic', 'google'] as const
 
 export function esAdmin(sesion: SesionEmpleado): boolean {
   return sesion.rol === 'admin'
@@ -133,6 +134,8 @@ export interface DepsConfiguracion {
   modelos: (proveedor: ProveedorConCatalogo) => Promise<ModeloCatalogo[]>
   /** Operaciones que la sesión puede habilitar (S4), desde el registro de lib/ops. Ya filtradas por permiso. */
   herramientas: (sesion: SesionEmpleado) => ReturnType<typeof herramientasDelRegistro>
+  /** Proveedores que tienen al menos una clave utilizable (activa o enfriada). Un modelo sin clave no se guarda. */
+  proveedoresConClave: () => Promise<string[]>
 }
 
 function herramientasHabilitables(sesion: SesionEmpleado, deps: DepsConfiguracion) {
@@ -189,6 +192,12 @@ export async function guardarConfiguracionHttp(
     const modelo = modelos.find((m) => m.id === v.modelo)
     if (!modelo) return { status: 400, body: { error: 'Modelo no disponible para este proveedor' } }
 
+    // Un modelo sin clave del mismo proveedor dejaría el asistente bloqueado en silencio: se rechaza aquí.
+    const conClave = await deps.proveedoresConClave()
+    if (!conClave.includes(v.proveedor)) {
+      return { status: 409, body: { error: `Agrega una clave activa de ${NOMBRE_PROVEEDOR[v.proveedor]} antes de guardar el modelo.` } }
+    }
+
     // S4: cada herramienta debe existir en el registro y estar permitida para quien configura.
     const permitidas = new Set(herramientasHabilitables(sesion, deps).map((h) => h.nombre))
     const noValida = v.herramientasHabilitadas.find((id) => !permitidas.has(id))
@@ -217,7 +226,8 @@ export interface DepsClaves {
 }
 
 const esquemaClaveNueva = z.object({
-  proveedor: z.enum(PROVEEDORES),
+  // Solo proveedores con catálogo y uso verificados. Anthropic/Google se aceptarían sin poder usarse.
+  proveedor: z.enum(PROVEEDORES_CONFIGURABLES),
   etiqueta: z.string().trim().max(ETIQUETA_MAX_CARACTERES, `La etiqueta no puede superar ${ETIQUETA_MAX_CARACTERES} caracteres`).default(''),
   clave: z.string().trim().min(CLAVE_MIN_CARACTERES, `La clave debe tener al menos ${CLAVE_MIN_CARACTERES} caracteres`).max(400),
 })
@@ -284,3 +294,31 @@ export async function catalogoModelosHttp(
     return respuestaDeError(err)
   }
 }
+
+// ── Prueba de clave antes de guardarla (solo admin, no escribe nada) ─
+
+export interface DepsPruebaClave {
+  probar: (proveedor: ProveedorAsistente, clave: string) => Promise<ResultadoPruebaClave>
+}
+
+const esquemaPruebaClave = z.object({
+  proveedor: z.enum(PROVEEDORES_CONFIGURABLES),
+  clave: z.string().trim().min(CLAVE_MIN_CARACTERES, `La clave debe tener al menos ${CLAVE_MIN_CARACTERES} caracteres`).max(400),
+})
+
+/** Responde si el proveedor acepta la clave. Nunca guarda la clave ni la devuelve en la respuesta. */
+export async function probarClaveHttp(sesion: SesionEmpleado | null, cuerpo: unknown, deps: DepsPruebaClave): Promise<Respuesta> {
+  if (!sesion) return { status: 401, body: { error: MENSAJE_SIN_SESION } }
+  if (!esAdmin(sesion)) return { status: 403, body: { error: MENSAJE_SOLO_ADMIN } }
+  const validada = esquemaPruebaClave.safeParse(cuerpo)
+  if (!validada.success) return { status: 400, body: { error: validada.error.issues[0]?.message ?? 'Cuerpo inválido' } }
+  try {
+    const resultado = await deps.probar(validada.data.proveedor, validada.data.clave)
+    return { status: 200, body: { resultado, mensaje: MENSAJE_PRUEBA[resultado] } }
+  } catch (err) {
+    return respuestaDeError(err)
+  }
+}
+
+/** Dependencia real de la prueba: consulta al proveedor. La clave viaja solo en la cabecera de esa llamada. */
+export const probarClaveProduccion: DepsPruebaClave['probar'] = (proveedor, clave) => probarClave(proveedor, clave)

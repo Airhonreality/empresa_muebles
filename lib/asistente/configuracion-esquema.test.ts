@@ -43,6 +43,7 @@ function depsGuardado(extra: Partial<{ modelos: () => Promise<ModeloCatalogo[]> 
       guardar: async (clave: string, valor: unknown) => { escritos.push([clave, valor]) },
       modelos: extra.modelos ?? (async () => [MODELO_CATALOGO]),
       herramientas: () => REGISTRO,
+      proveedoresConClave: async () => ['openrouter'],
     },
   }
 }
@@ -142,7 +143,7 @@ const casos: Array<[string, () => Promise<void>]> = [
     assert.deepEqual(escritos.find(([c]) => c === 'herramientasHabilitadas')?.[1], ['cotizacion.buscar'])
   }],
   ['S4: GET devuelve solo las herramientas que el admin puede habilitar, con nombre y dominio', async () => {
-    const r = await leerConfiguracionHttp(ADMIN, { leer: async () => ({ modelo: null }), guardar: async () => {}, modelos: async () => [], herramientas: () => REGISTRO })
+    const r = await leerConfiguracionHttp(ADMIN, { leer: async () => ({ modelo: null }), guardar: async () => {}, modelos: async () => [], herramientas: () => REGISTRO, proveedoresConClave: async () => ['openrouter'] })
     assert.equal(r.status, 200)
     const disponibles = (r.body.configuracion as { herramientasDisponibles: Array<{ nombre: string; dominio: string }> }).herramientasDisponibles
     assert.deepEqual(disponibles.map((h) => h.nombre).sort(), REGISTRO.map((h) => h.nombre).sort())

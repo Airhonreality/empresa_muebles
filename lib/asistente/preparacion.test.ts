@@ -11,7 +11,7 @@ const COMPLETA: ConfiguracionLeidaPreparacion = {
   topes: { usuarioDiaUsd: 5, globalDiaUsd: 50, alertaFraccion: 0.8 },
   topesMovimientos: { movimientoPesos: 1000000, lotePesos: 5000000 },
   precios: { entradaPorMillon: 1, salidaPorMillon: 2 },
-  claves: [{ estado: 'activa' }],
+  claves: [{ proveedor: 'openrouter', estado: 'activa' }],
 }
 
 const sinNada: ConfiguracionLeidaPreparacion = {
@@ -52,8 +52,8 @@ const codigos = (items: Array<{ codigo: string }>) => items.map((i) => i.codigo)
 
 // Claves: 'enfriada' cuenta como disponible; 'invalida' y 'desactivada' no.
 {
-  assert.equal(diagnosticarPreparacion({ ...COMPLETA, claves: [{ estado: 'enfriada' }] }).listo, true)
-  const soloInvalidas = diagnosticarPreparacion({ ...COMPLETA, claves: [{ estado: 'invalida' }, { estado: 'desactivada' }] })
+  assert.equal(diagnosticarPreparacion({ ...COMPLETA, claves: [{ proveedor: 'openrouter', estado: 'enfriada' }] }).listo, true)
+  const soloInvalidas = diagnosticarPreparacion({ ...COMPLETA, claves: [{ proveedor: 'openrouter', estado: 'invalida' }, { proveedor: 'openrouter', estado: 'desactivada' }] })
   assert.equal(soloInvalidas.listo, false)
   assert.deepEqual(codigos(soloInvalidas.bloqueos), ['sin_clave'])
 }
@@ -76,6 +76,30 @@ const codigos = (items: Array<{ codigo: string }>) => items.map((i) => i.codigo)
   const texto = JSON.stringify(d)
   assert.ok(!texto.includes('modelo/prueba'))
   assert.ok(!texto.includes('1000000'))
+}
+
+// Cada bloqueo indica el paso que lo resuelve.
+{
+  const d = diagnosticarPreparacion(sinNada)
+  assert.deepEqual(d.bloqueos.map((b) => [b.codigo, b.paso]), [
+    ['sin_clave', 'proveedor'],
+    ['sin_modelo', 'modelo'],
+    ['sin_parametros', 'limites'],
+    ['sin_topes', 'limites'],
+  ])
+}
+
+// Hay clave, pero de otro proveedor que el del modelo: bloquea y apunta al paso de proveedor.
+{
+  const d = diagnosticarPreparacion({ ...COMPLETA, claves: [{ proveedor: 'anthropic', estado: 'activa' }] })
+  assert.equal(d.listo, false)
+  assert.deepEqual(d.bloqueos.map((b) => [b.codigo, b.paso]), [['clave_otro_proveedor', 'proveedor']])
+}
+
+// Sin claves y con modelo: se reporta la clave primero, no duplicada.
+{
+  const d = diagnosticarPreparacion({ ...COMPLETA, claves: [] })
+  assert.deepEqual(d.bloqueos.map((b) => b.codigo), ['sin_clave'])
 }
 
 const ADMIN: SesionEmpleado = { usuarioId: 'u-1', personaId: null, nombre: 'A', email: 'a@prueba.test', rol: 'admin' }

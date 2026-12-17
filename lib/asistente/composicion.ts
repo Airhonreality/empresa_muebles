@@ -19,6 +19,7 @@ import {
 import { atenderMensaje } from './servicio'
 import type { SesionEmpleado } from '../auth/session'
 import type { DepsCatalogoHttp, DepsClaves, DepsConfiguracion } from './ruta'
+import { probarClaveProduccion, type DepsPruebaClave } from './ruta'
 
 const TAMANO_DETALLE = 200
 
@@ -47,6 +48,14 @@ export const depsConfiguracion: DepsConfiguracion = {
   guardar: (clave, valor, usuarioId) => guardarValorConfiguracion(clave, valor, usuarioId),
   modelos: (proveedor) => CATALOGOS[proveedor].listar(),
   herramientas: herramientasHabilitables,
+  proveedoresConClave: async () => {
+    const { claves } = await leerConfiguracionAdmin()
+    return [...new Set(claves.filter((k) => k.estado === 'activa' || k.estado === 'enfriada').map((k) => k.proveedor))]
+  },
+}
+
+export const depsPruebaClave: DepsPruebaClave = {
+  probar: probarClaveProduccion,
 }
 
 export const depsClaves: DepsClaves = {

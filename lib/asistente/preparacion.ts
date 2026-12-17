@@ -1,26 +1,30 @@
 // lib/asistente/preparacion.ts
-// Diagnóstico de preparación del asistente: ¿puede un turno de chat empezar ahora mismo?
+// Diagnóstico de preparación del asistente: ¿puede un turno de chat empezar ahora mismo y, si no,
+// qué paso del asistente de configuración lo resuelve?
 // Es la MISMA regla que aplican cargarConfiguracion (repositorio.ts), validarConfiguracionGuardada
-// (configuracion-guardada.ts) y ejecutarConRotacion (claves.ts), pero expresada como datos para que la
-// UI bloquee el chat ANTES de que el usuario escriba, en vez de fallar al enviar.
-// Lógica pura + manejador HTTP con dependencias inyectadas (sin db), así se prueba con `tsx` sin Neon.
+// (configuracion-guardada.ts) y ejecutarConRotacion (claves.ts), expresada como datos para la UI.
+// Lógica pura + manejador HTTP con dependencias inyectadas (sin db): se prueba con `tsx` sin Neon.
 // Reglas: nunca devuelve claves, valores de configuración ni trazas. Solo códigos y textos fijos.
 import type { SesionEmpleado } from '../auth/session'
 
 /** Forma mínima de leerConfiguracionAdmin(). Se declara aquí para no importar repositorio.ts (db). */
 export interface ConfiguracionLeidaPreparacion {
-  modelo: unknown
+  modelo: { proveedor: string; modelo: string } | null
   temperatura: unknown
   maxTokensRespuesta: unknown
   pasosMaximos: unknown
   topes: unknown
   topesMovimientos: unknown
   precios: unknown
-  claves: Array<{ estado: string }>
+  claves: Array<{ proveedor: string; estado: string }>
 }
+
+/** Pasos del asistente de configuración, en el orden en que se muestran. */
+export type PasoConfiguracion = 'proveedor' | 'modelo' | 'limites'
 
 export type CodigoPreparacion =
   | 'sin_clave'
+  | 'clave_otro_proveedor'
   | 'sin_modelo'
   | 'sin_parametros'
   | 'sin_topes'
@@ -28,6 +32,7 @@ export type CodigoPreparacion =
 
 export interface ItemPreparacion {
   codigo: CodigoPreparacion
+  paso: PasoConfiguracion
   texto: string
 }
 
@@ -46,23 +51,43 @@ export function diagnosticarPreparacion(c: ConfiguracionLeidaPreparacion): Diagn
   const bloqueos: ItemPreparacion[] = []
   const avisos: ItemPreparacion[] = []
 
-  if (!c.claves.some((k) => ESTADOS_UTILES.has(k.estado))) {
-    bloqueos.push({ codigo: 'sin_clave', texto: 'Agrega una clave de proveedor activa (OpenRouter, Anthropic o Google).' })
+  const claveUtil = (proveedor: string) => c.claves.some((k) => k.proveedor === proveedor && ESTADOS_UTILES.has(k.estado))
+  const hayClaveUtil = c.claves.some((k) => ESTADOS_UTILES.has(k.estado))
+
+  // 1) Sin ninguna clave útil, nada puede responder: es el primer paso.
+  if (!hayClaveUtil) {
+    bloqueos.push({ codigo: 'sin_clave', paso: 'proveedor', texto: 'Agrega una clave de proveedor activa.' })
   }
-  if (c.modelo === null || c.modelo === undefined || c.precios === null || c.precios === undefined) {
-    bloqueos.push({ codigo: 'sin_modelo', texto: 'Elige y guarda el modelo.' })
+  // 2) Modelo elegido y guardado (con precios, que salen del catálogo al guardar).
+  if (c.modelo === null || c.precios === null || c.precios === undefined) {
+    bloqueos.push({ codigo: 'sin_modelo', paso: 'modelo', texto: 'Elige y guarda el modelo.' })
+  } else if (hayClaveUtil && !claveUtil(c.modelo.proveedor)) {
+    // 3) Hay claves, pero ninguna del proveedor del modelo: el turno fallaría con "sin claves disponibles".
+    bloqueos.push({
+      codigo: 'clave_otro_proveedor',
+      paso: 'proveedor',
+      texto: `Agrega una clave activa de ${nombreProveedor(c.modelo.proveedor)}. El modelo elegido la necesita.`,
+    })
   }
   if (c.temperatura === null || c.maxTokensRespuesta === null || c.pasosMaximos === null) {
-    bloqueos.push({ codigo: 'sin_parametros', texto: 'Faltan parámetros del modelo (temperatura, tokens de respuesta o pasos).' })
+    bloqueos.push({ codigo: 'sin_parametros', paso: 'limites', texto: 'Faltan parámetros del modelo (temperatura, tokens de respuesta o pasos).' })
   }
   if (c.topes === null || c.topes === undefined) {
-    bloqueos.push({ codigo: 'sin_topes', texto: 'Define el tope de gasto diario. Sin tope, el asistente no llama al modelo.' })
+    bloqueos.push({ codigo: 'sin_topes', paso: 'limites', texto: 'Define el tope de gasto diario. Sin tope, el asistente no llama al modelo.' })
   }
   if (c.topesMovimientos === null || c.topesMovimientos === undefined) {
-    avisos.push({ codigo: 'sin_topes_movimientos', texto: 'Sin tope de movimientos y lote: el asistente no podrá registrar movimientos ni lotes.' })
+    avisos.push({
+      codigo: 'sin_topes_movimientos',
+      paso: 'limites',
+      texto: 'Sin tope de movimientos y lote: el asistente no podrá registrar movimientos ni lotes.',
+    })
   }
 
   return { listo: bloqueos.length === 0, bloqueos, avisos }
+}
+
+function nombreProveedor(proveedor: string): string {
+  return proveedor === 'openrouter' ? 'OpenRouter' : proveedor
 }
 
 /**
