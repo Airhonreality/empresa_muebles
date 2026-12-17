@@ -12,6 +12,12 @@ type Pestana = 'chat' | 'historial' | 'acceso-mcp' | 'configuracion';
 interface Mensaje { rol: 'usuario' | 'asistente' | 'herramienta'; contenido: string }
 interface Propuesta { id: string; herramienta: string; resumen: string; venceEn: string }
 interface Resumen { id: string; titulo: string; actualizadaEn: string }
+interface Preparacion {
+  listo: boolean;
+  bloqueos: Array<{ codigo: string; texto: string }>;
+  avisos: Array<{ codigo: string; texto: string }>;
+  puedeConfigurar: boolean;
+}
 
 const LARGO_MAXIMO = 4000;
 
@@ -24,7 +30,20 @@ export function ModalAsistente({ open, onClose, puedeConfigurar }: { open: boole
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [historial, setHistorial] = useState<Resumen[] | null>(null);
+  const [preparacion, setPreparacion] = useState<Preparacion | null>(null);
   const finalRef = useRef<HTMLDivElement>(null);
+
+  // Antes de dejar escribir se revisa si el asistente puede responder. Se vuelve a revisar al entrar
+  // a Chat, así al volver de Configuración el bloqueo desaparece sin recargar la página.
+  const revisarPreparacion = useCallback(async () => {
+    const r = await llamarAsistente<Preparacion>('/api/asistente/preparacion');
+    if (r.ok) setPreparacion(r.data);
+    else setError(r.data.error ?? 'No se pudo revisar la configuración del asistente.');
+  }, []);
+
+  useEffect(() => {
+    if (open && pestana === 'chat') void revisarPreparacion();
+  }, [open, pestana, revisarPreparacion]);
 
   const cargarHistorial = useCallback(async () => {
     const r = await llamarAsistente<{ conversaciones: Resumen[] }>('/api/asistente/conversaciones');
@@ -123,7 +142,31 @@ export function ModalAsistente({ open, onClose, puedeConfigurar }: { open: boole
           </p>
         )}
 
-        {pestana === 'chat' && (
+        {pestana === 'chat' && preparacion === null && !error && (
+          <p className="text-sm text-text-muted">Revisando el asistente…</p>
+        )}
+
+        {pestana === 'chat' && preparacion !== null && !preparacion.listo && (
+          <section className="flex flex-col gap-3 rounded-sm border border-border-subtle p-4" aria-labelledby="asistente-pendiente">
+            <h3 id="asistente-pendiente" className="font-semibold text-text-heading">
+              El asistente aún no puede responder
+            </h3>
+            <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-text-primary">
+              {preparacion.bloqueos.map((b) => (
+                <li key={b.codigo}>{b.texto}</li>
+              ))}
+            </ul>
+            {preparacion.puedeConfigurar ? (
+              <Button size="md" className="self-start" onClick={() => setPestana('configuracion')}>
+                Completar configuración
+              </Button>
+            ) : (
+              <p className="text-sm text-text-muted">Pide a un administrador que complete la configuración del asistente.</p>
+            )}
+          </section>
+        )}
+
+        {pestana === 'chat' && preparacion?.listo && (
           <div className="flex flex-col gap-3">
             <div className="flex justify-end">
               <Button variant="ghost" size="md" onClick={nuevaConversacion}>Nueva conversación</Button>
