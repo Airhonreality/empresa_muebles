@@ -50,7 +50,7 @@ export function ActivarCuentaForm({ token }: { token: string }) {
       })
       const resultado = (await res.json()) as AuthResult
       if (resultado.ok) {
-        window.location.href = '/erp/comercial'
+        window.location.href = '/erp/cotizador'
         return
       }
       setErrorMsg(ERRORES[resultado.error ?? ''] ?? 'No pudimos activar tu cuenta. Intentá de nuevo.')

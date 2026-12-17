@@ -47,7 +47,7 @@ export function ErpLoginForm() {
       })
       const resultado = (await res.json()) as AuthResult
       if (resultado.ok) {
-        window.location.href = '/erp/comercial'
+        window.location.href = '/erp/cotizador'
         return
       }
       setErrorMsg(ERRORES[resultado.error ?? ''] ?? 'No pudimos iniciar sesión. Intentá de nuevo.')

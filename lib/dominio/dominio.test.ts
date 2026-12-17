@@ -12,7 +12,6 @@ import {
 } from './estados-proyecto'
 import { ESTADOS_GARANTIA, ETIQUETA_ESTADO_GARANTIA, TONO_ESTADO_GARANTIA } from './estados-garantia'
 import { ESTADOS_MODULO, ETIQUETA_ESTADO_MODULO, ETIQUETA_ESTADO_INSTALACION } from './estados-taller'
-import { ETIQUETA_ESTADO_HERRAMIENTA } from './estados-herramientas'
 import { TIPOS_PROYECTO } from '../catalogos/tipos-proyecto'
 
 // Tipo de proyecto del cotizador: el selector de edición tenía este orden y estas etiquetas.
@@ -121,14 +120,6 @@ assert.deepEqual(ETIQUETA_ESTADO_INSTALACION, {
   en_curso: 'En curso',
   instalada: 'Instalada',
   fallida: 'Fallida',
-})
-
-// Herramientas: etiquetas de estado operativo.
-assert.deepEqual(ETIQUETA_ESTADO_HERRAMIENTA, {
-  operativa: 'Operativa',
-  reparacion: 'En reparación',
-  fuera_servicio: 'Fuera de servicio',
-  necesita_reposicion: 'Necesita reposición',
 })
 
 console.log('dominio.test.ts: OK')

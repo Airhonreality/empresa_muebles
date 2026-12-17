@@ -1096,7 +1096,7 @@ export interface Herramienta {
 
 export type AlojadorDocumento = 'r2' | 'drive_veta_erp'
 
-/** Macro-fase, mismo vocabulario que proyectos.estado agrupado en P-01 (app/erp/comercial/page.tsx). */
+/** Macro-fase, mismo vocabulario que proyectos.estado agrupado en P-01 (pantalla de comercial retirada). */
 export type MacroFaseProyecto = 'pre_venta' | 'cotizacion' | 'produccion' | 'instalacion' | 'post_venta'
 
 export interface DocumentoProyecto {

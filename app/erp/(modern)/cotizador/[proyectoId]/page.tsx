@@ -36,8 +36,8 @@ import { ResumenFinancieroCotizador, BotonCostosOperativos } from '../components
 import { ContratoResumen } from '../components/ContratoResumen'
 import { CondicionesComercialesCard } from '../components/CondicionesComercialesCard'
 
-// Selector de estado del header (2026-10-01): mismo mapeo de labels que el Kanban comercial
-// (`app/erp/comercial/page.tsx`), duplicado a propósito -- son dos pantallas independientes y
+// Selector de estado del header (2026-10-01): mismo mapeo de labels que el antiguo Kanban comercial
+// (pantalla de comercial retirada; ver historial git), duplicado a propósito -- son dos pantallas independientes y
 // el mapeo es de 10 líneas, no amerita una dependencia cruzada entre rutas.
 
 export default function CotizadorPage() {

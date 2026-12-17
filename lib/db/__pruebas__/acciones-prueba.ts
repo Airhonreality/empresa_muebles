@@ -21,7 +21,6 @@ export interface AccionesPrueba {
   /** Módulo de acciones de cotizador (lib/data/actions/core.ts). */
   core: typeof import('../../data/actions/core')
   f3: typeof import('../../data/actions/f3')
-  f4: typeof import('../../data/actions/f4')
   f5: typeof import('../../data/actions/f5')
   f6: typeof import('../../data/actions/f6')
   /** Cuentas de cobro de proveedor y documentos (lib/data/actions/f7-tienda.ts). */
@@ -59,10 +58,9 @@ export async function prepararAcciones(url: string, opciones: { clienteId?: stri
   }
   const core = await import('../../data/actions/core')
   const f3 = await import('../../data/actions/f3')
-  const f4 = await import('../../data/actions/f4')
   const f5 = await import('../../data/actions/f5')
   const f6 = await import('../../data/actions/f6')
   const f7 = await import('../../data/actions/f7-tienda')
   const publico = await import('../../data/actions/public')
-  return { core, f3, f4, f5, f6, f7, publico, cerrar: () => dbClient.client.end() }
+  return { core, f3, f5, f6, f7, publico, cerrar: () => dbClient.client.end() }
 }

@@ -95,7 +95,7 @@ export default function ProveedorPerfilPage() {
       <div className="mx-auto max-w-6xl px-6 py-6">
         <div className="rounded-lg border border-border-subtle bg-bg-paper p-8 text-center">
           <p className="text-text-muted mb-4">Proveedor no encontrado</p>
-          <LinkButton href="/erp/compras" variant="ghost">Volver a Compras</LinkButton>
+          <LinkButton href="/erp/proveedores" variant="ghost">Volver a Proveedores</LinkButton>
         </div>
       </div>
     )
@@ -161,7 +161,7 @@ export default function ProveedorPerfilPage() {
       {/* Header */}
       <div className="mb-8 flex items-center justify-between gap-4">
         <div>
-          <LinkButton href="/erp/compras" variant="ghost" size="md">← Volver</LinkButton>
+          <LinkButton href="/erp/proveedores" variant="ghost" size="md">← Volver</LinkButton>
           <h1 className="font-display text-3xl font-semibold text-text-heading mt-4">
             {proveedor.nombre}
           </h1>

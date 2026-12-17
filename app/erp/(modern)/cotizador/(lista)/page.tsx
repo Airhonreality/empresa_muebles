@@ -135,7 +135,6 @@ export default function CotizadorIndexPage() {
       {pipeline.length === 0 ? (
         <div className="rounded-lg border border-border-subtle bg-bg-raised p-8 text-center">
           <p className="text-text-muted">No hay proyectos activos en el pipeline.</p>
-          <LinkButton href="/erp/comercial" variant="primary" className="mt-4">Ir al Kanban</LinkButton>
         </div>
       ) : proyectosBuscados.length === 0 ? (
         <div className="rounded-lg border border-border-subtle bg-bg-raised p-8 text-center">

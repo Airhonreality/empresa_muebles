@@ -4,7 +4,7 @@
 import { eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
-import { calcularCajaDisponible } from '@/lib/modules/f4f5f6/gates'
+import { calcularCajaDisponible } from '@/lib/modules/finanzas/caja'
 import { validarEntrada } from '@/lib/validacion/validar'
 import { cuentaFinancieraCrearSchema, movimientoEdicionSchema, movimientoManualSchema } from '@/lib/validacion/finanzas'
 import { num } from './mappers'

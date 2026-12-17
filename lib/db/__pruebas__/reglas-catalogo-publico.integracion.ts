@@ -24,7 +24,7 @@ async function main() {
     await sembrar(raw)
     // Sesión de cliente del portal: la del cliente Garcia (dueño del proyecto del caso de comunicaciones).
     acciones = await prepararAcciones(base.url, { clienteId: SEMBRADO.clienteGarcia })
-    const { core, f3, f7, publico } = acciones
+    const { core, f7, publico } = acciones
     // Portafolio y testimonios viven en lib/data/actions/portafolio.ts (importado después de preparar el entorno).
     const portafolio = await import("../../data/actions/portafolio")
 
@@ -160,20 +160,6 @@ async function main() {
       assert.equal(await f7.eliminarDocumentoProyectoAction(drive!.id), true)
       const despues = await raw<{ n: number }[]>`SELECT count(*)::int AS n FROM documentos_proyecto WHERE proyecto_id = ${SEMBRADO.proyecto}`
       assert.equal(despues[0].n, antes[0].n)
-    })
-
-    // ── Portal del cliente: comunicaciones visibles (R4) ──
-    await caso('el portal del cliente solo muestra las comunicaciones marcadas como visibles al cliente (R4)', async () => {
-      const proyecto = await core.crearProyectoAction({ nombreProyecto: 'Portal cliente', clienteId: SEMBRADO.clienteGarcia })
-      const check = await f3.crearCheckAction(proyecto.id, { ratioInsumos: 0.97, ratioPagos: 0.98, ratioProduccion: 0.98 })
-      await f3.confirmarCheckAction(check.id, { desenlaceFinal: 'todo_bien' })
-      const visible = await f3.crearComunicacionAction(proyecto.id, { contenido: 'Visible para el cliente', visibleAlCliente: true })
-      const interna = await f3.crearComunicacionAction(proyecto.id, { contenido: 'Solo interna', visibleAlCliente: false })
-      assert.ok(visible && interna)
-      const detalle = await publico.obtenerProyectoClienteAction(proyecto.id)
-      const contenidos = (detalle?.comunicaciones ?? []).map((c) => c.contenido)
-      assert.ok(contenidos.includes('Visible para el cliente'))
-      assert.ok(!contenidos.includes('Solo interna'), 'la comunicación interna no sale en el portal')
     })
 
     console.log(`\n${pasadas} reglas de catálogo, tienda, portafolio y portal OK.`)

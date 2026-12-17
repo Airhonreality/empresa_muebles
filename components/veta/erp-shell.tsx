@@ -77,9 +77,9 @@ export function ErpShell({ children, usuario }: { children: React.ReactNode; usu
       <div ref={setSlotDock} />
       <nav className="flex items-center justify-around border-t border-border-subtle h-14 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]" aria-label="Navegación principal">
         <Link
-          href="/erp/comercial"
-          className={`p-2 flex flex-col items-center gap-1 ${itemActivo('/erp/comercial') ? 'text-gold-500' : 'text-text-muted'}`}
-          aria-current={itemActivo('/erp/comercial') ? 'page' : undefined}
+          href="/erp/cotizador"
+          className={`p-2 flex flex-col items-center gap-1 ${itemActivo('/erp/cotizador') ? 'text-gold-500' : 'text-text-muted'}`}
+          aria-current={itemActivo('/erp/cotizador') ? 'page' : undefined}
         >
           <Briefcase className="w-5 h-5" />
           <span className="text-[10px] font-medium">Comercial</span>

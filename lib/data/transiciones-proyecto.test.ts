@@ -60,19 +60,18 @@ test('parámetro roto o vacío cae a la matriz por defecto', () => {
   assert.equal(validarCambioEstadoProyecto('activa', 'enviada', '[]').ok, true)
 })
 
-test('tramo de producción: transiciones que ejecutan los gates de f3/f5 son válidas', () => {
-  // Parámetro comercial sin estados de instalación (como el fixture par08).
-  assert.equal(validarCambioEstadoProyecto('en_contrato', 'aprobado_compras', MATRIZ_PARAMETRO).ok, true)
-  assert.equal(validarCambioEstadoProyecto('aprobado_compras', 'produccion', MATRIZ_PARAMETRO).ok, true)
-  assert.equal(validarCambioEstadoProyecto('produccion', 'en_instalacion', MATRIZ_PARAMETRO).ok, true)
-  assert.equal(validarCambioEstadoProyecto('en_instalacion', 'instalado', MATRIZ_PARAMETRO).ok, true)
-  assert.equal(validarCambioEstadoProyecto('instalado', 'entregado', MATRIZ_PARAMETRO).ok, true)
+test('aristas de producción/instalación/veredicto ya no son transiciones válidas (salieron del producto)', () => {
+  assert.equal(validarCambioEstadoProyecto('en_contrato', 'aprobado_compras', MATRIZ_PARAMETRO).ok, false)
+  assert.equal(validarCambioEstadoProyecto('desarrollo', 'aprobado_compras', undefined).ok, false)
+  assert.equal(validarCambioEstadoProyecto('armado', 'en_instalacion', undefined).ok, false)
+  assert.equal(validarCambioEstadoProyecto('en_instalacion', 'instalado', undefined).ok, false)
+  assert.equal(validarCambioEstadoProyecto('instalado', 'entregado', undefined).ok, false)
 })
 
-test('tramo de producción: saltos no previstos se rechazan', () => {
-  assert.equal(validarCambioEstadoProyecto('activa', 'aprobado_compras', undefined).ok, false)
-  assert.equal(validarCambioEstadoProyecto('en_instalacion', 'entregado', undefined).ok, false)
-  assert.equal(validarCambioEstadoProyecto('instalado', 'produccion', undefined).ok, false)
+test('la matriz comercial sigue vigente para pre_produccion y produccion', () => {
+  assert.equal(validarCambioEstadoProyecto('pre_produccion', 'produccion', undefined).ok, true)
+  assert.equal(validarCambioEstadoProyecto('produccion', 'entregado', undefined).ok, true)
+  assert.equal(validarCambioEstadoProyecto('produccion', 'en_instalacion', undefined).ok, false)
 })
 
 test('normalizarMatrizTransicionesProyecto: acepta JSON de matriz y rechaza lo que no lo es', () => {

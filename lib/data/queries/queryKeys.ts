@@ -25,10 +25,6 @@ export const rendersConceptualesKeys = {
   listado: ['renders-conceptuales'] as const,
 } as const
 
-// Catálogo de espacios arquitectónicos (Fase 2).
-export const catalogoEspaciosKeys = {
-  listado: ['catalogo-espacios-arquitectonicos'] as const,
-} as const
 // Finanzas (t-185): un solo nodo escopado — cuentas, movimientos y catálogos de apoyo.
 // El bridge invalida `all` cuando el NOTIFY toca una tabla de finanzas.
 export const finanzasKeys = {
@@ -63,12 +59,7 @@ export const plantillasKeys = {
   contenido: (plantillaEspacioId: string) => ['plantillas', 'contenido', plantillaEspacioId] as const,
 } as const
 
-// Herramientas, taller y atributos técnicos (WS-G2-2 lote 5): snapshots escopados por pantalla.
-export const herramientasKeys = {
-  all: ['herramientas'] as const,
-  snapshot: ['herramientas', 'snapshot'] as const,
-} as const
-
+// Taller y atributos técnicos (WS-G2-2 lote 5): snapshots escopados por pantalla.
 export const tallerKeys = {
   all: ['taller'] as const,
   snapshot: ['taller', 'snapshot'] as const,
@@ -101,25 +92,10 @@ export const portafolioKeys = {
   snapshot: ['portafolio', 'snapshot'] as const,
 } as const
 
-export const pedidosWebKeys = {
-  all: ['pedidos-web'] as const,
-  snapshot: ['pedidos-web', 'snapshot'] as const,
-} as const
-
-// Tablero comercial, calidad y desarrollo (lote 5).
+// Tablero comercial (lote 5).
 export const comercialKeys = {
   all: ['comercial'] as const,
   snapshot: ['comercial', 'snapshot'] as const,
-} as const
-
-export const calidadKeys = {
-  all: ['calidad'] as const,
-  detalle: (proyectoId: string) => ['calidad', proyectoId] as const,
-} as const
-
-export const desarrolloKeys = {
-  all: ['desarrollo'] as const,
-  detalle: (proyectoId: string) => ['desarrollo', proyectoId] as const,
 } as const
 // Catálogo, clientes y lista del cotizador: las claves viven aquí (módulo sin 'use client') y NO en los
 // *-compat.tsx, que son Client Components. Los layouts de servidor las usan en prefetchQuery; si las

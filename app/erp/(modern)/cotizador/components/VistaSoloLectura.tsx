@@ -202,8 +202,8 @@ export function VistaSoloLectura({
 
       {/* FooterAcciones */}
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="md" onClick={() => router.push('/erp/comercial')}>
-          ← Volver al Kanban
+        <Button variant="ghost" size="md" onClick={() => router.push('/erp/cotizador')}>
+          ← Volver al cotizador
         </Button>
         {puedeEditar && (
           <Button variant="primary" size="md" onClick={() => router.push(`/erp/cotizador/${proyecto.id}`)}>

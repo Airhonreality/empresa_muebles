@@ -141,7 +141,7 @@ export default function NuevoProyectoPage() {
         </Button>
         <Button
           variant="ghost"
-          onClick={() => router.push('/erp/comercial')}
+          onClick={() => router.push('/erp/cotizador')}
         >
           Cancelar
         </Button>

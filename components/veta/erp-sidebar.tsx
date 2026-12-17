@@ -40,7 +40,7 @@ export function ErpSidebar({ usuario }: { usuario: { nombre: string; rol: string
       {/* Logo section */}
       <div className="flex h-12 items-center justify-between gap-2 border-b border-border-subtle px-3 shrink-0">
         {!isCollapsed && (
-          <Link href="/erp/comercial" className="font-display text-base font-semibold text-text-heading truncate">
+          <Link href="/erp/cotizador" className="font-display text-base font-semibold text-text-heading truncate">
             <span className="text-brand">Veta</span>
           </Link>
         )}

@@ -1,5 +1,6 @@
 'use server'
-// Server Actions del cluster F5: taller, calidad, instalación, entrega, garantía.
+// Server Actions del cluster F5 que siguen en uso: pedidos web y garantía. Las de calidad, instalación y entrega
+// salieron del producto (decisión del director).
 // Porta 1:1 la lógica de lib/data/mock-store.ts. Ver plan_f10_migracion.md §3.1d.
 import { eq, and, desc } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
@@ -7,33 +8,14 @@ import * as s from '@/lib/db/schema'
 import { sanitizarUrlsFotos } from '@/lib/r2/sanitize'
 import { sanitizarGuardadas } from '@/lib/imagen/persistencia'
 import type { FotoRaw } from '@/lib/imagen/tipos'
+import { dentroGarantiaContractual } from '@/lib/modules/garantia/gates'
+import type { PedidoWeb, CasoGarantia, CitaGarantia } from '../contracts'
+import { protegerAccion } from '@/lib/auth/accion'
 
-/** Fotos de caso/acta: acepta URLs u objetos con alt y pie; la URL pasa por la whitelist de R2. */
+/** Fotos de caso: acepta URLs u objetos con alt y pie; la URL pasa por la whitelist de R2. */
 function fotosGuardadas(raw: unknown) {
   return sanitizarGuardadas(raw, (u) => sanitizarUrlsFotos([u])?.[0] ?? null)
 }
-import { P24, rangoInstalacionValido, dentroGarantiaContractual } from '@/lib/modules/f4f5f6/gates'
-import type { PedidoWeb, CitacionCalidad, Reproceso, OrigenReproceso, Instalacion, ActaEntrega, CasoGarantia, CitaGarantia, EstadoProyecto } from '../contracts'
-import { protegerAccion } from '@/lib/auth/accion'
-import { validarCambioEstadoProyecto } from '../transiciones-proyecto'
-
-/**
- * Único punto de cambio de estado de proyecto en f5 (D6). Valida la matriz (parámetro `transiciones_proyecto`
- * + tramo de producción) y lanza un error con el motivo si no es válida: como va dentro de la transacción del
- * llamador, la escritura de ese llamador se revierte.
- */
-async function setProyectoEstado(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], id: string, estado: EstadoProyecto): Promise<void> {
-  const [actual] = await tx.select().from(s.proyectos).where(eq(s.proyectos.id, id))
-  if (!actual) return
-  const [param] = await tx.select({ valorTexto: s.parametros.valorTexto }).from(s.parametros).where(eq(s.parametros.clave, 'transiciones_proyecto'))
-  const validacion = validarCambioEstadoProyecto(actual.estado, estado, param?.valorTexto)
-  if (!validacion.ok) throw new Error(validacion.motivo)
-  await tx.update(s.proyectos).set({ estado, updatedAt: new Date().toISOString() }).where(eq(s.proyectos.id, id))
-  await tx.insert(s.proyectosEstadosHistorial).values({
-    proyectoId: id, estadoAnterior: actual.estado, estadoNuevo: estado, cambiadoPor: null, razon: null,
-  })
-}
-
 
 export const crearPedidoWebAction = protegerAccion({ permiso: "comercial:escribir" }, async function crearPedidoWebAction(data: { clienteId: string; totalPedido: string }): Promise<PedidoWeb> {
   const [nuevo] = await db.insert(s.pedidosWeb).values({
@@ -58,99 +40,6 @@ export const engancharPedidoWebAction = protegerAccion({ permiso: "comercial:esc
       proyectoId, pedidoWebId: id, tipo: 'produccion', estado: 'abierta', codigoOrden: `OT-${Date.now()}`,
     })
     return actualizado as unknown as PedidoWeb
-  })
-});
-
-export const crearCitacionCalidadAction = protegerAccion({ permiso: "produccion:escribir" }, async function crearCitacionCalidadAction(data: { proyectoId: string; modulosIds: string[]; fecha: string }): Promise<CitacionCalidad> {
-  const [nuevo] = await db.insert(s.citacionesCalidad).values({
-    proyectoId: data.proyectoId, modulosIds: data.modulosIds, estado: 'citada', fecha: data.fecha,
-  }).returning()
-  return nuevo as unknown as CitacionCalidad
-});
-
-export const crearReprocesoAction = protegerAccion({ permiso: "produccion:escribir" }, async function crearReprocesoAction(data: { proyectoId: string; origen: OrigenReproceso; moduloId?: string | null; culpable?: string | null; granularidad?: 'modulo' | 'componente' | null; descripcion?: string | null }): Promise<Reproceso> {
-  const [nuevo] = await db.insert(s.reprocesos).values({
-    proyectoId: data.proyectoId, origen: data.origen, moduloId: data.moduloId ?? null, culpable: data.culpable ?? null,
-    granularidad: data.granularidad ?? null, descripcion: data.descripcion ?? null, estado: 'abierto',
-  }).returning()
-  return nuevo as unknown as Reproceso
-});
-
-export const programarInstalacionAction = protegerAccion({ permiso: "produccion:escribir" }, async function programarInstalacionAction(data: { proyectoId: string; rangoFechaInicio: string; rangoFechaFin: string }): Promise<Instalacion | null> {
-  if (!rangoInstalacionValido(data.rangoFechaInicio, data.rangoFechaFin)) return null
-  const [nuevo] = await db.insert(s.instalaciones).values({
-    proyectoId: data.proyectoId, rangoFechaInicio: data.rangoFechaInicio, rangoFechaFin: data.rangoFechaFin, estado: 'programada',
-  }).returning()
-  return nuevo as unknown as Instalacion
-});
-
-export const iniciarInstalacionAction = protegerAccion({ permiso: "produccion:escribir" }, async function iniciarInstalacionAction(id: string): Promise<Instalacion | null> {
-  return db.transaction(async (tx) => {
-    const [inst] = await tx.select().from(s.instalaciones).where(eq(s.instalaciones.id, id))
-    if (!inst) return null
-    const [proyecto] = await tx.select().from(s.proyectos).where(eq(s.proyectos.id, inst.proyectoId))
-    if (!proyecto) return null
-    const citaciones = await tx.select().from(s.citacionesCalidad).where(eq(s.citacionesCalidad.proyectoId, inst.proyectoId))
-    const verifs = await tx.select().from(s.verificaciones).where(eq(s.verificaciones.proyectoId, inst.proyectoId))
-    if (!P24(proyecto, citaciones, verifs)) return null
-    const checksBuenos = await tx.select().from(s.checksProduccion).where(and(
-      eq(s.checksProduccion.proyectoId, inst.proyectoId), eq(s.checksProduccion.desenlaceFinal, 'todo_bien'),
-    )).orderBy(desc(s.checksProduccion.createdAt)).limit(1)
-    const adelantadaPor = checksBuenos[0]?.id ?? null
-    const [actualizado] = await tx.update(s.instalaciones).set({
-      estado: 'en_curso', adelantadaPor, updatedAt: new Date().toISOString(),
-    }).where(eq(s.instalaciones.id, id)).returning()
-    await setProyectoEstado(tx, inst.proyectoId, 'en_instalacion')
-    return actualizado as unknown as Instalacion
-  })
-});
-
-export const marcarInstaladaAction = protegerAccion({ permiso: "produccion:escribir" }, async function marcarInstaladaAction(id: string): Promise<Instalacion | null> {
-  return db.transaction(async (tx) => {
-    const [inst] = await tx.select().from(s.instalaciones).where(eq(s.instalaciones.id, id))
-    if (!inst) return null
-    const [actualizado] = await tx.update(s.instalaciones).set({ estado: 'instalada', updatedAt: new Date().toISOString() }).where(eq(s.instalaciones.id, id)).returning()
-    await setProyectoEstado(tx, inst.proyectoId, 'instalado')
-    return actualizado as unknown as Instalacion
-  })
-});
-
-export const marcarFallidaInstalacionAction = protegerAccion({ permiso: "produccion:escribir" }, async function marcarFallidaInstalacionAction(id: string, motivo: string): Promise<Instalacion | null> {
-  return db.transaction(async (tx) => {
-    const [inst] = await tx.select().from(s.instalaciones).where(eq(s.instalaciones.id, id))
-    if (!inst) return null
-    const [actualizado] = await tx.update(s.instalaciones).set({ estado: 'fallida', updatedAt: new Date().toISOString() }).where(eq(s.instalaciones.id, id)).returning()
-    await tx.insert(s.reprocesos).values({ proyectoId: inst.proyectoId, origen: 'instalacion', descripcion: motivo, estado: 'abierto' })
-    return actualizado as unknown as Instalacion
-  })
-});
-
-export const generarActaEntregaAction = protegerAccion({ permiso: "produccion:escribir" }, async function generarActaEntregaAction(proyectoId: string, data?: { holguraOperativaDias?: number; fotos?: FotoRaw[]; observaciones?: string | null }): Promise<ActaEntrega | null> {
-  return db.transaction(async (tx) => {
-    const [instalada] = await tx.select().from(s.instalaciones).where(and(eq(s.instalaciones.proyectoId, proyectoId), eq(s.instalaciones.estado, 'instalada')))
-    if (!instalada) return null
-    const [nuevo] = await tx.insert(s.actasEntrega).values({
-      proyectoId, pdfUrl: `https://r2.mock/actas/${proyectoId}.pdf`, estado: 'generada',
-      holguraOperativaDias: data?.holguraOperativaDias ?? 12, fotos: fotosGuardadas(data?.fotos), observaciones: data?.observaciones ?? null,
-    }).returning()
-    return nuevo as unknown as ActaEntrega
-  })
-});
-
-export const enviarActaEntregaAction = protegerAccion({ permiso: "produccion:escribir" }, async function enviarActaEntregaAction(id: string): Promise<ActaEntrega | null> {
-  const [actual] = await db.select().from(s.actasEntrega).where(eq(s.actasEntrega.id, id))
-  if (!actual || !actual.pdfUrl) return null
-  const [actualizado] = await db.update(s.actasEntrega).set({ estado: 'enviada', updatedAt: new Date().toISOString() }).where(eq(s.actasEntrega.id, id)).returning()
-  return actualizado as unknown as ActaEntrega
-});
-
-export const firmarActaEntregaAction = protegerAccion({ permiso: "produccion:escribir" }, async function firmarActaEntregaAction(id: string): Promise<ActaEntrega | null> {
-  return db.transaction(async (tx) => {
-    const [actual] = await tx.select().from(s.actasEntrega).where(eq(s.actasEntrega.id, id))
-    if (!actual) return null
-    const [actualizado] = await tx.update(s.actasEntrega).set({ estado: 'firmada', updatedAt: new Date().toISOString() }).where(eq(s.actasEntrega.id, id)).returning()
-    await setProyectoEstado(tx, actual.proyectoId, 'entregado')
-    return actualizado as unknown as ActaEntrega
   })
 });
 

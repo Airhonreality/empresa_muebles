@@ -27,42 +27,6 @@
     "ambigua": false
   },
   {
-    "archivo": "lib/data/actions/catalogo-espacios.ts",
-    "nombre": "actualizarCatalogoEspacioAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "marketing:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/catalogo-espacios.ts",
-    "nombre": "crearCatalogoEspacioAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "marketing:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/catalogo-espacios.ts",
-    "nombre": "eliminarCatalogoEspacioAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "marketing:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/catalogo-espacios.ts",
-    "nombre": "listarCatalogoEspaciosAction",
-    "escribe": false,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "marketing:leer",
-    "ambigua": false
-  },
-  {
     "archivo": "lib/data/actions/core.ts",
     "nombre": "actualizarArtefactoAction",
     "escribe": true,
@@ -388,47 +352,11 @@
   },
   {
     "archivo": "lib/data/actions/f3.ts",
-    "nombre": "actualizarEstadoModuloAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f3.ts",
-    "nombre": "actualizarEstadoNovedadAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f3.ts",
-    "nombre": "actualizarEstadoSchemaAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f3.ts",
     "nombre": "actualizarPersonaAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",
     "permiso": "equipo:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f3.ts",
-    "nombre": "aplicarDesfaseAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
     "ambigua": false
   },
   {
@@ -442,24 +370,6 @@
   },
   {
     "archivo": "lib/data/actions/f3.ts",
-    "nombre": "confirmarCheckAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f3.ts",
-    "nombre": "crearBomAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f3.ts",
     "nombre": "crearCambioContratoAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
@@ -469,56 +379,11 @@
   },
   {
     "archivo": "lib/data/actions/f3.ts",
-    "nombre": "crearCheckAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f3.ts",
-    "nombre": "crearComunicacionAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f3.ts",
-    "nombre": "crearNovedadAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f3.ts",
     "nombre": "crearPersonaAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",
     "permiso": "equipo:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f3.ts",
-    "nombre": "crearSchemaAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f3.ts",
-    "nombre": "decisionManualDesfaseAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
     "ambigua": false
   },
   {
@@ -541,15 +406,6 @@
   },
   {
     "archivo": "lib/data/actions/f3.ts",
-    "nombre": "emitirVeredictoAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f3.ts",
     "nombre": "guardarRetomaAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
@@ -564,69 +420,6 @@
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",
     "permiso": "equipo:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f4.ts",
-    "nombre": "actualizarChecksRecepcionAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "compras:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f4.ts",
-    "nombre": "actualizarEstadoHerramientaAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "taller:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f4.ts",
-    "nombre": "crearHerramientaAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "taller:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f4.ts",
-    "nombre": "crearItemOrdenCompraAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "compras:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f4.ts",
-    "nombre": "crearItemsOrdenCompraDesdeSugeridosAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "compras:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f4.ts",
-    "nombre": "crearRecepcionMaterialAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "compras:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f4.ts",
-    "nombre": "reponerHerramientaAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "taller:escribir",
     "ambigua": false
   },
   {
@@ -658,15 +451,6 @@
   },
   {
     "archivo": "lib/data/actions/f5.ts",
-    "nombre": "crearCitacionCalidadAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f5.ts",
     "nombre": "crearOrdenReparacionAction",
     "escribe": true,
     "requiere_sesion_hoy": false,
@@ -681,15 +465,6 @@
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",
     "permiso": "comercial:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f5.ts",
-    "nombre": "crearReprocesoAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
     "ambigua": false
   },
   {
@@ -717,69 +492,6 @@
     "requiere_sesion_hoy": false,
     "clasificacion": "protegida",
     "permiso": "comercial:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f5.ts",
-    "nombre": "enviarActaEntregaAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f5.ts",
-    "nombre": "firmarActaEntregaAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f5.ts",
-    "nombre": "generarActaEntregaAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f5.ts",
-    "nombre": "iniciarInstalacionAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f5.ts",
-    "nombre": "marcarFallidaInstalacionAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f5.ts",
-    "nombre": "marcarInstaladaAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/f5.ts",
-    "nombre": "programarInstalacionAction",
-    "escribe": true,
-    "requiere_sesion_hoy": false,
-    "clasificacion": "protegida",
-    "permiso": "produccion:escribir",
     "ambigua": false
   },
   {
@@ -1476,24 +1188,6 @@
     "ambigua": false
   },
   {
-    "archivo": "lib/data/actions/lecturas-herramientas.ts",
-    "nombre": "obtenerSnapshotHerramientasAction",
-    "escribe": false,
-    "requiere_sesion_hoy": true,
-    "clasificacion": "protegida",
-    "permiso": "taller:leer",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/lecturas-taller.ts",
-    "nombre": "obtenerSnapshotTallerAction",
-    "escribe": false,
-    "requiere_sesion_hoy": true,
-    "clasificacion": "protegida",
-    "permiso": "taller:leer",
-    "ambigua": false
-  },
-  {
     "archivo": "lib/data/actions/atributos-tecnicos.ts",
     "nombre": "obtenerAtributosTecnicosAdminAction",
     "escribe": false,
@@ -1521,30 +1215,12 @@
     "ambigua": false
   },
   {
-    "archivo": "lib/data/actions/lecturas-equipo.ts",
-    "nombre": "obtenerSnapshotEquipoAction",
-    "escribe": false,
-    "requiere_sesion_hoy": true,
-    "clasificacion": "protegida",
-    "permiso": "equipo:leer",
-    "ambigua": false
-  },
-  {
     "archivo": "lib/data/actions/lecturas-portafolio.ts",
     "nombre": "obtenerSnapshotPortafolioAction",
     "escribe": false,
     "requiere_sesion_hoy": true,
     "clasificacion": "protegida",
     "permiso": "marketing:leer",
-    "ambigua": false
-  },
-  {
-    "archivo": "lib/data/actions/lecturas-pedidos-web.ts",
-    "nombre": "obtenerSnapshotPedidosWebAction",
-    "escribe": false,
-    "requiere_sesion_hoy": true,
-    "clasificacion": "protegida",
-    "permiso": "comercial:leer",
     "ambigua": false
   },
   {
@@ -1709,5 +1385,23 @@
     "motivo": "Formulario de contacto público del sitio (sin sesión). Crea lead, y cliente + propuesta en el cotizador (DT-SEC-1: honeypot sitio_web y deduplicación por teléfono 24 h).",
     "ambigua": false,
     "revision_datos": "Recibe: leadId, nombre, telefono, email, tipoProyecto, ubicacion, gclid/wbraid/gbraid, utm_* y sitio_web (honeypot, debe ir vacío). Devuelve: success, leadId, ref (VD-XXXXXXXX), whatsappUrl o error genérico; no devuelve datos de otros leads ni de clientes. Escribe en leads, clientes y proyectos: el riesgo de spam es el alta de registros (mitigado por honeypot y dedupe por teléfono; sin límite por IP: riesgo residual aceptado, ver DT-SEC-1)."
+  },
+  {
+    "archivo": "lib/data/actions/condiciones-comerciales.ts",
+    "nombre": "guardarCondicionesComercialesAction",
+    "escribe": true,
+    "requiere_sesion_hoy": false,
+    "clasificacion": "protegida",
+    "permiso": "cotizador:escribir",
+    "ambigua": false
+  },
+  {
+    "archivo": "lib/data/actions/condiciones-comerciales.ts",
+    "nombre": "obtenerParametrosCondicionesAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "cotizador:leer",
+    "ambigua": false
   }
 ]

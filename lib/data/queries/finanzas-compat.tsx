@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
-import { calcularCajaDisponible } from '@/lib/modules/f4f5f6/gates'
+import { calcularCajaDisponible } from '@/lib/modules/finanzas/caja'
 import { masRecientePrimero } from '../orden'
 import type {
   CuentaCobroProveedor,

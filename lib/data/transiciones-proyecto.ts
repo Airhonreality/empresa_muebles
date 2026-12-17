@@ -1,6 +1,6 @@
 // Matriz de transiciones del ciclo de vida de un proyecto/cotización.
-// Fuente única de parseo y validación (D6, docs/mision_fase2.md): core.ts, f3.ts, f5.ts, lecturas-comercial.ts
-// y lecturas-cotizador-lista.ts pasan por aquí. Sin BD ni React: la lectura del parámetro la hace el llamador.
+// Fuente única de parseo y validación (D6, docs/mision_fase2.md): core.ts, lecturas-comercial.ts,
+// lecturas-cotizador-lista.ts y tarifas.ts pasan por aquí. Sin BD ni React: la lectura del parámetro la hace el llamador.
 import { ETIQUETA_ESTADO_PROYECTO_ERP } from '@/lib/dominio/estados-proyecto'
 // Es la misma que trae el fixture `transiciones_proyecto` (par08) y la que valida
 // `actualizarEstadoProyectoAction`. El parámetro sigue siendo la fuente configurable:
@@ -98,33 +98,12 @@ export type ResultadoCambioEstadoProyecto<P> =
   | { ok: true; proyecto: P }
   | { ok: false; motivo: string }
 
-/**
- * Tramo de producción/instalación. La matriz comercial (parámetro `transiciones_proyecto`) solo modela
- * activa→entregado; los estados de producción los mueven los gates de f3/f5 (schema → aprobado_compras,
- * iniciar instalación, marcar instalada, firmar acta). Estas aristas son las que esas rutas ejecutan hoy.
- * Una transición es válida si la matriz comercial O este tramo la permiten.
- * `desarrollo → aprobado_compras` es la arista real del veredicto de schema: P18 exige estado `desarrollo`
- * (lib/modules/f3/gates.ts). `armado → en_instalacion` es la de iniciar instalación: P24 exige estado `armado`
- * (lib/modules/f4f5f6/gates.ts). Sin ellas, esos flujos quedaban bloqueados.
- * PENDIENTE DE CONFIRMAR por el Supervisor: el orden exacto de origen de aprobado_compras.
- */
-export const TRANSICIONES_TRAMO_PRODUCCION: Record<string, string[]> = {
-  desarrollo: ['aprobado_compras'],
-  armado: ['en_instalacion'],
-  en_contrato: ['aprobado_compras'],
-  retoma: ['aprobado_compras'],
-  pre_produccion: ['aprobado_compras'],
-  aprobado_compras: ['produccion', 'cancelada'],
-  produccion: ['en_instalacion'],
-  en_instalacion: ['instalado', 'cancelada'],
-  instalado: ['entregado', 'cancelada'],
-}
-
 export type ResultadoValidacionTransicion = { ok: true } | { ok: false; motivo: string }
 
 /**
- * Valida un cambio de estado de proyecto contra la matriz configurada (parámetro, o default) y el tramo de
- * producción. No escribe nada: el llamador aborta su transacción si el resultado es `ok: false`.
+ * Valida un cambio de estado de proyecto contra la matriz configurada (parámetro, o default). Las aristas de
+ * producción/instalación/veredicto de schema salieron del producto junto con sus pantallas, así que no hay tramo
+ * adicional. No escribe nada: el llamador aborta su transacción si el resultado es `ok: false`.
  */
 export function validarCambioEstadoProyecto(
   estadoActual: string,
@@ -135,10 +114,7 @@ export function validarCambioEstadoProyecto(
   if (estadoActual === estadoDestino) {
     return { ok: false, motivo: `La cotización ya está en ${etiqueta(estadoDestino)}.` }
   }
-  const permitidos = [
-    ...destinosProyectoValidos(estadoActual, valorParametro),
-    ...(TRANSICIONES_TRAMO_PRODUCCION[estadoActual] ?? []),
-  ]
+  const permitidos = destinosProyectoValidos(estadoActual, valorParametro)
   if (permitidos.includes(estadoDestino)) return { ok: true }
   return {
     ok: false,
