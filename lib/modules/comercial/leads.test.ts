@@ -5,6 +5,7 @@ import {
   esLeadEtapa,
   etapaTrasAsociar,
   evaluarRiesgoLead,
+  motivoBloqueoCambioEtapa,
   type LeadParaEvaluar,
 } from './leads'
 
@@ -50,6 +51,15 @@ function run(): void {
       'contrato_firmado',
       `${etapa} + contrato -> contrato_firmado`,
     )
+  }
+
+  // --- motivoBloqueoCambioEtapa: control manual libre, R-contrato ------------
+  assert.equal(motivoBloqueoCambioEtapa('nuevo_lead', 'descartado'), null, 'movimiento libre entre etapas')
+  assert.equal(motivoBloqueoCambioEtapa('descartado', 'cotizado'), null, 'reactivar un descartado es libre')
+  assert.equal(motivoBloqueoCambioEtapa('cotizado', 'contrato_firmado'), null, 'marcar firmado a mano se permite')
+  assert.equal(motivoBloqueoCambioEtapa('contrato_firmado', 'contrato_firmado'), null, 'sin cambio no bloquea')
+  for (const destino of LEAD_ETAPAS.filter((e) => e !== 'contrato_firmado')) {
+    assert.notEqual(motivoBloqueoCambioEtapa('contrato_firmado', destino), null, `contrato_firmado no baja a ${destino}`)
   }
 
   // --- evaluarRiesgoLead: regla 1, la del incidente ---------------------------

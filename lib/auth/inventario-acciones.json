@@ -756,6 +756,15 @@
     "ambigua": false
   },
   {
+    "archivo": "lib/data/actions/leads.ts",
+    "nombre": "cambiarEtapaLeadAction",
+    "escribe": true,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "comercial:escribir",
+    "ambigua": false
+  },
+  {
     "archivo": "lib/data/actions/lecturas-catalogo.ts",
     "nombre": "obtenerSnapshotCatalogoAction",
     "escribe": false,

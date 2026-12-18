@@ -16,7 +16,7 @@ import { validarEntrada } from '@/lib/validacion/validar'
 import type { Cliente, Lead } from '../contracts'
 import { registrarConversionOfflineDeContrato } from '../conversion-offline'
 import { protegerAccion } from '@/lib/auth/accion'
-import { etapaTrasAsociar } from '@/lib/modules/comercial/leads'
+import { esLeadEtapa, etapaTrasAsociar, motivoBloqueoCambioEtapa } from '@/lib/modules/comercial/leads'
 import { resolverClienteDeLead } from '../leads-cliente'
 
 const asociarSchema = z.object({
@@ -27,6 +27,11 @@ const asociarSchema = z.object({
 
 const convertirSchema = z.object({
   leadId: z.uuid(),
+})
+
+const cambiarEtapaSchema = z.object({
+  leadId: z.uuid(),
+  etapa: z.string(),
 })
 
 export const asociarLeadAClienteAction = protegerAccion({ permiso: "comercial:escribir" }, async function asociarLeadAClienteAction(input: {
@@ -125,5 +130,38 @@ export const convertirLeadEnClienteAction = protegerAccion({ permiso: "comercial
     }
 
     return cliente as unknown as Cliente
+  })
+});
+
+/**
+ * Mueve el lead a otra etapa del embudo (control manual, sin matriz). Reglas en
+ * `lib/modules/comercial/leads.ts`: la etapa es una etiqueta libre, excepto `contrato_firmado`, que
+ * no se baja a mano. Una sola transacción con fila bloqueada, así dos movimientos simultáneos no se
+ * pisan la validación R-contrato.
+ * Si la etapa ya es la pedida, no escribe nada (no reinicia el reloj de silencio de `updated_at`).
+ */
+export const cambiarEtapaLeadAction = protegerAccion({ permiso: "comercial:escribir" }, async function cambiarEtapaLeadAction(input: {
+  leadId: string
+  etapa: string
+}): Promise<Lead> {
+  const { leadId, etapa } = validarEntrada(cambiarEtapaSchema, input)
+  if (!esLeadEtapa(etapa)) throw new Error(`Etapa de lead no válida: ${etapa}`)
+
+  return db.transaction(async (tx) => {
+    const [lead] = await tx.select().from(s.leads).where(eq(s.leads.id, leadId)).limit(1).for('update')
+    if (!lead) throw new Error('El lead no existe')
+    if (!esLeadEtapa(lead.etapa)) throw new Error(`El lead tiene una etapa no reconocida: ${lead.etapa}`)
+
+    const bloqueo = motivoBloqueoCambioEtapa(lead.etapa, etapa)
+    if (bloqueo) throw new Error(bloqueo)
+
+    if (lead.etapa === etapa) return lead as unknown as Lead
+
+    const [actualizado] = await tx
+      .update(s.leads)
+      .set({ etapa, updatedAt: new Date().toISOString() })
+      .where(eq(s.leads.id, leadId))
+      .returning()
+    return actualizado as unknown as Lead
   })
 });

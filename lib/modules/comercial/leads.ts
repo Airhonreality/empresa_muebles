@@ -49,6 +49,19 @@ export function etapaTrasAsociar(
   return actual
 }
 
+/**
+ * Movimiento manual de etapa (acción `cambiarEtapaLeadAction`). Sin matriz: cualquier destino vale,
+ * salvo la regla R-contrato: un lead en `contrato_firmado` no se baja a mano (el contrato ya existe;
+ * para anularlo hay que pasar por el flujo del contrato, no por una etiqueta de seguimiento).
+ * Devuelve el motivo del bloqueo, o `null` si el movimiento se permite.
+ */
+export function motivoBloqueoCambioEtapa(actual: LeadEtapa, destino: LeadEtapa): string | null {
+  if (actual === 'contrato_firmado' && destino !== 'contrato_firmado') {
+    return 'El lead tiene contrato firmado: su etapa no se puede bajar manualmente.'
+  }
+  return null
+}
+
 // ── Detección de riesgo ────────────────────────────────────────────────────────
 
 export type NivelRiesgoLead = 'critico' | 'atencion'
