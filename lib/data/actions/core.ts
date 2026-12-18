@@ -234,8 +234,9 @@ const CAMPOS_MONTO_PROYECTO = ['costosOperativos', 'imprevistosInstalacion', 'de
 export const actualizarVerificadorAction = protegerAccion({ permiso: "proyectos:escribir" }, async function actualizarVerificadorAction(id: string, verificadorId: string): Promise<Proyecto | null> {
   // El verificador debe ser un empleado activo con rol de verificador (D3/I-035). Si no, lanza.
   await exigirVerificadorValido(verificadorId)
+  // Solo cambia el verificador: el comercial vendedor (comercial_vendedor_id) es otro dato y no se toca aquí.
   const [actualizado] = await db.update(s.proyectos)
-    .set({ verificadorId, comercialVendedorId: verificadorId, updatedAt: new Date().toISOString() })
+    .set({ verificadorId, updatedAt: new Date().toISOString() })
     .where(eq(s.proyectos.id, id)).returning()
   return (actualizado as unknown as Proyecto) ?? null
 });
