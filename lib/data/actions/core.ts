@@ -23,6 +23,7 @@ import { generarCodigoCotizacion, prefijoCodigoFecha } from '../codigos-cotizaci
 import { generarSkuUnico } from '../skus'
 import { destinosProyectoValidos, type ResultadoCambioEstadoProyecto } from '../transiciones-proyecto'
 import { filtrarEdicionProyecto, exigirEstadoInicialProyecto, type DatosEdicionProyecto } from '../proyecto-edicion'
+import { requisitosPendientes, derivarEntradaHitos, type HitoParaValidar } from '../contrato-validacion'
 import { ETIQUETA_ESTADO_PROYECTO_ERP } from '@/lib/dominio/estados-proyecto'
 import { validarEntrada } from '@/lib/validacion/validar'
 import { mensajeDocumentoDuplicado, verificarDocumentoUnicoBloqueado } from '@/lib/validacion/clientes-reglas'
@@ -1093,8 +1094,52 @@ function filasHitos(contratoId: string, hitos: HitoPagoInput[]) {
   }))
 }
 
+/** Campos del contrato que mira la validación, tal como quedan guardados al escribir. */
+type CamposValidablesContrato = {
+  valorTotal: string
+  plazoSemanas?: number | null
+  fechaEntregaMaxima?: string | null
+  anexoPropuestaIdentificacion?: string | null
+}
+
+/**
+ * Valida el contrato con la MISMA función que usa la pantalla (requisitosPendientes, en
+ * lib/data/contrato-validacion.ts): 0 hitos, suma de porcentajes distinta de 100, fecha o anexo
+ * vacíos, plazo inválido o contratante sin nombre se rechazan aquí también.
+ * Lo que la pantalla trae consigo se completa desde el proyecto: el cliente vinculado.
+ * Corre dentro de la misma transacción que escribe, así que un rechazo no deja filas. No marca
+ * el contrato como firmado: solo valida que esté completo.
+ */
+async function exigirContratoCompleto(
+  tx: TransaccionDb,
+  proyectoId: string,
+  campos: CamposValidablesContrato,
+  hitos: readonly HitoParaValidar[],
+): Promise<void> {
+  const [proyecto] = await tx.select({ clienteId: s.proyectos.clienteId }).from(s.proyectos).where(eq(s.proyectos.id, proyectoId))
+  if (!proyecto) throw new Error('El contrato no se guarda: la cotización no existe.')
+  let nombreCliente = ''
+  if (proyecto.clienteId) {
+    const [cliente] = await tx.select({ nombre: s.clientes.nombre }).from(s.clientes).where(eq(s.clientes.id, proyecto.clienteId))
+    nombreCliente = cliente?.nombre ?? ''
+  }
+  const pendientes = requisitosPendientes({
+    tieneCliente: proyecto.clienteId !== null,
+    nombreCliente,
+    valorTotal: campos.valorTotal,
+    plazoSemanas: campos.plazoSemanas == null ? '' : String(campos.plazoSemanas),
+    fechaEntregaMaxima: campos.fechaEntregaMaxima ?? '',
+    anexoPropuestaIdentificacion: campos.anexoPropuestaIdentificacion ?? '',
+    ...derivarEntradaHitos(campos.valorTotal, hitos),
+  })
+  if (pendientes.length > 0) {
+    throw new Error(`El contrato no se guarda. ${pendientes.map((r) => r.mensaje).join(' ')}`)
+  }
+}
+
 export const crearContratoAction = protegerAccion({ permiso: "contratos:escribir" }, async function crearContratoAction(data: import('@/lib/data/contracts').DatosContratoNuevo): Promise<Contrato> {
   const nuevo = await db.transaction(async (tx) => {
+    await exigirContratoCompleto(tx, data.proyectoId, data, data.hitos ?? [])
     const [creado] = await tx
       .insert(s.contratos)
       .values({ proyectoId: data.proyectoId, codigoContrato: data.codigoContrato, ...columnasContrato(data) })
@@ -1125,6 +1170,14 @@ export const actualizarContratoAction = protegerAccion({ permiso: "contratos:esc
   data: import('@/lib/data/contracts').DatosContratoEdicion,
 ): Promise<Contrato | null> {
   const actualizado = await db.transaction(async (tx) => {
+    const [previo] = await tx.select({ proyectoId: s.contratos.proyectoId }).from(s.contratos).where(eq(s.contratos.id, id))
+    if (!previo) return null
+    // Sin `hitos` en la entrada, el plan que queda es el que ya existe: se valida contra ese.
+    const hitosQueQuedan: HitoParaValidar[] = data.hitos ?? (await tx
+      .select({ tipo: s.hitosPago.tipo, monto: s.hitosPago.montoOPorcentaje })
+      .from(s.hitosPago)
+      .where(eq(s.hitosPago.contratoId, id)))
+    await exigirContratoCompleto(tx, previo.proyectoId, data, hitosQueQuedan)
     const [fila] = await tx
       .update(s.contratos)
       .set({ ...columnasContrato(data), updatedAt: new Date().toISOString() })

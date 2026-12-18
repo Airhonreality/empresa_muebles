@@ -20,6 +20,7 @@ import assert from 'node:assert/strict'
 import {
   requisitosPendientes,
   esContratoValido,
+  derivarEntradaHitos,
   type EntradaValidacionContrato,
   type CampoContrato,
 } from './contrato-validacion'
@@ -210,6 +211,61 @@ for (const c of CASOS) {
   // El mensaje tiene que decir qué hacer, no solo qué falta.
   const msg = p.find((r) => r.campo === 'cliente')!.mensaje
   assert.match(msg, /crear|vincular/i, `el mensaje dice la acción posible: ${msg}`)
+}
+
+// ── 7. Cuentas de hitos compartidas (modal y servidor) ─────────────────────────────────
+// derivarEntradaHitos es la única fuente de suma, cantidad y diferencia en pesos. Antes el modal
+// sumaba con `sum + parseFloat(x) || 0`, que anulaba toda la suma en cuanto un hito estaba vacío.
+
+{
+  const d = derivarEntradaHitos('1000', [
+    { tipo: 'percentage', monto: '60' },
+    { tipo: 'percentage', monto: '' },
+  ])
+  assert.equal(d.sumaHitos, 60, 'un hito vacío cuenta como 0 y no borra la suma de los demás')
+  assert.equal(d.cantidadHitos, 2)
+  assert.equal(d.todosPorcentaje, true)
+}
+
+{
+  const d = derivarEntradaHitos('1000', [
+    { tipo: 'percentage', monto: '50' },
+    { tipo: 'percentage', monto: '50' },
+  ])
+  assert.equal(d.sumaHitos, 100)
+  assert.equal(d.diferenciaMontosHitosCOP, 0, 'hitos por porcentaje que suman 100 cuadran con el total')
+}
+
+{
+  // Lista vacía: cero hitos, y la regla de 2 mínimos lo reporta (ver casos de la tabla de arriba).
+  const d = derivarEntradaHitos('1000', [])
+  assert.equal(d.cantidadHitos, 0)
+  assert.equal(d.sumaHitos, 0)
+  assert.equal(d.todosPorcentaje, true, 'sin hitos, every() es verdadero; requisitosPendientes lo cubre por cantidad')
+}
+
+{
+  // Montos fijos: la diferencia en pesos dice cuánto falta o sobra frente al total.
+  const faltan = derivarEntradaHitos('1000', [
+    { tipo: 'fixed', monto: '500' },
+    { tipo: 'percentage', monto: '40' },
+  ])
+  assert.equal(faltan.todosPorcentaje, false)
+  assert.equal(faltan.diferenciaMontosHitosCOP, 100, '1000 - (500 + 40% de 1000) = 100 que faltan')
+  const e = entrada({ todosPorcentaje: false, cantidadHitos: 2, sumaHitos: faltan.sumaHitos, diferenciaMontosHitosCOP: faltan.diferenciaMontosHitosCOP })
+  assert.ok(
+    requisitosPendientes(e).some((r) => r.campo === 'hitos' && /faltan/.test(r.mensaje)),
+    'la diferencia en pesos llega a requisitosPendientes como requisito de hitos',
+  )
+}
+
+{
+  // El servidor y el modal usan la misma entrada: una combinación válida pasa del lado de la función compartida.
+  const d = derivarEntradaHitos('73078700', [
+    { tipo: 'percentage', monto: '50' },
+    { tipo: 'percentage', monto: '50' },
+  ])
+  assert.equal(esContratoValido(entrada({ ...d, valorTotal: '73078700' })), true)
 }
 
 console.log('contrato-validacion.test.ts — todo en verde')

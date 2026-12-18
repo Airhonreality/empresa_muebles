@@ -26,6 +26,20 @@ async function main() {
 
     const nuevoProyecto = (nombre: string) => core.crearProyectoAction({ nombreProyecto: nombre, clienteId: SEMBRADO.clienteGarcia })
     const nuevoEspacio = (proyectoId: string, nombreEspacio: string) => core.crearEspacioAction({ proyectoId, nombreEspacio })
+    // Contrato completo según la validación de la pantalla (corrección 2). Cada prueba cambia solo lo que prueba.
+    type EntradaCrearContrato = Parameters<typeof core.crearContratoAction>[0]
+    type EntradaEdicionContrato = Parameters<typeof core.actualizarContratoAction>[1]
+    type HitoEntrada = NonNullable<EntradaCrearContrato['hitos']>[number]
+    const hitosValidos = (): HitoEntrada[] => [
+      { tipo: 'percentage', monto: '50', razon: 'Anticipo' },
+      { tipo: 'percentage', monto: '50', razon: 'Entrega' },
+    ]
+    const datosContratoValidos = (over: Partial<EntradaEdicionContrato> = {}): EntradaEdicionContrato => ({
+      valorTotal: '1000000', plazoSemanas: 6, fechaEntregaMaxima: '2026-12-31',
+      anexoPropuestaIdentificacion: 'Propuesta 1 — 4 páginas', hitos: hitosValidos(), ...over,
+    })
+    const crearContratoValido = (proyectoId: string, codigoContrato: string, over: Partial<EntradaCrearContrato> = {}) =>
+      core.crearContratoAction({ ...datosContratoValidos(), proyectoId, codigoContrato, ...over })
     // La tabla de historial guarda estadoAnterior/estadoNuevo en camelCase (sin nombre explícito en el esquema).
     const historial = async (proyectoId: string) =>
       raw<{ estadoAnterior: string; estadoNuevo: string }[]>`SELECT "estadoAnterior", "estadoNuevo" FROM proyectos_estados_historial WHERE proyecto_id = ${proyectoId} ORDER BY created_at`
@@ -100,7 +114,7 @@ async function main() {
 
     await caso('eliminar un proyecto activa con contrato: se rechaza', async () => {
       const p = await nuevoProyecto('Con contrato')
-      await core.crearContratoAction({ proyectoId: p.id, codigoContrato: 'CTR-ELIM-1', valorTotal: '1000000', hitos: [] })
+      await crearContratoValido(p.id, 'CTR-ELIM-1', { valorTotal: '1000000' })
       assert.equal(await core.eliminarProyectoAction(p.id), false)
       assert.equal(await estadoDe(p.id), 'activa')
     })
@@ -302,7 +316,7 @@ async function main() {
       const conContrato = await nuevoProyecto('Con contrato con ítems')
       const espC = await nuevoEspacio(conContrato.id, 'Cocina')
       const item = await core.crearItemAction({ varianteId: espC.id, catalogoId: null, cantidad: '1', precioUnitario: '1000' })
-      await core.crearContratoAction({ proyectoId: conContrato.id, codigoContrato: 'CTR-ITEM-1', valorTotal: '1000', hitos: [] })
+      await crearContratoValido(conContrato.id, 'CTR-ITEM-1', { valorTotal: '1000' })
       assert.equal(await core.eliminarItemAction(item.id), true)
       const [fila] = await raw<{ anulado: boolean }[]>`SELECT anulado FROM items_variante WHERE id = ${item.id}`
       assert.equal(fila?.anulado, true)
@@ -330,43 +344,103 @@ async function main() {
     // ── Contratos y plan de pagos (crear/actualizarContratoAction) ──
     await caso('actualizar contrato: edita el encabezado y reemplaza el plan de pagos en la misma fila', async () => {
       const p = await nuevoProyecto('Contrato editable')
-      const c = await core.crearContratoAction({
-        proyectoId: p.id, codigoContrato: 'CTR-EDIT-1', valorTotal: '1000', plazoEjecucionTexto: '4 a 5',
-        hitos: [{ tipo: 'percentage', monto: '50', razon: 'Anticipo' }, { tipo: 'percentage', monto: '50', razon: 'Entrega' }],
-      })
-      const act = await core.actualizarContratoAction(c.id, {
+      const c = await crearContratoValido(p.id, 'CTR-EDIT-1', { valorTotal: '1000', plazoEjecucionTexto: '4 a 5' })
+      const act = await core.actualizarContratoAction(c.id, datosContratoValidos({
         valorTotal: '1500', plazoEjecucionTexto: '6 a 7',
-        hitos: [{ tipo: 'percentage', monto: '100', razon: 'Pago único' }],
-      })
+        hitos: [{ tipo: 'percentage', monto: '30', razon: 'Anticipo nuevo' }, { tipo: 'percentage', monto: '70', razon: 'Entrega nueva' }],
+      }))
       assert.equal(act?.id, c.id, 'misma fila: no se crea otro contrato')
       assert.equal(Number(act?.valorTotal), 1500)
       assert.equal(act?.plazoEjecucionTexto, '6 a 7')
       const hitos = await raw<{ orden: number; razon: string }[]>`SELECT orden, razon FROM hitos_pago WHERE contrato_id = ${c.id} ORDER BY orden`
-      assert.deepEqual(hitos.map((h) => [h.orden, h.razon]), [[1, 'Pago único']])
+      assert.deepEqual(hitos.map((h) => [h.orden, h.razon]), [[1, 'Anticipo nuevo'], [2, 'Entrega nueva']])
     })
 
     await caso('quitar un hito del medio del plan de pagos renumera los siguientes sin huecos', async () => {
       const p = await nuevoProyecto('Renumeración')
-      const c = await core.crearContratoAction({
-        proyectoId: p.id, codigoContrato: 'CTR-RENUM-1', valorTotal: '1000',
+      const c = await crearContratoValido(p.id, 'CTR-RENUM-1', {
+        valorTotal: '1000',
         hitos: [{ tipo: 'percentage', monto: '30', razon: 'A' }, { tipo: 'percentage', monto: '30', razon: 'B' }, { tipo: 'percentage', monto: '40', razon: 'C' }],
       })
-      await core.actualizarContratoAction(c.id, {
+      await core.actualizarContratoAction(c.id, datosContratoValidos({
         valorTotal: '1000',
         hitos: [{ tipo: 'percentage', monto: '60', razon: 'A' }, { tipo: 'percentage', monto: '40', razon: 'C' }],
-      })
+      }))
       const hitos = await raw<{ orden: number; razon: string }[]>`SELECT orden, razon FROM hitos_pago WHERE contrato_id = ${c.id} ORDER BY orden`
       assert.deepEqual(hitos.map((h) => [h.orden, h.razon]), [[1, 'A'], [2, 'C']])
     })
 
     await caso('actualizar contrato sin `hitos` no toca el plan de pagos; id inexistente devuelve null', async () => {
       const p = await nuevoProyecto('Sin hitos en edición')
-      const c = await core.crearContratoAction({ proyectoId: p.id, codigoContrato: 'CTR-NOH-1', valorTotal: '1000', hitos: [{ tipo: 'percentage', monto: '100', razon: 'Único' }] })
-      const act = await core.actualizarContratoAction(c.id, { valorTotal: '2000' })
+      const c = await crearContratoValido(p.id, 'CTR-NOH-1', { valorTotal: '1000' })
+      const act = await core.actualizarContratoAction(c.id, datosContratoValidos({ valorTotal: '2000', hitos: undefined }))
       assert.equal(Number(act?.valorTotal), 2000)
       const [{ n }] = await raw<{ n: number }[]>`SELECT count(*)::int AS n FROM hitos_pago WHERE contrato_id = ${c.id}`
-      assert.equal(n, 1, 'los hitos sobreviven a la edición sin plan de pagos')
+      assert.equal(n, 2, 'los hitos sobreviven a la edición sin plan de pagos')
       assert.equal(await core.actualizarContratoAction(randomUUID(), { valorTotal: '1' }), null)
+    })
+
+    // ── Validación del contrato en el servidor (corrección 2): la misma regla que la pantalla ──
+    const contratosDe = async (proyectoId: string) =>
+      (await raw<{ n: number }[]>`SELECT count(*)::int AS n FROM contratos WHERE proyecto_id = ${proyectoId}`)[0].n
+    const hitosDe = (contratoId: string) =>
+      raw<{ monto_o_porcentaje: string }[]>`SELECT monto_o_porcentaje FROM hitos_pago WHERE contrato_id = ${contratoId} ORDER BY orden`
+
+    await caso('crear contrato con 0 hitos se rechaza y no deja fila', async () => {
+      const p = await nuevoProyecto('Contrato sin hitos')
+      await assert.rejects(() => crearContratoValido(p.id, 'CTR-V-0', { hitos: [] }), /al menos 2 hitos/)
+      assert.equal(await contratosDe(p.id), 0)
+    })
+
+    await caso('crear contrato con hitos por porcentaje que suman 90 se rechaza', async () => {
+      const p = await nuevoProyecto('Contrato suma 90')
+      await assert.rejects(
+        () => crearContratoValido(p.id, 'CTR-V-90', { hitos: [{ tipo: 'percentage', monto: '50', razon: 'A' }, { tipo: 'percentage', monto: '40', razon: 'B' }] }),
+        /suma de los hitos por porcentaje es 90\.00% y tiene que ser 100%/,
+      )
+      assert.equal(await contratosDe(p.id), 0)
+    })
+
+    await caso('crear contrato sin fecha de entrega, sin anexo o sin plazo se rechaza nombrando el requisito', async () => {
+      const p = await nuevoProyecto('Contrato incompleto')
+      await assert.rejects(() => crearContratoValido(p.id, 'CTR-V-F', { fechaEntregaMaxima: null }), /Falta la fecha de entrega/)
+      await assert.rejects(() => crearContratoValido(p.id, 'CTR-V-A', { anexoPropuestaIdentificacion: '  ' }), /Falta identificar el Anexo 1/)
+      await assert.rejects(() => crearContratoValido(p.id, 'CTR-V-P', { plazoSemanas: null }), /plazo tiene que ser/)
+      assert.equal(await contratosDe(p.id), 0)
+    })
+
+    await caso('crear contrato sobre un proyecto sin cliente vinculado ni nombre se rechaza', async () => {
+      const sinCliente = await core.crearProyectoAction({ nombreProyecto: 'Contrato sin cliente' })
+      await assert.rejects(() => crearContratoValido(sinCliente.id, 'CTR-V-C'), /Elegí un cliente/)
+      assert.equal(await contratosDe(sinCliente.id), 0)
+    })
+
+    await caso('crear contrato completo pasa y deja sus dos hitos', async () => {
+      const p = await nuevoProyecto('Contrato válido')
+      const c = await crearContratoValido(p.id, 'CTR-V-OK')
+      assert.equal(c.proyectoId, p.id)
+      assert.equal(await contratosDe(p.id), 1)
+      assert.deepEqual((await hitosDe(c.id)).map((h) => Number(h.monto_o_porcentaje)), [50, 50])
+    })
+
+    await caso('editar a 0 hitos se rechaza y el contrato conserva su encabezado y su plan (sin escritura parcial)', async () => {
+      const p = await nuevoProyecto('Edición rechazada')
+      const c = await crearContratoValido(p.id, 'CTR-V-ED', { valorTotal: '1000' })
+      await assert.rejects(() => core.actualizarContratoAction(c.id, datosContratoValidos({ valorTotal: '9999999', hitos: [] })), /al menos 2 hitos/)
+      const [fila] = await raw<{ valor_total: string }[]>`SELECT valor_total FROM contratos WHERE id = ${c.id}`
+      assert.equal(Number(fila.valor_total), 1000, 'el encabezado no cambió')
+      assert.equal((await hitosDe(c.id)).length, 2, 'el plan de pagos no se borró')
+    })
+
+    await caso('editar sin hitos valida contra el plan que ya existe: pasa si está completo, se rechaza si falta la fecha', async () => {
+      const p = await nuevoProyecto('Edición contra plan')
+      const c = await crearContratoValido(p.id, 'CTR-V-EP', { valorTotal: '1000' })
+      const ok = await core.actualizarContratoAction(c.id, datosContratoValidos({ valorTotal: '1200000', hitos: undefined }))
+      assert.equal(Number(ok?.valorTotal), 1200000)
+      await assert.rejects(
+        () => core.actualizarContratoAction(c.id, datosContratoValidos({ hitos: undefined, fechaEntregaMaxima: null })),
+        /Falta la fecha de entrega/,
+      )
     })
 
     console.log(`\n${pasadas} reglas del cotizador OK.`)

@@ -23,6 +23,7 @@ import { PLAN_PAGO_DEFAULT } from "@/lib/propuesta/condiciones-comerciales";
 import { guardarCondicionesComercialesAction } from "@/lib/data/actions/condiciones-comerciales";
 import {
   requisitosPendientes,
+  derivarEntradaHitos,
   type CampoContrato,
 } from "@/lib/data/contrato-validacion";
 import type {
@@ -30,7 +31,6 @@ import type {
   HitoPago, DatosContratoEdicion,
 } from "@/lib/data";
 import { usePendingGuard } from "@/lib/hooks/usePendingGuard";
-import { repartirHitos, redondearPesos } from "@/lib/dinero/calculo";
 
 export interface ContratoModalProps {
   proyecto: Proyecto;
@@ -334,13 +334,13 @@ export function ContratoModal({ proyecto, cliente, clientes, espacios, itemsPorE
     });
   }, []);
 
-  // Calcular suma de hitos
-  const sumaHitos = useMemo(() => {
-    return hitos.reduce((sum, h) => sum + parseFloat(h.montoOPorcentaje) || 0, 0);
-  }, [hitos]);
-
-  // Validar que suma = valorTotal (para hitos de porcentaje)
-  const todosPorcentaje = useMemo(() => hitos.every((h) => h.tipo === 'percentage'), [hitos]);
+  // Cuentas de hitos (suma, todos por porcentaje, diferencia en pesos): las deriva contrato-validacion,
+  // la misma función que usa el servidor al guardar. Así la pantalla y el servidor no pueden discrepar.
+  const derivados = useMemo(
+    () => derivarEntradaHitos(form.valorTotal, hitos.map((h) => ({ tipo: h.tipo, monto: h.montoOPorcentaje }))),
+    [form.valorTotal, hitos],
+  );
+  const { sumaHitos, todosPorcentaje } = derivados;
   // t-168: la regla "la suma tiene que dar 100%" ya no vive acá — vive en
   // `requisitosPendientes`, junto con el resto, y llega acá por `errorDe('hitos')`. Dejarla
   // en los dos lados era justamente la forma de que se desincronicen.
@@ -524,26 +524,14 @@ export function ContratoModal({ proyecto, cliente, clientes, espacios, itemsPorE
   // es una función pura y barata sobre un objeto chico: calcularla en cada render cuesta nada y
   // elimina la clase entera de bug, que es mantener de a mano la lista de lo que hay que mirar.
   // t-195: diferencia en pesos entre el valor total y el reparto de hitos (misma regla que contrato/PDF).
-  const diferenciaMontosHitosCOP = useMemo(() => {
-    const total = parseFloat(form.valorTotal) || 0;
-    const montos = repartirHitos(
-      total,
-      hitos.map((h) => ({ tipo: h.tipo === 'percentage' ? 'percentage' : 'fixed', valor: parseFloat(h.montoOPorcentaje) || 0 })),
-    );
-    return redondearPesos(total) - montos.reduce((s, m) => s + m, 0);
-  }, [form.valorTotal, hitos]);
-
   const pendientes = requisitosPendientes({
     tieneCliente: Boolean(clienteSeleccionado),
     nombreCliente: clienteForm.nombre,
     valorTotal: form.valorTotal,
-    cantidadHitos: hitos.length,
-    todosPorcentaje,
-    sumaHitos,
-    diferenciaMontosHitosCOP,
     plazoSemanas: form.plazoSemanas,
     fechaEntregaMaxima: form.fechaEntregaMaxima,
     anexoPropuestaIdentificacion: form.anexoPropuestaIdentificacion,
+    ...derivados,
   });
 
   const esValido = pendientes.length === 0;

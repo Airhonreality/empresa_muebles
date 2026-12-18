@@ -1,3 +1,5 @@
+import { redondearPesos, repartirHitos } from '../dinero/calculo'
+
 /**
  * t-168: requisitos pendientes del modal de contrato.
  *
@@ -5,11 +7,11 @@
  * sea una respuesta que el usuario pueda leer, no un estado mudo — y para que esa respuesta
  * se pueda testear sin montar nada (patrón `node:assert` + `npx tsx` del repo, ver AGENTS.md).
  *
- * Por qué NO se reimplementa la validación aquí: estas condiciones son las mismas 9 de
- * `esValido` en `app/erp/cotizador/ContratoModal.tsx`. Este módulo las devuelve una por una
- * para poder nombrarlas; el modal decide si el botón se habilita con `pendientes.length === 0`.
- * La tabla de casos de `contrato-validacion.test.ts` ata las dos cosas para que una no se
- * vuelva más laxa que la otra.
+ * Quién la usa: el modal de contrato (`app/erp/cotizador/ContratoModal.tsx`) para habilitar el
+ * botón, y las acciones de servidor `crearContratoAction` / `actualizarContratoAction`
+ * (lib/data/actions/core.ts) para rechazar un contrato incompleto. Es la MISMA función en los dos
+ * lados: el servidor no puede aceptar lo que la pantalla no deja pasar. La tabla de casos de
+ * `contrato-validacion.test.ts` ata las dos cosas para que una no se vuelva más laxa que la otra.
  */
 
 /** Campo de la UI que bloquea la acción. Uno por requisito, para poder marcarlo en el formulario. */
@@ -141,4 +143,34 @@ export function requisitosPendientes(e: EntradaValidacionContrato): RequisitoPen
 /** El botón se habilita solo si no queda nada pendiente. Única fuente de verdad de ambos lados. */
 export function esContratoValido(e: EntradaValidacionContrato): boolean {
   return requisitosPendientes(e).length === 0
+}
+
+/** Hito tal como lo guarda el formulario o la base: tipo, y monto/porcentaje como texto. */
+export type HitoParaValidar = { tipo: 'percentage' | 'fixed'; monto: string }
+
+/**
+ * Deriva de los hitos y del valor total las cuentas que `requisitosPendientes` necesita.
+ * Única fuente de estas cuentas: el modal y el servidor las piden aquí, así no pueden divergir.
+ *
+ * Un monto vacío o no numérico cuenta como 0. Antes el modal sumaba con
+ * `sum + parseFloat(x) || 0`, que por precedencia de operadores devolvía 0 para toda la suma en
+ * cuanto un solo hito estaba vacío; esta función suma cada monto ya convertido.
+ */
+export function derivarEntradaHitos(
+  valorTotal: string,
+  hitos: readonly HitoParaValidar[],
+): Pick<EntradaValidacionContrato, 'cantidadHitos' | 'todosPorcentaje' | 'sumaHitos' | 'diferenciaMontosHitosCOP'> {
+  const total = parseFloat(valorTotal) || 0
+  const valores = hitos.map((h) => parseFloat(h.monto) || 0)
+  const sumaHitos = valores.reduce((acc, v) => acc + v, 0)
+  const montos = repartirHitos(
+    total,
+    hitos.map((h, i) => ({ tipo: h.tipo, valor: valores[i] })),
+  )
+  return {
+    cantidadHitos: hitos.length,
+    todosPorcentaje: hitos.every((h) => h.tipo === 'percentage'),
+    sumaHitos,
+    diferenciaMontosHitosCOP: redondearPesos(total) - montos.reduce((acc, m) => acc + m, 0),
+  }
 }
