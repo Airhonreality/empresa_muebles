@@ -22,7 +22,7 @@ import { TIPOS_ESPACIO } from '@/lib/catalogos/tipos-espacio'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
 import { useIsMobile } from '@/lib/hooks/useMediaQuery'
 import { useToast } from '@/components/veta/toast-provider'
-import { useEstadoPublicacionPropuesta } from '@/lib/data/queries/useCotizadorQueries'
+import { useEstadoPublicacionPropuesta, useLeadDeProyectoQuery } from '@/lib/data/queries/useCotizadorQueries'
 import { VersionesPropuestaModal } from '@/components/negocio/versiones-propuesta-modal'
 import { formatRelativeDate } from '@/lib/utils/format'
 import { derivarTarifas, buildJornadasMap, destinosEstadoValidos, type JornadasTuple } from '@/lib/cotizador/tarifas'
@@ -35,6 +35,7 @@ import { ETIQUETA_ESTADO_PROYECTO_ERP as ESTADO_LABELS_HEADER } from '@/lib/domi
 import { ResumenFinancieroCotizador, BotonCostosOperativos } from '../components/ResumenFinancieroCotizador'
 import { ContratoResumen } from '../components/ContratoResumen'
 import { CondicionesComercialesCard } from '../components/CondicionesComercialesCard'
+import { SelectorEtapaLead } from '../components/SelectorEtapaLead'
 
 // Selector de estado del header (2026-10-01): mismo mapeo de labels que el antiguo Kanban comercial
 // (pantalla de comercial retirada; ver historial git), duplicado a propósito -- son dos pantallas independientes y
@@ -65,6 +66,8 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
   const { data: estadoPublicacion } = useEstadoPublicacionPropuesta(proyectoId)
   // F3: "Compartir" publica directo si no hay versión (mismo hook que el modal de versiones).
   const publicarPropuesta = usePublicarPropuestaMutation(proyectoId)
+  // Lead ligado al proyecto: si existe, el encabezado muestra su desplegable de etapa.
+  const { data: leadProyecto } = useLeadDeProyectoQuery(proyectoId)
 
   const proyecto = store.proyectos.obtenerPorId(proyectoId)
   const cliente = proyecto?.clienteId ? store.clientes.obtenerPorId(proyecto.clienteId) : undefined
@@ -431,25 +434,28 @@ function CotizadorPageInner({ proyectoId }: { proyectoId: string }) {
               // no existía en la base, se caía a un Badge sin acción y el proyecto quedaba
               // congelado en Lead para siempre. Los destinos ya incluyen el fallback default.
               return (
-                <select
-                  value={proyecto.estado}
-                  disabled={destinos.length === 0}
-                  onChange={(e) => {
-                    store.proyectos.actualizarEstado(proyecto.id, e.target.value).catch((err) => {
-                      mostrarError(err instanceof Error ? err.message : 'No se pudo cambiar el estado. Revisa tu conexión e intenta de nuevo.')
-                    })
-                  }}
-                  aria-label="Estado del proyecto"
-                  title={destinos.length === 0 ? 'Este estado no tiene transiciones disponibles' : 'Cambiar estado del proyecto'}
-                  className="rounded-sm border border-border-subtle bg-bg-paper px-2 py-1 text-xs font-medium text-text-heading focus:border-brand focus:outline-none disabled:cursor-not-allowed disabled:opacity-70"
-                >
-                  <option value={proyecto.estado}>{ESTADO_LABELS_HEADER[proyecto.estado] ?? proyecto.estado}</option>
-                  {destinos.map((destino) => (
-                    <option key={destino} value={destino}>
-                      {ESTADO_LABELS_HEADER[destino] ?? destino}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={proyecto.estado}
+                    disabled={destinos.length === 0}
+                    onChange={(e) => {
+                      store.proyectos.actualizarEstado(proyecto.id, e.target.value).catch((err) => {
+                        mostrarError(err instanceof Error ? err.message : 'No se pudo cambiar el estado. Revisa tu conexión e intenta de nuevo.')
+                      })
+                    }}
+                    aria-label="Estado del proyecto"
+                    title={destinos.length === 0 ? 'Este estado no tiene transiciones disponibles' : 'Cambiar estado del proyecto'}
+                    className="rounded-sm border border-border-subtle bg-bg-paper px-2 py-1 text-xs font-medium text-text-heading focus:border-brand focus:outline-none disabled:cursor-not-allowed disabled:opacity-70"
+                  >
+                    <option value={proyecto.estado}>{ESTADO_LABELS_HEADER[proyecto.estado] ?? proyecto.estado}</option>
+                    {destinos.map((destino) => (
+                      <option key={destino} value={destino}>
+                        {ESTADO_LABELS_HEADER[destino] ?? destino}
+                      </option>
+                    ))}
+                  </select>
+                  {leadProyecto && <SelectorEtapaLead proyectoId={proyectoId} lead={leadProyecto} />}
+                </div>
               )
             })()
           }

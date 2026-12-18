@@ -765,6 +765,15 @@
     "ambigua": false
   },
   {
+    "archivo": "lib/data/actions/leads.ts",
+    "nombre": "obtenerLeadDeProyectoAction",
+    "escribe": false,
+    "requiere_sesion_hoy": true,
+    "clasificacion": "protegida",
+    "permiso": "cotizador:leer",
+    "ambigua": false
+  },
+  {
     "archivo": "lib/data/actions/lecturas-catalogo.ts",
     "nombre": "obtenerSnapshotCatalogoAction",
     "escribe": false,

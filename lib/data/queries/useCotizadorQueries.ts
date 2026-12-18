@@ -18,6 +18,7 @@ import {
   materializarPlantillaAction,
 } from '@/lib/data/actions/core'
 import { crearProveedorAction } from '@/lib/data/actions/f6'
+import { cambiarEtapaLeadAction, obtenerLeadDeProyectoAction } from '@/lib/data/actions/leads'
 import { crearNotaReunionAction } from '@/lib/data/actions/core'
 import { obtenerSnapshotCotizadorAction } from '@/lib/data/actions/lecturas-cotizador'
 import {
@@ -26,7 +27,7 @@ import {
   type EstadoPublicacionPropuesta,
 } from '@/lib/data/actions/public'
 import type { PropuestaVersion } from '@/lib/data'
-import { cotizadorKeys, propuestaVersionKeys } from './queryKeys'
+import { cotizadorKeys, leadProyectoKeys, propuestaVersionKeys } from './queryKeys'
 import { encolarCotizador } from './outbox-cotizador'
 import {
   agregarArtefacto,
@@ -65,7 +66,7 @@ import {
   obtenerItemsPendientes,
 } from './optimistic'
 import type { CotizadorSnapshot } from './types'
-import type { EspacioArtefacto, EspacioVariante, GrupoItem, ItemVariante, Proyecto, Cliente, Contrato, DatosContratoNuevo, DatosContratoEdicion, CatalogoAcabado, ProductoCatalogo, Proveedor } from '../contracts'
+import type { EspacioArtefacto, EspacioVariante, GrupoItem, ItemVariante, Proyecto, Cliente, Contrato, DatosContratoNuevo, DatosContratoEdicion, CatalogoAcabado, ProductoCatalogo, Proveedor, Lead } from '../contracts'
 
 export function useCotizadorSnapshot(proyectoId: string) {
   return useQuery<CotizadorSnapshot>({
@@ -648,5 +649,25 @@ export function useActualizarProyectoMutation(proyectoId: string) {
 export function useCrearNotaReunionMutation() {
   return useMutation({
     mutationFn: (data: Parameters<typeof crearNotaReunionAction>[0]) => crearNotaReunionAction(data),
+  })
+}
+
+// --- Lead ligado al proyecto (desplegable "Etapa del lead" en la cotización) ---
+
+export function useLeadDeProyectoQuery(proyectoId: string) {
+  return useQuery<Lead | null>({
+    queryKey: leadProyectoKeys.porProyecto(proyectoId),
+    queryFn: () => obtenerLeadDeProyectoAction({ proyectoId }),
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+  })
+}
+
+/** Cambia la etapa del lead ligado. Al asentar invalida solo el nodo del lead del proyecto. */
+export function useCambiarEtapaLeadMutation(proyectoId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { leadId: string; etapa: string }) => cambiarEtapaLeadAction(input),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: leadProyectoKeys.porProyecto(proyectoId) }),
   })
 }

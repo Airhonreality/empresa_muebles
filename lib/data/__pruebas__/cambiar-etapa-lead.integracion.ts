@@ -93,6 +93,37 @@ async function main() {
         'un lead inexistente da error claro',
       )
 
+      // ── obtenerLeadDeProyectoAction (lectura del desplegable de etapa en la cotización) ──
+      const pLigado = '11111111-0000-4000-8000-0000000000c1'
+      const pVacio = '11111111-0000-4000-8000-0000000000c2'
+      const pDos = '11111111-0000-4000-8000-0000000000c3'
+      await raw`INSERT INTO proyectos (id, nombre_proyecto, codigo, estado) VALUES
+        (${pLigado}, 'Proyecto con lead', 'COT-PRUEBA-LEAD-1', 'cotizado'),
+        (${pVacio}, 'Proyecto sin lead', 'COT-PRUEBA-LEAD-2', 'cotizado'),
+        (${pDos}, 'Proyecto con dos leads', 'COT-PRUEBA-LEAD-3', 'cotizado')`
+      const ligarLead = async (nombre: string, etapa: string, proyectoId: string, creado: string) => {
+        const id = await lead(nombre, etapa)
+        await raw`UPDATE leads SET proyecto_id = ${proyectoId}, created_at = ${creado}::timestamptz WHERE id = ${id}`
+        return id
+      }
+
+      const unico = await ligarLead('Ligado único', 'cotizado', pLigado, '2026-01-10T00:00:00Z')
+      const ligado = await acciones.obtenerLeadDeProyectoAction({ proyectoId: pLigado })
+      assert.equal(ligado?.id, unico, 'devuelve el lead ligado al proyecto')
+      assert.equal(ligado?.proyectoId, pLigado, 'el lead devuelto apunta al proyecto pedido')
+
+      assert.equal(
+        await acciones.obtenerLeadDeProyectoAction({ proyectoId: pVacio }),
+        null,
+        'un proyecto sin lead ligado devuelve null',
+      )
+
+      const antiguo = await ligarLead('Viejo', 'nuevo_lead', pDos, '2026-01-01T00:00:00Z')
+      const reciente = await ligarLead('Reciente', 'contactado', pDos, '2026-03-01T00:00:00Z')
+      const masReciente = await acciones.obtenerLeadDeProyectoAction({ proyectoId: pDos })
+      assert.equal(masReciente?.id, reciente, 'con dos leads ligados devuelve el más reciente por created_at')
+      assert.notEqual(masReciente?.id, antiguo, 'no devuelve el más antiguo')
+
       console.log('ok   cambiar-etapa-lead: movimiento libre, R-contrato, sin-cambio no escribe, errores claros')
     } finally {
       await dbClient.client.end()

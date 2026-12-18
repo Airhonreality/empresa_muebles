@@ -7,6 +7,12 @@ export const cotizadorKeys = {
   detalle: (proyectoId: string) => ['cotizador', proyectoId] as const,
 } as const
 
+// Lead ligado al proyecto (desplegable "Etapa del lead" de la cotización). Nodo propio: no vive en el
+// snapshot del cotizador, así que cambiar la etapa no re-hidrata items/espacios.
+export const leadProyectoKeys = {
+  porProyecto: (proyectoId: string) => ['lead-proyecto', proyectoId] as const,
+} as const
+
 // Estado de publicación de la propuesta (decisión axiomática 2026-09-10, Decisión 2 — t-156):
 // nodo de cache separado del snapshot del cotizador — no comparte staleTime/invalidación con
 // items/espacios, cambia solo cuando alguien le da "Publicar"/"Crear nueva versión".

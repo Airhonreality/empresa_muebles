@@ -8,7 +8,7 @@
 // t-189: también acepta `proyectoId` para el mapping inverso — un cliente/proyecto que ya
 // existía en el ERP (creado a mano en el cotizador) se puede vincular a un clic concreto del
 // sitio. Si ese proyecto ya tiene contrato, la conversión se encola de una vez.
-import { eq } from 'drizzle-orm'
+import { desc, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
@@ -32,6 +32,10 @@ const convertirSchema = z.object({
 const cambiarEtapaSchema = z.object({
   leadId: z.uuid(),
   etapa: z.string(),
+})
+
+const leadDeProyectoSchema = z.object({
+  proyectoId: z.uuid(),
 })
 
 export const asociarLeadAClienteAction = protegerAccion({ permiso: "comercial:escribir" }, async function asociarLeadAClienteAction(input: {
@@ -164,4 +168,23 @@ export const cambiarEtapaLeadAction = protegerAccion({ permiso: "comercial:escri
       .returning()
     return actualizado as unknown as Lead
   })
+});
+
+/**
+ * Lectura: el lead ligado a un proyecto (`leads.proyecto_id`), o `null` si no hay ninguno. Si hubiera
+ * más de uno, devuelve el más reciente por `created_at`. Alimenta el desplegable "Etapa del lead" de la
+ * cotización (solo aparece cuando hay lead ligado).
+ */
+export const obtenerLeadDeProyectoAction = protegerAccion({ permiso: "cotizador:leer" }, async function obtenerLeadDeProyectoAction(input: {
+  proyectoId: string
+}): Promise<Lead | null> {
+  const { proyectoId } = validarEntrada(leadDeProyectoSchema, input)
+
+  const [lead] = await db
+    .select()
+    .from(s.leads)
+    .where(eq(s.leads.proyectoId, proyectoId))
+    .orderBy(desc(s.leads.createdAt))
+    .limit(1)
+  return (lead as unknown as Lead) ?? null
 });
