@@ -1696,15 +1696,18 @@ export const materializarPlantillaAction = protegerAccion({ permiso: "cotizador:
           if (it.catalogoId && !producto) {
             throw new Error(`Producto de catálogo no encontrado para el ítem "${it.nombrePersonalizado}": ${it.catalogoId}`)
           }
+          // Snapshot del precio vigente del catálogo (mismo campo que usa el cotizador: precioPublico).
+          const precioUnitario = producto ? (producto.precioPublico ?? '0') : it.precioUnitario
           return {
             id: undefined,
             varianteId: espacioId,
             catalogoId: it.catalogoId ?? null,
             nombrePersonalizado: producto ? producto.descripcion : it.nombrePersonalizado,
             cantidad: it.cantidad,
-            // Snapshot del precio vigente del catálogo (mismo campo que usa el cotizador: precioPublico).
-            precioUnitario: producto ? (producto.precioPublico ?? '0') : it.precioUnitario,
-            totalLinea: null,
+            precioUnitario,
+            // Misma regla que crearItemAction/actualizarItemAction: cantidad x precio, redondeado a pesos.
+            // Con NULL el material desaparecía del resumen ERP y de la propuesta pública.
+            totalLinea: String(calcularTotalLinea(it.cantidad, precioUnitario)),
             anulado: false,
             esReferencial: it.esReferencial,
             fuenteReferencial: it.fuenteReferencial,
