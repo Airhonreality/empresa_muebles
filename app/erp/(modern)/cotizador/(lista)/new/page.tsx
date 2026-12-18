@@ -39,14 +39,13 @@ export default function NuevoProyectoPage() {
     if (Object.keys(nuevosErrores).length > 0) return;
 
     const id = crypto.randomUUID();
-    const nuevoProyecto: Partial<Proyecto> & { nombreProyecto: string } = {
+    const nuevoProyecto: Omit<Partial<Proyecto>, 'estado'> & { nombreProyecto: string } = {
       id,
       nombreProyecto: nombreProyecto.trim(),
       clienteId: clienteSeleccionado?.id ?? null,
       tipoProyecto: 'personalizado',
       direccionObra: direccionObra.trim() || null,
       descripcionSemantica: descripcionSemantica.trim() || null,
-      estado: 'activa',
       costosOperativos: '0',
       imprevistosInstalacion: '0',
       descuentoComercial: '0',

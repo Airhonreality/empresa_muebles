@@ -22,6 +22,7 @@ import { registrarConversionOfflineDeContrato } from '../conversion-offline'
 import { generarCodigoCotizacion, prefijoCodigoFecha } from '../codigos-cotizacion'
 import { generarSkuUnico } from '../skus'
 import { destinosProyectoValidos, type ResultadoCambioEstadoProyecto } from '../transiciones-proyecto'
+import { filtrarEdicionProyecto, exigirEstadoInicialProyecto, type DatosEdicionProyecto } from '../proyecto-edicion'
 import { ETIQUETA_ESTADO_PROYECTO_ERP } from '@/lib/dominio/estados-proyecto'
 import { validarEntrada } from '@/lib/validacion/validar'
 import { mensajeDocumentoDuplicado, verificarDocumentoUnicoBloqueado } from '@/lib/validacion/clientes-reglas'
@@ -241,20 +242,26 @@ export const actualizarVerificadorAction = protegerAccion({ permiso: "proyectos:
   return (actualizado as unknown as Proyecto) ?? null
 });
 
-// t-143: edición flexible de datos maestros de la cotización. Actualiza solo los
-// campos pasados (partial) y toca updatedAt. Los campos con orden de negocio
-// (estado vía kanban, IVA/garantía vía actualizarParametrosFinancieros) quedan fuera.
+// t-143: edición de datos maestros de la cotización. Solo escribe los campos de la lista blanca
+// (CAMPOS_EDITABLES_PROYECTO, lib/data/proyecto-edicion.ts). Cualquier otra clave con valor se
+// rechaza con error: el estado sale por actualizarEstadoProyectoAction y los montos/IVA por
+// actualizarParametrosFinancierosAction.
 export const actualizarProyectoAction = protegerAccion({ permiso: "proyectos:escribir" }, async function actualizarProyectoAction(
   id: string,
-  partial: Partial<Pick<Proyecto, 'nombreProyecto' | 'clienteId' | 'tipoProyecto' | 'direccionObra' | 'descripcionSemantica' | 'diasEntregaEstimados'>>
+  partial: DatosEdicionProyecto,
 ): Promise<Proyecto | null> {
+  const cambios = filtrarEdicionProyecto(partial)
   const [actualizado] = await db.update(s.proyectos)
-    .set({ ...partial, tipoProyecto: partial.tipoProyecto as 'personalizado' | 'producto_fijo' | undefined, updatedAt: new Date().toISOString() })
+    .set({ ...cambios, tipoProyecto: cambios.tipoProyecto as 'personalizado' | 'producto_fijo' | undefined, updatedAt: new Date().toISOString() })
     .where(eq(s.proyectos.id, id)).returning()
   return (actualizado as unknown as Proyecto) ?? null
 });
 
-export const crearProyectoAction = protegerAccion({ permiso: "proyectos:escribir" }, async function crearProyectoAction(data: Partial<Proyecto> & { nombreProyecto: string }): Promise<Proyecto> {
+export const crearProyectoAction = protegerAccion({ permiso: "proyectos:escribir" }, async function crearProyectoAction(
+  data: Omit<Partial<Proyecto>, 'estado'> & { nombreProyecto: string },
+): Promise<Proyecto> {
+  // El estado inicial lo fija el servidor ('activa'); la entrada no lo lleva (ver exigirEstadoInicialProyecto).
+  exigirEstadoInicialProyecto((data as { estado?: unknown }).estado)
   // id opcional generado en el cliente (crypto.randomUUID()) para creación optimista (piloto
   // 2026-08-20, plan "optimistic create"): si no viene, Postgres sigue usando defaultRandom()
   // igual que antes. onConflictDoNothing hace que un reintento con el mismo id (retry de red,
@@ -271,7 +278,7 @@ export const crearProyectoAction = protegerAccion({ permiso: "proyectos:escribir
         id: data.id,
         codigo,
         nombreProyecto: data.nombreProyecto,
-        estado: (data.estado as EstadoProyecto) ?? 'activa',
+        estado: 'activa',
         tipoProyecto: (data.tipoProyecto as 'personalizado' | 'producto_fijo') ?? 'personalizado',
         direccionObra: data.direccionObra ?? null,
         costosOperativos: data.costosOperativos ?? '0',

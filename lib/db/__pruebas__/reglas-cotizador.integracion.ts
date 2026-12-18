@@ -141,6 +141,81 @@ async function main() {
       assert.equal(r?.estado, 'activa', 'el estado solo cambia por la matriz de transiciones')
     })
 
+    // ── Lista blanca de edición (corrección 1): actualizarProyectoAction solo escribe lo que la pantalla edita ──
+    // Helpers de tipo: la entrada "sucia" llega así desde un cliente desactualizado o malicioso. El compilador
+    // la rechaza en los llamadores reales; aquí se fuerza a propósito para probar que el servidor también.
+    type EntradaEdicion = Parameters<typeof core.actualizarProyectoAction>[1]
+    type EntradaCrear = Parameters<typeof core.crearProyectoAction>[0]
+    const comoEdicion = (x: object) => x as unknown as EntradaEdicion
+    const comoCrear = (x: object) => x as unknown as EntradaCrear
+    const fila = async (proyectoId: string) =>
+      (await raw<{ estado: string; descuento_comercial: string; aplica_iva: boolean; nombre_proyecto: string }[]>`
+        SELECT estado, descuento_comercial, aplica_iva, nombre_proyecto FROM proyectos WHERE id = ${proyectoId}`)[0]
+
+    await caso('edición: estado se rechaza y el estado solo cambia por actualizarEstadoProyectoAction', async () => {
+      const p = await nuevoProyecto('Edición sin estado')
+      await assert.rejects(() => core.actualizarProyectoAction(p.id, comoEdicion({ estado: 'enviada' })), /actualizarEstadoProyectoAction/)
+      assert.equal(await estadoDe(p.id), 'activa')
+      assert.equal((await historial(p.id)).length, 0, 'un rechazo no deja historial')
+      const r = await core.actualizarEstadoProyectoAction(p.id, 'enviada')
+      assert.equal(r.ok ? r.proyecto.estado : r.motivo, 'enviada')
+      assert.equal(await estadoDe(p.id), 'enviada')
+      assert.equal((await historial(p.id)).length, 1, 'el cambio por la matriz sí deja historial')
+    })
+
+    await caso('edición: descuento e IVA se rechazan y no cambian la fila', async () => {
+      const p = await nuevoProyecto('Edición sin montos')
+      await assert.rejects(() => core.actualizarProyectoAction(p.id, comoEdicion({ descuentoComercial: '500000' })), /actualizarParametrosFinancierosAction/)
+      await assert.rejects(() => core.actualizarProyectoAction(p.id, comoEdicion({ aplicaIva: true })), /actualizarParametrosFinancierosAction/)
+      const antes = await fila(p.id)
+      assert.equal(Number(antes.descuento_comercial), 0)
+      assert.equal(antes.aplica_iva, false)
+      // Por su vía propia (la que audita montos) el descuento sí se cambia: la regla no se rompe, solo no se salta.
+      await core.actualizarParametrosFinancierosAction(p.id, { descuentoComercial: '500000' })
+      assert.equal(Number((await fila(p.id)).descuento_comercial), 500000)
+    })
+
+    await caso('edición: una clave no editable se rechaza aunque venga junto a campos válidos (sin escritura parcial)', async () => {
+      const p = await nuevoProyecto('Edición mixta')
+      await assert.rejects(
+        () => core.actualizarProyectoAction(p.id, comoEdicion({ nombreProyecto: 'No debe quedar', ajusteArbitrario: '1' })),
+        /ajusteArbitrario/,
+      )
+      assert.equal((await fila(p.id)).nombre_proyecto, 'Edición mixta', 'el nombre no se escribió')
+    })
+
+    await caso('edición: los seis campos que edita la pantalla se escriben y el estado no cambia', async () => {
+      const p = await nuevoProyecto('Edición pantalla')
+      const r = await core.actualizarProyectoAction(p.id, {
+        nombreProyecto: 'Nombre pantalla',
+        clienteId: SEMBRADO.clienteGarcia,
+        tipoProyecto: 'producto_fijo',
+        direccionObra: 'Calle 1',
+        descripcionSemantica: 'Cocina',
+        diasEntregaEstimados: 30,
+      })
+      assert.equal(r?.nombreProyecto, 'Nombre pantalla')
+      assert.equal(r?.clienteId, SEMBRADO.clienteGarcia)
+      assert.equal(r?.tipoProyecto, 'producto_fijo')
+      assert.equal(r?.direccionObra, 'Calle 1')
+      assert.equal(r?.descripcionSemantica, 'Cocina')
+      assert.equal(r?.diasEntregaEstimados, 30)
+      assert.equal(r?.estado, 'activa')
+    })
+
+    // ── Alta de cotización (corrección 1): el estado inicial lo fija el servidor ──
+    await caso('crear: sin estado nace en activa; un estado distinto de activa se rechaza', async () => {
+      const p = await core.crearProyectoAction({ nombreProyecto: 'Alta sin estado', clienteId: SEMBRADO.clienteGarcia })
+      assert.equal(p.estado, 'activa')
+      await assert.rejects(
+        () => core.crearProyectoAction(comoCrear({ nombreProyecto: 'Alta enviada', clienteId: SEMBRADO.clienteGarcia, estado: 'enviada' })),
+        /siempre "activa"/,
+      )
+      // Payload encolado sin conexión antes del cambio: 'activa' explícita se tolera.
+      const q = await core.crearProyectoAction(comoCrear({ nombreProyecto: 'Alta activa', clienteId: SEMBRADO.clienteGarcia, estado: 'activa' }))
+      assert.equal(q.estado, 'activa')
+    })
+
     // ── Espacios: variantes y grupos (duplicar, marcar activa, idempotencia DEC-7) ──
     await caso('duplicar en blanco dentro del mismo espacio: la variante nueva no nace activa y la original sigue activa', async () => {
       const p = await nuevoProyecto('Duplicar blanco')

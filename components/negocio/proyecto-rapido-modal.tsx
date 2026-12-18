@@ -17,7 +17,6 @@ interface ProyectoRapidoModalProps {
     nombreProyecto: string
     direccionObra: string | null
     tipoProyecto: Proyecto['tipoProyecto']
-    estado: Proyecto['estado']
   }) => Promise<Proyecto>
 }
 
@@ -50,7 +49,6 @@ export function ProyectoRapidoModal({ open, onClose, onSaved, crearProyecto }: P
           nombreProyecto: nombreProyecto.trim(),
           direccionObra: direccionObra.trim() || null,
           tipoProyecto: 'personalizado',
-          estado: 'activa',
         })
         onSaved?.(proyecto)
         onClose()
