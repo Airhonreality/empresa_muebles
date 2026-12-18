@@ -123,7 +123,9 @@ export const registrarPagoObligacionAction = protegerAccion({ permiso: "finanzas
     throw new Error('El monto del pago tiene que ser un número entero de pesos mayor que cero.')
   }
   return db.transaction(async (tx) => {
-    const [obligacion] = await tx.select().from(s.obligacionesPendientes).where(eq(s.obligacionesPendientes.id, id))
+    // Bloqueo de la obligación antes de leer su monto_pagado: sin él, dos pagos simultáneos leían el mismo
+    // saldo pendiente, ambos pasaban la validación y uno de los dos montos se perdía.
+    const [obligacion] = await tx.select().from(s.obligacionesPendientes).where(eq(s.obligacionesPendientes.id, id)).for('update')
     if (!obligacion) return null
     const nuevoPagado = num(obligacion.montoPagado) + num(data.monto)
     if (nuevoPagado > num(obligacion.montoTotal)) {
@@ -138,9 +140,10 @@ export const registrarPagoObligacionAction = protegerAccion({ permiso: "finanzas
       proyectoId: obligacion.proyectoId, contratoId: obligacion.contratoId, socioId: obligacion.personaId,
       medioPago: data.medioPago ?? null,
     })
-    await tx.update(s.cuentasFinancieras).set({ saldoActual: String(num(cuenta.saldoActual) - num(data.monto)) }).where(eq(s.cuentasFinancieras.id, cuenta.id))
+    // Incrementos en SQL: el saldo y el monto pagado se suman en la base, no se reescriben desde una lectura previa.
+    await tx.update(s.cuentasFinancieras).set({ saldoActual: sql`${s.cuentasFinancieras.saldoActual} - ${data.monto}::numeric` }).where(eq(s.cuentasFinancieras.id, cuenta.id))
     const estado: EstadoObligacion = nuevoPagado >= num(obligacion.montoTotal) ? 'pagado' : 'parcial'
-    const [actualizado] = await tx.update(s.obligacionesPendientes).set({ montoPagado: String(nuevoPagado), estado }).where(eq(s.obligacionesPendientes.id, id)).returning()
+    const [actualizado] = await tx.update(s.obligacionesPendientes).set({ montoPagado: sql`${s.obligacionesPendientes.montoPagado} + ${data.monto}::numeric`, estado }).where(eq(s.obligacionesPendientes.id, id)).returning()
     return actualizado as unknown as ObligacionPendiente
   })
 });
@@ -172,8 +175,12 @@ export const actualizarEstadoOrdenCompraAction = protegerAccion({ permiso: "comp
 
 export const autorizarPagoCajaAction = protegerAccion({ permiso: "finanzas:escribir" }, async function autorizarPagoCajaAction(data: { ordenCompraId: string; cuentaId: string; medioPago?: string }): Promise<MovimientoFinanciero | null> {
   return db.transaction(async (tx) => {
-    const [oc] = await tx.select().from(s.ordenesCompra).where(eq(s.ordenesCompra.id, data.ordenCompraId))
+    // Orden de bloqueo: orden de compra -> obligación vinculada -> cuentas (el mismo orden que registrarPagoObligacionAction).
+    // Sin el bloqueo de la orden, dos autorizaciones simultáneas la leían 'en_pago' y la pagaban dos veces.
+    const [oc] = await tx.select().from(s.ordenesCompra).where(eq(s.ordenesCompra.id, data.ordenCompraId)).for('update')
     if (!oc || oc.estado !== 'en_pago') return null
+    const [obligacionVinculada] = await tx.select().from(s.obligacionesPendientes)
+      .where(eq(s.obligacionesPendientes.ordenCompraId, oc.id)).for('update')
 
     const cuentas = await tx.select().from(s.cuentasFinancieras)
     const obligaciones = await tx.select().from(s.obligacionesPendientes)
@@ -190,7 +197,6 @@ export const autorizarPagoCajaAction = protegerAccion({ permiso: "finanzas:escri
 
     const [cuenta] = await tx.select().from(s.cuentasFinancieras).where(eq(s.cuentasFinancieras.id, data.cuentaId))
     if (!cuenta) return null
-    const obligacionVinculada = obligaciones.find(o => o.ordenCompraId === oc.id)
 
     const [movimiento] = await tx.insert(s.movimientosFinancieros).values({
       fecha: ahora.slice(0, 10), descripcion: `Pago OC ${oc.codigoOrden}`, tipo: 'debito', monto: oc.montoTotal,
@@ -198,13 +204,13 @@ export const autorizarPagoCajaAction = protegerAccion({ permiso: "finanzas:escri
       proyectoId: oc.proyectoId, medioPago: data.medioPago ?? null,
     }).returning()
 
-    await tx.update(s.cuentasFinancieras).set({ saldoActual: String(num(cuenta.saldoActual) - monto) }).where(eq(s.cuentasFinancieras.id, cuenta.id))
+    await tx.update(s.cuentasFinancieras).set({ saldoActual: sql`${s.cuentasFinancieras.saldoActual} - ${oc.montoTotal}::numeric` }).where(eq(s.cuentasFinancieras.id, cuenta.id))
     await tx.update(s.ordenesCompra).set({ estado: 'pagada', updatedAt: ahora }).where(eq(s.ordenesCompra.id, oc.id))
 
     if (obligacionVinculada) {
       const nuevoPagado = num(obligacionVinculada.montoPagado) + monto
       const estado: EstadoObligacion = nuevoPagado >= num(obligacionVinculada.montoTotal) ? 'pagado' : 'parcial'
-      await tx.update(s.obligacionesPendientes).set({ montoPagado: String(nuevoPagado), estado }).where(eq(s.obligacionesPendientes.id, obligacionVinculada.id))
+      await tx.update(s.obligacionesPendientes).set({ montoPagado: sql`${s.obligacionesPendientes.montoPagado} + ${oc.montoTotal}::numeric`, estado }).where(eq(s.obligacionesPendientes.id, obligacionVinculada.id))
     }
 
     return movimiento as unknown as MovimientoFinanciero
