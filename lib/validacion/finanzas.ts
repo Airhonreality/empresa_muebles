@@ -41,8 +41,6 @@ export const movimientoManualSchema = z
     path: ['proveedorId'],
     message: 'solo se puede asociar un proveedor a una salida',
   })
-export type MovimientoManualValidado = z.infer<typeof movimientoManualSchema>
-
 /** Edición de un movimiento ya registrado (t-181). No incluye tipo ni cuenta:
  *  el server los toma del movimiento existente para no reinterpretar la dirección del dinero. */
 export const movimientoEdicionSchema = z.object({
@@ -53,8 +51,6 @@ export const movimientoEdicionSchema = z.object({
   proveedorId: idRelacionOpcional,
   comprobanteUrl: z.string().trim().min(1).nullable().optional(),
 })
-export type MovimientoEdicionValidado = z.infer<typeof movimientoEdicionSchema>
-
 export const cuentaFinancieraCrearSchema = z.object({
   id: idOpcional,
   nombre: z.string().trim().min(1, 'no puede estar vacío').max(120, 'máximo 120 caracteres'),
@@ -63,4 +59,3 @@ export const cuentaFinancieraCrearSchema = z.object({
   /** Compatibilidad con llamadas previas que usaban saldoActual. */
   saldoActual: numeroDecimalTexto.optional(),
 })
-export type CuentaFinancieraCrearValidado = z.infer<typeof cuentaFinancieraCrearSchema>

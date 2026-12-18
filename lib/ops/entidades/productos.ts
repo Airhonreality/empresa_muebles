@@ -74,4 +74,3 @@ const productos = {
 
 const operaciones = definirOperacionesMaestro(productos, { buscar: false, consultar: false, crear: 'producto_crear' })
 export const catalogoProductoCrear = operaciones.find((o) => o.nombre === 'catalogo.producto_crear')!
-export const ESPECIFICACION_PRODUCTOS = productos

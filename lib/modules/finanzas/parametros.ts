@@ -52,39 +52,3 @@ export const PARAMETROS_DEFAULT: ParametrosFinanzas = {
     modulosPorTipo: {},
   },
 };
-
-// Fórmulas de cálculo (NO hardcodeadas)
-
-/**
- * Calcula costo de ensamblaje por tiempo
- * Fórmula: Σ (valorHoraPorRol[rol] × horasPorTarea[tarea] × cantidad) + (arriendoTallerPorDia / diasHabilesPorMes) × horasTotales
- */
-export function calcularCostoEnsamblaje(
-  params: ParametrosJornadas,
-  tareas: { rol: RolJornada; horas: number; cantidad: number }[]
-): number {
-  const horasTotales = tareas.reduce((sum, t) => sum + t.horas * t.cantidad, 0);
-  
-  const costoManodeObra = tareas.reduce((sum, t) => {
-    const valorHora = parseFloat(params.valorHoraPorRol[t.rol] || '0');
-    return sum + valorHora * t.horas * t.cantidad;
-  }, 0);
-  
-  const costoArriendoProrrateado = (parseFloat(params.arriendoTallerPorDia || '0') / params.diasHabilesPorMes) * horasTotales;
-  
-  return costoManodeObra + costoArriendoProrrateado;
-}
-
-/**
- * Calcula costo por módulos
- */
-export function calcularCostoPorModulos(
-  params: ParametrosModulos,
-  modulosSeleccionados: string[]
-): number {
-  return modulosSeleccionados.reduce((sum, modulo) => {
-    const costo = parseFloat(params.costoPorModulo[modulo] || '0');
-    return sum + costo;
-  }, 0);
-}
-

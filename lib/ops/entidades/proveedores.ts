@@ -57,4 +57,3 @@ const operaciones = definirOperacionesMaestro(proveedores)
 export const proveedoresBuscar = operaciones.find((o) => o.nombre === 'proveedores.buscar')!
 export const proveedoresCrear = operaciones.find((o) => o.nombre === 'proveedores.crear')!
 export const proveedoresConsultar = operaciones.find((o) => o.nombre === 'proveedores.consultar')!
-export const ESPECIFICACION_PROVEEDORES = proveedores

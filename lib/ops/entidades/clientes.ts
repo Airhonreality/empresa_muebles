@@ -65,4 +65,3 @@ const operaciones = definirOperacionesMaestro(clientes)
 export const clientesBuscar = operaciones.find((o) => o.nombre === 'clientes.buscar')!
 export const clientesCrear = operaciones.find((o) => o.nombre === 'clientes.crear')!
 export const clientesConsultar = operaciones.find((o) => o.nombre === 'clientes.consultar')!
-export const ESPECIFICACION_CLIENTES = clientes

@@ -60,8 +60,6 @@ export const itemCrearSchema = z.object({
   jornadasEnsamblajeTaller: numeroDecimalTexto.optional(),
   jornadasInstalacionObra: numeroDecimalTexto.optional(),
 })
-export type ItemCrearInput = z.infer<typeof itemCrearSchema>
-
 export const itemActualizarSchema = z.object({
   catalogoId: idNoVacio.nullable().optional(),
   cantidad: numeroDecimalTexto.optional(),
@@ -86,8 +84,6 @@ export const itemActualizarSchema = z.object({
   jornadasEnsamblajeTaller: numeroDecimalTexto.optional(),
   jornadasInstalacionObra: numeroDecimalTexto.optional(),
 })
-export type ItemActualizarInput = z.infer<typeof itemActualizarSchema>
-
 // --- Espacios / jornadas ---
 
 /** Forma persistida de una foto del espacio (t-200): URL + alt/pie/valores opcionales. */
@@ -120,8 +116,6 @@ export const espacioCrearSchema = z.object({
   imagenesDisenio: z.array(imagenGuardadaSchema).optional(),
   imagenesReferencia: z.array(imagenGuardadaSchema).optional(),
 })
-export type EspacioCrearInput = z.infer<typeof espacioCrearSchema>
-
 export const espacioActualizarSchema = z.object({
   nombreEspacio: z.string().trim().min(1, 'no puede estar vacío').optional(),
   nombreVariante: z.string().trim().min(1).optional(),
@@ -136,15 +130,11 @@ export const espacioActualizarSchema = z.object({
   imagenesDisenio: z.array(imagenGuardadaSchema).optional(),
   imagenesReferencia: z.array(imagenGuardadaSchema).optional(),
 })
-export type EspacioActualizarInput = z.infer<typeof espacioActualizarSchema>
-
 export const jornadasSchema = z.object({
   jornadasDesarrolloTecnico: numeroDecimalTexto,
   jornadasEnsamblajeTaller: numeroDecimalTexto,
   jornadasInstalacionObra: numeroDecimalTexto,
 })
-export type JornadasInput = z.infer<typeof jornadasSchema>
-
 // --- Parámetros financieros ---
 
 export const parametrosFinancierosSchema = z.object({
@@ -156,8 +146,6 @@ export const parametrosFinancierosSchema = z.object({
   descuentoComercial: montoCopTexto.optional(),
   ajusteArbitrario: montoCopTexto.optional(),
 })
-export type ParametrosFinancierosInput = z.infer<typeof parametrosFinancierosSchema>
-
 // --- Cliente ---
 
 export const clienteCrearSchema = z.object({
@@ -168,8 +156,6 @@ export const clienteCrearSchema = z.object({
   email: textoOpcional,
   domicilio: textoOpcional,
 })
-export type ClienteCrearInput = z.infer<typeof clienteCrearSchema>
-
 export const clienteActualizarSchema = z.object({
   nombre: z.string().trim().min(1, 'no puede estar vacío').optional(),
   documento: textoOpcional,
@@ -177,8 +163,6 @@ export const clienteActualizarSchema = z.object({
   email: textoOpcional,
   domicilio: textoOpcional,
 })
-export type ClienteActualizarInput = z.infer<typeof clienteActualizarSchema>
-
 // --- Plantillas de espacio (patrón prototipo: clase vs instancia) ---
 
 export const plantillaCrearSchema = z.object({
@@ -194,8 +178,6 @@ export const plantillaCrearSchema = z.object({
   jornadasEnsamblajeTaller: numeroDecimalTexto.optional(),
   jornadasInstalacionObra: numeroDecimalTexto.optional(),
 })
-export type PlantillaCrearInput = z.infer<typeof plantillaCrearSchema>
-
 export const plantillaActualizarSchema = z.object({
   nombre: z.string().trim().min(1, 'no puede estar vacío').optional(),
   nombreVariante: z.string().trim().min(1, 'no puede estar vacío').optional(),
@@ -208,20 +190,6 @@ export const plantillaActualizarSchema = z.object({
   jornadasEnsamblajeTaller: numeroDecimalTexto.optional(),
   jornadasInstalacionObra: numeroDecimalTexto.optional(),
 })
-export type PlantillaActualizarInput = z.infer<typeof plantillaActualizarSchema>
-
-export const plantillaGrupoCrearSchema = z.object({
-  id: idNoVacio.optional(),
-  plantillaEspacioId: idNoVacio,
-  nombre: z.string().trim().min(1, 'no puede estar vacío'),
-  padreId: textoOpcional,
-  orden: z.number().int().nonnegative().optional(),
-  jornadasDesarrolloTecnico: numeroDecimalTexto.optional(),
-  jornadasEnsamblajeTaller: numeroDecimalTexto.optional(),
-  jornadasInstalacionObra: numeroDecimalTexto.optional(),
-})
-export type PlantillaGrupoCrearInput = z.infer<typeof plantillaGrupoCrearSchema>
-
 export const plantillaItemCrearSchema = z.object({
   id: idNoVacio.optional(),
   plantillaEspacioId: idNoVacio,
@@ -235,8 +203,6 @@ export const plantillaItemCrearSchema = z.object({
   grupoReferencial: textoOpcional,
   orden: z.number().int().nonnegative().optional(),
 })
-export type PlantillaItemCrearInput = z.infer<typeof plantillaItemCrearSchema>
-
 export const plantillaGrupoActualizarSchema = z.object({
   nombre: z.string().trim().min(1, 'no puede estar vacío').optional(),
   padreId: textoOpcional,

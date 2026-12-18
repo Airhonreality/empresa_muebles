@@ -13,7 +13,7 @@ const MODALES_NEGOCIO = [
   'ModalPresentador', 'asesoria-modal', 'asociar-conversion-modal',
   'cuenta-cobro-modal', 'cuenta-financiera-modal', 'cuentas-bancarias-proveedor-modal',
   'detalle-conversion-modal', 'editar-cliente-modal', 'editar-proyecto-modal',
-  'item-descriptor-modal', 'item-editor-modal', 'movimiento-financiero-modal',
+  'item-editor-modal', 'movimiento-financiero-modal',
   'parametros-financieros-modal', 'producto-form-modal', 'product-sheet-modal',
   'proveedor-form-modal', 'proyecto-rapido-modal', 'reportar-garantia-modal',
   'versiones-propuesta-modal', 'visor-version-propuesta',
