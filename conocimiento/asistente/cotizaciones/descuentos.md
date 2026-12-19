@@ -9,8 +9,8 @@ permiso: cotizador:escribir
 
 ## Qué es
 
-- El descuento comercial de un proyecto es un **porcentaje de 0 a 100**, con máximo 2 decimales. Se guarda en el campo `descuentoComercial`.
-- El servidor rechaza cualquier valor fuera de ese rango (por ejemplo -5 o 150) y no crea ni cambia nada.
+- El descuento comercial de un proyecto es un **monto en pesos, no negativo, sin tope por materiales**. Son pesos enteros (sin centavos). Se guarda en el campo `descuentoComercial` y se resta del subtotal como pesos.
+- El servidor rechaza valores negativos, con decimales o que no sean un monto (por ejemplo -5, 1.5 o "diez mil") y no crea ni cambia nada.
 
 ## Quién puede aplicarlo
 
@@ -19,11 +19,11 @@ permiso: cotizador:escribir
 
 ## Límite
 
-- El único límite es el rango 0 a 100. No hay tope por el total de materiales.
+- El descuento no puede ser mayor que el subtotal de conceptos de la cotización (materiales, mano de obra, costos operativos e imprevistos, más el ajuste), para que el total no quede negativo. Si el descuento es mayor, el servidor lo rechaza y no cambia nada.
+- Si la cotización todavía no tiene conceptos, solo se valida que el monto sea no negativo. El tope se aplica cuando hay conceptos.
 - En esta versión el asistente no aplica descuentos; se hace en el cotizador.
 
 ## Cómo se calcula
 
 - Subtotal = materiales + mano de obra + costos operativos + imprevistos − descuento + ajuste. Cada concepto se redondea a pesos enteros antes de sumar.
 - Total = subtotal + IVA.
-- Pendiente de decisión: hoy el cálculo (`calcularTotalesCotizacion` en `lib/dinero/calculo.ts`) todavía resta el valor como pesos, no como porcentaje del subtotal. Hasta que se decida la fórmula, el total no aplica el porcentaje.

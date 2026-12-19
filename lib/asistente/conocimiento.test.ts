@@ -89,7 +89,7 @@ const casos: Array<[string, () => Promise<void>]> = [
     assert.deepEqual(enlaces.filter((r) => !rutasReales.includes(r)), [])
     assert.deepEqual(enlaces.filter((r) => rutasReales.includes(r)), rutasReales)
   }],
-  ['descuentos.md carga para quien tiene cotizador:escribir y describe el descuento como porcentaje 0-100 sin requerir admin', async () => {
+  ['descuentos.md carga para quien tiene cotizador:escribir y describe el descuento como monto en pesos sin requerir admin', async () => {
     const docs = cargarDesdeDisco(RAIZ_REAL)
     const descuentos = docs.find((d) => d.ruta === 'cotizaciones/descuentos.md')
     assert.ok(descuentos, 'descuentos.md debe cargar')
@@ -100,10 +100,10 @@ const casos: Array<[string, () => Promise<void>]> = [
     await conPermisosRestringidos('taller', ['erp:acceso'], () => {
       assert.ok(!documentosPermitidos(docs, sesionCon('taller')).some((d) => d.ruta === 'cotizaciones/descuentos.md'))
     })
-    // Regla 2026-12-19: porcentaje 0-100, sin rol admin ni tope por materiales.
-    assert.match(descuentos.cuerpo, /porcentaje de 0 a 100/)
-    // Ya no está la regla antigua (reservado a admin; tope por materiales). Las negaciones son válidas.
-    assert.doesNotMatch(descuentos.cuerpo, /reservado a \*\*rol admin\*\*|no puede ser mayor que el total de materiales/)
+    // Regla 2026-12-19: monto en pesos, no negativo, sin tope por materiales, sin rol admin.
+    assert.match(descuentos.cuerpo, /monto en pesos, no negativo, sin tope por materiales/)
+    // Ya no está la regla antigua (porcentaje 0-100; reservado a admin). Las negaciones son válidas.
+    assert.doesNotMatch(descuentos.cuerpo, /porcentaje de 0 a 100|0 a 100 %|reservado a \*\*rol admin\*\*|no puede ser mayor que el total de materiales/)
   }],
   ['ningún documento de conocimiento contiene patrones de claves de API', async () => {
     // Patrones de claves de proveedor, partidos a propósito para que este archivo no los contenga.

@@ -18,11 +18,15 @@ test('montos: decimales reales se rechazan (no se redondean en silencio)', () =>
   assert.throws(() => valida('costosOperativos', '1000.5'), /pesos enteros/)
 })
 
-test('montos: el descuento comercial es porcentaje 0-100, no pesos (regla 2026-12-19)', () => {
-  assert.equal(valida('descuentoComercial', '15').descuentoComercial, '15')
-  assert.equal(valida('descuentoComercial', '12.50').descuentoComercial, '12.5')
-  assert.throws(() => valida('descuentoComercial', '150'), /entre 0 y 100/)
-  assert.throws(() => valida('descuentoComercial', '1000.5'), /entre 0 y 100/)
+test('montos: el descuento comercial es monto en pesos enteros, no negativo, sin tope por materiales (regla 2026-12-19)', () => {
+  assert.equal(valida('descuentoComercial', '15000').descuentoComercial, '15000')
+  assert.equal(valida('descuentoComercial', '15000.00').descuentoComercial, '15000')
+  assert.equal(valida('descuentoComercial', '0').descuentoComercial, '0')
+  // Sin tope por porcentaje ni por materiales: un descuento grande en pesos se valida por forma.
+  assert.equal(valida('descuentoComercial', '150000').descuentoComercial, '150000')
+  assert.throws(() => valida('descuentoComercial', '1.5'), /pesos enteros/)
+  assert.throws(() => valida('descuentoComercial', '-5'), /pesos enteros/)
+  assert.throws(() => valida('descuentoComercial', 'abc'), /pesos enteros/)
 })
 
 test('montos: negativos y texto se rechazan', () => {

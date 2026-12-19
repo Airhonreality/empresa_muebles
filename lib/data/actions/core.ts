@@ -28,7 +28,8 @@ import { ETIQUETA_ESTADO_PROYECTO_ERP } from '@/lib/dominio/estados-proyecto'
 import { validarEntrada } from '@/lib/validacion/validar'
 import { mensajeDocumentoDuplicado, verificarDocumentoUnicoBloqueado } from '@/lib/validacion/clientes-reglas'
 import { MENSAJE_PUBLICAR_SIN_PRECIO_O_IMAGEN, validarPreciosProducto } from '@/lib/validacion/productos-reglas'
-import { exigirDescuentoComercial } from '@/lib/validacion/descuento'
+import { exigirDescuentoComercial, exigirDescuentoContraSubtotal } from '@/lib/validacion/descuento'
+import { subtotalConceptosProyecto } from '../subtotal-conceptos'
 import {
   itemCrearSchema, itemActualizarSchema, espacioCrearSchema, espacioActualizarSchema,
   jornadasSchema, parametrosFinancierosSchema, clienteCrearSchema, clienteActualizarSchema,
@@ -200,6 +201,16 @@ export const actualizarParametrosFinancierosAction = protegerAccion({ permiso: "
   // transacción que el UPDATE: no puede quedar un monto cambiado sin rastro.
   const [previo] = await db.select().from(s.proyectos).where(eq(s.proyectos.id, id)).limit(1)
   if (!previo) return null
+  // Total no negativo (decisión 2026-12-19): si la llamada trae descuento, este no puede superar el
+  // subtotal de conceptos con los montos que quedarían guardados. Sin conceptos, solo cuenta la forma.
+  if (datos.descuentoComercial !== undefined) {
+    const subtotal = await subtotalConceptosProyecto(id, {
+      costosOperativos: datos.costosOperativos ?? previo.costosOperativos,
+      imprevistosInstalacion: datos.imprevistosInstalacion ?? previo.imprevistosInstalacion,
+      ajusteArbitrario: datos.ajusteArbitrario ?? previo.ajusteArbitrario,
+    })
+    exigirDescuentoContraSubtotal(datos.descuentoComercial, subtotal)
+  }
   const cambios: Record<string, { antes: string | null; despues: string }> = {}
   for (const campo of CAMPOS_MONTO_PROYECTO) {
     const nuevo = datos[campo]

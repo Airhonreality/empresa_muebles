@@ -41,13 +41,19 @@ const ETIQUETA_ROL: Record<keyof ParametrosJornadas['valorHoraPorRol'], string> 
   auxiliar: 'Auxiliar',
 }
 
+/** Lo que se lee de un parámetro para derivar tarifas. Lo cumple el store del cotizador (ERP) y la
+ *  fila de BD que usa el servidor (lib/data/subtotal-conceptos.ts), así la regla es la misma. */
+export interface FuenteParametros {
+  obtenerPorClave(clave: string): { valorTexto: string | null; valorNumeric: string | null } | undefined
+}
+
 /**
  * Tarifas por jornada por rol. Política WS-L/t-195: solo PESOS ENTEROS. Se reutiliza
  * `parsearMontoEntrada` (mismo criterio y mensajes que MoneyInput). Un valor con centavos o
  * mal formado NO se redondea: el rol queda en 0 y se reporta en `errores`, para que la UI lo muestre.
  * Vacío = sin tarifa cargada (0, sin error).
  */
-export function derivarTarifas(store: Pick<CotizadorCompatStore, 'parametros'>): TarifasConErrores {
+export function derivarTarifas(store: { parametros: FuenteParametros }): TarifasConErrores {
   const parametros = obtenerParametrosJornadas(store)
   const errores: string[] = []
   const hora = (rol: keyof ParametrosJornadas['valorHoraPorRol']): number => {
@@ -74,7 +80,7 @@ export function buildJornadasMap(espacios: EspacioVariante[]): Record<string, Jo
   return map
 }
 
-export function obtenerParametrosJornadas(store: Pick<CotizadorCompatStore, 'parametros'>): ParametrosJornadas {
+export function obtenerParametrosJornadas(store: { parametros: FuenteParametros }): ParametrosJornadas {
   const p = (k: string) => store.parametros.obtenerPorClave(k)?.valorTexto ?? store.parametros.obtenerPorClave(k)?.valorNumeric ?? null
   return {
     valorHoraPorRol: {

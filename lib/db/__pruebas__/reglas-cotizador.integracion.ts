@@ -189,30 +189,74 @@ async function main() {
       assert.equal(Number((await fila(p.id)).descuento_comercial), 15)
     })
 
-    // Regla del descuento comercial (2026-12-19): porcentaje 0-100, validado en el servidor en
-    // todos los escritores (crearProyectoAction, actualizarParametrosFinancierosAction).
+    // Regla del descuento comercial (2026-12-19): monto en pesos enteros, no negativo, sin tope por
+    // materiales. Validado en el servidor en todos los escritores (crearProyectoAction,
+    // actualizarParametrosFinancierosAction). Con conceptos, el descuento no supera el subtotal.
     const totalProyectos = async () => (await raw<{ n: number }[]>`SELECT count(*)::int AS n FROM proyectos`)[0].n
 
-    await caso('descuento: crear proyecto con 15 guarda 15', async () => {
-      const p = await core.crearProyectoAction({ nombreProyecto: 'Descuento 15', clienteId: SEMBRADO.clienteGarcia, descuentoComercial: '15' })
-      assert.equal(Number((await fila(p.id)).descuento_comercial), 15)
+    await caso('descuento: crear proyecto con 15000 guarda 15000', async () => {
+      const p = await core.crearProyectoAction({ nombreProyecto: 'Descuento 15000', clienteId: SEMBRADO.clienteGarcia, descuentoComercial: '15000' })
+      assert.equal(Number((await fila(p.id)).descuento_comercial), 15000)
     })
 
-    await caso('descuento: crear proyecto con 150 se rechaza y no crea ninguna fila', async () => {
+    await caso('descuento: crear proyecto con -5 o 1.5 o texto se rechaza y no crea ninguna fila', async () => {
       const antes = await totalProyectos()
-      await assert.rejects(
-        () => core.crearProyectoAction({ nombreProyecto: 'Descuento 150', clienteId: SEMBRADO.clienteGarcia, descuentoComercial: '150' }),
-        /descuentoComercial/,
-      )
+      for (const malo of ['-5', '1.5', 'diez mil']) {
+        await assert.rejects(
+          () => core.crearProyectoAction({ nombreProyecto: `Descuento ${malo}`, clienteId: SEMBRADO.clienteGarcia, descuentoComercial: malo }),
+          /descuentoComercial/,
+        )
+      }
       assert.equal(await totalProyectos(), antes, 'una entrada inválida no deja fila')
     })
 
-    await caso('descuento: actualizarParametrosFinancierosAction acepta 100 y rechaza -5 sin cambiar la fila', async () => {
+    await caso('descuento: actualizarParametrosFinancierosAction guarda 15000 sin conceptos y rechaza -5 sin cambiar la fila', async () => {
       const p = await nuevoProyecto('Descuento límites')
-      await core.actualizarParametrosFinancierosAction(p.id, { descuentoComercial: '100' })
-      assert.equal(Number((await fila(p.id)).descuento_comercial), 100)
+      await core.actualizarParametrosFinancierosAction(p.id, { descuentoComercial: '15000' })
+      assert.equal(Number((await fila(p.id)).descuento_comercial), 15000)
       await assert.rejects(() => core.actualizarParametrosFinancierosAction(p.id, { descuentoComercial: '-5' }), /descuentoComercial/)
-      assert.equal(Number((await fila(p.id)).descuento_comercial), 100, 'un rechazo no cambia el descuento')
+      await assert.rejects(() => core.actualizarParametrosFinancierosAction(p.id, { descuentoComercial: '1.5' }), /descuentoComercial/)
+      assert.equal(Number((await fila(p.id)).descuento_comercial), 15000, 'un rechazo no cambia el descuento')
+    })
+
+    await caso('descuento: con conceptos, un descuento mayor que el subtotal se rechaza y igual o menor se guarda', async () => {
+      const p = await nuevoProyecto('Descuento con subtotal')
+      const esp = await nuevoEspacio(p.id, 'Cocina')
+      await core.crearItemAction({ varianteId: esp.id, catalogoId: null, cantidad: '1', precioUnitario: '20000', nombrePersonalizado: 'Mueble 20000' })
+      await assert.rejects(
+        () => core.actualizarParametrosFinancierosAction(p.id, { descuentoComercial: '30000' }),
+        /no puede superar el subtotal de conceptos/,
+      )
+      assert.equal(Number((await fila(p.id)).descuento_comercial), 0, 'un descuento mayor que el subtotal no cambia la fila')
+      await core.actualizarParametrosFinancierosAction(p.id, { descuentoComercial: '20000' })
+      assert.equal(Number((await fila(p.id)).descuento_comercial), 20000, 'igual al subtotal sí se guarda (total 0)')
+      await core.actualizarParametrosFinancierosAction(p.id, { descuentoComercial: '15000' })
+      assert.equal(Number((await fila(p.id)).descuento_comercial), 15000)
+    })
+
+    await caso('descuento: el subtotal usa los montos que llegan en la misma llamada (costos operativos)', async () => {
+      const p = await nuevoProyecto('Descuento con costos')
+      const esp = await nuevoEspacio(p.id, 'Closet')
+      await core.crearItemAction({ varianteId: esp.id, catalogoId: null, cantidad: '1', precioUnitario: '20000', nombrePersonalizado: 'Closet 20000' })
+      // Subtotal = 20000 de ítems + 5000 de costos operativos que llegan en esta misma llamada.
+      await assert.rejects(
+        () => core.actualizarParametrosFinancierosAction(p.id, { costosOperativos: '5000', descuentoComercial: '25001' }),
+        /no puede superar el subtotal de conceptos/,
+      )
+      await core.actualizarParametrosFinancierosAction(p.id, { costosOperativos: '5000', descuentoComercial: '25000' })
+      assert.equal(Number((await fila(p.id)).descuento_comercial), 25000)
+    })
+
+    await caso('descuento: un ítem anulado no cuenta en el subtotal', async () => {
+      const p = await nuevoProyecto('Descuento ítem anulado')
+      const esp = await nuevoEspacio(p.id, 'Biblioteca')
+      await core.crearItemAction({ varianteId: esp.id, catalogoId: null, cantidad: '1', precioUnitario: '20000', nombrePersonalizado: 'Biblioteca' })
+      const anulado = await core.crearItemAction({ varianteId: esp.id, catalogoId: null, cantidad: '1', precioUnitario: '10000', nombrePersonalizado: 'Anulado' })
+      await core.actualizarItemAction(anulado.id, { anulado: true })
+      // Subtotal = 20000 (el anulado de 10000 no cuenta): 25000 se rechaza, 20000 se guarda.
+      await assert.rejects(() => core.actualizarParametrosFinancierosAction(p.id, { descuentoComercial: '25000' }), /no puede superar/)
+      await core.actualizarParametrosFinancierosAction(p.id, { descuentoComercial: '20000' })
+      assert.equal(Number((await fila(p.id)).descuento_comercial), 20000)
     })
 
     await caso('edición: una clave no editable se rechaza aunque venga junto a campos válidos (sin escritura parcial)', async () => {

@@ -26,8 +26,9 @@ const montoCopTexto = z
   .string()
   .regex(/^\d{1,12}(\.0{1,2})?$/, { message: 'debe ser un monto en pesos enteros (sin decimales), máximo 12 dígitos' })
 
-/* Descuento comercial: porcentaje 0-100 (regla del director, 2026-12-19). La validación vive en
-   lib/validacion/descuento.ts; aquí solo se adapta a Zod y se devuelve el valor normalizado. */
+/* Descuento comercial: monto en pesos enteros, no negativo, sin tope por materiales (regla del
+   director, 2026-12-19). La validación vive en lib/validacion/descuento.ts; aquí solo se adapta a
+   Zod y se devuelve el valor normalizado. El tope contra el subtotal lo aplica la acción de montos. */
 const descuentoComercialTexto = z.string().transform((valor, ctx) => {
   const r = validarDescuentoComercial(valor)
   if (!r.ok) {
