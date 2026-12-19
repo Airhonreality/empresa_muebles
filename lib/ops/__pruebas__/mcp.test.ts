@@ -107,10 +107,10 @@ casos.push(['token revocado: 401', async () => {
   assert.equal(r.status, 401)
 }])
 
-casos.push(['token vencido: 401', async () => {
+casos.push(['sin vencimiento: token con fecha pasada sigue válido (200)', async () => {
   const e = entorno({ expiraEn: new Date(AHORA.getTime() - 1) })
   const r = await manejarMcpOps(peticion({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, e.token), e.deps)
-  assert.equal(r.status, 401)
+  assert.equal(r.status, 200)
 }])
 
 casos.push(['usuario inactivo (sin sesión): 401', async () => {

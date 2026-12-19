@@ -4,6 +4,7 @@ import {
   crearTokenMcp,
   ErrorEtiquetaToken,
   ETIQUETA_TOKEN_MAX,
+  FECHA_SIN_VENCIMIENTO,
   generarToken,
   hashToken,
   listarTokensMcp,
@@ -97,16 +98,16 @@ const casos: Array<[string, () => Promise<void>]> = [
     assert.equal(alcance?.sesion.usuarioId, USUARIO)
     assert.equal(filas[0].ultimoUsoEn?.toISOString(), AHORA.toISOString())
   }],
-  ['F2 vencimiento: un token nuevo vence a los 90 días', async () => {
+  ['sin vencimiento: un token nuevo guarda la fecha sin vencimiento', async () => {
     const { deps, filas } = entorno()
     await crearTokenMcp(USUARIO, 'Prueba', deps)
-    assert.equal(filas[0].expiraEn.getTime() - AHORA.getTime(), 90 * 24 * 3600_000)
+    assert.equal(filas[0].expiraEn.getTime(), FECHA_SIN_VENCIMIENTO.getTime())
   }],
-  ['F2 vencimiento: token vencido → 401 (verificar devuelve null)', async () => {
+  ['sin vencimiento: un token con fecha pasada en la columna sigue válido (solo lo revoca el dueño)', async () => {
     const { deps, filas } = entorno()
     const { token } = await crearTokenMcp(USUARIO, 'Prueba', deps)
     filas[0].expiraEn = new Date(AHORA.getTime() - 1)
-    assert.equal(await verificarTokenMcp(token, deps), null)
+    assert.ok(await verificarTokenMcp(token, deps), 'sin verificación de caducidad: el token sigue válido')
   }],
   ['verificar: token revocado se rechaza en la siguiente llamada', async () => {
     const { deps } = entorno()

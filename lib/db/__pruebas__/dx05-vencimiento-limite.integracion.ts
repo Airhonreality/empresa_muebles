@@ -32,21 +32,18 @@ async function main() {
     const adaptador = await import('../../ops/adaptadores/mcp')
     const ex = drizzle(raw, { schema })
 
-    // ── a) Vencimiento con reloj simulado ──────────────────────────────────
+    // ── a) Sin vencimiento (orden del Supervisor, 2026-12-19) con reloj simulado ──
     let reloj = T0
     const depsTokens = { repo: repoTokens.repositorioTokensMcp, ahora: () => reloj, cargarUsuario: repoTokens.cargarUsuarioEmpleado }
     const creado = await tokens.crearTokenMcp(SEMBRADO.usuario, 'PRUEBA-DX05 vencimiento', depsTokens)
-    assert.equal(creado.vista.expiraEn, new Date(T0.getTime() + tokens.VIDA_TOKEN_DIAS * DIA).toISOString(), 'expira a T0 + 90 días')
+    assert.equal(creado.vista.expiraEn, tokens.FECHA_SIN_VENCIMIENTO.toISOString(), 'expira_en guarda la fecha sin vencimiento')
 
-    reloj = new Date(T0.getTime() + tokens.VIDA_TOKEN_DIAS * DIA - 1)
-    assert.ok(await tokens.verificarTokenMcp(creado.token, depsTokens), 'un instante antes del vencimiento el token es válido')
+    reloj = new Date(T0.getTime() + 90 * DIA)
+    assert.ok(await tokens.verificarTokenMcp(creado.token, depsTokens), 'a los 90 días el token sigue válido (ya no caduca)')
 
-    reloj = new Date(T0.getTime() + tokens.VIDA_TOKEN_DIAS * DIA)
-    assert.equal(await tokens.verificarTokenMcp(creado.token, depsTokens), null, 'en el instante de vencimiento el token ya no vale')
-
-    reloj = new Date(T0.getTime() + tokens.VIDA_TOKEN_DIAS * DIA + 60_000)
-    assert.equal(await tokens.verificarTokenMcp(creado.token, depsTokens), null, 'después del vencimiento sigue sin valer')
-    console.log('ok   DX-05a vencimiento: vigente a T0+90d-1ms; vencido en T0+90d y después (reloj simulado)')
+    reloj = new Date(T0.getTime() + 10 * 365 * DIA)
+    assert.ok(await tokens.verificarTokenMcp(creado.token, depsTokens), 'a los 10 años el token sigue válido')
+    console.log('ok   DX-05a sin vencimiento: válido a T0+90d y a T0+10 años (reloj simulado)')
 
     // ── b) Límite: 61 peticiones secuenciales en un minuto simulado ─────────
     reloj = T0

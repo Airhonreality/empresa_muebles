@@ -21,12 +21,16 @@ export interface FilaTokenMcp {
   creadoEn: Date
   ultimoUsoEn: Date | null
   revocadoEn: Date | null
-  /** Vencimiento (D-G): 90 días desde la creación. Pasado este instante el token se rechaza (401). */
+  /** Columna NOT NULL (`expira_en`). Ya no se verifica: ver FECHA_SIN_VENCIMIENTO. */
   expiraEn: Date
 }
 
-/** Vida de un token MCP nuevo, en días (D-G). */
-export const VIDA_TOKEN_DIAS = 90
+/**
+ * Sin vencimiento (orden del Supervisor, 2026-12-19). Se retiró la caducidad de 90 días (D-G): un token vale hasta
+ * que su dueño lo revoca. La columna `expira_en` sigue siendo NOT NULL, así que todo token nuevo guarda esta fecha
+ * lejana. No se cambia el schema (eso exige checkpoint).
+ */
+export const FECHA_SIN_VENCIMIENTO = new Date('9999-12-31T23:59:59.000Z')
 
 export interface RepositorioTokensMcp {
   insertar(fila: Pick<FilaTokenMcp, 'usuarioId' | 'etiqueta' | 'hash' | 'creadoEn' | 'expiraEn'>): Promise<FilaTokenMcp>
@@ -102,7 +106,7 @@ export async function crearTokenMcp(usuarioId: string, etiqueta: string, deps: D
   const etiquetaLimpia = validarEtiqueta(etiqueta)
   const { token, hash } = generarToken()
   const creadoEn = deps.ahora()
-  const expiraEn = new Date(creadoEn.getTime() + VIDA_TOKEN_DIAS * 24 * 3600_000)
+  const expiraEn = new Date(FECHA_SIN_VENCIMIENTO)
   const fila = await deps.repo.insertar({ usuarioId, etiqueta: etiquetaLimpia, hash, creadoEn, expiraEn })
   return { token, vista: vistaDeToken(fila) }
 }
@@ -115,13 +119,13 @@ export interface AlcanceTokenMcp {
 
 /**
  * Resuelve el usuario de un token válido. null para: formato inválido, token inexistente, revocado,
- * vencido, usuario inexistente/inactivo o sin rol de empleado. Nunca lanza por datos del token.
+ * usuario inexistente/inactivo o sin rol de empleado. Nunca lanza por datos del token. Sin vencimiento: solo la
+ * revocación lo invalida.
  */
 export async function verificarTokenMcp(token: string, deps: DepsVerificacionMcp): Promise<AlcanceTokenMcp | null> {
   if (!tieneFormatoToken(token)) return null
   const fila = await deps.repo.buscarPorHash(hashToken(token))
   if (!fila || fila.revocadoEn !== null) return null
-  if (fila.expiraEn.getTime() <= deps.ahora().getTime()) return null
   const sesion = await deps.cargarUsuario(fila.usuarioId)
   if (!sesion) return null
   await deps.repo.marcarUso(fila.id, deps.ahora())

@@ -16,6 +16,7 @@ import { propuestasCancelar, propuestasConfirmar, propuestasListar } from './ent
 import { clientesBuscar, clientesConsultar, clientesCrear } from './entidades/clientes'
 import { proveedoresBuscar, proveedoresConsultar, proveedoresCrear } from './entidades/proveedores'
 import { catalogoProductoCrear } from './entidades/productos'
+import { qaClienteBorrar, qaCotizacionBorrar, qaListar } from './entidades/qa'
 
 /** Registro de producción (M2): operaciones portadas del asistente. Cada una pasó su equivalencia (ver evidencia M2). */
 export const OPERACIONES: readonly OperacionDefinida[] = Object.freeze([
@@ -38,6 +39,9 @@ export const OPERACIONES: readonly OperacionDefinida[] = Object.freeze([
   propuestasListar,
   propuestasConfirmar,
   propuestasCancelar,
+  qaListar,
+  qaCotizacionBorrar,
+  qaClienteBorrar,
 ])
 
 /** Valida que no haya nombres repetidos y devuelve la lista congelada. */

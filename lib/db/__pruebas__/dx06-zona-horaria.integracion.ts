@@ -47,15 +47,15 @@ async function main() {
     const deps = { repo: repoTokens.repositorioTokensMcp, ahora: () => T, cargarUsuario: repoTokens.cargarUsuarioEmpleado }
     await tokens.crearTokenMcp(SEMBRADO.usuario, 'PRUEBA-DX06 zona', deps)
 
-    // expira_en (timestamptz): la base y la aplicación leen T + 90 días.
-    const esperadoExpira = T.getTime() + tokens.VIDA_TOKEN_DIAS * 24 * HORA
+    // expira_en (timestamptz): sin vencimiento, la base y la aplicación leen FECHA_SIN_VENCIMIENTO.
+    const esperadoExpira = tokens.FECHA_SIN_VENCIMIENTO.getTime()
     const [tokBase] = await raw<{ expira: number; creado: number }[]>`
       SELECT extract(epoch from expira_en) * 1000 AS expira, extract(epoch from creado_en) * 1000 AS creado
       FROM tokens_mcp WHERE etiqueta = 'PRUEBA-DX06 zona'`
-    assert.equal(Number(tokBase.expira), esperadoExpira, 'tokens_mcp.expira_en (timestamptz): la base guarda T + 90 días')
+    assert.equal(Number(tokBase.expira), esperadoExpira, 'tokens_mcp.expira_en (timestamptz): la base guarda la fecha sin vencimiento')
     const [filaApp] = (await repoTokens.repositorioTokensMcp.listarDeUsuario(SEMBRADO.usuario)).filter((f) => f.etiqueta === 'PRUEBA-DX06 zona')
-    assert.equal(filaApp.expiraEn.getTime(), esperadoExpira, `tokens_mcp.expira_en leído por la app = T + 90 días (zona ${zona})`)
-    console.log(`ok   tokens_mcp.expira_en (timestamptz): base y aplicación leen T + 90 días (zona ${zona})`)
+    assert.equal(filaApp.expiraEn.getTime(), esperadoExpira, `tokens_mcp.expira_en leído por la app = sin vencimiento (zona ${zona})`)
+    console.log(`ok   tokens_mcp.expira_en (timestamptz): base y aplicación leen la fecha sin vencimiento (zona ${zona})`)
 
     // creado_en (timestamp sin zona): la base guarda la hora UTC de T (el offset Z se descarta al escribir).
     assert.equal(Number(tokBase.creado), T.getTime(), 'tokens_mcp.creado_en: la base guarda la hora UTC de T como hora de pared')

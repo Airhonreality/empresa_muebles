@@ -64,3 +64,6 @@ runs/
 .history/
 scripts/backups/
 *.log
+
+# Manifiestos de datos de prueba QA (ids de producción; no versionar)
+tests/qa/out/

@@ -8,6 +8,7 @@ export const DESCRIPCION_DOMINIOS: Record<string, { nombre: string; descripcion:
   finanzas: { nombre: 'Finanzas', descripcion: 'Cuentas y saldos; registrar una entrada o salida de dinero (requiere confirmación).' },
   ayuda: { nombre: 'Procedimientos', descripcion: 'Procedimientos de la empresa: cómo se hacen las cosas.' },
   propuestas: { nombre: 'Propuestas', descripcion: 'Ver tus propuestas pendientes de confirmación.' },
+  qa: { nombre: 'Pruebas QA', descripcion: 'Listar y borrar datos de prueba (nombre con marca QA-IA-). Nada más se borra.' },
 }
 
 export interface DominioCatalogo {
