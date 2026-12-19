@@ -28,7 +28,7 @@ import { ETIQUETA_ESTADO_PROYECTO_ERP } from '@/lib/dominio/estados-proyecto'
 import { validarEntrada } from '@/lib/validacion/validar'
 import { mensajeDocumentoDuplicado, verificarDocumentoUnicoBloqueado } from '@/lib/validacion/clientes-reglas'
 import { MENSAJE_PUBLICAR_SIN_PRECIO_O_IMAGEN, validarPreciosProducto } from '@/lib/validacion/productos-reglas'
-import { parteEnteraDb } from '@/lib/utils/dinero'
+import { exigirDescuentoComercial } from '@/lib/validacion/descuento'
 import {
   itemCrearSchema, itemActualizarSchema, espacioCrearSchema, espacioActualizarSchema,
   jornadasSchema, parametrosFinancierosSchema, clienteCrearSchema, clienteActualizarSchema,
@@ -205,7 +205,9 @@ export const actualizarParametrosFinancierosAction = protegerAccion({ permiso: "
     const nuevo = datos[campo]
     if (nuevo === undefined) continue
     const antes = previo[campo] === null || previo[campo] === undefined ? null : String(previo[campo])
-    if (antes === null || parteEnteraDb(antes) !== String(nuevo)) {
+    // Comparación numérica: el descuento es porcentaje con decimales (12.5), y la parte entera
+    // ocultaría un cambio de 12.5 a 12. Para pesos enteros el resultado no cambia.
+    if (antes === null || Number(antes) !== Number(nuevo)) {
       cambios[campo] = { antes, despues: String(nuevo) }
     }
   }
@@ -263,6 +265,9 @@ export const crearProyectoAction = protegerAccion({ permiso: "proyectos:escribir
 ): Promise<Proyecto> {
   // El estado inicial lo fija el servidor ('activa'); la entrada no lo lleva (ver exigirEstadoInicialProyecto).
   exigirEstadoInicialProyecto((data as { estado?: unknown }).estado)
+  // Descuento comercial: porcentaje 0-100 (lib/validacion/descuento.ts). Se valida ANTES de generar
+  // código o insertar: una entrada inválida no deja ninguna fila.
+  const descuentoComercial = exigirDescuentoComercial(data.descuentoComercial ?? '0')
   // id opcional generado en el cliente (crypto.randomUUID()) para creación optimista (piloto
   // 2026-08-20, plan "optimistic create"): si no viene, Postgres sigue usando defaultRandom()
   // igual que antes. onConflictDoNothing hace que un reintento con el mismo id (retry de red,
@@ -284,7 +289,7 @@ export const crearProyectoAction = protegerAccion({ permiso: "proyectos:escribir
         direccionObra: data.direccionObra ?? null,
         costosOperativos: data.costosOperativos ?? '0',
         imprevistosInstalacion: data.imprevistosInstalacion ?? '0',
-        descuentoComercial: data.descuentoComercial ?? '0',
+        descuentoComercial,
         ajusteArbitrario: data.ajusteArbitrario ?? '0',
         aplicaIva: data.aplicaIva ?? false,
         porcentajeIva: data.porcentajeIva ?? '19',

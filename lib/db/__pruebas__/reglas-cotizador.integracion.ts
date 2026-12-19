@@ -185,8 +185,34 @@ async function main() {
       assert.equal(Number(antes.descuento_comercial), 0)
       assert.equal(antes.aplica_iva, false)
       // Por su vía propia (la que audita montos) el descuento sí se cambia: la regla no se rompe, solo no se salta.
-      await core.actualizarParametrosFinancierosAction(p.id, { descuentoComercial: '500000' })
-      assert.equal(Number((await fila(p.id)).descuento_comercial), 500000)
+      await core.actualizarParametrosFinancierosAction(p.id, { descuentoComercial: '15' })
+      assert.equal(Number((await fila(p.id)).descuento_comercial), 15)
+    })
+
+    // Regla del descuento comercial (2026-12-19): porcentaje 0-100, validado en el servidor en
+    // todos los escritores (crearProyectoAction, actualizarParametrosFinancierosAction).
+    const totalProyectos = async () => (await raw<{ n: number }[]>`SELECT count(*)::int AS n FROM proyectos`)[0].n
+
+    await caso('descuento: crear proyecto con 15 guarda 15', async () => {
+      const p = await core.crearProyectoAction({ nombreProyecto: 'Descuento 15', clienteId: SEMBRADO.clienteGarcia, descuentoComercial: '15' })
+      assert.equal(Number((await fila(p.id)).descuento_comercial), 15)
+    })
+
+    await caso('descuento: crear proyecto con 150 se rechaza y no crea ninguna fila', async () => {
+      const antes = await totalProyectos()
+      await assert.rejects(
+        () => core.crearProyectoAction({ nombreProyecto: 'Descuento 150', clienteId: SEMBRADO.clienteGarcia, descuentoComercial: '150' }),
+        /descuentoComercial/,
+      )
+      assert.equal(await totalProyectos(), antes, 'una entrada inválida no deja fila')
+    })
+
+    await caso('descuento: actualizarParametrosFinancierosAction acepta 100 y rechaza -5 sin cambiar la fila', async () => {
+      const p = await nuevoProyecto('Descuento límites')
+      await core.actualizarParametrosFinancierosAction(p.id, { descuentoComercial: '100' })
+      assert.equal(Number((await fila(p.id)).descuento_comercial), 100)
+      await assert.rejects(() => core.actualizarParametrosFinancierosAction(p.id, { descuentoComercial: '-5' }), /descuentoComercial/)
+      assert.equal(Number((await fila(p.id)).descuento_comercial), 100, 'un rechazo no cambia el descuento')
     })
 
     await caso('edición: una clave no editable se rechaza aunque venga junto a campos válidos (sin escritura parcial)', async () => {

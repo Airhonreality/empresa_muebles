@@ -11,6 +11,7 @@ import type { Ejecutor } from '../repositorio'
 import { buscarEnLista } from '../busqueda'
 import { esquemaLimite, limiteDe } from '../limites'
 import { subtotalMaterialesDeSumas } from '@/lib/dinero/materiales'
+import { exigirDescuentoComercial } from '@/lib/validacion/descuento'
 import { ErrorRevalidacion } from '../errores'
 import {
   esquemaCotizacionCompleta,
@@ -279,7 +280,7 @@ function puertoCotizacion(ex: Ejecutor): EscrituraCotizacion {
           tipoProyecto: 'personalizado',
           costosOperativos: '0',
           imprevistosInstalacion: '0',
-          descuentoComercial: fila.descuentoComercial,
+          descuentoComercial: exigirDescuentoComercial(fila.descuentoComercial),
           ajusteArbitrario: '0',
           aplicaIva: fila.aplicaIva,
           porcentajeIva: fila.porcentajeIva,

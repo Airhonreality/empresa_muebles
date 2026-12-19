@@ -8,6 +8,7 @@
 // usan ids no-UUID (`'esp-1'`, `'it-1'`); exigir UUID rechazaría payloads legítimos que la propia
 // base de datos no considera inválidos. Se valida forma y tipo, no una convención de id.
 import { z } from 'zod'
+import { validarDescuentoComercial } from './descuento'
 
 /** Campo numérico guardado como texto (columnas `numeric` de Postgres) — no negativo y finito.
  *  Rechazar acá un `"abc"` o un negativo da un error claro en vez de dejar que Postgres lo
@@ -24,6 +25,17 @@ const numeroDecimalTexto = z
 const montoCopTexto = z
   .string()
   .regex(/^\d{1,12}(\.0{1,2})?$/, { message: 'debe ser un monto en pesos enteros (sin decimales), máximo 12 dígitos' })
+
+/* Descuento comercial: porcentaje 0-100 (regla del director, 2026-12-19). La validación vive en
+   lib/validacion/descuento.ts; aquí solo se adapta a Zod y se devuelve el valor normalizado. */
+const descuentoComercialTexto = z.string().transform((valor, ctx) => {
+  const r = validarDescuentoComercial(valor)
+  if (!r.ok) {
+    ctx.addIssue({ code: 'custom', message: r.error })
+    return z.NEVER
+  }
+  return r.valor
+})
 
 const idNoVacio = z.string().trim().min(1, 'no puede estar vacío')
 const textoOpcional = z.string().nullable().optional()
@@ -143,7 +155,7 @@ export const parametrosFinancierosSchema = z.object({
   garantiaAnios: z.number().int().nonnegative().optional(),
   costosOperativos: montoCopTexto.optional(),
   imprevistosInstalacion: montoCopTexto.optional(),
-  descuentoComercial: montoCopTexto.optional(),
+  descuentoComercial: descuentoComercialTexto.optional(),
   ajusteArbitrario: montoCopTexto.optional(),
 })
 // --- Cliente ---
