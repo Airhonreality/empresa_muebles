@@ -9,6 +9,7 @@ import { DOMINIO_CONTRATO } from './entidades/contrato'
 import { DOMINIO_FICHA } from './entidades/ficha'
 import { DOMINIO_EQUIPO_CATALOGOS } from './entidades/equipo-catalogos'
 import { DOMINIO_LECTURAS_IA } from './entidades/lecturas-ia'
+import { DOMINIO_ARCHIVOS } from './entidades/archivos'
 
 export const DESCRIPCION_DOMINIOS: Record<string, { nombre: string; descripcion: string }> = {
   cotizacion: { nombre: 'Cotizaciones', descripcion: 'Buscar y consultar cotizaciones; crear una cotización completa (requiere confirmación).' },
@@ -25,6 +26,7 @@ export const DESCRIPCION_DOMINIOS: Record<string, { nombre: string; descripcion:
   ficha: { nombre: DOMINIO_FICHA.nombre, descripcion: DOMINIO_FICHA.descripcion },
   ...DOMINIO_EQUIPO_CATALOGOS,
   lecturas: { nombre: DOMINIO_LECTURAS_IA.nombre, descripcion: DOMINIO_LECTURAS_IA.descripcion },
+  ...DOMINIO_ARCHIVOS,
 }
 
 export interface DominioCatalogo {

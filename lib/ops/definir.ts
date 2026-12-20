@@ -13,6 +13,7 @@ import { esTipoDeProcedencia } from './procedencia'
 import { ConfiguracionInvalida } from './errores'
 import type { Ejecutor } from './repositorio'
 import type { DepsEscrituras } from './escrituras'
+import type { AlmacenArchivos } from '../archivos/subida'
 
 /** Contexto común a lecturas y escrituras: quién pide, la conexión (base o transacción) y el reloj. */
 interface ContextoBase {
@@ -38,6 +39,8 @@ export type ContextoLectura = ContextoBase
 export interface ContextoAccion extends ContextoBase {
   readonly superficie: Superficie
   readonly ciclo: DepsEscrituras
+  /** Almacén de archivos (R2 en producción). Solo lo usan las acciones que suben archivos (archivos.subir). */
+  readonly archivos?: AlmacenArchivos
 }
 
 /** Contexto de `proponer`: prepara y valida, NO escribe. */

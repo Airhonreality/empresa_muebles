@@ -26,6 +26,7 @@ import { OPERACIONES_CONTRATO } from './entidades/contrato'
 import { OPERACIONES_FICHA } from './entidades/ficha'
 import { OPERACIONES_EQUIPO_CATALOGOS } from './entidades/equipo-catalogos'
 import { OPERACIONES_LECTURAS_IA } from './entidades/lecturas-ia'
+import { OPERACIONES_ARCHIVOS } from './entidades/archivos'
 
 /** Registro de producción (M2): operaciones portadas del asistente. Cada una pasó su equivalencia (ver evidencia M2). */
 export const OPERACIONES: readonly OperacionDefinida[] = Object.freeze([
@@ -60,6 +61,7 @@ export const OPERACIONES: readonly OperacionDefinida[] = Object.freeze([
   ...OPERACIONES_FICHA,
   ...OPERACIONES_EQUIPO_CATALOGOS,
   ...OPERACIONES_LECTURAS_IA,
+  ...OPERACIONES_ARCHIVOS,
 ])
 
 /** Valida que no haya nombres repetidos y devuelve la lista congelada. */

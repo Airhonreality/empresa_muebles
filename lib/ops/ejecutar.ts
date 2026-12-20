@@ -16,6 +16,7 @@ import { ConfiguracionInvalida, EntradaInvalida, NoAutenticado, NoAutorizado, No
 import { IDS_CONSUMIDOS, registrarProduccion, verificarConsumo, type RepositorioProcedenciaOps } from './procedencia'
 import { proponer, type DepsEscrituras, type RepositorioPropuestasOps } from './escrituras'
 import type { Ejecutor } from './repositorio'
+import type { AlmacenArchivos } from '../archivos/subida'
 
 export interface OpcionesEjecutar {
   sesion: SesionEmpleado | null
@@ -31,6 +32,11 @@ export interface DepsOps {
   ahora: () => Date
   propuestas: RepositorioPropuestasOps
   procedencia: RepositorioProcedenciaOps
+  /**
+   * Almacén de archivos. Sin él, archivos.subir no escribe nada y responde con error de configuración: nunca
+   * cae a un destino por defecto.
+   */
+  archivos?: AlmacenArchivos
 }
 
 export type ResultadoEjecutar =
@@ -84,6 +90,7 @@ export async function ejecutar(
             ...base,
             superficie: opciones.superficie,
             ciclo: { repo: deps.propuestas, procedencia: deps.procedencia, ex: deps.ex, transaccion: deps.transaccion, ahora: deps.ahora, operaciones: ops },
+            archivos: deps.archivos,
           } satisfies ContextoAccion)
         : await op.ejecutar(entrada.data as never, base)
     const valida = op.salida.safeParse(salida)

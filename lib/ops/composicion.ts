@@ -9,6 +9,7 @@ import { OPERACIONES } from './registro'
 import { repositorioPropuestasDrizzle, repositorioProcedenciaDrizzle } from './repositorio'
 import type { DepsAdaptadorMcp } from './adaptadores/mcp'
 import { cargarUsuarioEmpleado, repositorioLimiteMcp, repositorioTokensMcp } from '../mcp/repositorio-tokens'
+import { almacenR2 } from '../r2/persistir'
 
 const ahora = () => new Date()
 
@@ -19,6 +20,7 @@ export const depsOpsProduccion: DepsOps = {
   propuestas: repositorioPropuestasDrizzle,
   procedencia: repositorioProcedenciaDrizzle,
   operaciones: OPERACIONES,
+  archivos: almacenR2,
 }
 
 /** Conversación nueva para las propuestas de una petición MCP. El título va como primer mensaje del usuario. */
