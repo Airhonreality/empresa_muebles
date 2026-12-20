@@ -110,7 +110,7 @@ Referencias: líneas de `lib/data/actions/core.ts` (y `condiciones-comerciales.t
 | `guardarEspacioComoPlantillaAction` (core.ts:836) | espacio → plantilla | `ficha.espacio_guardar_plantilla` |
 | `actualizarVerificadorAction` (core.ts:170) | verificador de la cotización (comercial activo) | `ficha.verificador_fijar` (personaId de `equipo.personas_buscar`); regla en `fijarVerificadorEn` |
 | `eliminarProyectoAction` (core.ts:58) | borra una cotización | **pendiente**: destructiva; decisión del Supervisor (`qa.cotizacion_borrar` solo borra datos `QA-IA-`) |
-| Subida de fotos (R2) en espacios, ítems, grupos, artefactos y documentos | imágenes | **no expuesto**: la subida es binaria; requiere diseñar una URL firmada para la IA |
+| Subida de fotos (R2) en espacios, artefactos e ítems | imágenes | **subida lista, guardado pendiente**: `archivos.subir` sube el archivo (destinos `espacio_*`, `artefacto_*` e `item_imagen`) y devuelve la URL. Falta que `ficha.*` reciba esa URL. Se eligió subida directa y validada en lugar de URL firmada. Grupos y documentos no tienen destino todavía. |
 | Jornadas por ítem (`items_variante.jornadas*`) | jornadas por línea | **no expuesto**: no hay operación; si suman a la mano de obra no se verificó en esta entrega |
 
 Acciones de la ficha que cubren otras áreas (no se duplican aquí):
@@ -130,7 +130,7 @@ Acciones de la ficha que cubren otras áreas (no se duplican aquí):
 - **Abonos que no suman 100:** se rechazan al proponer (la regla está en `lib/propuesta/condiciones-comerciales.ts`), no al confirmar.
 - **Precio de un ítem:** siempre el del catálogo, al proponer y al aplicar. La operación no acepta un precio enviado.
 - **Ids nuevos:** no se usan sin volver a leer la ficha (la procedencia solo la da una lectura).
-- **Fotos y archivos (binario) no pasan por MCP:** en artefactos, descripción de grupo y documentos. La IA trabaja con datos y con enlaces ya subidos. Si el Supervisor quiere subidas desde la IA, hay que diseñar una URL firmada.
+- **Fotos y archivos:** la IA ya puede subirlos con `archivos.subir` (destinos de espacio, artefacto e ítem; los permisos son los de la acción del ERP que guarda cada archivo). Lo que falta es que `ficha.*` reciba esas URLs para artefactos y que la descripción de grupo y los documentos tengan destino. Se descartó la URL firmada: la subida directa valida el contenido y acota el tamaño a 3 MB.
 - **Verificación de artefactos:** `validadoPor` y `validadoEn` no se exponen. Un artefacto nuevo nace con `requiereVerificacion: true` (el ERP usa el mismo valor por defecto) y lo valida una persona en el ERP.
 - **Documentos en R2:** el MCP acepta solo URLs del bucket de la tienda (`esUrlPermitida`). Es más estricto que el ERP a propósito; ver hallazgo 2.
 - **Documentos en Drive:** exactamente un enlace por documento.

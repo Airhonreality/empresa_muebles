@@ -21,12 +21,14 @@
 | 0 | Inventario y matriz de paridad | **Hecha.** 156 acciones inventariadas: 141 protegidas y 15 públicas (sitio, fuera de alcance). |
 | 1 | Puerta trasera token → sesión web (`POST /api/mcp/sesion`) | **Hecha y verificada en navegador local (9/9, commit `2f477ac0`).** Sin desplegar. |
 | 1b | Token sin vencimiento | **Hecha** (EJ-23). |
-| 2 | Operaciones del núcleo: catálogo, seguimiento, propuestas, operación, finanzas, contratos, ficha, equipo, marketing, plantillas y lecturas | **Hecha en código y pruebas.** 184 operaciones registradas (ficha: 31). Sin desplegar. |
+| 2 | Operaciones del núcleo: catálogo, seguimiento, propuestas, operación, finanzas, contratos, ficha, equipo, marketing, plantillas y lecturas | **Hecha en código y pruebas.** Sin desplegar. |
 | 2b | Borrado de datos QA (`qa.*`) | **Hecha en código.** Solo borra datos marcados `QA-IA-`. En producción todavía no existe (sin desplegar). |
 | 2c | Cotización por MCP con mano de obra, costos, descuento e IVA | **Hecha.** `cotizacion.crear_completa` acepta jornadas por espacio y devuelve el total con mano de obra, igual que `consultar` (commit `2705146c`). |
 | 2d | Salida acotada sin cortes en silencio | **Hecha.** |
 | 2e | Verificador de la cotización (`ficha.verificador_fijar`) | **Hecha.** La regla D3/I-035 vive en un solo lugar. |
-| 2f | Renders conceptuales por MCP | **Parcial.** Listar, crear, editar y quitar con una imagen que ya está en el bucket. Subir imágenes nuevas, no. |
+| 2f | Renders conceptuales por MCP | **Hecha.** Listar, crear, editar y quitar. La imagen nueva se sube con `archivos.subir` y luego se guarda la URL, igual que en el ERP. |
+| 2g | Subida de archivos por MCP (`archivos.subir`) | **Hecha en código y pruebas.** JPEG, PNG, WebP o PDF, validados por contenido; máximo 3 MB; destinos cerrados con el permiso de cada área. Sin desplegar; no verificada contra R2 real (ver *No verificado*). |
+| 2h | Guardar fotos en espacio, artefacto, ítem, producto, garantía, galería del portafolio y personas | **Pendiente.** La subida ya existe. Falta que cada operación reciba la URL (ver *Pendiente*, punto 4). |
 | 3 | QA "power" | Batería completa en verde (ver Verificación). Falta el navegador contra producción, tras desplegar. |
 | 4 | Documentación y commits locales | En curso (ver Commits). |
 
@@ -34,27 +36,32 @@
 
 La matriz (`docs/paridad/MATRIZ.md`) cruza las 141 acciones protegidas del ERP con las operaciones del MCP: **117 cubiertas, 18 parciales, 1 pendiente y 5 que no aplican** (pantallas de la interfaz y portal del cliente, que no son operaciones).
 
+**Cambio de clasificación en esta entrega (sin cambio de totales).** Dos renders pasan de parcial a cubierta, porque ahora la imagen se sube con `archivos.subir`. Dos filas que contaban como cubiertas pasan a parcial, porque tenían huecos documentados que la matriz no mostraba: la galería del portafolio (`actualizarPortafolioAction`) y la foto de garantía (`reportarCasoGarantiaAction`). Hallazgo 21 explica la regla.
+
 **Pendiente (1):**
 - `eliminarProyectoAction`: borrar una cotización real. Decisión del Supervisor. Hoy la IA solo borra datos `QA-IA-`.
 
 **Parciales (18), por causa:**
-- *Sin subida de archivos por MCP* (la causa más grande): fotos de espacios (`actualizarEspacioAction`); imagen, galería, ficha técnica y modelo 3D del producto (`actualizarProductoCatalogoAction`); archivos del producto nuevo (`crearProductoCatalogoAction`); imagen de portafolio (`crearPortafolioAction`); imagen de render (`crearRenderConceptualAction`, `actualizarRenderConceptualAction`). Las fotos de artefactos y los documentos se limitan a enlaces ya subidos.
-- *Campos que el MCP no edita o no crea:* stock, tipo y proveedor al crear un producto (`crearProductoCatalogoAction`; se completan con otras dos operaciones); tipo y campos personalizados del producto (`actualizarProductoCatalogoAction`); precio de un ítem (`actualizarItemAction`: el precio viene del catálogo); solo 13 claves de parámetros, las que cambia la pantalla (`actualizarParametroAction`); datos del proveedor más allá de los básicos (`crearProveedorAction`).
+- *Fotos o galería sin operación que las reciba* (la subida ya existe con `archivos.subir`): fotos de espacios (`actualizarEspacioAction`); imagen, galería, ficha técnica y modelo 3D del producto (`actualizarProductoCatalogoAction`); archivos del producto nuevo (`crearProductoCatalogoAction`); fotos de garantía (`reportarCasoGarantiaAction`); galería del portafolio (`crearPortafolioAction`, `actualizarPortafolioAction`).
+- *Campos que el MCP no edita o no crea:* stock, tipo y proveedor al crear un producto (`crearProductoCatalogoAction`; se completan con otras dos operaciones); tipo y campos personalizados del producto (`actualizarProductoCatalogoAction`); precio de un ítem (`actualizarItemAction`: el precio viene del catálogo); solo 13 claves de parámetros, las que cambia la pantalla (`actualizarParametroAction`); datos del proveedor más allá de los básicos (`crearProveedorAction`); plantillas de espacio (`eliminarPlantillaEspacioAction`, `listarVariantesPlantillaAction`).
 - *Diferencias de comportamiento ERP ↔ MCP (decide el Supervisor):*
   - asignar un rol a una persona desactivada (`asignarRolAction`): el ERP lo acepta; si el rol ya estaba activo, devuelve el existente en silencio. El MCP rechaza ambos casos.
   - revocar un rol inactivo (`desasignarRolAction`): el ERP devuelve nulo en silencio; el MCP rechaza.
   - borrar una plantilla (`eliminarPlantillaEspacioAction`): el ERP borra solo la fila de la plantilla y deja ítems y grupos; el MCP también los limpia.
   - borrar un portafolio ya borrado (`eliminarPortafolioAction`): el ERP devuelve verdadero; el MCP rechaza con «ya no existe».
   - slug de bitácora (`crearBitacoraArticuloAction`): el MCP valida el formato y que no esté repetido; el ERP no valida.
-- *Búsquedas y listados que requieren texto o filtro:* catálogo y clientes solo se buscan con texto (`obtenerSnapshotCatalogoAction`, `obtenerSnapshotClientesAction`); asociar un lead sin proyecto (`asociarLeadAClienteAction`); las plantillas no se filtran por familia (`listarVariantesPlantillaAction`).
+- *Búsquedas y listados que requieren texto o filtro:* catálogo y clientes solo se buscan con texto (`obtenerSnapshotCatalogoAction`, `obtenerSnapshotClientesAction`); asociar un lead sin proyecto (`asociarLeadAClienteAction`).
+
+**Archivos (hecho con límites):**
+- `archivos.subir` acepta solo estos destinos, cada uno con su carpeta de R2 y el permiso de la acción del ERP que guarda ese archivo: espacio (foto, diseño, referencia), artefacto (foto, archivo), ítem, producto (imagen, ficha técnica), acabado, portafolio, render y comprobante financiero. Ver `lib/ops/entidades/archivos.ts`.
+- No hay borrado de archivos en R2 por MCP. Una subida que no se usa queda como objeto huérfano en el bucket, y no deja registro en la base.
 
 **Fuera de la matriz:**
-- **Archivos binarios en general.** Sin subida, la IA no puede poner una imagen o un PDF nuevo en ningún lado. Siguiente paso técnico: `archivos.subir`, con validación del tipo por contenido, tamaño y persistencia en el bucket. Requiere exportar `persistBufferToR2` (`lib/r2/upload.ts`, hoy privada) y una prueba contra R2 real, que no se puede hacer en este entorno.
 - **Cotizaciones muy grandes.** Por MCP caben unos 165 ítems de ficha por respuesta (60.000 caracteres). Lo que no cabe llega con `_recortes`. No hay paginación todavía.
 
 ## Hallazgos (para el Supervisor)
 
-Verificados contra el código el 2026-12-19: 1, 5, 7, 10, 11, 12, 13, 14 y 15. Los demás vienen de la auditoría de paridad y no se volvieron a comprobar.
+Verificados contra el código el 2026-12-19: 1, 5, 7, 10, 11, 12, 13, 14, 15, 16, 17, 19 y 21. Los demás vienen de la auditoría de paridad y no se volvieron a comprobar.
 
 1. **Tarifas de mano de obra (verificado; decisión pendiente).** Un valor guardado que no se puede leer (por ejemplo, negativo) da aviso en `totales.tarifasErrores` y la mano de obra de ese rol queda en 0 (prueba: `cotizacion-totales.integracion.ts`, sección 4). En la creación por MCP ese caso **rechaza** la cotización, sin escribir nada (sección 5). **Si la fila de la tarifa no existe, la tarifa vale 0 sin ningún aviso**: el valor por defecto está en `lib/modules/finanzas/parametros.ts:41-45`, y la prueba fija ese comportamiento a propósito. La función `derivarTarifas` la usan también la pantalla del cotizador del ERP (`app/erp/(modern)/cotizador/[proyectoId]/page.tsx`) y el cálculo de totales. Decisión del Supervisor: ¿una tarifa faltante debe bloquear la cotización, también en el ERP?
 2. **IVA en cero por defecto (no re-verificado).** Las cotizaciones sin `aplicaIva` quedan con IVA 0. Confirmar con negocio cuál es el valor esperado.
@@ -71,6 +78,12 @@ Verificados contra el código el 2026-12-19: 1, 5, 7, 10, 11, 12, 13, 14 y 15. L
 13. **Validación R2 débil (verificado).** `esUrlR2` (`lib/r2/sanitize.ts:8`) busca `.r2.dev` o `cloudflarestorage.com` como subcadena: `https://ejemplo.com/.r2.dev/x.webp` pasa. Los renders por MCP comparan el host exacto; el ERP y las fichas técnicas siguen con la regla débil.
 14. **Refactor de `core.ts` (verificado en el diff).** Se quitaron 1.037 líneas: las acciones del ERP ahora delegan en funciones compartidas con el MCP. Algunas pruebas de integración las ejercitan (`reglas-cotizador`, `n1-redondeo`, `paridad-clientes-productos`), pero no todas. Riesgo: una regresión en una pantalla del ERP sin prueba de navegador. Antes de desplegar conviene una pasada de navegador.
 15. **`crear_completa` devolvía un total sin mano de obra (resuelto).** La planificación fijaba `manoObra: 0` y el resumen decía «No incluye mano de obra». Además, sus errores de negocio (cliente inexistente, producto sin precio, tarifa) llegaban a la IA como «No se pudo completar la operación». Ahora la creación acepta jornadas por espacio, usa la misma lectura de tarifas y la misma fórmula que los totales, rechaza una tarifa inválida con mensaje y muestra sus errores. Pruebas: `cotizacion-totales.integracion.ts`, sección 5; y las que crean cotizaciones (`m2-flujo`, `m3-mcp`, `m6-qa-sesion`, `bucle.test.ts`, `chat.test.ts`).
+16. **Seguridad: `lib/r2/upload.ts` es `"use server"` (verificado en el código; comportamiento según la documentación de Next.js).** Todo lo que se exporta de un archivo `"use server"` es una server action que el navegador puede invocar. Exportar desde ahí la subida a R2 la habría dejado sin autorización. La escritura a R2 vive ahora en `lib/r2/persistir.ts`, sin esa directiva, y `upload.ts` solo la importa. Regla: ningún helper de backend se exporta desde un archivo `"use server"`.
+17. **Prefijos R2 escritos como texto en componentes (verificado y corregido).** Seis carpetas estaban literales en componentes del ERP (artefactos, ítems, productos, comprobantes), fuera de `lib/r2/prefijos.ts`, que dice que todo uso debe leer de allí. La prueba de inventario solo vigilaba los seis históricos. Ahora son constantes con el mismo valor, la prueba de inventario las registra y el escaneo de literales pasa (3/3).
+18. **Límite de 3 MB por archivo (decisión; no verificado).** La petición MCP lleva el archivo en base64, que ocupa un 33 % más. Vercel limita el cuerpo de cada petición a 4,5 MB según su documentación pública; no se comprobó en este entorno. Con 3 MiB el cuerpo queda en unos 4 MiB.
+19. **Permiso por destino (decisión para revisión).** Cada destino exige el permiso de la acción del ERP que guarda ese archivo: `proyectos:escribir` (espacio, artefacto, ítem), `catalogo:escribir` (producto), `tienda:escribir` (acabado), `marketing:escribir` (portafolio, render) y `finanzas:escribir` (comprobante). Verificado en `lib/auth/inventario-acciones.json`.
+20. **Subida directa en lugar de URL firmada (decisión).** La IA envía el contenido en base64 y el servidor valida el formato por la cabecera de bytes, el tamaño y el nombre. No hay una segunda ruta de escritura ni un enlace que caduque. El costo es el límite de tamaño del hallazgo 18.
+21. **Un hueco documentado sin nota no contaba como parcial (verificado en `scripts/paridad-matriz.ts`).** Una fila sin columna «Estado» cuenta como cubierta, salvo que su línea tenga un paréntesis «(sin …)». Así se contaban como cubiertas la galería del portafolio (`actualizarPortafolioAction`) y la foto de garantía, aunque faltaban. Ahora ambas son parciales. Las cifras totales no cambian porque dos renders pasaron a cubierta.
 
 ## Datos de prueba en producción (marca `QA-IA-20261219`)
 
@@ -84,28 +97,33 @@ Creados por el MCP real con `tests/qa/sembrar-qa.ts`. Inventario completo en `te
 
 ## Verificación (2026-12-19)
 
+Todo lo de esta tabla se corrió sobre el árbol final del código. Después solo cambiaron documentos.
+
 | Qué | Resultado |
 |---|---|
-| `npx tsc --noEmit` (árbol completo, después del último cambio de código) | EXIT=0, 0 errores |
-| ESLint de los archivos tocados (cotización, totales, renders, procedencia, matriz) | 0 avisos |
-| Batería completa de integración (50 pruebas, cada una en Postgres 18 efímero) | 50 de 50 con EXIT=0 |
-| Batería completa de unitarias (81 archivos) | 81 de 81 con EXIT=0. Repetida después del último cambio de descripción: 81 de 81 con EXIT=0 |
-| Prueba de totales (`cotizacion-totales`, con la sección de `crear_completa`) | EXIT=0 (8 líneas `ok`), repetida tras el último cambio |
+| `npx tsc --noEmit` (árbol completo) | EXIT=0, 0 errores |
+| ESLint de los 21 archivos tocados en esta entrega | EXIT=0 |
+| Batería de integración (50 pruebas, cada una en Postgres 18 efímero) | 50 de 50 con EXIT=0 |
+| Batería de unitarias (85 archivos: 81 previos + 4 nuevos o no incluidos antes) | 85 de 85 con EXIT=0 |
+| Operación `archivos.subir` (`lib/ops/__pruebas__/archivos.test.ts`) | 12 de 12 con EXIT=0. Por el camino real de `ejecutar`, con almacén falso |
+| Reglas de subida (`lib/archivos/subida.test.ts`) | 8 de 8 con EXIT=0 |
+| Adaptador de R2 (`lib/r2/persistir.test.ts`) | 2 de 2 con EXIT=0. Intercepta el envío de S3: clave, tipo, caché, URL y conversión a WebP. No toca el bucket |
+| Inventario de prefijos (`lib/r2/prefijos.test.ts`) | 3 de 3 con EXIT=0. Escaneo sin literales fuera del módulo |
+| Prueba de totales (`cotizacion-totales`, con la sección de `crear_completa`) | EXIT=0 (8 líneas `ok`) |
 | Prueba de la ficha (salida grande por MCP y verificador) | EXIT=0 (19 líneas `ok`) |
 | Prueba de equipo y catálogos (incluye renders) | EXIT=0 (27 líneas `ok`) |
 | Pruebas que crean cotizaciones por el mismo camino (`m2-flujo`, `m3-mcp`, `m6-qa-sesion`) | EXIT=0 (7, 6 y 12 líneas `ok`) |
-| Puerta trasera en navegador (Chromium headless, `next dev` local y base efímera) | 9 de 9 pasos. Verificado en `2f477ac0`; no se repitió hoy |
-| Matriz de paridad (`scripts/paridad-matriz.ts`) | protegidas 141, públicas 15; cubierta 117, parcial 18, pendiente 1, no aplica 5; fantasmas: ninguno; sin documentar: 0 |
-
-Nota: la batería completa corrió sobre el código de `crear_completa` antes del último cambio, que solo toca la descripción de la operación y el texto del campo `jornadas`. Ese cambio se verificó con las 81 unitarias y con la prueba de totales.
+| Puerta trasera en navegador (Chromium headless, `next dev` local y base efímera) | 9 de 9 pasos. Verificado en `2f477ac0`; no se repitió en esta entrega |
+| Matriz de paridad (`scripts/paridad-matriz.ts`) | protegidas 141, públicas 15; cubierta 117, parcial 18, pendiente 1, no aplica 5; fantasmas: ninguno |
 
 No verificado:
 
-- Pantallas del ERP en navegador tras el refactor de `core.ts` (hallazgo 14).
-- El flujo completo de la IA con un modelo real creando una cotización con mano de obra: la prueba llama a la operación por MCP, no pasa por un modelo.
-- Subida real a R2: no hay credenciales en este entorno y no se hizo.
-- Producción: el MCP de producción no tiene esta rama. Las pruebas de integración usan solo bases efímeras.
-- Navegador contra `vetadorada.co`.
+- **Subida real a R2.** El adaptador se verificó interceptando el envío, no el bucket. No se usaron credenciales de producción.
+- **Límite de 4,5 MB de Vercel** para el cuerpo de la petición (hallazgo 18): viene de la documentación pública de la plataforma, no se comprobó aquí.
+- **Flujo completo de la IA** con un modelo real subiendo una imagen y usando su URL. La prueba llama a la operación directamente.
+- **Pantallas del ERP** tras el refactor de `core.ts` (hallazgo 14) y tras cambiar seis literales por constantes en cinco componentes. El cambio no altera ningún valor; tsc y ESLint pasan, pero no hay prueba de navegador.
+- **Producción:** `archivos.subir` y el resto de operaciones de esta rama no existen en producción hasta desplegar.
+- **Navegador contra `vetadorada.co`.**
 
 ## Commits (rama `mcp-agencia-ia`, sin push)
 
@@ -114,14 +132,17 @@ No verificado:
 - `d3c9e2cf` — documentación de la misión y de paridad.
 - `2705146c` — `crear_completa` acepta jornadas por espacio y suma la mano de obra.
 - `730845e4` — prueba de `crear_completa` con jornadas y con tarifa inválida.
-- El commit que añade la descripción de las jornadas y la documentación de este ciclo son los siguientes en la rama.
+- `c0288d42` — la descripción de `crear_completa` menciona las jornadas de mano de obra.
+- `e371c9f2` — documentación del cierre de la mano de obra y cifras de la batería.
+- Los tres commits de esta entrega (refactor de R2, `archivos.subir` y documentación) se añaden al final de la rama; sus hashes están en el mensaje de cierre.
 
 ## Pendiente (en orden)
 
-1. **Confirmación explícita para `push` a `dev`.** Pushear despliega a producción. Sin eso, la puerta trasera, `qa.*` y las operaciones nuevas no existen en producción.
+1. **Confirmación explícita para `push` a `dev`.** Pushear despliega a producción. Sin eso, la puerta trasera, `qa.*`, `archivos.subir` y las operaciones nuevas no existen en producción.
 2. Tras desplegar: borrar el lote QA (`qa.cotizacion_borrar`, `qa.cliente_borrar`) después de la revisión de Javier, como pidió en la orden; y repetir el navegador contra `vetadorada.co` con `VETA_NAV_CONFIRMAR_HOST=1`.
 3. Decisión del Supervisor sobre `eliminarProyectoAction`.
-4. `archivos.subir`: exportar `persistBufferToR2`, validar el tipo por contenido (JPEG, PNG, WEBP, PDF), tamaño máximo de 5 MB y nombres seguros. Con prueba de validación; el envío real a R2 no se puede verificar aquí.
-5. Paginación de lecturas grandes (cotizaciones de más de unos 165 ítems).
-6. Decisiones del Supervisor sobre los hallazgos 1 (¿una tarifa faltante bloquea la cotización?), 2, 3 y 6 a 14, y sobre cada diferencia ERP ↔ MCP de la lista de parciales.
-7. **Rotar la contraseña de la base de Neon** (lo hace el usuario). Apareció en un volcado de `.env.local` durante esta sesión, y ese archivo contiene el host de producción.
+4. **Guardar las fotos (siguiente bloque, punto 2h).** Cada operación recibe la URL que devuelve `archivos.subir`, con las reglas que ya usa el ERP. Antes de cada una, comprobar que la URL sea del bucket (el mismo criterio de host exacto que los renders), y añadir su prueba de integración. Orden propuesto por impacto en el núcleo: (a) fotos de espacio (`ficha.espacio_*`, tres destinos); (b) fotos y archivos de artefacto (`ficha.artefacto_*`); (c) imagen, galería, ficha técnica y modelo 3D del producto (`catalogo.*`); (d) fotos de garantía (agregar destino `garantia_foto` y el campo en `garantia.caso_reportar`); (e) galería del portafolio (campo nuevo); (f) fotos de persona (destino nuevo).
+5. Destinos que faltan: descripción y fotos de grupo de ítems, y documentos de proyecto. Hay que confirmar primero qué carpeta usa el ERP para cada uno y no inventar una.
+6. Paginación de lecturas grandes (cotizaciones de más de unos 165 ítems).
+7. Decisiones del Supervisor sobre los hallazgos 1 (¿una tarifa faltante bloquea la cotización?), 2, 3, 6 a 14, 16 a 21, y sobre cada diferencia ERP ↔ MCP de la lista de parciales.
+8. **Rotar la contraseña de la base de Neon** (lo hace el usuario). Apareció en un volcado de `.env.local` durante esta sesión, y ese archivo contiene el host de producción.

@@ -24,7 +24,7 @@ Leyenda: **cubierta** = la IA hace lo mismo que la pantalla, con las mismas regl
 |---|---|---|---|
 | `core.ts:crearProductoCatalogoAction` | `catalogo.producto_crear` (existente, solo admin) | parcial | Cubre descripción, unidad, categoría y precios. No cubre stock, tipo ni proveedor en el alta: se completan con `catalogo.producto_editar` y `catalogo.producto_proveedor`. |
 | `core.ts:actualizarProductoCatalogoAction` (precios, datos, stock, publicación) | `catalogo.producto_editar` (nuevo, solo admin) | cubierta | Reglas de `productos-reglas.ts`: precio público > 0, precio directo ≤ público, stock ≥ 0, publicar exige precio e imagen. Valida el estado final, no solo el parche. SKU inmutable. Cotizaciones hechas no cambian (comprobado). |
-| `core.ts:actualizarProductoCatalogoAction` (imagen, galería, ficha técnica, modelo 3D, campos personalizados, tipo) | — | pendiente | Subir archivos a R2 desde el navegador; el MCP no tiene subida. Los campos de texto (tipo, campos personalizados) quedan para un paso siguiente. |
+| `core.ts:actualizarProductoCatalogoAction` (imagen, galería, ficha técnica, modelo 3D, campos personalizados, tipo) | — | pendiente | La subida ya existe: archivos.subir con los destinos producto_imagen y producto_ficha_tecnica. Falta una operación que guarde en el producto la imagen, la galería, la ficha y el modelo 3D. Los campos de texto (tipo, campos personalizados) quedan para un paso siguiente. |
 | `core.ts:eliminarProductoCatalogoAction` (anulación lógica) | `catalogo.producto_anular` (nuevo, solo admin) | cubierta | Anular dos veces se rechaza. No bloquea si el producto está en cotizaciones (igual que la UI). |
 | Reactivar un producto anulado | — | pendiente | No está expuesto en el MCP. |
 | Asignar proveedor a un producto (campo `proveedorId`) | `catalogo.producto_proveedor` y `catalogo.producto_quitar_proveedor` (nuevos, solo admin) | cubierta | Cada id viene de su búsqueda reciente (procedencia de `productos` y `proveedores`). |
@@ -68,6 +68,6 @@ Leyenda: **cubierta** = la IA hace lo mismo que la pantalla, con las mismas regl
 
 ## Pendientes de esta área, en orden de impacto
 
-1. Imagen, galería, ficha técnica y modelo 3D de producto (requiere subida a R2 desde el navegador).
+1. Imagen, galería, ficha técnica y modelo 3D de producto: la subida ya la hace `archivos.subir`; falta la operación que guarda esas URLs en el producto.
 2. Usar `fijarParametro` desde `actualizarParametroAction` para que la UI también deje historial (cambio en `core.ts`, otra área).
 3. Reactivar producto anulado y tipo de producto.
