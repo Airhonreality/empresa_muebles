@@ -159,15 +159,15 @@ function conValor<T extends Record<string, unknown>>(o: T): Partial<T> {
 
 export const fichaConsultar = definir({
   nombre: 'ficha.consultar',
-  descripcion: `Lee la ficha completa de una cotización: datos maestros, cliente, parámetros financieros (IVA, costos operativos, imprevistos, descuento, ajuste), condiciones comerciales, espacios con su descripción, sus fotos (fotosEspacio, fotosDisenio y fotosReferencia: url, alt, pie y valores), sus jornadas de mano de obra, artefactos y acabados, grupos e ítems (anulados incluidos; en cada ítem, los campos vacíos no aparecen: sin fotoUrl, sin marca, sin jornadas), documentos y los totales con mano de obra que calcula el cotizador. Los ids que devuelve sirven para las operaciones ficha.*.`,
+  descripcion: `Lee la ficha completa de una cotización: datos maestros, cliente, parámetros financieros (IVA, costos operativos, imprevistos, descuento, ajuste), condiciones comerciales, espacios con su descripción, sus fotos (fotosEspacio, fotosDisenio y fotosReferencia: url, alt, pie y valores), sus jornadas de mano de obra, artefactos y acabados, grupos e ítems (anulados incluidos; en cada ítem, los campos vacíos no aparecen: sin fotoUrl, sin marca, sin jornadas), documentos y los totales con mano de obra que calcula el cotizador. Los ids que devuelve sirven para las operaciones ficha.*. Los ítems vienen desde itemsDesde (0 por defecto) e itemsTotal dice cuántos hay: si la respuesta trae _recortes.items, vuelve a pedir con itemsDesde igual a itemsDesde más los mostrados, hasta que no falten ítems.`,
   dominio: 'ficha',
   tipo: 'lectura',
   permiso: 'cotizador:leer',
   superficies: ['chat', 'mcp'],
   produce: ['cotizaciones', 'clientes', 'espacios', 'grupos', 'items', 'productos', 'artefactos', 'acabados', 'documentos'],
-  entrada: z.strictObject({ cotizacionId: uuid('cotizacionId') }),
+  entrada: z.strictObject({ cotizacionId: uuid('cotizacionId'), itemsDesde: z.number().int().min(0).max(100000).optional() }),
   salida: z.object({ encontrado: z.boolean() }).passthrough(),
-  ejecutar: async ({ cotizacionId }, ctx) => {
+  ejecutar: async ({ cotizacionId, itemsDesde = 0 }, ctx) => {
     const [p] = await ctx.ex.select().from(s.proyectos).where(eq(s.proyectos.id, cotizacionId)).limit(1)
     if (!p) return { encontrado: false }
     await ctx.producir('cotizaciones', p.id)
@@ -190,7 +190,12 @@ export const fichaConsultar = definir({
     const grupos = idsEspacios.length
       ? await ctx.ex.select().from(s.gruposItem).where(inArray(s.gruposItem.espacioVarianteId, idsEspacios)).orderBy(s.gruposItem.orden)
       : []
-    const items = idsEspacios.length ? await ctx.ex.select().from(s.itemsVariante).where(inArray(s.itemsVariante.varianteId, idsEspacios)) : []
+    // Orden estable (fecha de alta y luego id): la paginación con itemsDesde necesita que cada llamada vea el mismo orden.
+    const items = idsEspacios.length
+      ? await ctx.ex.select().from(s.itemsVariante).where(inArray(s.itemsVariante.varianteId, idsEspacios)).orderBy(s.itemsVariante.createdAt, s.itemsVariante.id)
+      : []
+    // Página: desde itemsDesde hasta el final. La salida la acota el adaptador por tamaño; lo que no cabe queda en _recortes.
+    const itemsPagina = items.slice(itemsDesde)
     const artefactos = idsEspacios.length
       ? await ctx.ex.select().from(s.espaciosArtefactos).where(inArray(s.espaciosArtefactos.espacioVarianteId, idsEspacios))
       : []
@@ -208,6 +213,7 @@ export const fichaConsultar = definir({
       .orderBy(s.documentosProyecto.createdAt)
     for (const e of espacios) await ctx.producir('espacios', e.id)
     for (const g of grupos) await ctx.producir('grupos', g.id)
+    // Como antes de paginar, la lectura deja vigentes todos los ítems de la cotización: la paginación es de lectura, no de permiso.
     for (const it of items) await ctx.producir('items', it.id)
     for (const a of artefactos) await ctx.producir('artefactos', a.id)
     for (const acabadoId of new Set(acabadosEspacio.map((a) => a.acabadoId))) await ctx.producir('acabados', acabadoId)
@@ -274,7 +280,9 @@ export const fichaConsultar = definir({
           .map((a) => ({ acabadoId: a.acabadoId, descripcionUso: a.descripcionUso, orden: a.orden })),
       })),
       grupos: grupos.map((g) => ({ id: g.id, espacioId: g.espacioVarianteId, padreId: g.padreId, nombre: g.nombre, orden: g.orden })),
-      items: items.map((it) => ({
+      itemsTotal: items.length,
+      itemsDesde,
+      items: itemsPagina.map((it) => ({
         id: it.id,
         espacioId: it.varianteId,
         productoId: it.catalogoId,

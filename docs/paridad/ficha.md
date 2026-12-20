@@ -8,7 +8,7 @@ Código: `lib/ops/entidades/ficha.ts` (`OPERACIONES_FICHA`, `DOMINIO_FICHA`). Re
 
 ## Cómo la IA usa el área
 
-1. `ficha.consultar` con el `cotizacionId` devuelve la ficha (datos, cliente, parámetros, condiciones, espacios con jornadas, artefactos y acabados, grupos, ítems (en cada uno, los campos vacíos no aparecen), documentos y totales con mano de obra). Sus ids quedan vigentes 60 minutos para las escrituras. **Atención:** en cotizaciones grandes el adaptador MCP recorta las listas (ver Hallazgos, punto 1).
+1. `ficha.consultar` con el `cotizacionId` devuelve la ficha (datos, cliente, parámetros, condiciones, espacios con jornadas, artefactos y acabados, grupos, ítems (en cada uno, los campos vacíos no aparecen), documentos y totales con mano de obra). Si la respuesta trae `_recortes.items`, sigue con `itemsDesde` (ítems ya recibidos) hasta llegar a `itemsTotal`. Sus ids quedan vigentes 60 minutos para las escrituras. **Atención:** en cotizaciones grandes el adaptador MCP recorta las listas (ver Hallazgos, punto 1).
 2. Cada escritura se propone con `ejecutar` y se aplica con `propuestas.confirmar`. La propuesta valida todo lo que puede validar sin escribir (reglas del ERP, existencia, procedencia) y devuelve un resumen legible.
 3. Los ids nuevos (un espacio recién creado, un ítem nuevo) no se usan directamente: se vuelve a leer la ficha con `ficha.consultar`, que los deja vigentes.
 
