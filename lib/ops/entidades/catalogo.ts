@@ -6,7 +6,7 @@ import { and, eq, isNotNull } from 'drizzle-orm'
 import * as s from '@/lib/db/schema'
 import { TIPOS_ESPACIO } from '../../catalogos/tipos-espacio'
 import { definir } from '../definir'
-import { buscarEnLista } from '../busqueda'
+import { DESCRIPCION_PAGINA_BUSQUEDA, buscarEnLista, ordenEstablePorEtiqueta } from '../busqueda'
 import { esquemaLimite, limiteDe } from '../limites'
 
 export const catalogoEspacios = definir({
@@ -23,15 +23,19 @@ export const catalogoEspacios = definir({
 
 export const catalogoProductosBuscar = definir({
   nombre: 'catalogo.productos_buscar',
-  descripcion: `Busca productos del catálogo por nombre, referencia o categoría. Devuelve id, nombre, categoría, precio público y unidad. Usa el id como productoId; el precio lo pone el sistema.`,
+  descripcion:
+    'Busca productos del catálogo por nombre, referencia o categoría. Devuelve id, nombre, categoría, precio público y unidad. Usa el id como productoId; el precio lo pone el sistema. ' +
+    'Solo lista productos vigentes con precio público (los que se pueden cotizar). ' +
+    DESCRIPCION_PAGINA_BUSQUEDA,
   dominio: 'catalogo',
   tipo: 'lectura',
   permiso: 'catalogo:leer',
   superficies: ['chat', 'mcp'],
   produce: ['productos'],
   entrada: z.strictObject({
-    texto: z.string().trim().min(1, 'Escribe el nombre del producto').max(80),
+    texto: z.string().trim().min(1, 'Escribe el nombre del producto').max(80).optional(),
     limite: esquemaLimite.optional(),
+    desde: z.number().int().min(0).max(100000).optional(),
   }),
   salida: z.object({
     total: z.number(),
@@ -45,7 +49,7 @@ export const catalogoProductosBuscar = definir({
       }),
     ),
   }),
-  ejecutar: async ({ texto, limite }, ctx) => {
+  ejecutar: async ({ texto, limite, desde }, ctx) => {
     // Vigente = no anulado y con precio público (sin precio no se puede cotizar).
     const productos = await ctx.ex
       .select({
@@ -59,7 +63,8 @@ export const catalogoProductosBuscar = definir({
       .from(s.productosCatalogo)
       .where(and(eq(s.productosCatalogo.anulado, false), isNotNull(s.productosCatalogo.precioPublico)))
       .then((filas) => filas.map((f) => ({ ...f, precioPublico: f.precioPublico ?? '0' })))
-    const { total, resultados } = buscarEnLista(productos, texto, (p) => [p.descripcion, p.sku, p.categoria ?? ''], limiteDe(limite))
+      .then((filas) => filas.sort(ordenEstablePorEtiqueta((p) => p.descripcion, (p) => p.id)))
+    const { total, resultados } = buscarEnLista(productos, texto, (p) => [p.descripcion, p.sku, p.categoria ?? ''], limiteDe(limite), desde ?? 0)
     for (const p of resultados) await ctx.producir('productos', p.id)
     return {
       total,

@@ -36,7 +36,7 @@
 
 ## Lo que la IA todavía no puede hacer
 
-La matriz (`docs/paridad/MATRIZ.md`) cruza las 141 acciones protegidas del ERP con las operaciones del MCP: **122 cubiertas, 13 parciales, 1 pendiente y 5 que no aplican** (pantallas de la interfaz y portal del cliente, que no son operaciones).
+La matriz (`docs/paridad/MATRIZ.md`) cruza las 141 acciones protegidas del ERP con las operaciones del MCP: **123 cubiertas, 12 parciales, 1 pendiente y 5 que no aplican** (pantallas de la interfaz y portal del cliente, que no son operaciones).
 
 **Entrega anterior (sin cambio de totales).** Dos renders pasan de parcial a cubierta, porque ahora la imagen se sube con `archivos.subir`. Dos filas que contaban como cubiertas pasan a parcial, porque tenían huecos documentados que la matriz no mostraba: la galería del portafolio (`actualizarPortafolioAction`) y la foto de garantía (`reportarCasoGarantiaAction`). Hallazgo 21 explica la regla.
 
@@ -58,12 +58,12 @@ La matriz (`docs/paridad/MATRIZ.md`) cruza las 141 acciones protegidas del ERP c
   - borrar una plantilla (`eliminarPlantillaEspacioAction`): el ERP borra solo la fila de la plantilla y deja ítems y grupos; el MCP también los limpia.
   - borrar un portafolio ya borrado (`eliminarPortafolioAction`): el ERP devuelve verdadero; el MCP rechaza con «ya no existe».
   - slug de bitácora (`crearBitacoraArticuloAction`): el MCP valida el formato y que no esté repetido; el ERP no valida.
-- *Búsquedas y listados que requieren texto o filtro:* catálogo y clientes solo se buscan con texto (`obtenerSnapshotCatalogoAction`, `obtenerSnapshotClientesAction`); asociar un lead sin proyecto (`asociarLeadAClienteAction`).
+- *Listados:* `clientes.buscar` y `catalogo.productos_buscar` listan sin texto y paginan con `desde` (hecho). El listado de catálogo del MCP solo muestra los vigentes con precio público; los productos sin precio no aparecen y se consultan por id (parcial a propósito, `obtenerSnapshotCatalogoAction`). Asociar un lead sin proyecto (`asociarLeadAClienteAction`) sigue marcado parcial en la matriz; no revisado en esta entrega.
 
 **Archivos (hecho con límites):**
 - `archivos.subir` acepta solo estos destinos, cada uno con su carpeta de R2 y el permiso de la acción del ERP que guarda ese archivo: espacio (foto, diseño, referencia), artefacto (foto, archivo), ítem, producto (imagen, ficha técnica), acabado, portafolio, render y comprobante financiero. Ver `lib/ops/entidades/archivos.ts`.
 - Archivos de artefacto (fichas y planos) por MCP: los formatos del selector del ERP (PDF, DWG, DXF, DOC, DOCX, XLS, XLSX y ZIP) y las imágenes (hallazgo 30, resuelto). Los demás destinos siguen con imágenes y PDF.
-- No hay borrado de archivos en R2 por MCP. Una subida que no se usa queda como objeto huérfano en el bucket, y no deja registro en la base.
+- Borrado de archivos en R2 por MCP: `archivos.borrar` borra un archivo de un destino registrado, con el permiso de ese destino. Solo acepta URLs de nuestro bucket que sean hijas directas de la carpeta de un destino; cualquier otra se rechaza sin tocar R2. Borrar no quita la URL de los registros que la usan: la referencia se quita antes, o el ERP muestra un enlace roto. Verificado con almacén falso; no probado contra el bucket real.
 
 **Fuera de la matriz:**
 - **Cotizaciones muy grandes.** Por MCP caben los ítems de ficha por respuesta (tope de 60.000 caracteres). Sin detalle, 153 ítems ocupan 48.241 caracteres (prueba `item-ficha`, bloque 7). Cada ítem con detalle (ficha técnica, jornadas, foto o referencial) pesa más; no se midió cuántos caben con todo el detalle, y la cifra de unos 165 de antes no se volvió a medir. Lo que no cabe llega con `_recortes` y se pide con `itemsDesde` (hallazgo 52).
@@ -148,7 +148,7 @@ La batería se corrió el 2026-12-19 sobre el código final de esta entrega (pag
 |---|---|
 | `npx tsc --noEmit` (árbol completo, código final de esta entrega) | EXIT=0, 0 errores |
 | ESLint de los archivos tocados en esta entrega (operaciones de ficha, equipo, validación, esquema de cotizaciones, paginación y pruebas de ítems y del validador) | EXIT=0, 0 mensajes |
-| Batería de integración (59 archivos, cada uno en Postgres 18 efímero) | 59 de 59 con EXIT=0 (incluye `ficha-paginacion.integracion.ts`, `item-ficha.integracion.ts`, `item-foto.integracion.ts`, `persona-fotos.integracion.ts`, `garantia-fotos.integracion.ts`, `portafolio-galeria.integracion.ts`, `espacio-fotos.integracion.ts`, `artefacto-archivos.integracion.ts` y `producto-fotos.integracion.ts`) |
+| Batería de integración (60 archivos, cada uno en Postgres 18 efímero) | 60 de 60 con EXIT=0 (incluye `listados-sin-texto.integracion.ts` (5 pruebas: clientes y catálogo sin texto paginados con `desde`), `ficha-paginacion.integracion.ts`, `item-ficha.integracion.ts`, `item-foto.integracion.ts`, `persona-fotos.integracion.ts`, `garantia-fotos.integracion.ts`, `portafolio-galeria.integracion.ts`, `espacio-fotos.integracion.ts`, `artefacto-archivos.integracion.ts` y `producto-fotos.integracion.ts`) |
 | Batería de unitarias (90 archivos) | 90 de 90 con EXIT=0 en esta corrida. Incluye `prefijos.test.ts` (3 de 3), `imagen-mcp.test.ts` (30 de 30), `destinos.test.ts`, `subida-erp.test.ts`, `bucket.test.ts` y `productos-reglas.test.ts` |
 | Fotos de espacio por MCP (`lib/ops/__pruebas__/espacio-fotos.integracion.ts`) | 5 de 5 con EXIT=0: lectura vacía, escritura con las tres listas, reemplazo, 4 rechazos sin escribir, y origen configurado con r2.dev histórico aceptados (host ajeno rechazado). Base efímera con las migraciones reales |
 | Fotos y archivos de artefacto por MCP (`lib/ops/__pruebas__/artefacto-archivos.integracion.ts`) | 6 de 6 con EXIT=0: artefacto sin adjuntos; crear con foto y archivo (base y lectura iguales); omitir una lista no la cambia y [] la vacía; 6 rechazos sin escribir (foto en subcarpeta de archivos, archivo en carpeta de fotos, host ajeno, repetido, más de 30, valor en foto); origen nuevo con archivo guardado; un plano DWG de la carpeta de archivos se guarda y se lee igual. Base efímera con las migraciones reales |

@@ -184,4 +184,6 @@ export function nombreSeguro(nombre: string, extension: string): string {
 /** Lo que necesita una operación para guardar un archivo. La implementación de producción es lib/r2/persistir.ts. */
 export interface AlmacenArchivos {
   persistir(archivo: { rawBuffer: Buffer; mime: string; prefix: string; fileName: string }): Promise<string>
+  /** Borra el objeto con esta clave (ruta dentro del bucket, sin barra inicial). La operación que lo llama ya validó el destino y el permiso. */
+  borrar(archivo: { clave: string }): Promise<void>
 }

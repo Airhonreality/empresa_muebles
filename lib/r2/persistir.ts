@@ -5,7 +5,7 @@
 // server action que el navegador puede invocar sin pasar por ninguna autorización. Por eso la lógica compartida
 // vive aquí (la usan las server actions de upload.ts y la operación MCP archivos.subir) y nunca se exporta desde
 // upload.ts.
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { optimizeImage, inferContextFromPrefix } from "./optimize";
 import type { AlmacenArchivos } from "../archivos/subida";
 import { origenPublicoR2 } from "./bucket";
@@ -92,7 +92,14 @@ export async function persistBufferToR2(opts: { rawBuffer: Buffer; mime: string;
   return `${publicDomain}/${key}`;
 }
 
-/** Almacén de producción. Lo usa archivos.subir (MCP) a través de la composición de lib/ops. */
+/** Borra un objeto del bucket por su clave. Quien llama ya comprobó que la clave es de un destino registrado. */
+export async function borrarObjetoR2(clave: string): Promise<void> {
+  const { client, bucket } = getR2Context();
+  await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: clave }));
+}
+
+/** Almacén de producción. Lo usan archivos.subir y archivos.borrar (MCP) a través de la composición de lib/ops. */
 export const almacenR2: AlmacenArchivos = {
   persistir: (archivo) => persistBufferToR2(archivo),
+  borrar: ({ clave }) => borrarObjetoR2(clave),
 };

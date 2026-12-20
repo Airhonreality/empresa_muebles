@@ -13,7 +13,7 @@ Leyenda: **cubierta** = la IA hace lo mismo que la pantalla, con las mismas regl
 |---|---|---|---|
 | `lib/data/actions/core.ts:crearClienteAction` | `clientes.crear` (existente) | cubierta | Documento único (regla compartida `clientes-reglas.ts`). |
 | `lib/data/actions/core.ts:actualizarClienteAction` | `clientes.editar` (nuevo) | cubierta | Mismas reglas: documento no repetido (bloqueo de transacción, el propio cliente excluido), nombre no vacío. Vacío borra el dato. Correo validado. |
-| `lib/data/actions/lecturas-clientes.ts:obtenerSnapshotClientesAction` (lista de clientes) | `clientes.buscar` · `clientes.consultar` (existentes) | parcial | Buscar exige texto; no hay listado completo sin texto. |
+| `lib/data/actions/lecturas-clientes.ts:obtenerSnapshotClientesAction` (lista de clientes) | `clientes.buscar` · `clientes.consultar` (existentes) | cubierta | Sin texto, clientes.buscar lista todos en orden estable y pagina con desde (total indica cuántos hay). El resto del snapshot (proyectos, pedidos, contratos) lo cubren sus operaciones. |
 | `lib/data/actions/lecturas-clientes.ts` (proyectos del cliente, pantalla de detalle) | `clientes.proyectos` (nuevo) | cubierta | Devuelve sus cotizaciones y las deja disponibles para `cotizacion.consultar`. |
 | `lib/data/actions/lecturas-clientes.ts` (pedidos, obligaciones, contratos, leads, eventos del cliente) | — | pendiente | Son de otras áreas (pedidos-web, finanzas, contratos, comercial). |
 | Eliminar cliente | — | no aplica | El ERP no tiene esa acción. Solo existe `qa.cliente_borrar` para datos de prueba. |
@@ -28,7 +28,7 @@ Leyenda: **cubierta** = la IA hace lo mismo que la pantalla, con las mismas regl
 | `core.ts:eliminarProductoCatalogoAction` (anulación lógica) | `catalogo.producto_anular` (nuevo, solo admin) | cubierta | Anular dos veces se rechaza. No bloquea si el producto está en cotizaciones (igual que la UI). |
 | Reactivar un producto anulado | — | pendiente | No está expuesto en el MCP. |
 | Asignar proveedor a un producto (campo `proveedorId`) | `catalogo.producto_proveedor` y `catalogo.producto_quitar_proveedor` (nuevos, solo admin) | cubierta | Cada id viene de su búsqueda reciente (procedencia de `productos` y `proveedores`). |
-| `obtenerSnapshotCatalogoAction` (lista del catálogo) | `catalogo.productos_buscar` · `catalogo.producto_consultar` (nuevo) | parcial | Buscar exige texto. Consultar devuelve precio, stock, proveedor, publicación, imagen y anulación. |
+| `obtenerSnapshotCatalogoAction` (lista del catálogo) | `catalogo.productos_buscar` · `catalogo.producto_consultar` (nuevo) | parcial | Sin texto, lista en orden estable y pagina con desde, pero solo los vigentes con precio público: los productos sin precio no aparecen en el listado (no se pueden cotizar) y se consultan por id. Consultar devuelve precio, stock, proveedor, publicación, imagen y anulación. |
 | `obtenerSnapshotCatalogoAction` (`productosTienda`, `productosTiendaComponentes`) | — | pendiente | Es el área de tienda / pedidos-web. |
 | `core.ts:crearPlantillaEspacioAction` | `catalogo.plantilla_crear` | cubierta | Catálogo arquitectónico: el detalle de todas las plantillas está en `equipo-catalogos.md`. |
 | `lecturas-catalogo.ts:obtenerAcabadosCatalogoAction` | `tienda.acabados_listar` | cubierta | Lectura con permiso MCP `tienda:leer` (el ERP usa `catalogo:leer`; ver operacion.md). |

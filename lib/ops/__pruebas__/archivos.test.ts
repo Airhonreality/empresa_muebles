@@ -5,14 +5,17 @@
 import assert from 'node:assert/strict'
 import { ejecutar } from '../ejecutar'
 import { depsMemoria } from './memoria'
-import { DESTINOS_ARCHIVO, archivosSubir } from '../entidades/archivos'
+import { DESTINOS_ARCHIVO, archivosBorrar, archivosSubir } from '../entidades/archivos'
 import { OPERACIONES, buscarOperacion } from '../registro'
 import { ConfiguracionInvalida, EntradaInvalida, NoAutenticado, NoAutorizado, NoEncontrado } from '../errores'
 import { PERMISOS } from '../../auth/permisos'
 import type { SesionEmpleado } from '../../auth/session'
 import { LIMITE_BASE64_CARACTERES } from '../../archivos/subida'
-import { TODOS_LOS_PREFIJOS_R2, PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS, PREFIJO_PORTAFOLIO_FICHA } from '../../r2/prefijos'
+import { TODOS_LOS_PREFIJOS_R2, PREFIJO_CATALOGO_PRODUCTO_IMAGEN, PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS, PREFIJO_PORTAFOLIO_FICHA, PREFIJO_PORTAFOLIO_RENDERS } from '../../r2/prefijos'
 import { almacenR2 } from '../../r2/persistir'
+import { origenPublicoR2 } from '../../r2/bucket'
+
+const BUCKET = origenPublicoR2()
 import { depsOpsProduccion } from '../composicion'
 
 let pasadas = 0
@@ -32,17 +35,22 @@ type Llamada = { rawBuffer: Buffer; mime: string; prefix: string; fileName: stri
 
 function preparar(opciones: { sesion?: SesionEmpleado | null; sinAlmacen?: boolean } = {}) {
   const llamadas: Llamada[] = []
+  const borrados: { clave: string }[] = []
   const almacen = {
     persistir: async (archivo: Llamada) => {
       llamadas.push(archivo)
       return `https://pub.prueba.test/${archivo.prefix}/0-${archivo.fileName}`
     },
+    borrar: async (archivo: { clave: string }) => {
+      borrados.push(archivo)
+    },
   }
-  const base = depsMemoria({ operaciones: [archivosSubir] })
+  const base = depsMemoria({ operaciones: [archivosSubir, archivosBorrar] })
   const deps = { ...base.deps, archivos: opciones.sinAlmacen ? undefined : almacen }
   const sesion = 'sesion' in opciones ? opciones.sesion ?? null : admin
   const llamar = (entrada: unknown, superficie: 'mcp' | 'ui' = 'mcp') => ejecutar('archivos.subir', entrada, { sesion, superficie }, deps)
-  return { llamadas, llamar }
+  const borrar = (entrada: unknown, superficie: 'mcp' | 'ui' = 'mcp') => ejecutar('archivos.borrar', entrada, { sesion, superficie }, deps)
+  return { llamadas, llamar, borrados, borrar }
 }
 
 async function main(): Promise<void> {
@@ -172,11 +180,53 @@ async function main(): Promise<void> {
     assert.equal(llamadas.length, 0)
   })
 
-  await test('registro y producción: archivos.subir está en el registro, solo para el MCP, y producción usa el almacén R2', async () => {
-    const op = buscarOperacion('archivos.subir', OPERACIONES)
-    assert.ok(op, 'archivos.subir debe estar en el registro')
-    assert.deepEqual([...op.superficies], ['mcp'])
-    assert.equal(op.tipo, 'accion')
+  await test('archivos.borrar: borra un archivo de su destino y devuelve la clave que se borró', async () => {
+    const { borrados, borrar } = preparar()
+    const url = `${BUCKET}/${PREFIJO_PORTAFOLIO_FICHA}/1700000000000-sala.webp`
+    const r = await borrar({ url })
+    assert.ok(r.tipo === 'accion')
+    assert.deepEqual(r.salida, { borrado: true, url, destino: 'portafolio_imagen' })
+    assert.deepEqual(borrados, [{ clave: `${PREFIJO_PORTAFOLIO_FICHA}/1700000000000-sala.webp` }])
+  })
+
+  await test('archivos.borrar: el permiso es el del destino; un comercial no borra renders ni productos, y no se borra nada', async () => {
+    const { borrados, borrar } = preparar({ sesion: comercial })
+    await assert.rejects(borrar({ url: `${BUCKET}/${PREFIJO_PORTAFOLIO_RENDERS}/1-r.png` }), NoAutorizado)
+    await assert.rejects(borrar({ url: `${BUCKET}/${PREFIJO_CATALOGO_PRODUCTO_IMAGEN.replace(/\/+$/, "")}/1-p.png` }), NoAutorizado)
+    assert.equal(borrados.length, 0)
+  })
+
+  await test('archivos.borrar: URLs que no son de un destino registrado se rechazan sin tocar el almacén', async () => {
+    const { borrados, borrar } = preparar()
+    const rechazadas = [
+      'https://otro.ejemplo.test/' + PREFIJO_PORTAFOLIO_FICHA + '/1-x.png', // host ajeno
+      `${BUCKET}/carpeta-libre/1-x.png`, // carpeta que no es de ningún destino
+      `${BUCKET}/${PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS}/sub/1-x.pdf`, // subcarpeta: no es hijo directo
+      `${BUCKET}/${PREFIJO_PORTAFOLIO_FICHA}/1-x.png?v=2`, // con consulta
+      `${BUCKET}/${PREFIJO_PORTAFOLIO_FICHA}/..%2F..%2Fsecreto.png`, // recorrido de carpetas
+    ]
+    for (const url of rechazadas) {
+      await assert.rejects(borrar({ url }), (e: unknown) => e instanceof EntradaInvalida, `debe rechazarse: ${url}`)
+    }
+    assert.equal(borrados.length, 0)
+  })
+
+  await test('archivos.borrar: sin almacén configurado no se ejecuta el borrado', async () => {
+    const base = depsMemoria({ operaciones: [archivosBorrar] })
+    const deps = { ...base.deps, archivos: undefined }
+    await assert.rejects(
+      ejecutar('archivos.borrar', { url: `${BUCKET}/${PREFIJO_PORTAFOLIO_FICHA}/1-x.png` }, { sesion: admin, superficie: 'mcp' }, deps),
+      ConfiguracionInvalida,
+    )
+  })
+
+  await test('registro y producción: archivos.subir y archivos.borrar están en el registro, solo para el MCP, y producción usa el almacén R2', async () => {
+    for (const nombre of ['archivos.subir', 'archivos.borrar']) {
+      const op = buscarOperacion(nombre, OPERACIONES)
+      assert.ok(op, `${nombre} debe estar en el registro`)
+      assert.deepEqual([...op.superficies], ['mcp'])
+      assert.equal(op.tipo, 'accion')
+    }
     assert.equal(depsOpsProduccion.archivos, almacenR2)
   })
 

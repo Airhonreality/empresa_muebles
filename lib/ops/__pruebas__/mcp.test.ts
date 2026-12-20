@@ -187,7 +187,7 @@ casos.push(['ejecutar una operación inexistente por nombre compuesto: rechazo',
 
 casos.push(['ejecutar: argumentos que no cumplen el esquema se rechazan antes de tocar la base', async () => {
   const e = entorno({ rol: 'comercial' })
-  const r = await llamar(e.deps, e.token, 'ejecutar', { dominio: 'clientes', operacion: 'buscar', argumentos: {} })
+  const r = await llamar(e.deps, e.token, 'ejecutar', { dominio: 'clientes', operacion: 'buscar', argumentos: { texto: '' } })
   assert.equal(r.isError, true)
   assert.match(r.content[0].text, /Entrada inválida/)
 }])

@@ -19,7 +19,7 @@ import {
   listarFormatos,
   nombreSeguro,
 } from '../../archivos/subida'
-import { DESTINOS_ARCHIVO, type ClaveDestino } from '../../archivos/destinos'
+import { DESTINOS_ARCHIVO, resolverArchivoPorUrl, type ClaveDestino } from '../../archivos/destinos'
 import { definir } from '../definir'
 import { tienePermiso } from '../autorizar'
 import { ConfiguracionInvalida, EntradaInvalida, NoAutorizado } from '../errores'
@@ -87,11 +87,46 @@ export const archivosSubir = definir({
   },
 })
 
+/**
+ * Borra de R2 un archivo de un destino registrado. La URL tiene que ser un archivo registrado (hijo directo de la carpeta de
+ * un destino, de nuestro bucket); cualquier otra se rechaza sin tocar R2. El permiso es el del destino: quien no puede
+ * guardar un render no puede borrarlo. Borrar no quita la URL de los registros que la usan: la referencia se quita antes
+ * con la operación que guarda ese registro.
+ */
+export const archivosBorrar = definir({
+  nombre: 'archivos.borrar',
+  dominio: 'archivos',
+  descripcion:
+    'Borra de R2 un archivo subido a un destino (por ejemplo una foto de espacio o un render). Recibe su URL pública. ' +
+    'Solo acepta URLs de archivos de nuestro bucket en una carpeta de destino; cualquier otra se rechaza sin borrar nada. ' +
+    'El permiso es el del destino del archivo. Borrar el archivo no quita la URL de los registros que la usan: ' +
+    'quítala primero con la operación que guarda ese registro (si no, el ERP mostrará un enlace roto).',
+  permiso: 'erp:acceso',
+  superficies: ['mcp'],
+  tipo: 'accion',
+  entrada: z.strictObject({
+    url: z.url().max(500).describe('URL pública del archivo, tal como la devolvió archivos.subir o la guardó el ERP.'),
+  }),
+  salida: z.object({
+    borrado: z.literal(true),
+    url: z.url().max(500),
+    destino: z.enum(CLAVES_DESTINO),
+  }),
+  async ejecutar(entrada, ctx) {
+    const archivo = resolverArchivoPorUrl(entrada.url)
+    if (!archivo) throw new EntradaInvalida('La URL no es de un archivo registrado en un destino de nuestro bucket. No se borró nada.')
+    if (!tienePermiso(ctx.usuario, archivo.destino.permiso)) throw new NoAutorizado(archivo.destino.permiso)
+    if (!ctx.archivos) throw new ConfiguracionInvalida('archivos.borrar: no hay almacén de archivos configurado; el borrado no se ejecuta')
+    await ctx.archivos.borrar({ clave: archivo.objeto })
+    return { borrado: true as const, url: entrada.url, destino: archivo.clave }
+  },
+})
+
 export const DOMINIO_ARCHIVOS: Readonly<Record<string, { nombre: string; descripcion: string }>> = {
   archivos: {
     nombre: 'Archivos',
-    descripcion: `Subir archivos a R2 (${FORMATOS_DESCRIPCION}; máximo ${LIMITE_MB} MB). Devuelve la URL para usarla en la operación que guarda el archivo.`,
+    descripcion: `Subir y borrar archivos de R2 (${FORMATOS_DESCRIPCION}; máximo ${LIMITE_MB} MB). Subir devuelve la URL para usarla en la operación que guarda el archivo; borrar recibe esa URL.`,
   },
 }
 
-export const OPERACIONES_ARCHIVOS = [archivosSubir] as const
+export const OPERACIONES_ARCHIVOS = [archivosSubir, archivosBorrar] as const

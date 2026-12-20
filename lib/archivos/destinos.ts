@@ -24,6 +24,7 @@ import {
   PREFIJO_PORTAFOLIO_RENDERS,
 } from '../r2/prefijos'
 import { FORMATOS_BASE, FORMATOS_PLANOS, type TipoArchivo } from './subida'
+import { esUrlDeCarpetaDeNuestroBucket } from '../r2/bucket'
 
 export interface DestinoArchivo {
   /** Carpeta de R2 que usa el ERP para este uso. Las URLs ya guardadas apuntan ahí: no se cambia. */
@@ -67,6 +68,26 @@ export const DESTINOS_ARCHIVO = {
 } as const satisfies Record<string, DestinoArchivo>
 
 export type ClaveDestino = keyof typeof DESTINOS_ARCHIVO
+
+/**
+ * Archivo registrado a partir de su URL: el destino al que pertenece, su clave dentro del bucket y el permiso que se exige
+ * para tocarlo. Solo es un archivo registrado si es hijo DIRECTO de la carpeta de un destino y la URL es de nuestro bucket
+ * (lib/r2/bucket.ts). Devuelve null para cualquier otra URL: carpetas que no son de un destino, subcarpetas, hosts ajenos,
+ * consultas, rutas con "..", o URLs con formato raro.
+ */
+export function resolverArchivoPorUrl(url: string): { clave: ClaveDestino; destino: DestinoArchivo; objeto: string } | null {
+  for (const [clave, destino] of Object.entries(DESTINOS_ARCHIVO) as [ClaveDestino, DestinoArchivo][]) {
+    if (esUrlDeCarpetaDeNuestroBucket(url, destino.prefijo)) {
+      return { clave, destino, objeto: claveDeUrl(url) }
+    }
+  }
+  return null
+}
+
+/** Clave del objeto en el bucket: la ruta de la URL sin la barra inicial, decodificada. Solo se llama con URLs ya validadas. */
+function claveDeUrl(url: string): string {
+  return decodeURIComponent(new URL(url).pathname).replace(/^\/+/, '')
+}
 
 /**
  * Destino registrado para una carpeta de R2, o null si la carpeta no es de ningún destino. Se usa para que el ERP

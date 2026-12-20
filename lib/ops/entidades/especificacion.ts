@@ -15,7 +15,7 @@ import type { Superficie } from '../autorizar'
 import { definir, type OperacionDefinida } from '../definir'
 import type { Ejecutor } from '../repositorio'
 import { EntradaInvalida, ErrorDuplicado, NoEncontrado } from '../errores'
-import { buscarEnLista } from '../busqueda'
+import { DESCRIPCION_PAGINA_BUSQUEDA, buscarEnLista, ordenEstablePorEtiqueta } from '../busqueda'
 import { esquemaLimite, limiteDe } from '../limites'
 
 /** Entidades maestras. Lista explícita: agregar una entidad exige agregar su tabla abajo. */
@@ -107,7 +107,7 @@ export function definirOperacionesMaestro<E extends EntidadMaestro, C extends z.
     ops.push(
       definir({
         nombre: nombreBuscar,
-        descripcion: spec.descripciones.buscar,
+        descripcion: `${spec.descripciones.buscar} ${DESCRIPCION_PAGINA_BUSQUEDA}`,
         dominio: spec.dominio,
         tipo: 'lectura',
         permiso: spec.permiso.leer,
@@ -115,20 +115,23 @@ export function definirOperacionesMaestro<E extends EntidadMaestro, C extends z.
         disponible: spec.disponible,
         produce: [spec.entidad],
         entrada: z.strictObject({
-          texto: z.string().trim().min(1, spec.mensajeTextoBuscar).max(TOPE_BUSQUEDA),
+          texto: z.string().trim().min(1, spec.mensajeTextoBuscar).max(TOPE_BUSQUEDA).optional(),
           limite: esquemaLimite.optional(),
+          desde: z.number().int().min(0).max(100000).optional(),
         }),
         salida: z.object({
           total: z.number(),
           resultados: z.array(itemSalida),
         }),
-        ejecutar: async ({ texto, limite }, ctx) => {
-          const filas = (await ctx.ex.select().from(tabla)) as FilaDe<E>[]
+        ejecutar: async ({ texto, limite, desde }, ctx) => {
+          // Orden estable antes de filtrar o paginar: sin él, dos páginas pueden repetir o saltar filas.
+          const filas = ((await ctx.ex.select().from(tabla)) as FilaDe<E>[]).slice().sort(ordenEstablePorEtiqueta<FilaDe<E>>((f) => spec.etiqueta(f), (f) => String((f as { id: string }).id)))
           const { total, resultados } = buscarEnLista(
             filas,
             texto,
             (f) => spec.buscarPor.map((k) => String(f[k] ?? '')),
             limiteDe(limite),
+            desde ?? 0,
           )
           for (const f of resultados) await ctx.producir(spec.entidad, (f as { id: string }).id)
           return {

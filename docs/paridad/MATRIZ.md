@@ -6,9 +6,9 @@ Acciones protegidas: 141. Públicas (sitio web, fuera de alcance de la IA): 15.
 
 | Estado | Acciones protegidas |
 |---|---|
-| cubierta | 122 |
+| cubierta | 123 |
 | no aplica | 5 |
-| parcial | 13 |
+| parcial | 12 |
 | pendiente | 1 |
 
 | Acción ERP | Archivo | Estado | Equivalente MCP (verificado) | Documento | Nota |
@@ -99,8 +99,8 @@ Acciones protegidas: 141. Públicas (sitio web, fuera de alcance de la IA): 15.
 | `convertirLeadEnClienteAction` | leads.ts | cubierta | comercial.lead_convertir_cliente | propuestas-comercial.md | / Convertir lead en cliente / leads.ts:convertirLeadEnClienteAction / comercial.lead_convertir_cliente / Cubierta / |
 | `cambiarEtapaLeadAction` | leads.ts | cubierta | comercial.lead_cambiar_etapa | propuestas-comercial.md | / Cambiar etapa de lead / leads.ts:cambiarEtapaLeadAction / comercial.lead_cambiar_etapa / Cubierta / |
 | `obtenerLeadDeProyectoAction` | leads.ts | cubierta | comercial.lead_de_proyecto | propuestas-comercial.md | / Lead de un proyecto / leads.ts:obtenerLeadDeProyectoAction / comercial.lead_de_proyecto / Cubierta / |
-| `obtenerSnapshotCatalogoAction` | lecturas-catalogo.ts | parcial | catalogo.productos_buscar, catalogo.producto_consultar | catalogo-clientes.md | / obtenerSnapshotCatalogoAction (lista del catálogo) / catalogo.productos_buscar · catalogo.producto_consultar (nuevo) / parcial / Buscar exige texto. Consultar devuelve precio, stock, proveedor, publicación, imagen y anulación. / |
-| `obtenerSnapshotClientesAction` | lecturas-clientes.ts | parcial | clientes.buscar, clientes.consultar, pedidos.listar | catalogo-clientes.md, operacion.md | / lib/data/actions/lecturas-clientes.ts:obtenerSnapshotClientesAction (lista de clientes) / clientes.buscar · clientes.consultar (existentes) / parcial / Buscar exige texto; no hay listado completo sin texto. / |
+| `obtenerSnapshotCatalogoAction` | lecturas-catalogo.ts | parcial | catalogo.productos_buscar, catalogo.producto_consultar | catalogo-clientes.md | / obtenerSnapshotCatalogoAction (lista del catálogo) / catalogo.productos_buscar · catalogo.producto_consultar (nuevo) / parcial / Sin texto, lista en orden estable y pagina con desde, pero solo los vigentes con precio público: los producto |
+| `obtenerSnapshotClientesAction` | lecturas-clientes.ts | cubierta | clientes.buscar, clientes.consultar, pedidos.listar | catalogo-clientes.md, operacion.md | / lib/data/actions/lecturas-clientes.ts:obtenerSnapshotClientesAction (lista de clientes) / clientes.buscar · clientes.consultar (existentes) / cubierta / Sin texto, clientes.buscar lista todos en orden estable y pagina con desde (total ind |
 | `obtenerSnapshotCotizadorListaAction` | lecturas-cotizador-lista.ts | cubierta | seguimiento.pipeline | seguimiento.md | / Pipeline de la lista (filtro PIPELINE_ESTADOS, total de la última versión) / lib/data/actions/lecturas-cotizador-lista.ts:obtenerSnapshotCotizadorListaAction / seguimiento.pipeline / Cubierta. Usa resumirUltimasVersiones, la misma regla d |
 | `obtenerSnapshotCotizadorAction` | lecturas-cotizador.ts | cubierta | lecturas.cotizador, ficha.consultar | lecturas.md | / lib/data/actions/lecturas-cotizador.ts:obtenerSnapshotCotizadorAction / lecturas.cotizador (parámetro cotizacionId, que es el id del proyecto, igual que en ficha.consultar) / cubierta / Mismo snapshot del cotizador. Incluye los catálogos  |
 | `obtenerSnapshotFinanzasAction` | lecturas-finanzas.ts | cubierta | finanzas.cuentas, finanzas.movimientos, finanzas.obligaciones, finanzas.cuentas_cobro, finanzas.ordenes_compra, finanzas.bancos, finanzas.resumen | finanzas.md | / lecturas-finanzas.ts:8 obtenerSnapshotFinanzasAction: cuentas, movimientos, obligaciones, cuentas de cobro, OC / finanzas.cuentas, finanzas.movimientos, finanzas.obligaciones, finanzas.cuentas_cobro, finanzas.ordenes_compra, finanzas.banc |
