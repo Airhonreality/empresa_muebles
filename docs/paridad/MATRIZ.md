@@ -6,9 +6,9 @@ Acciones protegidas: 141. Públicas (sitio web, fuera de alcance de la IA): 15.
 
 | Estado | Acciones protegidas |
 |---|---|
-| cubierta | 117 |
+| cubierta | 118 |
 | no aplica | 5 |
-| parcial | 18 |
+| parcial | 17 |
 | pendiente | 1 |
 
 | Acción ERP | Archivo | Estado | Equivalente MCP (verificado) | Documento | Nota |
@@ -20,7 +20,7 @@ Acciones protegidas: 141. Públicas (sitio web, fuera de alcance de la IA): 15.
 | `actualizarClienteAction` | core.ts | cubierta | clientes.editar, clientes.crear | catalogo-clientes.md, ficha.md | / lib/data/actions/core.ts:actualizarClienteAction / clientes.editar (nuevo) / cubierta / Mismas reglas: documento no repetido (bloqueo de transacción, el propio cliente excluido), nombre no vacío. Vacío borra el dato. Correo validado. / |
 | `actualizarContenedorDescriptivoGrupoAction` | core.ts | cubierta | ficha.grupo_descripcion_actualizar | ficha.md | / actualizarContenedorDescriptivoGrupoAction (core.ts:551) / descripción y fotos de un grupo / ficha.grupo_descripcion_actualizar — parcial: sin fotos / |
 | `actualizarContratoAction` | core.ts | cubierta | contrato.actualizar | contratos.md | / contrato.actualizar / escritura / contratos:escribir / consume cotizaciones / actualizarContratoAction / |
-| `actualizarEspacioAction` | core.ts | parcial | ficha.espacio_actualizar | ficha.md | sin fotos |
+| `actualizarEspacioAction` | core.ts | cubierta | ficha.espacio_actualizar, ficha.variante_activar | ficha.md | / actualizarEspacioAction (core.ts:289) / nombre, variante, tipo, descripción, visibilidad, fotos del espacio, diseño y referencia / ficha.espacio_actualizar (fotos con url, alt, pie y valores; la variante activa se cambia con ficha.variant |
 | `actualizarEstadoProyectoAction` | core.ts | cubierta | seguimiento.estado_cambiar | ficha.md, seguimiento.md | / actualizarEstadoProyectoAction (core.ts:51) / seguimiento.estado_cambiar / |
 | `actualizarGrupoItemAction` | core.ts | cubierta | ficha.grupo_actualizar | ficha.md | / actualizarGrupoItemAction (core.ts:327) / nombre, orden, jornadas del grupo / ficha.grupo_actualizar / |
 | `actualizarItemAction` | core.ts | parcial | ficha.item_actualizar | ficha.md | sin precio |

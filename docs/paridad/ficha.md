@@ -87,7 +87,7 @@ Referencias: líneas de `lib/data/actions/core.ts` (y `condiciones-comerciales.t
 | `obtenerParametrosCondicionesAction` (condiciones-comerciales.ts:33) | lectura de condiciones | `ficha.consultar` (incluye `condicionesComerciales`) |
 | `crearEspacioAction` (core.ts:278) | agrega un espacio | `ficha.espacio_crear` |
 | `actualizarJornadasAction` (core.ts:282) | jornadas de mano de obra por espacio | `ficha.jornadas_fijar` |
-| `actualizarEspacioAction` (core.ts:289) | nombre, variante, tipo, descripción, visibilidad | `ficha.espacio_actualizar` (sin fotos) |
+| `actualizarEspacioAction` (core.ts:289) | nombre, variante, tipo, descripción, visibilidad, fotos del espacio, diseño y referencia | `ficha.espacio_actualizar` (fotos con url, alt, pie y valores; la variante activa se cambia con `ficha.variante_activar`, que es lo que hace la pantalla) |
 | `duplicarEspacioAction` (core.ts:296) | duplica espacio o variante | `ficha.espacio_duplicar` |
 | `marcarActivaEspacioAction` (core.ts:300) | activa la variante del espacio | `ficha.variante_activar` |
 | `eliminarEspacioAction` (core.ts:386) | elimina espacio con sus ítems | `ficha.espacio_eliminar` |
@@ -110,7 +110,7 @@ Referencias: líneas de `lib/data/actions/core.ts` (y `condiciones-comerciales.t
 | `guardarEspacioComoPlantillaAction` (core.ts:836) | espacio → plantilla | `ficha.espacio_guardar_plantilla` |
 | `actualizarVerificadorAction` (core.ts:170) | verificador de la cotización (comercial activo) | `ficha.verificador_fijar` (personaId de `equipo.personas_buscar`); regla en `fijarVerificadorEn` |
 | `eliminarProyectoAction` (core.ts:58) | borra una cotización | **pendiente**: destructiva; decisión del Supervisor (`qa.cotizacion_borrar` solo borra datos `QA-IA-`) |
-| Subida de fotos (R2) en espacios, artefactos e ítems | imágenes | **subida lista, guardado pendiente**: `archivos.subir` sube el archivo (destinos `espacio_*`, `artefacto_*` e `item_imagen`) y devuelve la URL. Falta que `ficha.*` reciba esa URL. Se eligió subida directa y validada en lugar de URL firmada. Grupos y documentos no tienen destino todavía. |
+| Subida de fotos (R2) en espacios, artefactos e ítems | imágenes | **espacios: guardado hecho** (`ficha.espacio_actualizar`). **Artefactos e ítems: guardado pendiente**: `archivos.subir` sube el archivo (destinos `artefacto_*` e `item_imagen`) y devuelve la URL; falta que `ficha.*` reciba esa URL. Se eligió subida directa y validada en lugar de URL firmada. Grupos y documentos no tienen destino todavía. |
 | Jornadas por ítem (`items_variante.jornadas*`) | jornadas por línea | **no expuesto**: no hay operación; si suman a la mano de obra no se verificó en esta entrega |
 
 Acciones de la ficha que cubren otras áreas (no se duplican aquí):
@@ -130,7 +130,8 @@ Acciones de la ficha que cubren otras áreas (no se duplican aquí):
 - **Abonos que no suman 100:** se rechazan al proponer (la regla está en `lib/propuesta/condiciones-comerciales.ts`), no al confirmar.
 - **Precio de un ítem:** siempre el del catálogo, al proponer y al aplicar. La operación no acepta un precio enviado.
 - **Ids nuevos:** no se usan sin volver a leer la ficha (la procedencia solo la da una lectura).
-- **Fotos y archivos:** la IA ya puede subirlos con `archivos.subir` (destinos de espacio, artefacto e ítem; los permisos son los de la acción del ERP que guarda cada archivo). Lo que falta es que `ficha.*` reciba esas URLs para artefactos y que la descripción de grupo y los documentos tengan destino. Se descartó la URL firmada: la subida directa valida el contenido y acota el tamaño a 3 MB.
+- **Fotos y archivos:** la IA sube con `archivos.subir` (los permisos son los de la acción del ERP que guarda cada archivo). Las fotos de **espacio** ya se guardan con `ficha.espacio_actualizar`. Falta que `ficha.*` reciba las URLs de **artefactos** y de la **descripción de grupo**, y que los **documentos** tengan destino en `archivos.subir`. Se descartó la URL firmada: la subida directa valida el contenido y acota el tamaño a 3 MB.
+- **Fotos de espacio por MCP (más estrictas que el ERP a propósito):** cada URL debe ser https del origen público del bucket (`lib/r2/bucket.ts`, el mismo que usa la subida) y de la carpeta de su campo (`cotizador/espacio`, `cotizador/disenio`, `cotizador/referencia`). Cada valor debe estar declarado en el slot (hoy `descripcion`: texto de hasta 600 caracteres que sale a la propuesta pública). Tope de 30 fotos por campo. El ERP acepta cualquier https en las fotos y no tiene tope. La lista reemplaza la anterior: `ficha.consultar` devuelve las fotos actuales para leerlas antes de cambiarlas.
 - **Verificación de artefactos:** `validadoPor` y `validadoEn` no se exponen. Un artefacto nuevo nace con `requiereVerificacion: true` (el ERP usa el mismo valor por defecto) y lo valida una persona en el ERP.
 - **Documentos en R2:** el MCP acepta solo URLs del bucket de la tienda (`esUrlPermitida`). Es más estricto que el ERP a propósito; ver hallazgo 2.
 - **Documentos en Drive:** exactamente un enlace por documento.
