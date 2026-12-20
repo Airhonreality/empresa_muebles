@@ -134,7 +134,9 @@ No verificado:
 - `730845e4` — prueba de `crear_completa` con jornadas y con tarifa inválida.
 - `c0288d42` — la descripción de `crear_completa` menciona las jornadas de mano de obra.
 - `e371c9f2` — documentación del cierre de la mano de obra y cifras de la batería.
-- Los tres commits de esta entrega (refactor de R2, `archivos.subir` y documentación) se añaden al final de la rama; sus hashes están en el mensaje de cierre.
+- `950f89e5` — refactor de R2: la escritura sale de `upload.ts` (`"use server"`) y los prefijos literales pasan a constantes.
+- `a983665e` — `archivos.subir`: subida de imágenes y PDF a R2 con destinos cerrados y permisos por destino.
+- `6b56c1ec` — documentación de la misión y de la matriz (esta entrega).
 
 ## Pendiente (en orden)
 
