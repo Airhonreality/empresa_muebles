@@ -49,6 +49,28 @@ async function main(): Promise<void> {
     assert.equal(url, `https://imagenes.prueba.test/${envio.Key}`)
   })
 
+  await test('SVG, HTML y XML: se rechazan antes de llegar al bucket, también con parámetros en el tipo', async () => {
+    const antes = enviados.length
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
+    for (const mime of ['image/svg+xml', 'image/svg+xml; charset=utf-8', 'text/html', 'application/xhtml+xml', 'text/xml']) {
+      await assert.rejects(
+        persistBufferToR2({ rawBuffer: svg, mime, prefix: PREFIJO_PORTAFOLIO_RENDERS, fileName: 'logo.svg' }),
+        /no se admite/,
+        `${mime} debe rechazarse`,
+      )
+    }
+    assert.equal(enviados.length, antes, 'ningún SVG ni HTML llegó a R2')
+  })
+
+  await test('los formatos de Word y Excel (su MIME contiene "xml") se guardan tal cual', async () => {
+    const docx = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0, 0, 0, 0])
+    const mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    await persistBufferToR2({ rawBuffer: docx, mime, prefix: PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS, fileName: 'ficha.docx' })
+    const envio = enviados[enviados.length - 1]
+    assert.equal(envio.ContentType, mime)
+    assert.match(String(envio.Key), /\.docx$/)
+  })
+
   console.log(`\n${pasadas} pruebas pasaron`)
 }
 

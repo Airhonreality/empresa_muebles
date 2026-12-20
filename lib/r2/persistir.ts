@@ -60,8 +60,18 @@ function buildKey(prefix: string, fileName: string, contentType: string): string
  * Optimiza (las imágenes pasan a WebP; los PDF y demás binarios no cambian) y guarda el archivo en R2.
  * Devuelve la URL pública permanente.
  */
+/**
+ * Tipos que el navegador ejecuta como página o con scripts. Ninguno se guarda en el bucket público. optimizeImage deja
+ * los SVG sin tocar, así que el rechazo tiene que estar aquí, en el único escritor. La expresión es exacta: no busca
+ * "xml" dentro del texto, porque los MIME de Word y Excel (openxmlformats) lo contienen y son válidos.
+ */
+const CONTENIDO_ACTIVO = /^(image\/svg\+xml|text\/html|application\/xhtml\+xml|text\/xml|application\/xml|text\/javascript|application\/javascript)$/i;
+
 export async function persistBufferToR2(opts: { rawBuffer: Buffer; mime: string; prefix: string; fileName: string }): Promise<string> {
   const { rawBuffer, mime, prefix, fileName } = opts;
+  if (CONTENIDO_ACTIVO.test(mime.split(";")[0].trim())) {
+    throw new Error("Este tipo de archivo no se admite: los SVG y las páginas pueden contener scripts. Sube una imagen JPEG, PNG o WebP.");
+  }
 
   const context = inferContextFromPrefix(prefix);
   const { data: optimizedBuffer, contentType } = await optimizeImage(rawBuffer, mime, context);

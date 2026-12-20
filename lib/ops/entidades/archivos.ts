@@ -6,75 +6,29 @@
 // Permiso por destino: cada destino exige el mismo permiso que la acción del ERP que guarda ese archivo. Quien no puede
 // guardar un render no puede subir su imagen por esta vía. El formato se decide por el contenido (lib/archivos/subida.ts),
 // nunca por el nombre ni por el tipo que declara quien llama, y cada destino acepta solo sus formatos. La carpeta no la
-// elige el modelo: sale del destino.
+// elige el modelo: sale del destino. La tabla de destinos es la misma que usa el ERP (lib/archivos/destinos.ts).
 import { z } from 'zod'
-import type { Permiso } from '../../auth/permisos'
 import {
   FORMATOS_BASE,
   FORMATOS_PLANOS,
   LIMITE_BASE64_CARACTERES,
   LIMITE_BYTES_SUBIDA_MCP,
   TIPOS_ARCHIVO,
-  type TipoArchivo,
   decodificarBase64Canonico,
   identificarArchivo,
   listarFormatos,
   nombreSeguro,
 } from '../../archivos/subida'
-import {
-  PREFIJO_CATALOGO_ACABADO_FOTO,
-  PREFIJO_CATALOGO_FICHA_TECNICA,
-  PREFIJO_CATALOGO_PRODUCTO_IMAGEN,
-  PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS,
-  PREFIJO_COTIZADOR_ARTEFACTO_FOTOS,
-  PREFIJO_COTIZADOR_ESPACIO_DISENIO,
-  PREFIJO_COTIZADOR_ESPACIO_FOTOS,
-  PREFIJO_COTIZADOR_ESPACIO_REFERENCIA,
-  PREFIJO_COTIZADOR_ITEM_IMAGEN,
-  PREFIJO_FINANZAS_COMPROBANTES,
-  PREFIJO_PORTAFOLIO_FICHA,
-  PREFIJO_PORTAFOLIO_RENDERS,
-} from '../../r2/prefijos'
+import { DESTINOS_ARCHIVO, type ClaveDestino } from '../../archivos/destinos'
 import { definir } from '../definir'
 import { tienePermiso } from '../autorizar'
 import { ConfiguracionInvalida, EntradaInvalida, NoAutorizado } from '../errores'
 
-interface DestinoArchivo {
-  /** Carpeta de R2 que usa el ERP para este uso. Las URLs ya guardadas apuntan ahí: no se cambia. */
-  prefijo: string
-  /** Permiso de la acción del ERP que guarda este archivo. */
-  permiso: Permiso
-  /** Para qué sirve, en español, para el modelo. */
-  uso: string
-  /** Formatos que acepta este destino. */
-  formatos: readonly TipoArchivo[]
-}
+export { DESTINOS_ARCHIVO } from '../../archivos/destinos'
 
-/** Destinos que el MCP puede usar. La clave es lo que escribe el modelo; nunca una carpeta libre. */
-export const DESTINOS_ARCHIVO = {
-  espacio_foto: { prefijo: PREFIJO_COTIZADOR_ESPACIO_FOTOS, permiso: 'proyectos:escribir', uso: 'foto real del espacio, tomada en visita', formatos: FORMATOS_BASE },
-  espacio_diseno: { prefijo: PREFIJO_COTIZADOR_ESPACIO_DISENIO, permiso: 'proyectos:escribir', uso: 'render o boceto de diseño del espacio', formatos: FORMATOS_BASE },
-  espacio_referencia: { prefijo: PREFIJO_COTIZADOR_ESPACIO_REFERENCIA, permiso: 'proyectos:escribir', uso: 'referencia visual del cliente para el espacio', formatos: FORMATOS_BASE },
-  artefacto_foto: { prefijo: PREFIJO_COTIZADOR_ARTEFACTO_FOTOS, permiso: 'proyectos:escribir', uso: 'foto de un artefacto (mueble o pieza) del espacio', formatos: FORMATOS_BASE },
-  artefacto_archivo: {
-    prefijo: PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS,
-    permiso: 'proyectos:escribir',
-    uso: 'ficha técnica o plano de un artefacto (PDF, planos DWG o DXF, documentos de Word o Excel, o ZIP)',
-    formatos: [...FORMATOS_BASE, ...FORMATOS_PLANOS],
-  },
-  item_imagen: { prefijo: PREFIJO_COTIZADOR_ITEM_IMAGEN, permiso: 'proyectos:escribir', uso: 'imagen de una partida del cotizador', formatos: FORMATOS_BASE },
-  producto_imagen: { prefijo: PREFIJO_CATALOGO_PRODUCTO_IMAGEN, permiso: 'catalogo:escribir', uso: 'imagen o foto de un producto del catálogo', formatos: FORMATOS_BASE },
-  producto_ficha_tecnica: { prefijo: PREFIJO_CATALOGO_FICHA_TECNICA, permiso: 'catalogo:escribir', uso: 'ficha técnica de un producto (PDF u otro documento)', formatos: FORMATOS_BASE },
-  acabado_foto: { prefijo: PREFIJO_CATALOGO_ACABADO_FOTO, permiso: 'tienda:escribir', uso: 'muestra de un acabado del catálogo', formatos: FORMATOS_BASE },
-  portafolio_imagen: { prefijo: PREFIJO_PORTAFOLIO_FICHA, permiso: 'marketing:escribir', uso: 'imagen de portada o de galería de un proyecto del portafolio', formatos: FORMATOS_BASE },
-  render_imagen: { prefijo: PREFIJO_PORTAFOLIO_RENDERS, permiso: 'marketing:escribir', uso: 'render conceptual de la galería del portafolio', formatos: FORMATOS_BASE },
-  comprobante_financiero: { prefijo: PREFIJO_FINANZAS_COMPROBANTES, permiso: 'finanzas:escribir', uso: 'soporte o comprobante de un movimiento financiero', formatos: FORMATOS_BASE },
-} as const satisfies Record<string, DestinoArchivo>
-
-type ClaveDestino = keyof typeof DESTINOS_ARCHIVO
 const CLAVES_DESTINO = Object.keys(DESTINOS_ARCHIVO) as [ClaveDestino, ...ClaveDestino[]]
 
-const FORMATOS_DESCRIPCION = `${listarFormatos(FORMATOS_BASE)} en todos los destinos; en fichas de artefacto, también ${listarFormatos(FORMATOS_PLANOS)}`
+const FORMATOS_DESCRIPCION = `${listarFormatos(FORMATOS_BASE)} en todos los destinos; en fichas técnicas de artefacto y de producto, también ${listarFormatos(FORMATOS_PLANOS)}`
 const LIMITE_MB = LIMITE_BYTES_SUBIDA_MCP / 1024 / 1024
 
 export const archivosSubir = definir({

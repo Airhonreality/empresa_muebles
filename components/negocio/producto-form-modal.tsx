@@ -375,6 +375,7 @@ export function ProductoFormModal({
               label="Ficha técnica (imagen o archivo PDF/DWG...)"
               value={form.fichaTecnicaUrls}
               onChange={(v) => setCampo('fichaTecnicaUrls', v)}
+              accept=".pdf,.dwg,.dxf,.doc,.docx,.xls,.xlsx,.zip,image/jpeg,image/png,image/webp"
               multiple={true}
               r2Prefix={PREFIJO_CATALOGO_FICHA_TECNICA}
             />

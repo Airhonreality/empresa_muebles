@@ -273,7 +273,7 @@ export function MovimientoFinancieroModal({
             label="Comprobante de pago (opcional)"
             value={comprobantes}
             onChange={setComprobantes}
-            accept="image/*,application/pdf"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
             multiple={false}
             r2Prefix={PREFIJO_FINANZAS_COMPROBANTES}
           />

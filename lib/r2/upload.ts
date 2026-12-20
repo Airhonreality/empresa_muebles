@@ -4,10 +4,10 @@ import { PREFIJO_PORTAFOLIO_POR_DEFECTO } from './prefijos'
 // La escritura a R2 vive en persistir.ts, que no es "use server": este archivo sí lo es, y exportar desde aquí
 // la publicaría como server action.
 import { persistBufferToR2 } from "./persistir";
+import { requireSesionEmpleado } from "../auth/session";
+import { decidirSubidaErp } from "../archivos/subida-erp";
 
 const MAX_CLONE_SIZE_BYTES = 5 * 1024 * 1024;
-/** Límite para archivos genéricos (fichas técnicas, planos, PDFs). Debajo del bodySizeLimit de 10 MB de next.config. */
-const MAX_ARCHIVO_SIZE_BYTES = 8 * 1024 * 1024;
 const CLONE_HEADERS = {
   "User-Agent":
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
@@ -34,6 +34,11 @@ export async function uploadFileToR2(
   prefixParam: string = PREFIJO_PORTAFOLIO_POR_DEFECTO
 ): Promise<CloneResult> {
   try {
+    // Sin sesión de empleado no se escribe nada en el bucket público. Solo el ERP llama esta acción.
+    if (!(await requireSesionEmpleado())) {
+      return { ok: false, url: null, error: "Inicia sesión en el ERP para subir imágenes." };
+    }
+
     let file: File;
     let prefix = prefixParam;
 
@@ -70,20 +75,24 @@ export async function uploadFileToR2(
 }
 
 /**
- * Sube un archivo genérico (PDF, planos, ficheros técnicos, etc.) a Cloudflare R2
- * y devuelve su URL pública permanente. No pasa por sharp/optimización de imagen:
- * el binario original se persiste tal cual, solo con su Content-Type real
- * (ej. application/pdf) y caché inmutable. Complementa a ImagePicker para los
- * campos de cotización que necesitan fichas técnicas además de fotos.
+ * Sube un archivo del ERP (fichas técnicas, planos, comprobantes) a Cloudflare R2 y devuelve su URL pública.
+ * Antes de escribir exige: sesión de empleado, carpeta de un destino registrado, permiso de ese destino, tamaño
+ * máximo y un formato que el destino acepta por su contenido (lib/archivos/subida-erp.ts). El archivo se guarda con
+ * el MIME que corresponde a su contenido, no con el que declara el navegador, y sin pasar por la optimización de imagen.
  * @param input - FormData conteniendo 'file' y opcionalmente 'prefix', o directamente un objeto File.
- * @param prefixParam - Prefijo de carpeta en R2 (ej: PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS).
+ * @param prefixParam - Carpeta de R2 del destino (ej: PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS). Sin una carpeta registrada, la subida se rechaza.
  * @returns URL pública permanente en R2.
  */
 export async function uploadArchivoToR2(
   input: FormData | File,
-  prefixParam: string = "archivos"
+  prefixParam: string = ""
 ): Promise<CloneResult> {
   try {
+    const sesion = await requireSesionEmpleado();
+    if (!sesion) {
+      return { ok: false, url: null, error: "Inicia sesión en el ERP para subir archivos." };
+    }
+
     let file: File;
     let prefix = prefixParam;
 
@@ -103,19 +112,18 @@ export async function uploadArchivoToR2(
       return { ok: false, url: null, error: "Formato de entrada no válido para la subida de archivo" };
     }
 
-    if (!file.name.trim()) {
-      return { ok: false, url: null, error: "El archivo no tiene nombre" };
+    const rawBuffer = Buffer.from(await file.arrayBuffer());
+    const decision = decidirSubidaErp({ sesion, prefijo: prefix, nombre: file.name, bytes: rawBuffer });
+    if (!decision.ok) {
+      return { ok: false, url: null, error: decision.motivo };
     }
 
-    const arrayBuffer = await file.arrayBuffer();
-    if (arrayBuffer.byteLength > MAX_ARCHIVO_SIZE_BYTES) {
-      return { ok: false, url: null, error: `El archivo supera el límite de ${MAX_ARCHIVO_SIZE_BYTES / 1024 / 1024} MB` };
-    }
-
-    const rawBuffer = Buffer.from(arrayBuffer);
-    const mime = file.type || "application/octet-stream";
-
-    const url = await persistBufferToR2({ rawBuffer, mime, prefix, fileName: file.name });
+    const url = await persistBufferToR2({
+      rawBuffer,
+      mime: decision.formato.mime,
+      prefix: decision.destino.prefijo,
+      fileName: decision.nombre,
+    });
     return { ok: true, url };
   } catch (error) {
     console.error("[uploadArchivoToR2]", error);
@@ -141,6 +149,12 @@ export type CloneResult =
 
 export async function clonarUrlAR2(sourceUrl: string, prefixParam: string = "general"): Promise<CloneResult> {
   try {
+    // Sin sesión de empleado no se hace ninguna petición al sitio de origen ni se escribe en el bucket. Antes, cualquier
+    // llamada anónima podía pedir al servidor que descargara una URL arbitraria.
+    if (!(await requireSesionEmpleado())) {
+      return { ok: false, url: null, error: "Inicia sesión en el ERP para clonar imágenes." };
+    }
+
     const source = sourceUrl.trim();
     if (!isHttpUrl(source)) {
       return { ok: false, url: null, error: "La URL debe usar el protocolo http o https." };

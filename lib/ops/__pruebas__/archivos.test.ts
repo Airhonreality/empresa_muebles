@@ -129,11 +129,12 @@ async function main(): Promise<void> {
     }
   })
 
-  await test('formatos por destino: imagen y PDF en todos; planos y oficina solo en la ficha de artefacto', async () => {
+  await test('formatos por destino: imagen y PDF en todos; planos y oficina solo en las fichas técnicas (artefacto y producto)', async () => {
+    const FICHAS = ['artefacto_archivo', 'producto_ficha_tecnica']
     for (const [clave, destino] of Object.entries(DESTINOS_ARCHIVO)) {
-      const esArtefacto = clave === 'artefacto_archivo'
-      assert.equal(destino.formatos.includes('dwg'), esArtefacto, `${clave}: los planos DWG solo van en artefacto_archivo`)
-      assert.equal(destino.formatos.includes('zip'), esArtefacto, `${clave}: el ZIP solo va en artefacto_archivo`)
+      const esFicha = FICHAS.includes(clave)
+      assert.equal(destino.formatos.includes('dwg'), esFicha, `${clave}: los planos DWG solo van en las fichas técnicas`)
+      assert.equal(destino.formatos.includes('zip'), esFicha, `${clave}: el ZIP solo va en las fichas técnicas`)
       assert.ok(destino.formatos.includes('pdf') && destino.formatos.includes('jpeg'), `${clave}: imagen y PDF en todos los destinos`)
     }
   })
@@ -166,7 +167,7 @@ async function main(): Promise<void> {
     const zip = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0, 0, 0, 0]).toString('base64')
     const porMensaje = (patron: RegExp) => (e: unknown) => e instanceof EntradaInvalida && patron.test((e as Error).message)
     await assert.rejects(llamar({ destino: 'espacio_foto', nombre: 'plano.dwg', contenidoBase64: dwg }), porMensaje(/solo admite JPEG, PNG, WebP o PDF/))
-    await assert.rejects(llamar({ destino: 'producto_ficha_tecnica', nombre: 'paquete.zip', contenidoBase64: zip }), EntradaInvalida)
+    await assert.rejects(llamar({ destino: 'item_imagen', nombre: 'paquete.zip', contenidoBase64: zip }), porMensaje(/solo admite JPEG, PNG, WebP o PDF/))
     await assert.rejects(llamar({ destino: 'artefacto_archivo', nombre: 'ficha.pdf', contenidoBase64: zip }), porMensaje(/debe terminar en \.docx, \.xlsx, \.zip \(ahora termina en \.pdf\)/))
     assert.equal(llamadas.length, 0)
   })
