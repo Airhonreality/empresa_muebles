@@ -52,10 +52,11 @@ import { guardarEspacioComoPlantillaEn, materializarPlantillaEn, ReglaPlantillaE
 import { mensajeNombrePlantillaDuplicado, nombreDePlantillaDuplicado } from '@/lib/cotizador/plantilla-nombre'
 import { imagenesDocumento } from '@/lib/imagen/interno'
 import { esUrlPermitida } from '@/lib/r2/sanitize'
-import { PREFIJO_COTIZADOR_ESPACIO_DISENIO, PREFIJO_COTIZADOR_ESPACIO_FOTOS, PREFIJO_COTIZADOR_ESPACIO_REFERENCIA } from '@/lib/r2/prefijos'
+import { PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS, PREFIJO_COTIZADOR_ARTEFACTO_FOTOS, PREFIJO_COTIZADOR_ESPACIO_DISENIO, PREFIJO_COTIZADOR_ESPACIO_FOTOS, PREFIJO_COTIZADOR_ESPACIO_REFERENCIA } from '@/lib/r2/prefijos'
 import { SLOT_ESPACIO_DISENIO, SLOT_ESPACIO_FOTOS, SLOT_ESPACIO_REFERENCIA } from '@/lib/imagen/slots/cotizador'
+import { SLOT_ARTEFACTO_FOTOS } from '@/lib/imagen/slots/internos'
 import { leerImagenes } from '@/lib/imagen/persistencia'
-import { esquemaFotosCampoMcp } from '@/lib/validacion/imagen-mcp'
+import { esquemaArchivosCampoMcp, esquemaFotosCampoMcp } from '@/lib/validacion/imagen-mcp'
 
 // ── Utilidades ─────────────────────────────────────────────────────
 
@@ -258,6 +259,8 @@ export const fichaConsultar = definir({
             descripcion: a.descripcion,
             requiereVerificacion: a.requiereVerificacion,
             validado: a.validadoEn !== null,
+            fotoUrls: leerImagenes(a.fotoUrls),
+            archivosUrls: a.archivosUrls,
           })),
         acabados: acabadosEspacio
           .filter((a) => a.espacioVarianteId === e.id)
@@ -1078,13 +1081,15 @@ const ENTRADA_ARTEFACTO_CREAR = z.strictObject({
   tipoSpecifique: texto(120).optional(),
   ubicacion: texto(200).optional(),
   descripcion: texto(1000).optional(),
+  fotoUrls: esquemaFotosCampoMcp(SLOT_ARTEFACTO_FOTOS, PREFIJO_COTIZADOR_ARTEFACTO_FOTOS).describe('Fotos del artefacto: lista completa. Cada url viene de archivos.subir con destino artefacto_foto.'),
+  archivosUrls: esquemaArchivosCampoMcp(PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS).describe('Fichas técnicas y planos del artefacto: lista completa. Cada url viene de archivos.subir con destino artefacto_archivo (PDF, JPEG, PNG o WebP).'),
   requiereVerificacion: z.boolean().optional(),
 })
 type EntradaArtefactoCrear = z.output<typeof ENTRADA_ARTEFACTO_CREAR>
 
 export const fichaArtefactoCrear = definir({
   nombre: 'ficha.artefacto_crear',
-  descripcion: `Agrega un artefacto a un espacio (electrodoméstico, determinante, bloqueante, obra civil o servicio de tercero) con sus medidas, tipo, ubicación y descripción. Nace pendiente de verificación (requiereVerificacion true por defecto): la verifica una persona en el ERP. Las fotos y archivos no se cargan por MCP. Requiere confirmación del empleado.`,
+  descripcion: `Agrega un artefacto a un espacio (electrodoméstico, determinante, bloqueante, obra civil o servicio de tercero) con sus medidas, tipo, ubicación, descripción, fotos y archivos (fotoUrls y archivosUrls, con URLs de archivos.subir). Nace pendiente de verificación (requiereVerificacion true por defecto): la verifica una persona en el ERP. Las fotos y archivos no se cargan por MCP. Requiere confirmación del empleado.`,
   dominio: 'ficha',
   tipo: 'escritura',
   permiso: 'proyectos:escribir',
@@ -1106,6 +1111,8 @@ export const fichaArtefactoCrear = definir({
         tipoSpecifique: entrada.tipoSpecifique ?? null,
         ubicacion: entrada.ubicacion ?? null,
         descripcion: entrada.descripcion ?? null,
+        fotoUrls: entrada.fotoUrls,
+        archivosUrls: entrada.archivosUrls,
         requiereVerificacion: entrada.requiereVerificacion,
       }),
     )
@@ -1115,7 +1122,7 @@ export const fichaArtefactoCrear = definir({
 
 export const fichaArtefactoActualizar = definir({
   nombre: 'ficha.artefacto_actualizar',
-  descripcion: `Edita las medidas, el tipo, la ubicación o la descripción de un artefacto (artefactoId de ficha.consultar). Indica solo los campos a cambiar; null borra el campo. No cambia la categoría ni la verificación. Requiere confirmación del empleado.`,
+  descripcion: `Edita las medidas, el tipo, la ubicación o la descripción de un artefacto (artefactoId de ficha.consultar). Indica solo los campos a cambiar; null borra el campo. No cambia la categoría ni la verificación. Fotos y archivos: fotoUrls y archivosUrls son la lista completa que queda (reemplazan la anterior); para agregar uno, lee antes con ficha.consultar. Son URLs de archivos.subir (destinos artefacto_foto y artefacto_archivo). Por MCP los archivos son PDF, JPEG, PNG o WebP (archivos.subir); los planos DWG/DXF y los documentos Office o ZIP aún no se pueden subir por MCP. Requiere confirmación del empleado.`,
   dominio: 'ficha',
   tipo: 'escritura',
   permiso: 'proyectos:escribir',
@@ -1127,6 +1134,8 @@ export const fichaArtefactoActualizar = definir({
     tipoSpecifique: textoONulo(120),
     ubicacion: textoONulo(200),
     descripcion: textoONulo(1000),
+    fotoUrls: esquemaFotosCampoMcp(SLOT_ARTEFACTO_FOTOS, PREFIJO_COTIZADOR_ARTEFACTO_FOTOS).describe('Fotos del artefacto: lista completa que reemplaza la anterior. Cada url viene de archivos.subir con destino artefacto_foto.'),
+    archivosUrls: esquemaArchivosCampoMcp(PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS).describe('Fichas técnicas y planos: lista completa que reemplaza la anterior. Cada url viene de archivos.subir con destino artefacto_archivo.'),
   }),
   salida: z.object({
     artefactoId: z.string(),

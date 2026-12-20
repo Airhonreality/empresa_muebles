@@ -6,9 +6,9 @@ Acciones protegidas: 141. Públicas (sitio web, fuera de alcance de la IA): 15.
 
 | Estado | Acciones protegidas |
 |---|---|
-| cubierta | 118 |
+| cubierta | 116 |
 | no aplica | 5 |
-| parcial | 17 |
+| parcial | 19 |
 | pendiente | 1 |
 
 | Acción ERP | Archivo | Estado | Equivalente MCP (verificado) | Documento | Nota |
@@ -16,7 +16,7 @@ Acciones protegidas: 141. Públicas (sitio web, fuera de alcance de la IA): 15.
 | `actualizarAtributoTecnicoAction` | atributos-tecnicos.ts | cubierta | marketing.atributo_actualizar | equipo-catalogos.md | / atributos-tecnicos.ts:actualizarAtributoTecnicoAction / marketing.atributo_actualizar / cubierta / Sin cambios se rechaza. / |
 | `crearAtributoTecnicoAction` | atributos-tecnicos.ts | cubierta | marketing.atributo_crear | equipo-catalogos.md | / lib/data/actions/atributos-tecnicos.ts:crearAtributoTecnicoAction / marketing.atributo_crear / cubierta / Va al final del orden y queda visible. El tipo de espacio solo acepta códigos del catálogo. / |
 | `eliminarAtributoTecnicoAction` | atributos-tecnicos.ts | cubierta | marketing.atributo_eliminar | equipo-catalogos.md | / atributos-tecnicos.ts:eliminarAtributoTecnicoAction / marketing.atributo_eliminar / cubierta / Eliminar uno que ya no existe se rechaza. / |
-| `actualizarArtefactoAction` | core.ts | cubierta | ficha.artefacto_actualizar | ficha.md | / actualizarArtefactoAction (core.ts:395) / edita un artefacto / ficha.artefacto_actualizar — parcial: sin fotos ni archivos / |
+| `actualizarArtefactoAction` | core.ts | parcial | ficha.artefacto_actualizar | ficha.md | sin planos DWG/DXF ni documentos Office: el MCP solo sube PDF, JPEG, PNG y WebP |
 | `actualizarClienteAction` | core.ts | cubierta | clientes.editar, clientes.crear | catalogo-clientes.md, ficha.md | / lib/data/actions/core.ts:actualizarClienteAction / clientes.editar (nuevo) / cubierta / Mismas reglas: documento no repetido (bloqueo de transacción, el propio cliente excluido), nombre no vacío. Vacío borra el dato. Correo validado. / |
 | `actualizarContenedorDescriptivoGrupoAction` | core.ts | cubierta | ficha.grupo_descripcion_actualizar | ficha.md | / actualizarContenedorDescriptivoGrupoAction (core.ts:551) / descripción y fotos de un grupo / ficha.grupo_descripcion_actualizar — parcial: sin fotos / |
 | `actualizarContratoAction` | core.ts | cubierta | contrato.actualizar | contratos.md | / contrato.actualizar / escritura / contratos:escribir / consume cotizaciones / actualizarContratoAction / |
@@ -30,7 +30,7 @@ Acciones protegidas: 141. Públicas (sitio web, fuera de alcance de la IA): 15.
 | `actualizarProductoCatalogoAction` | core.ts | parcial | catalogo.producto_editar | catalogo-clientes.md | / core.ts:actualizarProductoCatalogoAction (precios, datos, stock, publicación) / catalogo.producto_editar (nuevo, solo admin) / cubierta / Reglas de productos-reglas.ts: precio público > 0, precio directo ≤ público, stock ≥ 0, publicar exi |
 | `actualizarProyectoAction` | core.ts | cubierta | ficha.datos_actualizar, ficha.cliente_asignar | ficha.md | / actualizarProyectoAction (core.ts:184) / datos maestros y cliente / ficha.datos_actualizar, ficha.cliente_asignar / |
 | `actualizarVerificadorAction` | core.ts | cubierta | ficha.verificador_fijar, equipo.personas_buscar | ficha.md | / actualizarVerificadorAction (core.ts:170) / verificador de la cotización (comercial activo) / ficha.verificador_fijar (personaId de equipo.personas_buscar); regla en fijarVerificadorEn / |
-| `crearArtefactoAction` | core.ts | cubierta | ficha.artefacto_crear | ficha.md | / crearArtefactoAction (core.ts:390) / artefacto del espacio (determinante, electrodoméstico, bloqueante, obra civil, servicio de tercero) / ficha.artefacto_crear — parcial: sin fotos ni archivos / |
+| `crearArtefactoAction` | core.ts | parcial | ficha.artefacto_crear | ficha.md | sin planos DWG/DXF ni documentos Office: el MCP solo sube PDF, JPEG, PNG y WebP |
 | `crearClienteAction` | core.ts | cubierta | clientes.crear, clientes.editar | catalogo-clientes.md, ficha.md | / lib/data/actions/core.ts:crearClienteAction / clientes.crear (existente) / cubierta / Documento único (regla compartida clientes-reglas.ts). / |
 | `crearContratoAction` | core.ts | cubierta | contrato.crear | contratos.md | / contrato.crear / escritura / contratos:escribir / consume cotizaciones / crearContratoAction / |
 | `crearEspacioAction` | core.ts | cubierta | ficha.espacio_crear | ficha.md | / crearEspacioAction (core.ts:278) / agrega un espacio / ficha.espacio_crear / |

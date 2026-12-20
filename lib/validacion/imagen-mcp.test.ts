@@ -3,9 +3,10 @@
 // Ejecutar: npx tsx lib/validacion/imagen-mcp.test.ts
 import assert from 'node:assert/strict'
 import { R2_PUBLIC_DOMAIN } from '../r2/sanitize'
-import { PREFIJO_COTIZADOR_ESPACIO_FOTOS } from '../r2/prefijos'
+import { PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS, PREFIJO_COTIZADOR_ARTEFACTO_FOTOS, PREFIJO_COTIZADOR_ESPACIO_FOTOS } from '../r2/prefijos'
 import { SLOT_ESPACIO_FOTOS } from '../imagen/slots/cotizador'
-import { esquemaFotoMcp, esquemaFotosCampoMcp, motivoValorCampo, MAX_FOTOS_MCP } from './imagen-mcp'
+import { SLOT_ARTEFACTO_FOTOS } from '../imagen/slots/internos'
+import { esquemaArchivosCampoMcp, esquemaFotoMcp, esquemaFotosCampoMcp, motivoValorCampo, MAX_FOTOS_MCP } from './imagen-mcp'
 
 const BUCKET = R2_PUBLIC_DOMAIN
 const FOTO_OK = `${BUCKET}/${PREFIJO_COTIZADOR_ESPACIO_FOTOS}/1734-foto.webp`
@@ -97,6 +98,72 @@ async function main() {
       const sel = { tipo: 'seleccion', etiqueta: 'Nivel', opciones: ['alto', 'bajo'] } as const
       assert.equal(motivoValorCampo(sel, 'alto'), null)
       assert.match(motivoValorCampo(sel, 'medio') ?? '', /debe ser una de: alto, bajo/)
+    })
+
+    // ── Archivos (fichas técnicas, planos) ──
+    const ARTEFACTO_ARCHIVOS = PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS
+    const ARTEFACTO_FOTOS = PREFIJO_COTIZADOR_ARTEFACTO_FOTOS
+    const archivos = esquemaArchivosCampoMcp(ARTEFACTO_ARCHIVOS)
+    const ARCHIVO_OK = `${BUCKET}/${ARTEFACTO_ARCHIVOS}/1734-ficha.pdf`
+
+    ok('archivo válido de la carpeta de archivos del artefacto', () => {
+      assert.deepEqual(archivos.parse([ARCHIVO_OK]), [ARCHIVO_OK])
+    })
+
+    ok('lista de archivos puede omitirse (no cambia el campo)', () => {
+      assert.equal(archivos.safeParse(undefined).success, true)
+    })
+
+    ok('foto de la carpeta de fotos no entra en la lista de archivos', () => {
+      assert.equal(archivos.safeParse([`${BUCKET}/${ARTEFACTO_FOTOS}/1734-foto.webp`]).success, false)
+    })
+
+    ok('archivo de una subcarpeta NO entra en la lista de fotos (cotizador/artefactos/archivos dentro de fotos)', () => {
+      // Antes de la regla de hijo directo esta URL pasaba como foto: la carpeta de fotos es prefijo de la de archivos.
+      const r = esquemaFotosCampoMcp(SLOT_ARTEFACTO_FOTOS, ARTEFACTO_FOTOS).safeParse([{ url: ARCHIVO_OK }])
+      assert.equal(r.success, false)
+      assert.deepEqual(r.error?.issues[0]?.path, [0, 'url'])
+    })
+
+    ok('archivo externo se rechaza aunque esté en la carpeta', () => {
+      assert.equal(archivos.safeParse(['https://evil.example/cotizador/artefactos/archivos/x.pdf']).success, false)
+    })
+
+    ok('archivos repetidos se rechazan', () => {
+      const r = archivos.safeParse([ARCHIVO_OK, ARCHIVO_OK])
+      assert.equal(r.success, false)
+      assert.match(r.error?.issues[0]?.message ?? '', /repetidos/)
+    })
+
+    ok(`la lista de archivos admite hasta ${MAX_FOTOS_MCP} y rechaza una más`, () => {
+      const lista = Array.from({ length: MAX_FOTOS_MCP }, (_, i) => `${BUCKET}/${ARTEFACTO_ARCHIVOS}/${i}.pdf`)
+      assert.equal(archivos.safeParse(lista).success, true)
+      assert.equal(archivos.safeParse([...lista, `${BUCKET}/${ARTEFACTO_ARCHIVOS}/extra.pdf`]).success, false)
+    })
+
+    ok('con CF_R2_PUBLIC_DOMAIN: se acepta el origen configurado y el r2.dev histórico (nuestro bucket); un host ajeno, no', () => {
+      // Un reemplazo de lista debe poder reenviar lo que la lectura devolvió: el histórico sigue entrando.
+      const alterno = 'https://fotos-alternas.test.example'
+      process.env.CF_R2_PUBLIC_DOMAIN = alterno
+      try {
+        assert.equal(archivos.safeParse([`${alterno}/${ARTEFACTO_ARCHIVOS}/1734-ficha.pdf`]).success, true, 'origen configurado')
+        assert.equal(archivos.safeParse([ARCHIVO_OK]).success, true, 'histórico r2.dev (nuestro bucket)')
+        assert.equal(archivos.safeParse([`https://otro.example/${ARTEFACTO_ARCHIVOS}/1734-ficha.pdf`]).success, false, 'host ajeno')
+      } finally {
+        delete process.env.CF_R2_PUBLIC_DOMAIN
+      }
+    })
+
+    // ── Slot de fotos de artefacto: solo alt y pie, sin valores declarados ──
+    const fotoArtefacto = esquemaFotoMcp(SLOT_ARTEFACTO_FOTOS, ARTEFACTO_FOTOS)
+    ok('foto de artefacto con alt y pie se acepta', () => {
+      assert.equal(fotoArtefacto.safeParse({ url: `${BUCKET}/${ARTEFACTO_FOTOS}/1734-foto.webp`, alt: 'Horno', pie: 'Frente' }).success, true)
+    })
+
+    ok('foto de artefacto no tiene valores declarados: cualquier valor se rechaza', () => {
+      const r = fotoArtefacto.safeParse({ url: `${BUCKET}/${ARTEFACTO_FOTOS}/1734-foto.webp`, valores: { descripcion: 'x' } })
+      assert.equal(r.success, false)
+      assert.deepEqual(r.error?.issues[0]?.path, ['valores', 'descripcion'])
     })
   } finally {
     if (antes === undefined) delete process.env.CF_R2_PUBLIC_DOMAIN

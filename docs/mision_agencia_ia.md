@@ -28,23 +28,26 @@
 | 2e | Verificador de la cotización (`ficha.verificador_fijar`) | **Hecha.** La regla D3/I-035 vive en un solo lugar. |
 | 2f | Renders conceptuales por MCP | **Hecha.** Listar, crear, editar y quitar. La imagen nueva se sube con `archivos.subir` y luego se guarda la URL, igual que en el ERP. |
 | 2g | Subida de archivos por MCP (`archivos.subir`) | **Hecha en código y pruebas.** JPEG, PNG, WebP o PDF, validados por contenido; máximo 3 MB; destinos cerrados con el permiso de cada área. Sin desplegar; no verificada contra R2 real (ver *No verificado*). |
-| 2h | Guardar fotos en espacio, artefacto, ítem, producto, garantía, galería del portafolio y personas | **Espacios: hecho y probado.** `ficha.espacio_actualizar` guarda fotos con url, alt, pie y valores; cada campo solo acepta URLs de su carpeta; la lista reemplaza la anterior; `ficha.consultar` las devuelve. **Pendiente el resto**: artefacto, ítem, producto, garantía, galería del portafolio y personas (ver *Pendiente*, punto 4). Sin desplegar. |
+| 2h | Guardar fotos en espacio, artefacto, ítem, producto, garantía, galería del portafolio y personas | **Espacios y artefactos: hechos y probados.** `ficha.espacio_actualizar` guarda fotos con url, alt, pie y valores. `ficha.artefacto_crear` y `ficha.artefacto_actualizar` guardan fotos y archivos (`cotizador/artefactos` y `cotizador/artefactos/archivos`). Cada campo solo acepta URLs de su carpeta, como archivo directo; la lista reemplaza la anterior; `ficha.consultar` las devuelve. Por MCP los archivos de artefacto son PDF, JPEG, PNG o WebP (hallazgo 30). **Pendiente el resto**: ítem, producto, garantía, galería del portafolio y personas (ver *Pendiente*, punto 4). Sin desplegar. |
 | 2i | Un solo origen público para subir y validar URLs de R2 (`lib/r2/bucket.ts`) | **Hecho y probado.** La subida y todas las validaciones de URL usan `origenPublicoR2()`. Corrige una discrepancia: antes la validación de renders ignoraba `CF_R2_PUBLIC_DOMAIN` (hallazgo 23). Sin desplegar. |
+| 2j | Filtro de archivos y de carpetas de R2 (`archivosAceptadosDelBucket`, `esUrlDeCarpetaDelBucket`) | **Hecho y probado.** Corrige dos fallos reales: el ERP descartaba en silencio los archivos de artefacto cuando `CF_R2_PUBLIC_DOMAIN` apuntaba a otro dominio (hallazgo 27), y una foto podía apuntar a un archivo de otra carpeta (hallazgo 28). Sin desplegar. |
 | 3 | QA "power" | Batería completa en verde (ver Verificación). Falta el navegador contra producción, tras desplegar. |
 | 4 | Documentación y commits locales | En curso (ver Commits). |
 
 ## Lo que la IA todavía no puede hacer
 
-La matriz (`docs/paridad/MATRIZ.md`) cruza las 141 acciones protegidas del ERP con las operaciones del MCP: **118 cubiertas, 17 parciales, 1 pendiente y 5 que no aplican** (pantallas de la interfaz y portal del cliente, que no son operaciones).
+La matriz (`docs/paridad/MATRIZ.md`) cruza las 141 acciones protegidas del ERP con las operaciones del MCP: **116 cubiertas, 19 parciales, 1 pendiente y 5 que no aplican** (pantallas de la interfaz y portal del cliente, que no son operaciones).
 
-**Cambio de clasificación en esta entrega (sin cambio de totales).** Dos renders pasan de parcial a cubierta, porque ahora la imagen se sube con `archivos.subir`. Dos filas que contaban como cubiertas pasan a parcial, porque tenían huecos documentados que la matriz no mostraba: la galería del portafolio (`actualizarPortafolioAction`) y la foto de garantía (`reportarCasoGarantiaAction`). Hallazgo 21 explica la regla.
+**Entrega anterior (sin cambio de totales).** Dos renders pasan de parcial a cubierta, porque ahora la imagen se sube con `archivos.subir`. Dos filas que contaban como cubiertas pasan a parcial, porque tenían huecos documentados que la matriz no mostraba: la galería del portafolio (`actualizarPortafolioAction`) y la foto de garantía (`reportarCasoGarantiaAction`). Hallazgo 21 explica la regla.
 
-**Esta entrega:** `actualizarEspacioAction` pasa de parcial a cubierta. Las fotos del espacio se guardan con `ficha.espacio_actualizar` y la variante activa se cambia con `ficha.variante_activar`. Es lo que hace la pantalla: el formulario de detalles no envía `activa` (lo dice el propio texto de la pantalla, «La variante activa se controla desde el header del espacio»). Totales: 118 cubiertas, 17 parciales.
+**Esta entrega:** `crearArtefactoAction` y `actualizarArtefactoAction` pasan de cubierta a parcial. La IA ya sube fotos y archivos del artefacto, pero el selector de fichas técnicas del ERP también admite planos DWG/DXF y documentos Office, y `archivos.subir` no los acepta (hallazgo 30). La matriz los contaba como cubiertos porque su nota no tenía el paréntesis «(sin …)» que exige la regla (hallazgo 21). Totales: 116 cubiertas, 19 parciales.
+
+**Entrega anterior (espacios):** `actualizarEspacioAction` pasó de parcial a cubierta. Las fotos del espacio se guardan con `ficha.espacio_actualizar` y la variante activa se cambia con `ficha.variante_activar`. Es lo que hace la pantalla: el formulario de detalles no envía `activa` (lo dice el propio texto de la pantalla, «La variante activa se controla desde el header del espacio»).
 
 **Pendiente (1):**
 - `eliminarProyectoAction`: borrar una cotización real. Decisión del Supervisor. Hoy la IA solo borra datos `QA-IA-`.
 
-**Parciales (17), por causa:**
+**Parciales (19), por causa:**
 - *Fotos o galería sin operación que las reciba* (la subida ya existe con `archivos.subir`): imagen, galería, ficha técnica y modelo 3D del producto (`actualizarProductoCatalogoAction`); archivos del producto nuevo (`crearProductoCatalogoAction`); fotos de garantía (`reportarCasoGarantiaAction`); galería del portafolio (`crearPortafolioAction`, `actualizarPortafolioAction`).
 - *Campos que el MCP no edita o no crea:* stock, tipo y proveedor al crear un producto (`crearProductoCatalogoAction`; se completan con otras dos operaciones); tipo y campos personalizados del producto (`actualizarProductoCatalogoAction`); precio de un ítem (`actualizarItemAction`: el precio viene del catálogo); solo 13 claves de parámetros, las que cambia la pantalla (`actualizarParametroAction`); datos del proveedor más allá de los básicos (`crearProveedorAction`); plantillas de espacio (`eliminarPlantillaEspacioAction`, `listarVariantesPlantillaAction`).
 - *Diferencias de comportamiento ERP ↔ MCP (decide el Supervisor):*
@@ -54,9 +57,11 @@ La matriz (`docs/paridad/MATRIZ.md`) cruza las 141 acciones protegidas del ERP c
   - borrar un portafolio ya borrado (`eliminarPortafolioAction`): el ERP devuelve verdadero; el MCP rechaza con «ya no existe».
   - slug de bitácora (`crearBitacoraArticuloAction`): el MCP valida el formato y que no esté repetido; el ERP no valida.
 - *Búsquedas y listados que requieren texto o filtro:* catálogo y clientes solo se buscan con texto (`obtenerSnapshotCatalogoAction`, `obtenerSnapshotClientesAction`); asociar un lead sin proyecto (`asociarLeadAClienteAction`).
+- *Tipos de archivo de artefacto:* `crearArtefactoAction` y `actualizarArtefactoAction` aceptan fotos y archivos por MCP, pero el selector del ERP también admite DWG, DXF, DOC, DOCX, XLS, XLSX y ZIP; `archivos.subir` solo acepta PDF, JPEG, PNG y WebP (hallazgo 30).
 
 **Archivos (hecho con límites):**
 - `archivos.subir` acepta solo estos destinos, cada uno con su carpeta de R2 y el permiso de la acción del ERP que guarda ese archivo: espacio (foto, diseño, referencia), artefacto (foto, archivo), ítem, producto (imagen, ficha técnica), acabado, portafolio, render y comprobante financiero. Ver `lib/ops/entidades/archivos.ts`.
+- Archivos de artefacto (fichas y planos) por MCP: PDF, JPEG, PNG o WebP. DWG, DXF y documentos Office (DOC, DOCX, XLS, XLSX, ZIP) todavía no (hallazgo 30).
 - No hay borrado de archivos en R2 por MCP. Una subida que no se usa queda como objeto huérfano en el bucket, y no deja registro en la base.
 
 **Fuera de la matriz:**
@@ -64,7 +69,7 @@ La matriz (`docs/paridad/MATRIZ.md`) cruza las 141 acciones protegidas del ERP c
 
 ## Hallazgos (para el Supervisor)
 
-Verificados contra el código el 2026-12-19: 1, 5, 7, 10, 11, 12, 13, 14, 15, 16, 17, 19 y 21. Los demás vienen de la auditoría de paridad y no se volvieron a comprobar.
+Verificados contra el código el 2026-12-19: 1, 5, 7, 10, 11, 12, 13, 14, 15, 16, 17, 19, 21, 22, 23, 27, 28 y 30. Los demás vienen de la auditoría de paridad y no se volvieron a comprobar.
 
 1. **Tarifas de mano de obra (verificado; decisión pendiente).** Un valor guardado que no se puede leer (por ejemplo, negativo) da aviso en `totales.tarifasErrores` y la mano de obra de ese rol queda en 0 (prueba: `cotizacion-totales.integracion.ts`, sección 4). En la creación por MCP ese caso **rechaza** la cotización, sin escribir nada (sección 5). **Si la fila de la tarifa no existe, la tarifa vale 0 sin ningún aviso**: el valor por defecto está en `lib/modules/finanzas/parametros.ts:41-45`, y la prueba fija ese comportamiento a propósito. La función `derivarTarifas` la usan también la pantalla del cotizador del ERP (`app/erp/(modern)/cotizador/[proyectoId]/page.tsx`) y el cálculo de totales. Decisión del Supervisor: ¿una tarifa faltante debe bloquear la cotización, también en el ERP?
 2. **IVA en cero por defecto (no re-verificado).** Las cotizaciones sin `aplicaIva` quedan con IVA 0. Confirmar con negocio cuál es el valor esperado.
@@ -92,6 +97,10 @@ Verificados contra el código el 2026-12-19: 1, 5, 7, 10, 11, 12, 13, 14, 15, 16
 24. **El ERP acepta cualquier https en las fotos de espacio (verificado; decisión del Supervisor).** `sanitizarUrlsFotos` se llama con `permitirExternas` en su valor por defecto, `true` (`lib/imagen/interno.ts`, `lib/cotizador/fotos.ts`). El MCP exige el host del bucket y la carpeta de su campo. El ERP no cambia. Si el Supervisor quiere la misma regla en el ERP, es una decisión aparte.
 25. **Tope de 30 fotos por campo en el MCP (decisión).** El ERP no tiene tope. Se puso para que la IA no envíe listas sin control. El número está en `MAX_FOTOS_MCP` (`lib/validacion/imagen-mcp.ts`).
 26. **Valores de foto validados contra el slot (verificado; decisión).** `imagenGuardadaSchema` del ERP acepta cualquier clave en `valores`. El MCP solo acepta las declaradas en el slot (`lib/imagen/slots/cotizador.ts`), con su tipo y su tope. Una clave heredada de `Object` (como `constructor`) se rechaza sin romper la validación. Prueba: `imagen-mcp.test.ts`.
+27. **El ERP descartaba en silencio los archivos de artefacto si `CF_R2_PUBLIC_DOMAIN` apuntaba a otro dominio (verificado y corregido).** `crearArtefactoEn` y `actualizarArtefactoEn` (`lib/cotizador/artefactos.ts`) filtraban `archivosUrls` con `sanitizarUrlsFotos(…, { permitirExternas: false })`. Ese filtro solo acepta URLs que contienen `.r2.dev` o `cloudflarestorage.com` (`esUrlR2`, `lib/r2/sanitize.ts:8`), y la subida devuelve la URL del dominio configurado: el guardado la quitaba sin aviso. Verificado con una llamada: con `CF_R2_PUBLIC_DOMAIN=https://fotos-alternas.test.example`, el filtro anterior devolvía `[]`; el nuevo (`archivosAceptadosDelBucket`, `lib/r2/bucket.ts`) devuelve la URL. Pruebas: `artefacto-archivos.integracion.ts` (paso 5) y `bucket.test.ts`. Queda abierto que `esUrlR2` busca subcadenas (hallazgo 13); no se cambió aquí.
+28. **Una foto podía apuntar a un archivo de otra carpeta (verificado y corregido).** `esUrlDeCarpetaDelBucket` aceptaba cualquier ruta por debajo de la carpeta del campo. `cotizador/artefactos` contiene `cotizador/artefactos/archivos`, así que un plano entraba como foto. Ahora la URL debe ser un archivo directo de su carpeta. Toda subida de la app lo es: la clave es `${prefijo}/${Date.now()}-${nombre}` (`buildKey`, `lib/r2/persistir.ts:58`). Pruebas: `bucket.test.ts` (fallaba antes del cambio: `actual: true, expected: false`) y `artefacto-archivos.integracion.ts` (paso 4).
+29. **Decisión: el dominio r2.dev histórico se acepta junto al configurado.** Si `CF_R2_PUBLIC_DOMAIN` cambia, lo ya guardado sigue en el dominio anterior. La IA lee la lista y la reenvía completa en cada reemplazo; si la regla rechazara ese dominio, el reemplazo fallaría o quitaría archivos sin que la IA lo pidiera. El host está fijado en el código (`R2_PUBLIC_DOMAIN`): es nuestro bucket, no un tercero. Un host ajeno sigue rechazado. Cambia lo que probaba `espacio-fotos.integracion.ts` (paso 5): antes esperaba que el origen anterior se rechazara.
+30. **Tipos de archivo de artefacto por MCP (hueco abierto en esta entrega).** El selector de fichas técnicas del ERP (`app/erp/(modern)/cotizador/components/FormArtefacto.tsx`) admite `.dwg, .dxf, .doc, .docx, .xls, .xlsx, .zip`. `archivos.subir` solo admite JPEG, PNG, WebP y PDF, decididos por la cabecera del archivo (`lib/archivos/subida.ts`). Por eso la IA no puede subir planos DWG ni documentos Office, y la fila de artefactos de la matriz queda parcial. Sin verificar: si el servidor del ERP acepta esos tipos al guardar, o si solo los filtra el selector.
 
 ## Datos de prueba en producción (marca `QA-IA-20261219`)
 
@@ -105,17 +114,18 @@ Creados por el MCP real con `tests/qa/sembrar-qa.ts`. Inventario completo en `te
 
 ## Verificación (2026-12-19)
 
-La batería se corrió el 2026-12-19 sobre el árbol de código final de esta entrega (origen único de R2, fotos de espacio y lo anterior). Después solo cambiaron documentos.
+La batería se corrió el 2026-12-19 sobre el código final de esta entrega (fotos y archivos de artefacto, filtro de carpetas y origen de R2, arnés compartido de las pruebas de MCP). Después solo cambiaron documentos.
 
 | Qué | Resultado |
 |---|---|
 | `npx tsc --noEmit` (árbol completo, código final) | EXIT=0, 0 errores |
-| ESLint de los 8 archivos tocados en fotos de espacio y origen de R2 | EXIT=0 |
-| Batería de integración (51 pruebas, cada una en Postgres 18 efímero) | 51 de 51 con EXIT=0 (incluye `espacio-fotos.integracion.ts`) |
+| ESLint de los 10 archivos tocados en esta entrega (filtro de R2, fotos y archivos de artefacto, arnés compartido) | EXIT=0 |
+| Batería de integración (52 archivos, cada uno en Postgres 18 efímero) | 52 de 52 con EXIT=0 (incluye `espacio-fotos.integracion.ts` y `artefacto-archivos.integracion.ts`) |
 | Batería de unitarias (87 archivos) | 87 de 87 con EXIT=0 (incluye `bucket.test.ts` e `imagen-mcp.test.ts`) |
-| Fotos de espacio por MCP (`lib/ops/__pruebas__/espacio-fotos.integracion.ts`) | 5 de 5 con EXIT=0: lectura vacía, escritura con las tres listas, reemplazo, 4 rechazos sin escribir y cambio de origen. Base efímera con las migraciones reales |
-| Esquema de fotos MCP (`lib/validacion/imagen-mcp.test.ts`) | 15 de 15 con EXIT=0 |
-| Origen y carpeta de URL del bucket (`lib/r2/bucket.test.ts`) | 22 de 22 con EXIT=0 |
+| Fotos de espacio por MCP (`lib/ops/__pruebas__/espacio-fotos.integracion.ts`) | 5 de 5 con EXIT=0: lectura vacía, escritura con las tres listas, reemplazo, 4 rechazos sin escribir, y origen configurado con r2.dev histórico aceptados (host ajeno rechazado). Base efímera con las migraciones reales |
+| Fotos y archivos de artefacto por MCP (`lib/ops/__pruebas__/artefacto-archivos.integracion.ts`) | 5 de 5 con EXIT=0: artefacto sin adjuntos; crear con foto y archivo (base y lectura iguales); omitir una lista no la cambia y [] la vacía; 6 rechazos sin escribir (foto en subcarpeta de archivos, archivo en carpeta de fotos, host ajeno, repetido, más de 30, valor en foto); origen nuevo con archivo guardado. Base efímera con las migraciones reales |
+| Esquema de fotos y archivos MCP (`lib/validacion/imagen-mcp.test.ts`) | 25 de 25 con EXIT=0 |
+| Origen, carpeta de URL (hijo directo) y archivos aceptados (`lib/r2/bucket.test.ts`) | 29 de 29 con EXIT=0 |
 | Operación `archivos.subir` (`lib/ops/__pruebas__/archivos.test.ts`) | 12 de 12 con EXIT=0. Por el camino real de `ejecutar`, con almacén falso |
 | Reglas de subida (`lib/archivos/subida.test.ts`) | 8 de 8 con EXIT=0 |
 | Adaptador de R2 (`lib/r2/persistir.test.ts`) | 2 de 2 con EXIT=0. Intercepta el envío de S3: clave, tipo, caché, URL y conversión a WebP. No toca el bucket |
@@ -125,7 +135,7 @@ La batería se corrió el 2026-12-19 sobre el árbol de código final de esta en
 | Prueba de equipo y catálogos (incluye renders) | EXIT=0 (27 líneas `ok`) |
 | Pruebas que crean cotizaciones por el mismo camino (`m2-flujo`, `m3-mcp`, `m6-qa-sesion`) | EXIT=0 (7, 6 y 12 líneas `ok`) |
 | Puerta trasera en navegador (Chromium headless, `next dev` local y base efímera) | 9 de 9 pasos. Verificado en `2f477ac0`; no se repitió en esta entrega |
-| Matriz de paridad (`scripts/paridad-matriz.ts`) | protegidas 141, públicas 15; cubierta 118, parcial 17, pendiente 1, no aplica 5; fantasmas: ninguno |
+| Matriz de paridad (`scripts/paridad-matriz.ts`) | protegidas 141, públicas 15; cubierta 116, parcial 19, pendiente 1, no aplica 5; fantasmas: ninguno |
 
 No verificado:
 
@@ -137,6 +147,7 @@ No verificado:
 - **Navegador contra `vetadorada.co`.**
 - **Valor de `CF_R2_PUBLIC_DOMAIN` en producción** (hallazgo 23). La regla funciona con la variable y sin ella, pero el dominio que aceptan los renders y las fotos de espacio en producción depende de ese valor. No se pudo leer desde aquí.
 - **Fotos de espacio en el ERP y en el navegador.** La pantalla del ERP no se probó con fotos de espacio tras cambiar la lectura de contenedores (la lectura del ERP no cambió). La prueba de fotos de espacio llama a la operación por el MCP real, no a la pantalla.
+- **Artefactos con fotos y archivos en el ERP.** La pantalla de artefactos no se abrió en el navegador tras cambiar el filtro de archivos (hallazgo 27). La prueba llama a `ficha.artefacto_*` por el MCP real y compara la fila de `espacios_artefactos` con lo enviado.
 
 ## Commits (rama `mcp-agencia-ia`, sin push)
 
@@ -153,15 +164,17 @@ No verificado:
 - `fe9f13cc` — hashes de la entrega de archivos en la misión.
 - `e9bb7093` — un solo origen público de R2 (`lib/r2/bucket.ts`): la subida y las validaciones de URL usan la misma regla.
 - `52ade3bb` — fotos y descripción de espacio por MCP (`ficha.espacio_actualizar`) y su lectura en `ficha.consultar`.
-- El commit de documentación de esta entrega (matriz y misión) va justo después de `52ade3bb`.
+- `c579aecd` — documentación de las fotos de espacio y del origen de R2 en la misión y la matriz.
+- Esta entrega (fotos y archivos de artefacto por MCP, filtro de carpetas y origen de R2, arnés compartido de las pruebas de MCP): el hash lo muestra `git log -1`. No se escribe aquí para no tener que reeditar el documento.
 
 ## Pendiente (en orden)
 
 1. **Confirmación explícita para `push` a `dev`.** Pushear despliega a producción. Sin eso, la puerta trasera, `qa.*`, `archivos.subir` y las operaciones nuevas no existen en producción.
 2. Tras desplegar: borrar el lote QA (`qa.cotizacion_borrar`, `qa.cliente_borrar`) después de la revisión de Javier, como pidió en la orden; y repetir el navegador contra `vetadorada.co` con `VETA_NAV_CONFIRMAR_HOST=1`.
 3. Decisión del Supervisor sobre `eliminarProyectoAction`.
-4. **Guardar las fotos (punto 2h). Espacios: hecho.** Cada operación recibe la URL que devuelve `archivos.subir`. Antes de cada una, comprobar que la URL sea del bucket y de la carpeta de su campo (`esUrlDeCarpetaDelBucket` en `lib/r2/bucket.ts`), y añadir su prueba de integración. Falta, en este orden: (b) fotos y archivos de artefacto (`ficha.artefacto_*`); (c) imagen, galería, ficha técnica y modelo 3D del producto (`catalogo.*`); (d) fotos de garantía (agregar destino `garantia_foto` y el campo en `garantia.caso_reportar`); (e) galería del portafolio (campo nuevo); (f) fotos de persona (destino nuevo).
+4. **Guardar las fotos (punto 2h). Espacios y artefactos: hecho.** Cada operación recibe la URL que devuelve `archivos.subir`. Antes de cada una, comprobar que la URL sea de nuestro bucket y de la carpeta de su campo (`esUrlDeCarpetaDeNuestroBucket` en `lib/r2/bucket.ts`), y añadir su prueba de integración. Falta, en este orden: (c) imagen, galería, ficha técnica y modelo 3D del producto (`catalogo.*`); (d) fotos de garantía (agregar destino `garantia_foto` y el campo en `garantia.caso_reportar`); (e) galería del portafolio (campo nuevo); (f) fotos de persona (destino nuevo).
+4b. **Tipos de archivo de artefacto (hallazgo 30): abierto.** Permitir por MCP los formatos del selector del ERP (DWG, DXF, DOC, DOCX, XLS, XLSX, ZIP) exige detección por contenido en `lib/archivos/subida.ts` y tipos permitidos por destino.
 5. Destinos que faltan: descripción y fotos de grupo de ítems, y documentos de proyecto. Hay que confirmar primero qué carpeta usa el ERP para cada uno y no inventar una.
 6. Paginación de lecturas grandes (cotizaciones de más de unos 165 ítems).
-7. Decisiones del Supervisor sobre los hallazgos 1 (¿una tarifa faltante bloquea la cotización?), 2, 3, 6 a 14, 16 a 21, y sobre cada diferencia ERP ↔ MCP de la lista de parciales.
+7. Decisiones del Supervisor sobre los hallazgos 1 (¿una tarifa faltante bloquea la cotización?), 2, 3, 6 a 14, 16 a 21, 24, 27 a 30, y sobre cada diferencia ERP ↔ MCP de la lista de parciales.
 8. **Rotar la contraseña de la base de Neon** (lo hace el usuario). Apareció en un volcado de `.env.local` durante esta sesión, y ese archivo contiene el host de producción.

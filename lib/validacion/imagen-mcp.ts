@@ -7,7 +7,7 @@
 import { z } from 'zod'
 import type { CamposSlot, SlotImagen, TipoCampo } from '@/lib/imagen/tipos'
 import { LIMITES } from '@/lib/imagen/persistencia'
-import { esUrlDeCarpetaDelBucket, origenPublicoR2 } from '@/lib/r2/bucket'
+import { archivosAceptadosDelBucket, esUrlDeCarpetaDeNuestroBucket } from '@/lib/r2/bucket'
 
 /** Tope de fotos por campo en una sola operación. El ERP no pone tope; la IA sí, para no enviar listas sin control. */
 export const MAX_FOTOS_MCP = 30
@@ -34,7 +34,7 @@ export function esquemaFotoMcp(slot: SlotImagen, carpeta: string) {
       valores: z.record(z.string().min(1).max(60), z.union([z.string(), z.boolean()])).optional(),
     })
     .superRefine((foto, ctx) => {
-      if (!esUrlDeCarpetaDelBucket(foto.url, carpeta, origenPublicoR2())) {
+      if (!esUrlDeCarpetaDeNuestroBucket(foto.url, carpeta)) {
         ctx.addIssue({
           code: 'custom',
           path: ['url'],
@@ -57,4 +57,37 @@ export function esquemaFotoMcp(slot: SlotImagen, carpeta: string) {
 /** Lista de fotos de un campo: reemplaza la lista completa del campo (igual que el ERP). */
 export function esquemaFotosCampoMcp(slot: SlotImagen, carpeta: string) {
   return z.array(esquemaFotoMcp(slot, carpeta)).max(MAX_FOTOS_MCP, `Máximo ${MAX_FOTOS_MCP} fotos por campo.`).optional()
+}
+
+/**
+ * Lista de archivos de un campo (fichas técnicas, planos): URLs de la carpeta del campo, sin repetir.
+ * Además de la regla de carpeta, cada URL tiene que pasar el mismo filtro que el ERP usa al guardar
+ * (archivosAceptadosDelBucket, lib/r2/bucket.ts). Si no pasa, se rechaza aquí, antes de escribir, en
+ * vez de guardarse sin que nadie lo note.
+ */
+export function esquemaArchivosCampoMcp(carpeta: string) {
+  const url = z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .superRefine((u, ctx) => {
+      if (!esUrlDeCarpetaDeNuestroBucket(u, carpeta)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `El archivo debe venir de archivos.subir con el destino de este campo (carpeta ${carpeta}, bucket público).`,
+        })
+        return
+      }
+      if (archivosAceptadosDelBucket([u]).length !== 1) {
+        ctx.addIssue({ code: 'custom', message: 'El ERP no conservaría este archivo al guardarlo. Revisar la configuración de R2 (CF_R2_PUBLIC_DOMAIN).' })
+      }
+    })
+  return z
+    .array(url)
+    .max(MAX_FOTOS_MCP, `Máximo ${MAX_FOTOS_MCP} archivos por campo.`)
+    .superRefine((lista, ctx) => {
+      if (new Set(lista).size !== lista.length) ctx.addIssue({ code: 'custom', message: 'Hay archivos repetidos en la lista.' })
+    })
+    .optional()
 }

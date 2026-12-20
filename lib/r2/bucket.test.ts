@@ -3,7 +3,7 @@
 // Ejecutar: npx tsx lib/r2/bucket.test.ts
 import assert from 'node:assert/strict'
 import { R2_PUBLIC_DOMAIN } from './sanitize'
-import { esUrlDeCarpetaDelBucket, esUrlDelBucket, origenPublicoR2 } from './bucket'
+import { archivosAceptadosDelBucket, esUrlDeCarpetaDelBucket, esUrlDelBucket, origenPublicoR2 } from './bucket'
 
 const ORIGEN = 'https://bucket.test.example'
 const CARPETA = 'cotizador/espacio'
@@ -45,7 +45,39 @@ async function main() {
   assert.equal(ok('http://bucket.test.example/cotizador/espacio/x.webp'), false, 'http no')
   assert.equal(esUrlDeCarpetaDelBucket('https://bucket.test.example/x.webp', '/', ORIGEN), false, 'carpeta vacía')
   console.log('  esUrlDeCarpetaDelBucket: 12 casos ok')
-  console.log('bucket: 22 pruebas pasaron')
+
+  // Subcarpetas: cada subida de la app es un hijo directo de su carpeta (buildKey: prefijo/ts-nombre).
+  // Una foto no puede apuntar a un archivo de una subcarpeta, como cotizador/artefactos/archivos dentro de cotizador/artefactos.
+  assert.equal(
+    esUrlDeCarpetaDelBucket('https://bucket.test.example/cotizador/artefactos/archivos/x.pdf', 'cotizador/artefactos', ORIGEN),
+    false,
+    'archivo de una subcarpeta de la carpeta',
+  )
+  assert.equal(ok('https://bucket.test.example/cotizador/espacio/sub/x.webp'), false, 'subcarpeta de la carpeta del campo')
+  console.log('  esUrlDeCarpetaDelBucket subcarpetas: 2 casos ok')
+
+  // archivosAceptadosDelBucket: lo que el ERP guarda en archivosUrls y lo que valida el MCP. Un solo origen,
+  // más los hosts r2.dev históricos para no perder archivos ya guardados.
+  const aceptadas = (urls: string[] | null | undefined) => archivosAceptadosDelBucket(urls, ORIGEN)
+  assert.deepEqual(
+    aceptadas(['https://bucket.test.example/cotizador/artefactos/archivos/ficha.pdf']),
+    ['https://bucket.test.example/cotizador/artefactos/archivos/ficha.pdf'],
+    'origen configurado',
+  )
+  assert.deepEqual(
+    aceptadas([`${R2_PUBLIC_DOMAIN}/cotizador/artefactos/archivos/vieja.pdf`]),
+    [`${R2_PUBLIC_DOMAIN}/cotizador/artefactos/archivos/vieja.pdf`],
+    'host r2.dev histórico, aunque el origen configurado sea otro',
+  )
+  assert.deepEqual(aceptadas(['https://otro.example/ficha.pdf']), [], 'host ajeno descartado')
+  assert.deepEqual(aceptadas(undefined), [], 'sin lista')
+  assert.deepEqual(
+    aceptadas(['https://bucket.test.example/a.pdf', 'https://bucket.test.example/a.pdf']),
+    ['https://bucket.test.example/a.pdf'],
+    'sin repetidos',
+  )
+  console.log('  archivosAceptadosDelBucket: 5 casos ok')
+  console.log('bucket: 29 pruebas pasaron')
 }
 
 main().catch((err) => {

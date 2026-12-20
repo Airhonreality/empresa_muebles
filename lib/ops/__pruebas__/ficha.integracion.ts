@@ -606,12 +606,14 @@ async function main() {
     assert.match(artefactoSinCambios.texto, /al menos un/)
     const categoriaMala = await proponer('artefacto_crear', { espacioId: espacioAcabId, categoria: 'otra' })
     assert.equal(categoriaMala.ok, false, 'categoría fuera del catálogo del ERP')
-    const conFotos = await proponer('artefacto_crear', { espacioId: espacioAcabId, categoria: 'determinante', fotoUrls: [] })
-    assert.equal(conFotos.ok, false, 'las fotos no entran por MCP')
+    const fotoExterna = await proponer('artefacto_crear', { espacioId: espacioAcabId, categoria: 'determinante', fotoUrls: [{ url: 'https://evil.example/cotizador/artefactos/x.webp' }] })
+    assert.equal(fotoExterna.ok, false, 'una foto de fuera del bucket no entra por MCP')
+    const fotoEnArchivos = await proponer('artefacto_crear', { espacioId: espacioAcabId, categoria: 'determinante', archivosUrls: [`${R2_PUBLIC_DOMAIN}/cotizador/artefactos/1-foto.webp`] })
+    assert.equal(fotoEnArchivos.ok, false, 'una foto de la carpeta de fotos no entra en la lista de archivos')
     const artefactoNoBuscado = await proponer('artefacto_actualizar', { artefactoId: ID_INEXISTENTE, descripcion: 'x' })
     assert.equal(artefactoNoBuscado.ok, false, 'un artefacto que no devolvió una búsqueda no se edita')
     assert.match(artefactoNoBuscado.texto, /búsqueda reciente/)
-    console.log('ok   artefactos: crear pendiente de verificación, editar (null borra), categoría y fotos rechazadas')
+    console.log('ok   artefactos: crear pendiente de verificación, editar (null borra), categoría, y fotos o archivos de fuera de su carpeta rechazados')
 
     // ── 13) Documentos: solo enlaces ya subidos ─────────────────────────────────
     const docR2 = await escribir('documento_crear', {

@@ -6,7 +6,7 @@ import { eq } from 'drizzle-orm'
 import * as s from '@/lib/db/schema'
 import type { EspacioArtefacto } from '@/lib/data/contracts'
 import { fotosInternas } from '@/lib/imagen/interno'
-import { sanitizarUrlsFotos } from '@/lib/r2/sanitize'
+import { archivosAceptadosDelBucket } from '@/lib/r2/bucket'
 import type { Conexion } from './conexion'
 
 export type DatosArtefactoCrear = Partial<EspacioArtefacto> & {
@@ -28,7 +28,7 @@ export async function crearArtefactoEn(tx: Conexion, data: DatosArtefactoCrear):
     ubicacion: data.ubicacion ?? null,
     descripcion: data.descripcion ?? null,
     fotoUrls: fotosInternas(data.fotoUrls),
-    archivosUrls: sanitizarUrlsFotos(data.archivosUrls, { permitirExternas: false }) ?? [],
+    archivosUrls: archivosAceptadosDelBucket(data.archivosUrls),
     requiereVerificacion: data.requiereVerificacion ?? true,
     validadoPor: data.validadoPor ?? null,
     validadoEn: data.validadoEn ?? null,
@@ -46,7 +46,7 @@ export async function crearArtefactoEn(tx: Conexion, data: DatosArtefactoCrear):
 export async function actualizarArtefactoEn(tx: Conexion, id: string, partial: CambiosArtefacto): Promise<EspacioArtefacto | null> {
   const sanitizado = { ...partial }
   if (sanitizado.fotoUrls !== undefined) sanitizado.fotoUrls = fotosInternas(sanitizado.fotoUrls)
-  if (sanitizado.archivosUrls !== undefined) sanitizado.archivosUrls = sanitizarUrlsFotos(sanitizado.archivosUrls, { permitirExternas: false }) ?? []
+  if (sanitizado.archivosUrls !== undefined) sanitizado.archivosUrls = archivosAceptadosDelBucket(sanitizado.archivosUrls)
   const [actualizado] = await tx.update(s.espaciosArtefactos).set({ ...sanitizado, updatedAt: new Date().toISOString() }).where(eq(s.espaciosArtefactos.id, id)).returning()
   return (actualizado as unknown as EspacioArtefacto) ?? null
 }
