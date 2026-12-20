@@ -1,0 +1,60 @@
+// Fotos que llegan por MCP (ficha de espacios): la misma forma que guarda el ERP (lib/imagen/tipos.ts:
+// url, alt, pie y valores) con dos reglas que aplican a la IA:
+//  1) la URL es del bucket público y de la carpeta del campo: solo entran archivos que devolvió archivos.subir
+//     con el destino de ese campo (lib/r2/bucket.ts);
+//  2) cada valor está declarado en el slot del campo (lib/imagen/slots/cotizador.ts) y respeta su tipo y su tope.
+// El ERP no aplica (1) y no tiene tope de fotos: el MCP sí, a propósito (ver docs/paridad/ficha.md).
+import { z } from 'zod'
+import type { CamposSlot, SlotImagen, TipoCampo } from '@/lib/imagen/tipos'
+import { LIMITES } from '@/lib/imagen/persistencia'
+import { esUrlDeCarpetaDelBucket, origenPublicoR2 } from '@/lib/r2/bucket'
+
+/** Tope de fotos por campo en una sola operación. El ERP no pone tope; la IA sí, para no enviar listas sin control. */
+export const MAX_FOTOS_MCP = 30
+
+/** Motivo por el que un valor no cumple su declaración, o null si cumple. */
+export function motivoValorCampo(declaracion: TipoCampo, valor: string | boolean): string | null {
+  if (declaracion.tipo === 'booleano') return typeof valor === 'boolean' ? null : 'debe ser verdadero o falso'
+  if (typeof valor !== 'string') return 'debe ser texto'
+  if (declaracion.tipo === 'texto') {
+    const tope = declaracion.maxLength ?? LIMITES.valorTexto
+    return valor.length <= tope ? null : `supera los ${tope} caracteres`
+  }
+  return declaracion.opciones.includes(valor) ? null : `debe ser una de: ${declaracion.opciones.join(', ')}`
+}
+
+/** Forma de una foto de un campo declarado: url, alt, pie y valores (los de la columna jsonb). */
+export function esquemaFotoMcp(slot: SlotImagen, carpeta: string) {
+  const campos: CamposSlot = slot.campos ?? {}
+  return z
+    .strictObject({
+      url: z.string().trim().min(1).max(500),
+      alt: z.string().trim().max(LIMITES.alt).optional(),
+      pie: z.string().trim().max(LIMITES.pie).optional(),
+      valores: z.record(z.string().min(1).max(60), z.union([z.string(), z.boolean()])).optional(),
+    })
+    .superRefine((foto, ctx) => {
+      if (!esUrlDeCarpetaDelBucket(foto.url, carpeta, origenPublicoR2())) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['url'],
+          message: `La foto debe venir de archivos.subir con el destino de este campo (carpeta ${carpeta}, bucket público).`,
+        })
+      }
+      for (const [clave, valor] of Object.entries(foto.valores ?? {})) {
+        // Propiedad propia, no `campos[clave]`: "constructor" o "toString" heredarían de Object y romperían la validación.
+        const declarado = Object.prototype.hasOwnProperty.call(campos, clave)
+        if (!declarado) {
+          ctx.addIssue({ code: 'custom', path: ['valores', clave], message: `"${clave}" no es un valor declarado para este campo.` })
+          continue
+        }
+        const motivo = motivoValorCampo(campos[clave], valor)
+        if (motivo) ctx.addIssue({ code: 'custom', path: ['valores', clave], message: `"${clave}" ${motivo}.` })
+      }
+    })
+}
+
+/** Lista de fotos de un campo: reemplaza la lista completa del campo (igual que el ERP). */
+export function esquemaFotosCampoMcp(slot: SlotImagen, carpeta: string) {
+  return z.array(esquemaFotoMcp(slot, carpeta)).max(MAX_FOTOS_MCP, `Máximo ${MAX_FOTOS_MCP} fotos por campo.`).optional()
+}

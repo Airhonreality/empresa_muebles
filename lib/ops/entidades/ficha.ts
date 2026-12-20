@@ -52,6 +52,10 @@ import { guardarEspacioComoPlantillaEn, materializarPlantillaEn, ReglaPlantillaE
 import { mensajeNombrePlantillaDuplicado, nombreDePlantillaDuplicado } from '@/lib/cotizador/plantilla-nombre'
 import { imagenesDocumento } from '@/lib/imagen/interno'
 import { esUrlPermitida } from '@/lib/r2/sanitize'
+import { PREFIJO_COTIZADOR_ESPACIO_DISENIO, PREFIJO_COTIZADOR_ESPACIO_FOTOS, PREFIJO_COTIZADOR_ESPACIO_REFERENCIA } from '@/lib/r2/prefijos'
+import { SLOT_ESPACIO_DISENIO, SLOT_ESPACIO_FOTOS, SLOT_ESPACIO_REFERENCIA } from '@/lib/imagen/slots/cotizador'
+import { leerImagenes } from '@/lib/imagen/persistencia'
+import { esquemaFotosCampoMcp } from '@/lib/validacion/imagen-mcp'
 
 // ── Utilidades ─────────────────────────────────────────────────────
 
@@ -147,7 +151,7 @@ const monto = z.string().trim().max(20, 'monto demasiado largo; va como texto en
 
 export const fichaConsultar = definir({
   nombre: 'ficha.consultar',
-  descripcion: `Lee la ficha completa de una cotización: datos maestros, cliente, parámetros financieros (IVA, costos operativos, imprevistos, descuento, ajuste), condiciones comerciales, espacios con sus jornadas de mano de obra, artefactos y acabados, grupos e ítems (anulados incluidos), documentos y los totales con mano de obra que calcula el cotizador. Los ids que devuelve sirven para las operaciones ficha.*.`,
+  descripcion: `Lee la ficha completa de una cotización: datos maestros, cliente, parámetros financieros (IVA, costos operativos, imprevistos, descuento, ajuste), condiciones comerciales, espacios con su descripción, sus fotos (fotosEspacio, fotosDisenio y fotosReferencia: url, alt, pie y valores), sus jornadas de mano de obra, artefactos y acabados, grupos e ítems (anulados incluidos), documentos y los totales con mano de obra que calcula el cotizador. Los ids que devuelve sirven para las operaciones ficha.*.`,
   dominio: 'ficha',
   tipo: 'lectura',
   permiso: 'cotizador:leer',
@@ -169,6 +173,12 @@ export const fichaConsultar = definir({
       .where(eq(s.espacioVariantes.proyectoId, p.id))
       .orderBy(s.espacioVariantes.orden)
     const idsEspacios = espacios.map((e) => e.id)
+    // Descripción y fotos de cada espacio viven en contenedores_descriptivos (la misma tabla que lee el ERP).
+    const contenedores = idsEspacios.length
+      ? await ctx.ex.select().from(s.contenedoresDescriptivos).where(inArray(s.contenedoresDescriptivos.espacioVarianteId, idsEspacios))
+      : []
+    const contenedorDeEspacio = new Map<string, (typeof contenedores)[number]>()
+    for (const c of contenedores) if (c.espacioVarianteId) contenedorDeEspacio.set(c.espacioVarianteId, c)
     const grupos = idsEspacios.length
       ? await ctx.ex.select().from(s.gruposItem).where(inArray(s.gruposItem.espacioVarianteId, idsEspacios)).orderBy(s.gruposItem.orden)
       : []
@@ -222,6 +232,10 @@ export const fichaConsultar = definir({
       },
       espacios: espacios.map((e) => ({
         id: e.id,
+        descripcion: contenedorDeEspacio.get(e.id)?.descripcion ?? null,
+        fotosEspacio: leerImagenes(contenedorDeEspacio.get(e.id)?.fotosEspacio),
+        fotosDisenio: leerImagenes(contenedorDeEspacio.get(e.id)?.fotosDisenio),
+        fotosReferencia: leerImagenes(contenedorDeEspacio.get(e.id)?.fotosReferencia),
         nombreEspacio: e.nombreEspacio,
         nombreVariante: e.nombreVariante,
         tipoEspacio: e.tipoEspacio,
@@ -582,7 +596,7 @@ export const fichaEspacioCrear = definir({
 
 export const fichaEspacioActualizar = definir({
   nombre: 'ficha.espacio_actualizar',
-  descripcion: `Edita un espacio: nombre, nombre de la variante, tipo, descripción y visibilidad en la propuesta pública. Para cambiar la variante activa usa ficha.variante_activar.`,
+  descripcion: `Edita un espacio: nombre, nombre de la variante, tipo, descripción (texto del espacio) y visibilidad en la propuesta pública. Fotos: fotosEspacio, fotosDisenio y fotosReferencia, cada una con la carpeta de su campo (URL de archivos.subir con destino espacio_foto, espacio_diseno o espacio_referencia). Cada lista REEMPLAZA la anterior: para agregar una foto, lee primero con ficha.consultar y envía la lista completa. valores.descripcion es el texto de la foto que sale a la propuesta pública. Para cambiar la variante activa usa ficha.variante_activar.`,
   dominio: 'ficha',
   tipo: 'escritura',
   permiso: 'proyectos:escribir',
@@ -595,6 +609,9 @@ export const fichaEspacioActualizar = definir({
     tipoEspacio: z.string().trim().max(60).nullable().optional(),
     descripcion: z.string().trim().max(2000).nullable().optional(),
     visibleEnPropuestaPublica: z.boolean().optional(),
+    fotosEspacio: esquemaFotosCampoMcp(SLOT_ESPACIO_FOTOS, PREFIJO_COTIZADOR_ESPACIO_FOTOS).describe('Fotos del espacio: lista completa (reemplaza la anterior). Cada url viene de archivos.subir con destino espacio_foto.'),
+    fotosDisenio: esquemaFotosCampoMcp(SLOT_ESPACIO_DISENIO, PREFIJO_COTIZADOR_ESPACIO_DISENIO).describe('Diseño o render del espacio: lista completa (reemplaza la anterior). Cada url viene de archivos.subir con destino espacio_diseno.'),
+    fotosReferencia: esquemaFotosCampoMcp(SLOT_ESPACIO_REFERENCIA, PREFIJO_COTIZADOR_ESPACIO_REFERENCIA).describe('Referencias visuales del cliente: lista completa (reemplaza la anterior). Cada url viene de archivos.subir con destino espacio_referencia.'),
   }),
   salida: z.object({ espacioId: z.string() }),
   proponer: async ({ espacioId, ...resto }, ctx) =>
