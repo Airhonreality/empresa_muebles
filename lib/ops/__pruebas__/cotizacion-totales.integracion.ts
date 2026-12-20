@@ -178,6 +178,70 @@ async function main() {
     assert.equal((sinFila.manoObra as Record<string, string>).ensamblaje, '0', 'sin fila: la tarifa por defecto es 0')
     console.log('ok   sin fila de tarifa: ensamblaje en 0 y sin aviso (comportamiento actual, decisión pendiente)')
 
+    // ── 5) crear_completa con jornadas: la mano de obra entra en la creación y en consultar ──
+    // Restaura la tarifa del carpintero (la sección 4b la borró) con su valor del fixture.
+    await raw`INSERT INTO parametros (clave, tipo, valor_numeric) VALUES ('valor_hora_carpintero', 'numerico', 80000)
+      ON CONFLICT (clave) DO UPDATE SET valor_numeric = 80000, valor_texto = NULL, valor_booleano = NULL, tipo = 'numerico'`
+
+    // Como un asistente de verdad: busca primero (la procedencia lo exige), propone y confirma.
+    type Respuesta = { ok: boolean; texto: string; json: Record<string, unknown> | null }
+    const intentar = async (dominio: string, operacion: string, argumentos: Record<string, unknown>): Promise<Respuesta> => {
+      const r = (await cliente.callTool({ name: 'ejecutar', arguments: { dominio, operacion, argumentos } })) as Texto
+      const texto = r.content[0].text
+      return { ok: !r.isError, texto, json: r.isError ? null : (JSON.parse(texto) as Record<string, unknown>) }
+    }
+    const busquedaCliente = await intentar('clientes', 'buscar', { texto: 'Garcia Prueba' })
+    assert.ok(busquedaCliente.ok, `clientes.buscar: ${busquedaCliente.texto}`)
+    const busquedaProducto = await intentar('catalogo', 'productos_buscar', { texto: 'bisagra' })
+    assert.ok(busquedaProducto.ok, `catalogo.productos_buscar: ${busquedaProducto.texto}`)
+
+    const propuesta = await intentar('cotizacion', 'crear_completa', {
+      clienteId: SEMBRADO.clienteGarcia,
+      nombreProyecto: 'QA mano de obra por MCP',
+      espacios: [
+        {
+          tipoEspacio: 'cocina',
+          nombre: 'Cocina con jornadas',
+          items: [{ productoId: SEMBRADO.productoBisagra, cantidad: '2' }],
+          jornadas: { jornadasDesarrolloTecnico: '2', jornadasEnsamblajeTaller: '0', jornadasInstalacionObra: '0' },
+        },
+      ],
+    })
+    assert.ok(propuesta.ok, `crear_completa propone: ${propuesta.texto}`)
+    const propuestaId = (propuesta.json as { propuestaId: string }).propuestaId
+    const confirmada = await intentar('propuestas', 'confirmar', { id: propuestaId })
+    assert.ok(confirmada.ok, `propuestas.confirmar: ${confirmada.texto}`)
+    const cuerpo = confirmada.json as { estado: string; resultado: { proyectoId: string; totales: { subtotal: number; total: number } } | null }
+    assert.equal(cuerpo.estado, 'ejecutada', 'la propuesta de crear_completa quedó ejecutada')
+    const creada = cuerpo.resultado
+    assert.ok(creada, 'la confirmación trae el resultado de la creación')
+
+    const consultaNueva = (await llamar('consultar', { id: creada.proyectoId })).totales as Record<string, unknown>
+    assert.equal((consultaNueva.manoObra as Record<string, string>).total, '200000', 'mano de obra: 2 jornadas de desarrollo × 100000')
+    assert.equal(Number(consultaNueva.subtotal), creada.totales.subtotal, 'la creación y consultar dan el mismo subtotal')
+    assert.equal(Number(consultaNueva.total), creada.totales.total, 'la creación y consultar dan el mismo total')
+    console.log('ok   crear_completa con jornadas: mano de obra 200000 y el total de la creación = consultar')
+
+    // Tarifa guardada no válida: la cotización NO se crea. Así no queda una mano de obra mal calculada.
+    await raw`UPDATE parametros SET valor_numeric = -100 WHERE clave = 'valor_hora_carpintero'`
+    const rechazada = await intentar('cotizacion', 'crear_completa', {
+      clienteId: SEMBRADO.clienteGarcia,
+      nombreProyecto: 'QA tarifa invalida',
+      espacios: [
+        {
+          tipoEspacio: 'cocina',
+          nombre: 'Cocina tarifa mala',
+          items: [{ productoId: SEMBRADO.productoBisagra, cantidad: '1' }],
+          jornadas: { jornadasDesarrolloTecnico: '0', jornadasEnsamblajeTaller: '1', jornadasInstalacionObra: '0' },
+        },
+      ],
+    })
+    assert.equal(rechazada.ok, false, 'tarifa inválida: crear_completa se rechaza')
+    assert.match(rechazada.texto, /No se puede calcular la mano de obra/, 'tarifa inválida: mensaje claro')
+    const [{ n: sinCotizacion }] = await raw<{ n: number }[]>`SELECT count(*)::int AS n FROM proyectos WHERE nombre_proyecto = 'QA tarifa invalida'`
+    assert.equal(sinCotizacion, 0, 'tarifa inválida: no queda ninguna cotización escrita')
+    console.log('ok   crear_completa con tarifa inválida: se rechaza con mensaje y no escribe nada')
+
     await cliente.close().catch(() => {})
     console.log('cotizacion-totales: completo')
   } finally {
