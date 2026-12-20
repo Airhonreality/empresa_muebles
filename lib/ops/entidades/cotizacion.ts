@@ -365,7 +365,7 @@ async function conErrorCotizacion<T>(fn: () => Promise<T>): Promise<T> {
 
 export const cotizacionCrearCompleta = definir({
   nombre: 'cotizacion.crear_completa',
-  descripcion: `Crea una cotización para un cliente existente (clienteId de clientes.buscar) con espacios e ítems de catálogo (productoId de catalogo.productos_buscar). Requiere confirmación del empleado. No envíes precios ni totales: los pone el sistema.`,
+  descripcion: `Crea una cotización para un cliente existente (clienteId de clientes.buscar) con espacios e ítems de catálogo (productoId de catalogo.productos_buscar). Cada espacio puede traer "jornadas" (desarrollo técnico, ensamblaje en taller e instalación en obra) para la mano de obra; sin ellas la mano de obra queda en cero. Requiere confirmación del empleado. No envíes precios ni totales: los pone el sistema, y el total que devuelve incluye la mano de obra.`,
   dominio: 'cotizacion',
   tipo: 'escritura',
   permiso: 'cotizador:escribir',

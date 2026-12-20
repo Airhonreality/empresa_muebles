@@ -49,7 +49,9 @@ const esquemaEspacio = z.object({
   nombre: z.string().trim().min(1, 'el nombre del espacio no puede estar vacío').max(80),
   items: z.array(esquemaItem).min(1, 'cada espacio necesita al menos un ítem').max(60),
   /** Jornadas de mano de obra del espacio. Si no se indican, quedan en 0 (igual que ficha.espacio_crear). */
-  jornadas: jornadasSchema.optional(),
+  jornadas: jornadasSchema
+    .optional()
+    .describe('Jornadas de mano de obra del espacio: desarrollo técnico, ensamblaje en taller e instalación en obra. Números con hasta 2 decimales, como texto. Sin indicarlas quedan en 0.'),
 })
 
 /** Jornadas tal como las guarda la base (texto decimal), igual que `jornadasSchema`. */
