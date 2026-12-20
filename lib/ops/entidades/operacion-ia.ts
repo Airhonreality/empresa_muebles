@@ -17,6 +17,11 @@ import { definir } from '../definir'
 import type { Ejecutor } from '../repositorio'
 import { ConflictoEstado, EntradaInvalida, NoEncontrado } from '../errores'
 import { esquemaLimite, limiteDe } from '../limites'
+import { esquemaFotosCampoMcp } from '@/lib/validacion/imagen-mcp'
+import { SLOT_GARANTIA_FOTOS } from '@/lib/imagen/slots/internos'
+import { galeriaAGuardar } from '@/lib/imagen/galerias'
+import { leerImagenes } from '@/lib/imagen/persistencia'
+import { PREFIJO_GARANTIA_FOTO } from '@/lib/r2/prefijos'
 import { formatoPesos } from './cotizacion-logica'
 
 // ── Piezas comunes ─────────────────────────────────────────────────────
@@ -67,6 +72,7 @@ const salidaCaso = z.object({
   fechaReporte: z.string(),
   diagnostico: z.string().nullable(),
   solucionAplicada: z.string().nullable(),
+  fotos: z.array(z.object({ url: z.string(), alt: z.string().optional(), pie: z.string().optional() })),
 })
 
 function filaCaso(c: typeof s.casosGarantia.$inferSelect) {
@@ -79,6 +85,7 @@ function filaCaso(c: typeof s.casosGarantia.$inferSelect) {
     fechaReporte: c.fechaReporte,
     diagnostico: c.diagnostico,
     solucionAplicada: c.solucionAplicada,
+    fotos: leerImagenes(c.fotos).map(({ url, alt, pie }) => ({ url, alt, pie })),
   }
 }
 
@@ -144,11 +151,19 @@ const esquemaReportar = z.object({
   descripcion: texto('descripcion', 2000),
   moduloId: identificador('moduloId').optional(),
   clienteId: identificador('clienteId').optional(),
+  fotos: esquemaFotosCampoMcp(SLOT_GARANTIA_FOTOS, PREFIJO_GARANTIA_FOTO)
+    .superRefine((lista, ctx) => {
+      // Sin repetir: la galería guardaría una sola copia sin avisar, y lo enviado tiene que ser lo que queda guardado.
+      if (lista && new Set(lista.map((f) => f.url)).size !== lista.length) {
+        ctx.addIssue({ code: 'custom', message: 'Una misma foto no puede repetirse en el caso.' })
+      }
+    })
+    .describe('Hasta 5 fotos del caso. Cada url viene de archivos.subir con destino garantia_foto; alt y pie son opcionales.'),
 })
 
 export const garantiaCasoReportar = definir({
   nombre: 'garantia.caso_reportar',
-  descripcion: `Reporta un caso de garantía de un proyecto ENTREGADO (proyectoId de proyectos). Requiere descripción. Calcula si está dentro de la garantía contractual con la fecha de entrega. Sin fotos: este canal no sube imágenes. Requiere confirmación.`,
+  descripcion: `Reporta un caso de garantía de un proyecto ENTREGADO (proyectoId de proyectos). Requiere descripción. Calcula si está dentro de la garantía contractual con la fecha de entrega. Puede llevar hasta 5 fotos (cada una de archivos.subir con destino garantia_foto). Requiere confirmación.`,
   dominio: 'garantia',
   tipo: 'escritura',
   permiso: 'garantia:escribir',
@@ -181,6 +196,7 @@ export const garantiaCasoReportar = definir({
         moduloId: e.moduloId ?? null,
         clienteId: e.clienteId ?? proyecto.clienteId,
         descripcion: e.descripcion,
+        fotos: e.fotos ? galeriaAGuardar(e.fotos) : [],
         estado: 'reportado',
         dentroGarantiaContractual: dentroGarantiaContractual(entrega?.createdAt ?? proyecto.updatedAt, ahora, proyecto.garantiaAnios ?? 2),
         fechaReporte: ahora,

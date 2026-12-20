@@ -56,7 +56,9 @@ export function esquemaFotoMcp(slot: SlotImagen, carpeta: string) {
 
 /** Lista de fotos de un campo: reemplaza la lista completa del campo (igual que el ERP). */
 export function esquemaFotosCampoMcp(slot: SlotImagen, carpeta: string) {
-  return z.array(esquemaFotoMcp(slot, carpeta)).max(MAX_FOTOS_MCP, `Máximo ${MAX_FOTOS_MCP} fotos por campo.`).optional()
+  // El tope del slot manda cuando es menor (el ERP lo aplica en la pantalla); el MCP nunca pasa de MAX_FOTOS_MCP.
+  const tope = Math.min(slot.max ?? MAX_FOTOS_MCP, MAX_FOTOS_MCP)
+  return z.array(esquemaFotoMcp(slot, carpeta)).max(tope, `Máximo ${tope} fotos por campo.`).optional()
 }
 
 /**

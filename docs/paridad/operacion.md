@@ -29,7 +29,7 @@ Las acciones del ERP se citan como `archivo:función`, con los archivos en `lib/
 
 | Acción ERP | Operación MCP | Estado y reglas |
 |---|---|---|
-| `f5.ts:reportarCasoGarantiaAction` | `garantia.caso_reportar` | Parcial (fotos). El ERP exige proyecto entregado y hasta 5 fotos. El MCP exige proyecto entregado y descripción no vacía (el ERP no valida la descripción), y calcula la garantía contractual con la misma regla. **Fotos: el MCP todavía no las recibe (sin fotos en la operación); falta que `garantia.caso_reportar` acepte las URLs que devuelve archivos.subir.** |
+| `f5.ts:reportarCasoGarantiaAction` | `garantia.caso_reportar` | Cubierta. El ERP exige proyecto entregado y hasta 5 fotos. El MCP exige proyecto entregado y descripción no vacía (el ERP no valida la descripción), acepta hasta 5 fotos sin repetir (cada una de `archivos.subir` con destino `garantia_foto`) y calcula la garantía contractual con la misma regla. La pantalla de garantía todavía no sube fotos (TODO de R2 en `reportar-garantia-modal.tsx`, que envía una lista vacía): por la pantalla las fotos no llegan, y por el MCP sí. `garantia.caso_consultar` las devuelve. |
 | `f5.ts:diagnosticarCasoGarantiaAction` | `garantia.caso_diagnosticar` | Cubierta. MCP: diagnóstico no vacío. Un caso cerrado no admite cambios. |
 | `f5.ts:crearOrdenReparacionAction` | `garantia.orden_reparacion_crear` | Cubierta. Crea la orden de trabajo de garantía y pasa el caso a `en_reparacion`. MCP: no abre una segunda reparación. |
 | `f5.ts:dispararReprocesoGarantiaAction` | `garantia.reproceso_disparar` | Cubierta. Fuera de garantía contractual se rechaza, como en el ERP. MCP: no dispara si el caso ya está en reparación. |

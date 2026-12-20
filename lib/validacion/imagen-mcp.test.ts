@@ -3,9 +3,14 @@
 // Ejecutar: npx tsx lib/validacion/imagen-mcp.test.ts
 import assert from 'node:assert/strict'
 import { R2_PUBLIC_DOMAIN } from '../r2/sanitize'
-import { PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS, PREFIJO_COTIZADOR_ARTEFACTO_FOTOS, PREFIJO_COTIZADOR_ESPACIO_FOTOS } from '../r2/prefijos'
+import {
+  PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS,
+  PREFIJO_COTIZADOR_ARTEFACTO_FOTOS,
+  PREFIJO_COTIZADOR_ESPACIO_FOTOS,
+  PREFIJO_GARANTIA_FOTO,
+} from '../r2/prefijos'
 import { SLOT_ESPACIO_FOTOS } from '../imagen/slots/cotizador'
-import { SLOT_ARTEFACTO_FOTOS } from '../imagen/slots/internos'
+import { SLOT_ARTEFACTO_FOTOS, SLOT_GARANTIA_FOTOS } from '../imagen/slots/internos'
 import { esquemaArchivosCampoMcp, esquemaFotoMcp, esquemaFotosCampoMcp, motivoValorCampo, MAX_FOTOS_MCP } from './imagen-mcp'
 
 const BUCKET = R2_PUBLIC_DOMAIN
@@ -164,6 +169,14 @@ async function main() {
       const r = fotoArtefacto.safeParse({ url: `${BUCKET}/${ARTEFACTO_FOTOS}/1734-foto.webp`, valores: { descripcion: 'x' } })
       assert.equal(r.success, false)
       assert.deepEqual(r.error?.issues[0]?.path, ['valores', 'descripcion'])
+    })
+    ok('el tope del slot manda cuando es menor que 30: el slot de fotos de garantía acepta 5 y rechaza la sexta', () => {
+      const lista = esquemaFotosCampoMcp(SLOT_GARANTIA_FOTOS, PREFIJO_GARANTIA_FOTO)
+      const foto = (i: number) => ({ url: `${BUCKET}/${PREFIJO_GARANTIA_FOTO}${i}-foto.webp` })
+      assert.equal(lista.safeParse(Array.from({ length: 5 }, (_, i) => foto(i))).success, true)
+      const seis = lista.safeParse(Array.from({ length: 6 }, (_, i) => foto(i)))
+      assert.equal(seis.success, false)
+      assert.match(seis.error?.issues[0]?.message ?? '', /Máximo 5 fotos por campo/)
     })
   } finally {
     if (antes === undefined) delete process.env.CF_R2_PUBLIC_DOMAIN

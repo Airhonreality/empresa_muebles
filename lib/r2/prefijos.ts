@@ -92,6 +92,12 @@ export const PREFIJO_CATALOGO_FICHA_TECNICA = 'catalogo/ficha-tecnica/' as const
  */
 export const PREFIJO_FINANZAS_COMPROBANTES = 'finanzas/comprobantes' as const
 
+/**
+ * Fotos de un caso de garantía (garantia.caso_reportar). Nuevo: no hay objetos previos. El ERP todavía no sube fotos
+ * (reportar-garantia-modal.tsx tiene un TODO de R2); el MCP sí las acepta, con el mismo tope de 5 que el slot.
+ */
+export const PREFIJO_GARANTIA_FOTO = 'garantia/fotos/' as const
+
 /** Prefijo por defecto del uploader de imágenes cuando el llamador no pasa uno. */
 export const PREFIJO_PORTAFOLIO_POR_DEFECTO = PREFIJO_PORTAFOLIO_FICHA
 
@@ -112,4 +118,5 @@ export const TODOS_LOS_PREFIJOS_R2 = [
   PREFIJO_CATALOGO_PRODUCTO_IMAGEN,
   PREFIJO_CATALOGO_FICHA_TECNICA,
   PREFIJO_FINANZAS_COMPROBANTES,
+  PREFIJO_GARANTIA_FOTO,
 ] as const

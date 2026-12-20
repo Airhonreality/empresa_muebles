@@ -19,6 +19,7 @@ import {
   PREFIJO_CATALOGO_FICHA_TECNICA,
   PREFIJO_FINANZAS_COMPROBANTES,
   PREFIJO_PORTAFOLIO_POR_DEFECTO,
+  PREFIJO_GARANTIA_FOTO,
   TODOS_LOS_PREFIJOS_R2,
 } from './prefijos'
 
@@ -38,6 +39,7 @@ const HISTORICO: Record<string, string> = {
   PREFIJO_CATALOGO_PRODUCTO_IMAGEN: 'catalogo/',                            // producto-form-modal.tsx (r2Prefix)
   PREFIJO_CATALOGO_FICHA_TECNICA: 'catalogo/ficha-tecnica/',                // producto-form-modal.tsx (r2Prefix)
   PREFIJO_FINANZAS_COMPROBANTES: 'finanzas/comprobantes',                   // movimiento-financiero-modal.tsx (r2Prefix)
+  PREFIJO_GARANTIA_FOTO: 'garantia/fotos/',                                 // garantia.caso_reportar (nuevo; sin objetos previos)
 }
 
 let pasadas = 0
@@ -60,6 +62,7 @@ const valores: Record<string, string> = {
   PREFIJO_CATALOGO_PRODUCTO_IMAGEN,
   PREFIJO_CATALOGO_FICHA_TECNICA,
   PREFIJO_FINANZAS_COMPROBANTES,
+  PREFIJO_GARANTIA_FOTO,
 }
 
 test('cada constante tiene el valor historico exacto', () => {

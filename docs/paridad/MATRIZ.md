@@ -6,9 +6,9 @@ Acciones protegidas: 141. Públicas (sitio web, fuera de alcance de la IA): 15.
 
 | Estado | Acciones protegidas |
 |---|---|
-| cubierta | 119 |
+| cubierta | 120 |
 | no aplica | 5 |
-| parcial | 16 |
+| parcial | 15 |
 | pendiente | 1 |
 
 | Acción ERP | Archivo | Estado | Equivalente MCP (verificado) | Documento | Nota |
@@ -68,7 +68,7 @@ Acciones protegidas: 141. Públicas (sitio web, fuera de alcance de la IA): 15.
 | `diagnosticarCasoGarantiaAction` | f5.ts | cubierta | garantia.caso_diagnosticar | operacion.md | / f5.ts:diagnosticarCasoGarantiaAction / garantia.caso_diagnosticar / Cubierta. MCP: diagnóstico no vacío. Un caso cerrado no admite cambios. / |
 | `dispararReprocesoGarantiaAction` | f5.ts | cubierta | garantia.reproceso_disparar | operacion.md | / f5.ts:dispararReprocesoGarantiaAction / garantia.reproceso_disparar / Cubierta. Fuera de garantía contractual se rechaza, como en el ERP. MCP: no dispara si el caso ya está en reparación. / |
 | `engancharPedidoWebAction` | f5.ts | cubierta | pedidos.enganchar, taller.ordenes_listar | operacion.md | / f5.ts:engancharPedidoWebAction / pedidos.enganchar / Cubierta. Repetir el mismo enganche no crea otra orden. Enganchar a otro proyecto se rechaza. / |
-| `reportarCasoGarantiaAction` | f5.ts | parcial | garantia.caso_reportar | operacion.md | sin fotos en la operación |
+| `reportarCasoGarantiaAction` | f5.ts | cubierta | garantia.caso_reportar, archivos.subir, garantia.caso_consultar | operacion.md | / f5.ts:reportarCasoGarantiaAction / garantia.caso_reportar / Cubierta. El ERP exige proyecto entregado y hasta 5 fotos. El MCP exige proyecto entregado y descripción no vacía (el ERP no valida la descripción), acepta hasta 5 fotos sin repe |
 | `resolverCasoGarantiaAction` | f5.ts | cubierta | garantia.caso_resolver | operacion.md | / f5.ts:resolverCasoGarantiaAction / garantia.caso_resolver / Cubierta. MCP: exige diagnóstico previo (estado diagnosticado o en_reparacion). / |
 | `actualizarEstadoOrdenCompraAction` | f6.ts | cubierta | compras.oc_cambiar_estado | finanzas.md, operacion.md | / f6.ts:171 actualizarEstadoOrdenCompraAction / compras.oc_cambiar_estado / cubierta con límite / El MCP no fija pagada: lo marca el pago de caja (ver operacion.md). / |
 | `actualizarMovimientoManualAction` | f6.ts | cubierta | finanzas.movimiento_editar | finanzas.md | / f6.ts:48 actualizarMovimientoManualAction / finanzas.movimiento_editar / cubierta, con D2 / Ajusta el saldo por la diferencia, como la pantalla. / |
