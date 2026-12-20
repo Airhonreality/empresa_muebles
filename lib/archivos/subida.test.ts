@@ -5,7 +5,9 @@ import {
   LIMITE_BASE64_CARACTERES,
   LIMITE_BYTES_SUBIDA_MCP,
   decodificarBase64Canonico,
-  detectarTipoArchivo,
+  extensionDeclarada,
+  identificarArchivo,
+  listarFormatos,
   nombreSeguro,
 } from './subida'
 
@@ -17,13 +19,56 @@ function test(nombre: string, fn: () => void): void {
 }
 
 const PNG_FIRMA = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+const OLE2_FIRMA = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])
+const ZIP_FIRMA = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0, 0, 0, 0])
+const DXF = Buffer.from('  0\r\nSECTION\r\n  2\r\nHEADER\r\n  9\r\n$ACADVER\r\n  1\r\nAC1015\r\n')
 
-test('detecta cada formato por su cabecera', () => {
-  assert.deepEqual(detectarTipoArchivo(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46])), { tipo: 'jpeg', mime: 'image/jpeg', extension: '.jpg' })
-  assert.deepEqual(detectarTipoArchivo(Buffer.concat([PNG_FIRMA, Buffer.alloc(8)])), { tipo: 'png', mime: 'image/png', extension: '.png' })
+/** El formato reconocido, o null si el contenido se rechaza. */
+function formatoDe(bytes: Buffer, nombre: string) {
+  const r = identificarArchivo(bytes, nombre)
+  return r.ok ? r.formato : null
+}
+
+function motivoDe(bytes: Buffer, nombre: string): string {
+  const r = identificarArchivo(bytes, nombre)
+  assert.equal(r.ok, false, `debe rechazar "${nombre}"`)
+  return r.ok ? '' : r.motivo
+}
+
+test('detecta imágenes y PDF por su cabecera', () => {
+  assert.deepEqual(formatoDe(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46]), 'foto.jpg'), { tipo: 'jpeg', mime: 'image/jpeg', extension: '.jpg' })
+  assert.deepEqual(formatoDe(Buffer.concat([PNG_FIRMA, Buffer.alloc(8)]), 'x.png'), { tipo: 'png', mime: 'image/png', extension: '.png' })
   const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.from([0x10, 0, 0, 0]), Buffer.from('WEBPVP8 ')])
-  assert.deepEqual(detectarTipoArchivo(webp), { tipo: 'webp', mime: 'image/webp', extension: '.webp' })
-  assert.deepEqual(detectarTipoArchivo(Buffer.from('%PDF-1.7\n')), { tipo: 'pdf', mime: 'application/pdf', extension: '.pdf' })
+  assert.deepEqual(formatoDe(webp, 'x.webp'), { tipo: 'webp', mime: 'image/webp', extension: '.webp' })
+  assert.deepEqual(formatoDe(Buffer.from('%PDF-1.7\n'), 'x.pdf'), { tipo: 'pdf', mime: 'application/pdf', extension: '.pdf' })
+})
+
+test('detecta planos: DWG por "AC10" + versión, DXF por su sección de cabecera', () => {
+  const dwg = Buffer.concat([Buffer.from('AC1015'), Buffer.alloc(8)])
+  assert.deepEqual(formatoDe(dwg, 'plano.dwg'), { tipo: 'dwg', mime: 'application/octet-stream', extension: '.dwg' })
+  assert.deepEqual(formatoDe(DXF, 'plano.dxf'), { tipo: 'dxf', mime: 'application/octet-stream', extension: '.dxf' })
+  assert.equal(formatoDe(Buffer.from('999\nGenerado por CAD\n0\nSECTION\n2\nHEADER\n'), 'x.dxf')?.tipo, 'dxf', 'DXF con comentario 999 al principio')
+})
+
+test('detecta documentos de oficina: OLE2 sirve a .doc y .xls; ZIP a .zip, .docx y .xlsx (el nombre elige)', () => {
+  const ole = Buffer.concat([OLE2_FIRMA, Buffer.alloc(8)])
+  assert.deepEqual(formatoDe(ole, 'ficha.doc'), { tipo: 'doc', mime: 'application/msword', extension: '.doc' })
+  assert.deepEqual(formatoDe(ole, 'hoja.xls'), { tipo: 'xls', mime: 'application/vnd.ms-excel', extension: '.xls' })
+  assert.equal(formatoDe(ZIP_FIRMA, 'ficha.docx')?.tipo, 'docx')
+  assert.equal(formatoDe(ZIP_FIRMA, 'lista.xlsx')?.tipo, 'xlsx')
+  assert.equal(formatoDe(ZIP_FIRMA, 'paquete.zip')?.tipo, 'zip')
+  assert.equal(formatoDe(Buffer.from([0x50, 0x4b, 0x05, 0x06, 0, 0, 0, 0]), 'vacio.zip')?.tipo, 'zip', 'ZIP vacío')
+})
+
+test('ZIP, DOC y XLS: el nombre declarado debe coincidir con el contenido', () => {
+  assert.match(motivoDe(ZIP_FIRMA, 'ficha.pdf'), /debe terminar en \.docx, \.xlsx, \.zip \(ahora termina en \.pdf\)/)
+  assert.match(motivoDe(ZIP_FIRMA, 'ficha'), /no tiene extensión/)
+  assert.match(motivoDe(Buffer.concat([OLE2_FIRMA, Buffer.alloc(8)]), 'plano.zip'), /debe terminar en \.doc, \.xls/)
+})
+
+test('el contenido decide: un PDF llamado .docx sigue siendo PDF; un DWG sin extensión sigue siendo DWG', () => {
+  assert.equal(formatoDe(Buffer.from('%PDF-1.7\n'), 'x.docx')?.tipo, 'pdf')
+  assert.equal(formatoDe(Buffer.concat([Buffer.from('AC1015'), Buffer.alloc(4)]), 'plano')?.tipo, 'dwg')
 })
 
 test('rechaza HTML, SVG, ejecutables, WAV, archivos truncados y vacíos', () => {
@@ -35,9 +80,28 @@ test('rechaza HTML, SVG, ejecutables, WAV, archivos truncados y vacíos', () => 
     Buffer.from('RIFF\x10\x00\x00\x00WAVEfmt '),
     Buffer.from('%PDF'),
     Buffer.from([0x89, 0x50, 0x4e]),
+    Buffer.from('AC10'),
     Buffer.alloc(0),
   ]
-  for (const bytes of rechazados) assert.equal(detectarTipoArchivo(bytes), null, `debe rechazar ${bytes.subarray(0, 8).toString('hex')}`)
+  for (const bytes of rechazados) assert.equal(identificarArchivo(bytes, 'x.pdf').ok, false, `debe rechazar ${bytes.subarray(0, 8).toString('hex')}`)
+})
+
+test('DXF: un texto sin la estructura de sección o con bytes nulos no es DXF', () => {
+  assert.equal(formatoDe(Buffer.from('hola\n0\nSECTION\n2\nHEADER\n'), 'x.dxf'), null, 'el texto no empieza por la sección')
+  assert.equal(formatoDe(Buffer.from('0\nSECTION\n  2\nHEADER\n\u0000\u0000'), 'x.dxf'), null, 'un byte nulo en la cabecera descarta el texto')
+  assert.equal(formatoDe(Buffer.from('<html>0\nSECTION\n2\n'), 'x.dxf'), null, 'HTML con texto parecido no es DXF')
+})
+
+test('extensión declarada: minúsculas, y vacía si no hay', () => {
+  assert.equal(extensionDeclarada('Plano.DWG'), '.dwg')
+  assert.equal(extensionDeclarada('x.tar.gz'), '.gz')
+  assert.equal(extensionDeclarada('ficha'), '')
+  assert.equal(extensionDeclarada(''), '')
+})
+
+test('listarFormatos: lista legible para los mensajes', () => {
+  assert.equal(listarFormatos(['jpeg', 'png', 'webp', 'pdf']), 'JPEG, PNG, WebP o PDF')
+  assert.equal(listarFormatos(['pdf']), 'PDF')
 })
 
 test('base64 canónico: decodifica el contenido exacto', () => {

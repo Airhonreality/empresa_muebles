@@ -159,6 +159,16 @@ async function main() {
     pruebas += 1
     console.log('ok   5) origen único: el configurado y el r2.dev histórico se guardan; host ajeno rechazado')
 
+    // 6) Los planos son archivos como cualquier otro: un DWG de la carpeta de archivos se guarda y se lee igual.
+    const plano = urlArchivo(ORIGEN, '1736-cocina-planta.dwg')
+    await artefactoLeido(idAdjuntos)
+    const conPlano = await escribir('artefacto_actualizar', { artefactoId: idAdjuntos, archivosUrls: [plano] })
+    assert.equal(conPlano.ok, true, conPlano.texto)
+    assert.deepEqual((await filaArtefacto(idAdjuntos)).archivos, [plano])
+    assert.deepEqual((await artefactoLeido(idAdjuntos)).archivosUrls, [plano])
+    pruebas += 1
+    console.log('ok   6) un plano DWG de la carpeta de archivos se guarda y se lee igual')
+
     console.log(`artefacto-archivos: ${pruebas} pruebas pasaron (${arnes.sesiones()} tokens usados para no pasar el límite por minuto)`)
   } finally {
     if (origenAnterior === undefined) delete process.env.CF_R2_PUBLIC_DOMAIN

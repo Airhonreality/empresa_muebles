@@ -11,7 +11,7 @@ import { ConfiguracionInvalida, EntradaInvalida, NoAutenticado, NoAutorizado, No
 import { PERMISOS } from '../../auth/permisos'
 import type { SesionEmpleado } from '../../auth/session'
 import { LIMITE_BASE64_CARACTERES } from '../../archivos/subida'
-import { TODOS_LOS_PREFIJOS_R2, PREFIJO_PORTAFOLIO_FICHA } from '../../r2/prefijos'
+import { TODOS_LOS_PREFIJOS_R2, PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS, PREFIJO_PORTAFOLIO_FICHA } from '../../r2/prefijos'
 import { almacenR2 } from '../../r2/persistir'
 import { depsOpsProduccion } from '../composicion'
 
@@ -127,6 +127,48 @@ async function main(): Promise<void> {
       assert.ok((TODOS_LOS_PREFIJOS_R2 as readonly string[]).includes(destino.prefijo), `${clave}: la carpeta debe estar registrada en lib/r2/prefijos.ts`)
       assert.ok((PERMISOS as readonly string[]).includes(destino.permiso), `${clave}: el permiso debe existir`)
     }
+  })
+
+  await test('formatos por destino: imagen y PDF en todos; planos y oficina solo en la ficha de artefacto', async () => {
+    for (const [clave, destino] of Object.entries(DESTINOS_ARCHIVO)) {
+      const esArtefacto = clave === 'artefacto_archivo'
+      assert.equal(destino.formatos.includes('dwg'), esArtefacto, `${clave}: los planos DWG solo van en artefacto_archivo`)
+      assert.equal(destino.formatos.includes('zip'), esArtefacto, `${clave}: el ZIP solo va en artefacto_archivo`)
+      assert.ok(destino.formatos.includes('pdf') && destino.formatos.includes('jpeg'), `${clave}: imagen y PDF en todos los destinos`)
+    }
+  })
+
+  await test('planos de la ficha de artefacto: DWG, DXF, Word, Excel y ZIP se guardan con su extensión y su tipo', async () => {
+    const { llamadas, llamar } = preparar()
+    const dwg = Buffer.concat([Buffer.from('AC1015'), Buffer.from('plano-de-prueba')]).toString('base64')
+    const rDwg = await llamar({ destino: 'artefacto_archivo', nombre: 'Cocina planta.dwg', contenidoBase64: dwg })
+    assert.ok(rDwg.tipo === 'accion')
+    assert.equal((rDwg.salida as { tipo: string }).tipo, 'dwg')
+    assert.equal(llamadas[0].prefix, PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS)
+    assert.equal(llamadas[0].mime, 'application/octet-stream')
+    assert.equal(llamadas[0].fileName, 'Cocina_planta.dwg')
+    const zip = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0, 0, 0, 0, 0x61]).toString('base64')
+    const rDocx = await llamar({ destino: 'artefacto_archivo', nombre: 'ficha horno.docx', contenidoBase64: zip })
+    assert.ok(rDocx.tipo === 'accion')
+    assert.equal((rDocx.salida as { tipo: string }).tipo, 'docx')
+    assert.equal(llamadas[1].fileName, 'ficha_horno.docx')
+    assert.equal(llamadas[1].mime, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+    const ole = Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]), Buffer.alloc(8)]).toString('base64')
+    const rXls = await llamar({ destino: 'artefacto_archivo', nombre: 'lista.xls', contenidoBase64: ole })
+    assert.ok(rXls.tipo === 'accion')
+    assert.equal((rXls.salida as { tipo: string }).tipo, 'xls')
+    assert.equal(llamadas.length, 3)
+  })
+
+  await test('planos fuera de su destino, o con un nombre que no coincide con el ZIP: se rechazan y no se guarda nada', async () => {
+    const { llamadas, llamar } = preparar()
+    const dwg = Buffer.concat([Buffer.from('AC1015'), Buffer.from('x')]).toString('base64')
+    const zip = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0, 0, 0, 0]).toString('base64')
+    const porMensaje = (patron: RegExp) => (e: unknown) => e instanceof EntradaInvalida && patron.test((e as Error).message)
+    await assert.rejects(llamar({ destino: 'espacio_foto', nombre: 'plano.dwg', contenidoBase64: dwg }), porMensaje(/solo admite JPEG, PNG, WebP o PDF/))
+    await assert.rejects(llamar({ destino: 'producto_ficha_tecnica', nombre: 'paquete.zip', contenidoBase64: zip }), EntradaInvalida)
+    await assert.rejects(llamar({ destino: 'artefacto_archivo', nombre: 'ficha.pdf', contenidoBase64: zip }), porMensaje(/debe terminar en \.docx, \.xlsx, \.zip \(ahora termina en \.pdf\)/))
+    assert.equal(llamadas.length, 0)
   })
 
   await test('registro y producción: archivos.subir está en el registro, solo para el MCP, y producción usa el almacén R2', async () => {

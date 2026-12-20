@@ -1082,7 +1082,7 @@ const ENTRADA_ARTEFACTO_CREAR = z.strictObject({
   ubicacion: texto(200).optional(),
   descripcion: texto(1000).optional(),
   fotoUrls: esquemaFotosCampoMcp(SLOT_ARTEFACTO_FOTOS, PREFIJO_COTIZADOR_ARTEFACTO_FOTOS).describe('Fotos del artefacto: lista completa. Cada url viene de archivos.subir con destino artefacto_foto.'),
-  archivosUrls: esquemaArchivosCampoMcp(PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS).describe('Fichas técnicas y planos del artefacto: lista completa. Cada url viene de archivos.subir con destino artefacto_archivo (PDF, JPEG, PNG o WebP).'),
+  archivosUrls: esquemaArchivosCampoMcp(PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS).describe('Fichas técnicas y planos del artefacto: lista completa. Cada url viene de archivos.subir con destino artefacto_archivo (PDF, DWG, DXF, Word, Excel o ZIP).'),
   requiereVerificacion: z.boolean().optional(),
 })
 type EntradaArtefactoCrear = z.output<typeof ENTRADA_ARTEFACTO_CREAR>
@@ -1122,7 +1122,7 @@ export const fichaArtefactoCrear = definir({
 
 export const fichaArtefactoActualizar = definir({
   nombre: 'ficha.artefacto_actualizar',
-  descripcion: `Edita las medidas, el tipo, la ubicación o la descripción de un artefacto (artefactoId de ficha.consultar). Indica solo los campos a cambiar; null borra el campo. No cambia la categoría ni la verificación. Fotos y archivos: fotoUrls y archivosUrls son la lista completa que queda (reemplazan la anterior); para agregar uno, lee antes con ficha.consultar. Son URLs de archivos.subir (destinos artefacto_foto y artefacto_archivo). Por MCP los archivos son PDF, JPEG, PNG o WebP (archivos.subir); los planos DWG/DXF y los documentos Office o ZIP aún no se pueden subir por MCP. Requiere confirmación del empleado.`,
+  descripcion: `Edita las medidas, el tipo, la ubicación o la descripción de un artefacto (artefactoId de ficha.consultar). Indica solo los campos a cambiar; null borra el campo. No cambia la categoría ni la verificación. Fotos y archivos: fotoUrls y archivosUrls son la lista completa que queda (reemplazan la anterior); para agregar uno, lee antes con ficha.consultar. Son URLs de archivos.subir (destinos artefacto_foto y artefacto_archivo). Los archivos son fichas técnicas y planos: PDF, DWG, DXF, DOC, DOCX, XLS, XLSX o ZIP (y también imágenes); se suben con archivos.subir al destino artefacto_archivo. Requiere confirmación del empleado.`,
   dominio: 'ficha',
   tipo: 'escritura',
   permiso: 'proyectos:escribir',
