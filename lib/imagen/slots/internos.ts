@@ -18,6 +18,14 @@ export const SLOT_PORTAFOLIO_GALERIA = {
   atributosBase: { alt: true, pie: true },
 } satisfies SlotImagen
 
+/** Fotos de una persona del equipo (equipo.persona_crear y _actualizar). Sin tope propio: manda el del MCP. */
+export const SLOT_PERSONA_FOTOS = {
+  id: 'persona:fotos',
+  etiqueta: 'Fotos de la persona',
+  multiple: true,
+  atributosBase: { alt: true, pie: true },
+} satisfies SlotImagen
+
 export const SLOT_ENTREGA_FOTOS = {
   id: 'entrega:fotos',
   etiqueta: 'Fotos de entrega',

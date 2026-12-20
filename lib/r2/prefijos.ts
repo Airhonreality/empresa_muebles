@@ -98,6 +98,12 @@ export const PREFIJO_FINANZAS_COMPROBANTES = 'finanzas/comprobantes' as const
  */
 export const PREFIJO_GARANTIA_FOTO = 'garantia/fotos/' as const
 
+/**
+ * Fotos de una persona del equipo (equipo.persona_crear y equipo.persona_actualizar). Nuevo: la pantalla de personas no
+ * existe en el ERP, así que la carpeta no tiene objetos subidos por la pantalla.
+ */
+export const PREFIJO_PERSONA_FOTO = 'personas/fotos/' as const
+
 /** Prefijo por defecto del uploader de imágenes cuando el llamador no pasa uno. */
 export const PREFIJO_PORTAFOLIO_POR_DEFECTO = PREFIJO_PORTAFOLIO_FICHA
 
@@ -119,4 +125,5 @@ export const TODOS_LOS_PREFIJOS_R2 = [
   PREFIJO_CATALOGO_FICHA_TECNICA,
   PREFIJO_FINANZAS_COMPROBANTES,
   PREFIJO_GARANTIA_FOTO,
+  PREFIJO_PERSONA_FOTO,
 ] as const

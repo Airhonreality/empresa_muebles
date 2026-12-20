@@ -8,8 +8,9 @@ import { z } from 'zod'
 import { count, desc, eq } from 'drizzle-orm'
 import * as s from '@/lib/db/schema'
 import { esUrlDeCarpetaDeNuestroBucket, esUrlDelBucket } from '@/lib/r2/bucket'
-import { PREFIJO_PORTAFOLIO_FICHA } from '@/lib/r2/prefijos'
-import { SLOT_PORTAFOLIO_GALERIA } from '@/lib/imagen/slots/internos'
+import { PREFIJO_PERSONA_FOTO, PREFIJO_PORTAFOLIO_FICHA } from '@/lib/r2/prefijos'
+import { SLOT_PERSONA_FOTOS, SLOT_PORTAFOLIO_GALERIA } from '@/lib/imagen/slots/internos'
+import { fotosInternas } from '@/lib/imagen/interno'
 import { esquemaFotosCampoMcpSinRepetir } from '@/lib/validacion/imagen-mcp'
 import { leerImagenes } from '@/lib/imagen/persistencia'
 import { definir } from '../definir'
@@ -73,6 +74,9 @@ const datosPersona = {
   referencia2Nombre: texto(120).optional(),
   referencia2Relacion: texto(120).optional(),
   referencia2Telefono: texto(40).optional(),
+  fotos: esquemaFotosCampoMcpSinRepetir(SLOT_PERSONA_FOTOS, PREFIJO_PERSONA_FOTO).describe(
+    'Fotos de la persona, en orden. Cada url viene de archivos.subir con destino persona_foto; alt y pie son opcionales.',
+  ),
 }
 
 const etiquetaPersona = (p: { nombre: string; documento: string | null }) => (p.documento ? `${p.nombre} (${p.documento})` : p.nombre)
@@ -143,6 +147,7 @@ export const equipoPersonaConsultar = definir({
           { nombre: p.referencia1Nombre, relacion: p.referencia1Relacion, telefono: p.referencia1Telefono },
           { nombre: p.referencia2Nombre, relacion: p.referencia2Relacion, telefono: p.referencia2Telefono },
         ],
+        fotos: leerImagenes(p.fotos).map(({ url, alt, pie }) => ({ url, alt, pie })),
         roles: roles.get(p.id) ?? [],
       },
     }
@@ -163,7 +168,7 @@ export const equipoRolesListar = definir({
 
 export const equipoPersonaCrear = definir({
   nombre: 'equipo.persona_crear',
-  descripcion: `Da de alta una persona del equipo (nombre y, si hay, documento, contacto, dirección y referencias). El documento no puede repetir el de otra persona. Requiere confirmación. Antes, busca con equipo.personas_buscar: si ya existe, no la crees.`,
+  descripcion: `Da de alta una persona del equipo (nombre y, si hay, documento, contacto, dirección, referencias y fotos de archivos.subir con destino persona_foto). El documento no puede repetir el de otra persona. Requiere confirmación. Antes, busca con equipo.personas_buscar: si ya existe, no la crees.`,
   dominio: 'equipo',
   tipo: 'escritura',
   permiso: 'equipo:escribir',
@@ -175,7 +180,10 @@ export const equipoPersonaCrear = definir({
       const otra = await personaConDocumento(ctx.ex, e.documento)
       if (otra) throw new ErrorDuplicado(`Ya existe una persona con el documento ${e.documento}.`, otra)
     }
-    return { resumen: `Dar de alta a ${e.nombre}${e.documento ? ` (documento ${e.documento})` : ''}.`, payload: e }
+    return {
+      resumen: `Dar de alta a ${e.nombre}${e.documento ? ` (documento ${e.documento})` : ''}.`,
+      payload: e.fotos === undefined ? e : { ...e, fotos: fotosInternas(e.fotos) },
+    }
   },
   aplicar: async (payload, tx, ctx) => {
     const fila = await crearPersona(tx, payload as AltaPersona)
@@ -186,7 +194,7 @@ export const equipoPersonaCrear = definir({
 
 export const equipoPersonaActualizar = definir({
   nombre: 'equipo.persona_actualizar',
-  descripcion: `Cambia datos de una persona del equipo (nombre, documento, contacto, dirección o referencias). Indica solo lo que cambia. Requiere confirmación.`,
+  descripcion: `Cambia datos de una persona del equipo (nombre, documento, contacto, dirección, referencias o fotos). Indica solo lo que cambia. Las fotos, si se indican, reemplazan las anteriores (una lista vacía las quita). Requiere confirmación.`,
   dominio: 'equipo',
   tipo: 'escritura',
   permiso: 'equipo:escribir',
@@ -202,7 +210,8 @@ export const equipoPersonaActualizar = definir({
       const otra = await personaConDocumento(ctx.ex, cambios.documento, personaId)
       if (otra) throw new ErrorDuplicado(`Ya existe una persona con el documento ${cambios.documento}.`, otra)
     }
-    return { resumen: `Actualizar datos de ${actual.nombre}: ${Object.keys(cambios).join(', ')}.`, payload: { personaId, cambios } }
+    const normalizados = cambios.fotos === undefined ? cambios : { ...cambios, fotos: fotosInternas(cambios.fotos) }
+    return { resumen: `Actualizar datos de ${actual.nombre}: ${Object.keys(cambios).join(', ')}.`, payload: { personaId, cambios: normalizados } }
   },
   aplicar: async (payload, tx, ctx) => {
     const p = payload as { personaId: string; cambios: CambiosPersona }

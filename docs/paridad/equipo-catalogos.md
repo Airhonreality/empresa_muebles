@@ -19,13 +19,13 @@ acciones de plantillas de `core.ts` usan funciones compartidas (`lib/cotizador/p
 
 | Acción ERP (archivo:función) | Equivalente MCP | Estado | Nota |
 |---|---|---|---|
-| `lib/data/actions/f3.ts:crearPersonaAction` | `equipo.persona_crear` | cubierta | Documento único. Si ya existe, la propuesta lo rechaza y devuelve el id de la persona que lo usa. Fotos: pendiente. |
-| `f3.ts:actualizarPersonaAction` | `equipo.persona_actualizar` | cubierta | Pasar a un documento ajeno se rechaza; sin cambios también. Requiere buscar a la persona antes (procedencia). Fotos: pendiente. |
+| `lib/data/actions/f3.ts:crearPersonaAction` | `equipo.persona_crear` | cubierta | Documento único. Si ya existe, la propuesta lo rechaza y devuelve el id de la persona que lo usa. Fotos: el MCP las acepta (hasta 30, de archivos.subir con destino persona_foto) y las guarda con la misma normalización del ERP. |
+| `f3.ts:actualizarPersonaAction` | `equipo.persona_actualizar` | cubierta | Pasar a un documento ajeno se rechaza; sin cambios también. Requiere buscar a la persona antes (procedencia). Fotos: la lista enviada reemplaza la anterior; una lista vacía las quita. |
 | `f3.ts:desactivarPersonaAction` | `equipo.persona_desactivar` | cubierta | Baja lógica con revocación de todos sus roles activos. Desactivar dos veces se rechaza. |
 | `f3.ts:reactivarPersonaAction` | `equipo.persona_reactivar` | cubierta | Solo reactiva a la persona; no devuelve los roles revocados (igual que el ERP). Reactivar dos veces se rechaza. |
 | `f3.ts:asignarRolAction` | `equipo.rol_asignar` | parcial | El ERP acepta asignar a una persona desactivada y, si el rol ya está activo, devuelve el existente en silencio. El MCP rechaza ambos casos con un mensaje. |
 | `f3.ts:desasignarRolAction` | `equipo.rol_desasignar` | parcial | El MCP rechaza revocar un rol que no está activo; el ERP devuelve nulo en silencio. |
-| — (no hay acción de lectura de personas en `lib/data/actions/`) | `equipo.personas_buscar` · `equipo.persona_consultar` | cubierta | Nuevas para la IA. Buscar produce los ids que luego se usan para editar. |
+| — (no hay acción de lectura de personas en `lib/data/actions/`) | `equipo.personas_buscar` · `equipo.persona_consultar` | cubierta | Nuevas para la IA. Buscar produce los ids que luego se usan para editar. Consultar devuelve también las fotos. |
 | — | `equipo.roles_listar` | cubierta | Roles canónicos con su etiqueta. |
 
 ## Portafolio, testimonios y bitácora
@@ -96,7 +96,7 @@ Las pantallas `app/erp/(modern)/catalogo/page.tsx` y `app/erp/(modern)/cotizador
 ## Pendientes y límites
 
 1. **Funciones sin pantalla.** Nada en `app/` ni `components/` llama a las acciones de personas y roles (`f3.ts`). Portafolio, testimonios y atributos técnicos tienen hooks en `lib/data/queries/usePortafolioQueries.ts`, pero ninguna pantalla los usa. El MCP los expone igual.
-2. **Fotos y galerías.** El MCP sube archivos con `archivos.subir` (JPEG, PNG, WebP o PDF; máximo 3 MB) y devuelve la URL. Quedan fuera las fotos de personas (ninguna operación recibe la foto). La galería del portafolio sí la reciben las operaciones de alta y edición (`marketing.portafolio_crear` y `marketing.portafolio_actualizar`). Ver `catalogo-clientes.md`.
+2. **Fotos y galerías.** El MCP sube archivos con `archivos.subir` (JPEG, PNG, WebP o PDF; máximo 3 MB) y devuelve la URL. Las fotos de personas las reciben las operaciones de alta y edición (`equipo.persona_crear` y `equipo.persona_actualizar`, destino `persona_foto`). La galería del portafolio sí la reciben las operaciones de alta y edición (`marketing.portafolio_crear` y `marketing.portafolio_actualizar`). Ver `catalogo-clientes.md`.
 3. **Bitácora.** El ERP solo crea y lee. El MCP lista y crea. Editar, publicar y borrar artículos no existe en ninguno de los dos (pendiente).
 4. **Reglas duplicadas en plantillas.** `core.ts` conserva su propia lógica de plantillas. Las reglas nuevas viven en `lib/modules/catalogo/plantillas.ts`. Delegar `core.ts` queda pendiente porque ese archivo lo edita otro agente.
 5. **Procedencia.** Tras crear un registro, la IA debe buscarlo antes de editarlo (vigencia de 60 minutos). La prueba lo comprueba.

@@ -11,6 +11,7 @@ import {
   PREFIJO_CATALOGO_ACABADO_FOTO,
   PREFIJO_CATALOGO_FICHA_TECNICA,
   PREFIJO_GARANTIA_FOTO,
+  PREFIJO_PERSONA_FOTO,
   PREFIJO_CATALOGO_PRODUCTO_IMAGEN,
   PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS,
   PREFIJO_COTIZADOR_ARTEFACTO_FOTOS,
@@ -62,6 +63,7 @@ export const DESTINOS_ARCHIVO = {
   render_imagen: { prefijo: PREFIJO_PORTAFOLIO_RENDERS, permiso: 'marketing:escribir', uso: 'render conceptual de la galería del portafolio', formatos: FORMATOS_BASE },
   comprobante_financiero: { prefijo: PREFIJO_FINANZAS_COMPROBANTES, permiso: 'finanzas:escribir', uso: 'soporte o comprobante de un movimiento financiero', formatos: FORMATOS_BASE },
   garantia_foto: { prefijo: PREFIJO_GARANTIA_FOTO, permiso: 'garantia:escribir', uso: 'foto de un caso de garantía', formatos: FORMATOS_BASE },
+  persona_foto: { prefijo: PREFIJO_PERSONA_FOTO, permiso: 'equipo:escribir', uso: 'foto de una persona del equipo', formatos: FORMATOS_BASE },
 } as const satisfies Record<string, DestinoArchivo>
 
 export type ClaveDestino = keyof typeof DESTINOS_ARCHIVO
