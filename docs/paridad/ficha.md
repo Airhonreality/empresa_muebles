@@ -1,0 +1,178 @@
+# Paridad: ficha del proyecto y cotizador (área FICHA)
+
+Orden del Supervisor (2026-12-19): todo lo que un humano hace en la ficha de una cotización lo puede hacer la IA por MCP, con las mismas reglas del ERP. Este documento dice qué operación MCP cubre cada acción del ERP, qué queda fuera y por qué.
+
+Código: `lib/ops/entidades/ficha.ts` (`OPERACIONES_FICHA`, `DOMINIO_FICHA`). Reglas compartidas con el ERP: `lib/cotizador/*`. Prueba: `lib/ops/__pruebas__/ficha.integracion.ts`.
+
+**Estado (2026-12-19):** 31 operaciones. Queda fuera de la ficha una sola acción: `eliminarProyectoAction` (borrar una cotización real es una decisión del Supervisor; ver la tabla "Estado de las acciones que la matriz lee"). El hallazgo del adaptador MCP que recortaba las lecturas en silencio quedó corregido en esta entrega (ver "Hallazgos fuera de esta área", punto 1).
+
+## Cómo la IA usa el área
+
+1. `ficha.consultar` con el `cotizacionId` devuelve la ficha (datos, cliente, parámetros, condiciones, espacios con jornadas, artefactos y acabados, grupos, ítems, documentos y totales con mano de obra). Sus ids quedan vigentes 60 minutos para las escrituras. **Atención:** en cotizaciones grandes el adaptador MCP recorta las listas (ver Hallazgos, punto 1).
+2. Cada escritura se propone con `ejecutar` y se aplica con `propuestas.confirmar`. La propuesta valida todo lo que puede validar sin escribir (reglas del ERP, existencia, procedencia) y devuelve un resumen legible.
+3. Los ids nuevos (un espacio recién creado, un ítem nuevo) no se usan directamente: se vuelve a leer la ficha con `ficha.consultar`, que los deja vigentes.
+
+## Operaciones (31)
+
+Todas en el dominio `ficha`, disponibles en `mcp` y `chat`.
+
+| Operación | Tipo | Permiso | Consume | Produce |
+|---|---|---|---|---|
+| `ficha.consultar` | lectura | `cotizador:leer` | — | cotizaciones, clientes, espacios, grupos, items, productos, artefactos, acabados, documentos |
+| `ficha.crear` | escritura | `proyectos:escribir` | — | — |
+| `ficha.datos_actualizar` | escritura | `proyectos:escribir` | cotizaciones | — |
+| `ficha.cliente_asignar` | escritura | `proyectos:escribir` | cotizaciones, clientes | — |
+| `ficha.verificador_fijar` | escritura | `proyectos:escribir` | cotizaciones, personas | solo un comercial activo |
+| `ficha.parametros_financieros_actualizar` | escritura | `finanzas:escribir` | cotizaciones | — |
+| `ficha.condiciones_guardar` | escritura | `cotizador:escribir` | cotizaciones | — |
+| `ficha.jornadas_fijar` | escritura | `proyectos:escribir` | espacios | — |
+| `ficha.espacio_crear` | escritura | `proyectos:escribir` | cotizaciones | — |
+| `ficha.espacio_actualizar` | escritura | `proyectos:escribir` | espacios | — |
+| `ficha.variante_activar` | escritura | `proyectos:escribir` | espacios | — |
+| `ficha.espacio_eliminar` | escritura | `proyectos:escribir` | espacios | — |
+| `ficha.espacio_duplicar` | escritura | `proyectos:escribir` | espacios | — |
+| `ficha.espacio_acabados_fijar` | escritura | `proyectos:escribir` | espacios, acabados | — |
+| `ficha.espacio_desde_plantilla` | escritura | `cotizador:escribir` | plantillas, cotizaciones | — |
+| `ficha.espacio_guardar_plantilla` | escritura | `catalogo:escribir` | espacios | — |
+| `ficha.artefacto_crear` | escritura | `proyectos:escribir` | espacios | — |
+| `ficha.artefacto_actualizar` | escritura | `proyectos:escribir` | artefactos | — |
+| `ficha.item_agregar` | escritura | `proyectos:escribir` | espacios, productos | — |
+| `ficha.item_actualizar` | escritura | `proyectos:escribir` | items | — |
+| `ficha.item_eliminar` | escritura | `proyectos:escribir` | items | — |
+| `ficha.item_mover_a_grupo` | escritura | `proyectos:escribir` | items, grupos | — |
+| `ficha.grupo_crear` | escritura | `proyectos:escribir` | espacios | — |
+| `ficha.subgrupo_crear` | escritura | `proyectos:escribir` | grupos | — |
+| `ficha.grupo_actualizar` | escritura | `proyectos:escribir` | grupos | — |
+| `ficha.grupo_eliminar` | escritura | `proyectos:escribir` | grupos | — |
+| `ficha.grupo_duplicar` | escritura | `proyectos:escribir` | grupos | — |
+| `ficha.grupo_descripcion_consultar` | lectura | `proyectos:leer` | — | — |
+| `ficha.grupo_descripcion_actualizar` | escritura | `proyectos:escribir` | grupos | — |
+| `ficha.documento_crear` | escritura | `proyectos:escribir` | cotizaciones | — |
+| `ficha.documento_eliminar` | escritura | `proyectos:escribir` | documentos | — |
+
+`ficha.crear` tiene `reintentaCodigoRepetido: true`: si al aplicar choca el código único (error `23505`), la escritura vuelve a intentarlo con el siguiente número, así dos altas seguidas no fallan (`lib/ops/escrituras.ts`).
+
+## Reglas compartidas (una sola ruta para ERP y MCP)
+
+Las Server Actions de `lib/data/actions/core.ts`, `condiciones-comerciales.ts` y `f7-tienda.ts` delegan en estas funciones, sin cambiar su lógica:
+
+| Módulo | Qué contiene |
+|---|---|
+| `lib/cotizador/espacios.ts` | crear, editar, jornadas, activar variante, duplicar y eliminar espacio (con la regla de BOM y módulos) |
+| `lib/cotizador/items.ts` | crear, editar y eliminar ítem (anulado si hay contrato o BOM, borrado en borrador) |
+| `lib/cotizador/grupos.ts` | crear, editar, eliminar y duplicar grupo (la copia lleva "(copia)", ítems nuevos y la descripción) |
+| `lib/cotizador/acabados.ts` | acabados de un espacio: reemplazo completo, en orden |
+| `lib/cotizador/artefactos.ts` | crear y editar artefacto del espacio (sin fotos ni archivos) |
+| `lib/cotizador/descripcion-grupo.ts` | descripción de un grupo: leer y escribir (sin fotos) |
+| `lib/cotizador/documentos.ts` | documento del proyecto con enlaces ya subidos, y su borrado |
+| `lib/cotizador/plantillas-espacio.ts` | guardar un espacio como plantilla y materializar una plantilla en la cotización |
+| `lib/cotizador/plantilla-items.ts`, `plantilla-nombre.ts` | reglas de ítems de plantilla y de nombre único (existentes; las usa el área de catálogos) |
+| `lib/cotizador/proyectos.ts` | valores de una cotización nueva y edición de datos maestros (lista blanca de campos) |
+| `lib/cotizador/parametros-financieros.ts` | IVA, garantía, costos, imprevistos, descuento (no supera el subtotal) y ajuste, con auditoría |
+| `lib/cotizador/condiciones.ts` | condiciones comerciales (la regla de abonos que suman 100 es la de `lib/propuesta`) |
+| `lib/cotizador/subtotal-conceptos.ts` | subtotal de conceptos para validar el descuento (incluye mano de obra) |
+| `lib/cotizador/fotos.ts` | normalización de fotos guardadas |
+| `lib/cotizador/conexion.ts` | tipo de conexión (base o transacción) |
+
+## Paridad ERP → MCP
+
+Referencias: líneas de `lib/data/actions/core.ts` (y `condiciones-comerciales.ts`, `f7-tienda.ts`) a 2026-12-19; pueden moverse si otras áreas editan esos archivos.
+
+| Acción del ERP | Qué hace | Cobertura por MCP |
+|---|---|---|
+| `crearProyectoAction` (core.ts:191) | crea una cotización vacía | `ficha.crear` |
+| `actualizarProyectoAction` (core.ts:184) | datos maestros y cliente | `ficha.datos_actualizar`, `ficha.cliente_asignar` |
+| `actualizarParametrosFinancierosAction` (core.ts:158) | IVA, garantía, costos, imprevistos, descuento, ajuste | `ficha.parametros_financieros_actualizar` |
+| `guardarCondicionesComercialesAction` (condiciones-comerciales.ts:22) | garantía, entrega y abonos | `ficha.condiciones_guardar` |
+| `obtenerParametrosCondicionesAction` (condiciones-comerciales.ts:33) | lectura de condiciones | `ficha.consultar` (incluye `condicionesComerciales`) |
+| `crearEspacioAction` (core.ts:278) | agrega un espacio | `ficha.espacio_crear` |
+| `actualizarJornadasAction` (core.ts:282) | jornadas de mano de obra por espacio | `ficha.jornadas_fijar` |
+| `actualizarEspacioAction` (core.ts:289) | nombre, variante, tipo, descripción, visibilidad | `ficha.espacio_actualizar` (sin fotos) |
+| `duplicarEspacioAction` (core.ts:296) | duplica espacio o variante | `ficha.espacio_duplicar` |
+| `marcarActivaEspacioAction` (core.ts:300) | activa la variante del espacio | `ficha.variante_activar` |
+| `eliminarEspacioAction` (core.ts:386) | elimina espacio con sus ítems | `ficha.espacio_eliminar` |
+| `crearItemAction` (core.ts:304) | agrega un producto a un espacio | `ficha.item_agregar` (precio del catálogo) |
+| `actualizarItemAction` (core.ts:308) | cantidad, comentario, nombre, referencial | `ficha.item_actualizar` (sin precio) |
+| `eliminarItemAction` (core.ts:315) | quita un ítem | `ficha.item_eliminar` |
+| `crearGrupoItemAction` (core.ts:323) | grupo de ítems | `ficha.grupo_crear`, `ficha.subgrupo_crear` |
+| `actualizarGrupoItemAction` (core.ts:327) | nombre, orden, jornadas del grupo | `ficha.grupo_actualizar` |
+| `eliminarGrupoItemAction` (core.ts:340) | elimina grupo (no si tiene subgrupos) | `ficha.grupo_eliminar` |
+| mover un ítem a un grupo (en la ficha) | cambia el grupo del ítem | `ficha.item_mover_a_grupo` |
+| `duplicarGrupoAction` (core.ts:349) | copia un grupo con sus ítems y su descripción | `ficha.grupo_duplicar` |
+| `reemplazarAcabadosEspacioAction` (core.ts:364) | acabados del espacio, con su uso | `ficha.espacio_acabados_fijar` (solo acabados que devolvió `tienda.acabados_listar`; lista vacía quita todos) |
+| `crearArtefactoAction` (core.ts:390) | artefacto del espacio (determinante, electrodoméstico, bloqueante, obra civil, servicio de tercero) | `ficha.artefacto_crear` — parcial: sin fotos ni archivos |
+| `actualizarArtefactoAction` (core.ts:395) | edita un artefacto | `ficha.artefacto_actualizar` — parcial: sin fotos ni archivos |
+| `obtenerContenedorDescriptivoGrupoAction` (core.ts:544) | descripción de un grupo | `ficha.grupo_descripcion_consultar` — parcial: sin fotos |
+| `actualizarContenedorDescriptivoGrupoAction` (core.ts:551) | descripción y fotos de un grupo | `ficha.grupo_descripcion_actualizar` — parcial: sin fotos |
+| `crearDocumentoProyectoAction` (f7-tienda.ts:13) | documento del proyecto (enlace) | `ficha.documento_crear` — parcial: solo enlaces ya subidos, no archivos |
+| `eliminarDocumentoProyectoAction` (f7-tienda.ts:18) | quita un documento del proyecto | `ficha.documento_eliminar` |
+| `materializarPlantillaAction` (core.ts:846) | crea espacios desde una plantilla en la cotización | `ficha.espacio_desde_plantilla` |
+| `guardarEspacioComoPlantillaAction` (core.ts:836) | espacio → plantilla | `ficha.espacio_guardar_plantilla` |
+| `actualizarVerificadorAction` (core.ts:170) | verificador de la cotización (comercial activo) | `ficha.verificador_fijar` (personaId de `equipo.personas_buscar`); regla en `fijarVerificadorEn` |
+| `eliminarProyectoAction` (core.ts:58) | borra una cotización | **pendiente**: destructiva; decisión del Supervisor (`qa.cotizacion_borrar` solo borra datos `QA-IA-`) |
+| Subida de fotos (R2) en espacios, ítems, grupos, artefactos y documentos | imágenes | **no expuesto**: la subida es binaria; requiere diseñar una URL firmada para la IA |
+| Jornadas por ítem (`items_variante.jornadas*`) | jornadas por línea | **no expuesto**: no hay operación; si suman a la mano de obra no se verificó en esta entrega |
+
+Acciones de la ficha que cubren otras áreas (no se duplican aquí):
+
+| Acción | Operación MCP |
+|---|---|
+| `actualizarEstadoProyectoAction` (core.ts:51) | `seguimiento.estado_cambiar` |
+| `crearNotaReunionAction` (core.ts:517) | `seguimiento.nota_crear` |
+| `crearClienteAction` / `actualizarClienteAction` (core.ts:239, 260) | `clientes.crear`, `clientes.editar` |
+| `actualizarParametroAction` (core.ts:478) | `parametros.fijar` |
+| plantillas de espacio, grupo e ítem | área de equipo y catálogos (`equipo-catalogos.md`) |
+
+## Decisiones tomadas (para el Supervisor)
+
+- **Eliminar un espacio con contrato:** el ERP no lo bloquea (ni la acción ni la mutación de la pantalla). La operación MCP replica esa paridad. Recomendación: que el resumen advierta y que el servidor lo bloquee; es un cambio de regla de negocio, así que no lo cambié.
+- **IVA fuera de 0–100:** el ERP lo recortaba en silencio. La operación MCP lo rechaza al proponer, para que la IA no crea que aplicó un valor distinto.
+- **Abonos que no suman 100:** se rechazan al proponer (la regla está en `lib/propuesta/condiciones-comerciales.ts`), no al confirmar.
+- **Precio de un ítem:** siempre el del catálogo, al proponer y al aplicar. La operación no acepta un precio enviado.
+- **Ids nuevos:** no se usan sin volver a leer la ficha (la procedencia solo la da una lectura).
+- **Fotos y archivos (binario) no pasan por MCP:** en artefactos, descripción de grupo y documentos. La IA trabaja con datos y con enlaces ya subidos. Si el Supervisor quiere subidas desde la IA, hay que diseñar una URL firmada.
+- **Verificación de artefactos:** `validadoPor` y `validadoEn` no se exponen. Un artefacto nuevo nace con `requiereVerificacion: true` (el ERP usa el mismo valor por defecto) y lo valida una persona en el ERP.
+- **Documentos en R2:** el MCP acepta solo URLs del bucket de la tienda (`esUrlPermitida`). Es más estricto que el ERP a propósito; ver hallazgo 2.
+- **Documentos en Drive:** exactamente un enlace por documento.
+- **Acabados:** `descripcionUso` es obligatorio. El mismo acabado puede aparecer dos veces en un espacio: la base no lo impide y es el comportamiento del ERP.
+- **Descripción de grupo:** un texto vacío se guarda como vacío (null), como en el ERP.
+- **Plantillas:** guardar un espacio como plantilla exige `catalogo:escribir` (permiso del ERP); materializar exige `cotizador:escribir`. El nombre de la plantilla es único, como en el ERP. Materializar crea una variante por cada una de la plantilla y deja activa la de referencia.
+
+## Estado de las acciones que la matriz lee
+
+Esta tabla es la que `scripts/paridad-matriz.ts` lee para el estado de cada acción (ver `MATRIZ.md`).
+
+| Acción ERP | Archivo | Estado | Equivalente MCP | Motivo |
+|---|---|---|---|---|
+| `actualizarVerificadorAction` | core.ts | cubierta | `ficha.verificador_fijar` | Regla D3/I-035 en un solo lugar (`fijarVerificadorEn`, `lib/cotizador/proyectos.ts`). Prueba: bloque 16 de `ficha.integracion.ts`. |
+| `eliminarProyectoAction` | core.ts | pendiente | `qa.cotizacion_borrar` (solo datos `QA-IA-`) | Borra cualquier cotización; la IA no lo hace hasta que el Supervisor decida la regla. |
+
+## Hallazgos fuera de esta área
+
+1. **El adaptador MCP recortaba las lecturas en silencio (resuelto en esta entrega).** `lib/ops/adaptadores/comun.ts` usa ahora `acotarSalida` (`lib/ops/limites.ts`) con un presupuesto por superficie:
+   - MCP: 60.000 caracteres y 500 elementos por lista (≈20.000 tokens, por debajo del tope por defecto de 25.000 tokens por respuesta de herramienta del cliente de Claude Code; ese tope es mi conocimiento del cliente, no lo comprobé aquí).
+   - Chat: 8.000 caracteres y 20 elementos por lista (el mismo límite; cambia la forma del recorte).
+   - Siempre JSON válido. Lo que no cabe queda anotado en `_recortes` con `total` y `mostrados`; nada se corta en silencio. Si ni recortando cabe, devuelve `_truncado` con el motivo.
+   - Medido: 25 ítems de ficha ocupan 8.913 caracteres por MCP (≈356 por ítem), así que caben unos 165 ítems por respuesta. Una cotización mayor llega con `_recortes`, pero **no hay paginación**: la IA no puede pedir la página siguiente. Pendiente.
+   - Pruebas: `lib/ops/__pruebas__/limites-salida.test.ts` (9 bloques) y la sección 15 de `ficha.integracion.ts` (25 ítems completos por MCP; el chat recibe 20 anotados con total 25).
+2. **`fotosInternas` no aplica la lista blanca de R2** (`lib/imagen/interno.ts`). Llama a `sanitizarUrlsFotos` con `permitirExternas: true` (el valor por defecto), así que el ERP acepta URLs externas en fotos de espacios, ítems y grupos, aunque el comentario diga lo contrario. Es anterior a esta entrega. El MCP de documentos sí exige el bucket.
+3. **Código de cotización:** `AGENTS.md` dice `COT-AAAA-MM-DD-NN`; el generador real (`lib/data/codigos-cotizacion.ts`) produce tres dígitos (`COT-2026-12-19-001`). La prueba y la operación usan el formato real. Corregir `AGENTS.md` es decisión del Supervisor.
+4. **Cotizaciones por MCP sin mano de obra:** `cotizacion.crear_completa` no fija jornadas, así que la mano de obra queda en cero hasta que se llame `ficha.jornadas_fijar`.
+5. **Procedencia `productos`:** el extractor sirve también para `ficha.item_agregar` (una sola línea), además de la cotización completa.
+6. **Imports sin uso en `core.ts`:** al delegar, quedaron importaciones huérfanas (`leerImagenes`, `sanitizarGuardadas`, `urlsDe`, esquemas de espacio, ítem, jornadas y parámetros, entre otras). Se retiraron en esta entrega; no cambió ninguna acción. La acción de cambio de estado usa `cambiarEstadoProyectoEn` (`lib/data/cambio-estado-proyecto.ts`), que es de otra área.
+
+## Verificación (2026-12-19)
+
+| Qué | Resultado |
+|---|---|
+| Prueba de la ficha (`lib/ops/__pruebas__/ficha.integracion.ts`) | 19 líneas `ok` (contrato de 31 operaciones; salida grande por MCP y verificador de la cotización; lectura; mano de obra; parámetros; datos y cliente; condiciones; espacios; BOM; ítems; grupos; crear; grupos duplicar y descripción; acabados; artefactos; documentos; plantillas). `EXIT=0` sobre el código final. Postgres 18 efímero, contenedor eliminado |
+| Pruebas de integración que ejercitan las acciones delegadas | `materializar-plantilla` (EXIT=0), `reglas-cotizador` (41 reglas, EXIT=0), `n1-redondeo` (EXIT=0), `reglas-catalogo-publico` (12 reglas, EXIT=0), `paridad-clientes-productos` (16 casos, EXIT=0). Cada una en su contenedor efímero |
+| `npx tsc --noEmit` (árbol completo, después de la última edición) | EXIT=0, 0 errores |
+| ESLint de los 11 archivos tocados (incluido `core.ts`) | 0 errores, 0 avisos |
+| Batería completa del repo (2026-12-19): integración y unitarias | 50 de 50 integración y 81 de 81 unitarias con EXIT=0; la prueba de totales volvió a correr sola tras añadir la sección de tarifas (6 líneas `ok`, EXIT=0). Los cuatro de `lib/auth` necesitan `SESSION_SECRET` en el entorno: se les pasó un valor de prueba solo en la orden, no en ningún archivo |
+
+No verificado:
+
+- La pantalla de la ficha en el ERP (navegador): no se tocó la interfaz; las pruebas son por MCP contra Postgres efímero.
+- Cotizaciones de más de unos 165 ítems por MCP: superan el presupuesto y llegan con `_recortes`. No hay paginación todavía (hallazgo 1).
+- Producción: las pruebas de integración de la ficha no escriben en producción (Postgres efímero). Las escrituras de producción conocidas de hoy son el lote QA `QA-IA-20261219`, hecho con el MCP (ver `docs/mision_agencia_ia.md`).
