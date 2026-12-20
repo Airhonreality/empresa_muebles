@@ -157,6 +157,27 @@ async function main() {
     assert.equal(ts.total, esperado.subtotal, 'sin IVA: el total es el subtotal')
     console.log('ok   sin IVA: total = subtotal = 659000 e IVA = 0')
 
+    // ── 4) tarifas de mano de obra ────────────────────────────────────────────
+    // (a) Un valor guardado que no se puede leer: la tarifa queda en 0 y el aviso viaja en totales.tarifasErrores.
+    // Un número negativo sí cabe en la base (la restricción de tabla solo exige una columna de valor por tipo).
+    await raw`UPDATE parametros SET valor_numeric = -100 WHERE clave = 'valor_hora_carpintero'`
+    const conAviso = (await llamar('consultar', { id: SEMBRADO.proyecto })).totales as Record<string, unknown>
+    const erroresAviso = conAviso.tarifasErrores as string[]
+    assert.ok(
+      erroresAviso.includes('Tarifa Carpintero: no se aceptan montos negativos'),
+      `tarifa inválida: aviso en tarifasErrores (${JSON.stringify(erroresAviso)})`,
+    )
+    assert.equal((conAviso.manoObra as Record<string, string>).ensamblaje, '0', 'tarifa inválida: mano de obra de ensamblaje en 0')
+    console.log('ok   tarifa guardada inválida: aviso en tarifasErrores y ensamblaje en 0')
+
+    // (b) Sin fila de tarifa: hoy cae al valor por defecto del código ('0') y NO hay aviso. Se fija a propósito:
+    // si el Supervisor decide que una tarifa faltante sea error, esta prueba debe cambiar con esa decisión.
+    await raw`DELETE FROM parametros WHERE clave = 'valor_hora_carpintero'`
+    const sinFila = (await llamar('consultar', { id: SEMBRADO.proyecto })).totales as Record<string, unknown>
+    assert.deepEqual(sinFila.tarifasErrores, [], 'sin fila: no hay aviso (comportamiento actual)')
+    assert.equal((sinFila.manoObra as Record<string, string>).ensamblaje, '0', 'sin fila: la tarifa por defecto es 0')
+    console.log('ok   sin fila de tarifa: ensamblaje en 0 y sin aviso (comportamiento actual, decisión pendiente)')
+
     await cliente.close().catch(() => {})
     console.log('cotizacion-totales: completo')
   } finally {
