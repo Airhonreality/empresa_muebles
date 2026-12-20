@@ -17,7 +17,7 @@ import { definir } from '../definir'
 import type { Ejecutor } from '../repositorio'
 import { ConflictoEstado, EntradaInvalida, NoEncontrado } from '../errores'
 import { esquemaLimite, limiteDe } from '../limites'
-import { esquemaFotosCampoMcp } from '@/lib/validacion/imagen-mcp'
+import { esquemaFotosCampoMcpSinRepetir } from '@/lib/validacion/imagen-mcp'
 import { SLOT_GARANTIA_FOTOS } from '@/lib/imagen/slots/internos'
 import { galeriaAGuardar } from '@/lib/imagen/galerias'
 import { leerImagenes } from '@/lib/imagen/persistencia'
@@ -151,13 +151,7 @@ const esquemaReportar = z.object({
   descripcion: texto('descripcion', 2000),
   moduloId: identificador('moduloId').optional(),
   clienteId: identificador('clienteId').optional(),
-  fotos: esquemaFotosCampoMcp(SLOT_GARANTIA_FOTOS, PREFIJO_GARANTIA_FOTO)
-    .superRefine((lista, ctx) => {
-      // Sin repetir: la galería guardaría una sola copia sin avisar, y lo enviado tiene que ser lo que queda guardado.
-      if (lista && new Set(lista.map((f) => f.url)).size !== lista.length) {
-        ctx.addIssue({ code: 'custom', message: 'Una misma foto no puede repetirse en el caso.' })
-      }
-    })
+  fotos: esquemaFotosCampoMcpSinRepetir(SLOT_GARANTIA_FOTOS, PREFIJO_GARANTIA_FOTO)
     .describe('Hasta 5 fotos del caso. Cada url viene de archivos.subir con destino garantia_foto; alt y pie son opcionales.'),
 })
 

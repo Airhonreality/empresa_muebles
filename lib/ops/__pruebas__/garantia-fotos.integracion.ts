@@ -99,7 +99,7 @@ async function main() {
 
     // 3) Rechazos: la tabla queda igual en cada caso.
     await rechazado(Array.from({ length: 6 }, (_, i) => ({ url: ruta(ORIGEN, GARANTIA, `6${i}-foto.webp`) })), 'Máximo 5 fotos por campo.')
-    await rechazado([principal, principal], 'Una misma foto no puede repetirse en el caso.')
+    await rechazado([principal, principal], 'Una misma foto no puede repetirse en la lista.')
     await rechazado([{ url: ruta(ORIGEN, PREFIJO_CATALOGO_PRODUCTO_IMAGEN, '7001-ajena.webp') }], 'con el destino de este campo')
     await rechazado([{ url: ruta(ORIGEN, GARANTIA, 'anidada/7002.webp') }], 'con el destino de este campo')
     await rechazado([{ url: `https://otro.example/${GARANTIA}7003.webp` }], 'con el destino de este campo')

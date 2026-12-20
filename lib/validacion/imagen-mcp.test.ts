@@ -11,7 +11,7 @@ import {
 } from '../r2/prefijos'
 import { SLOT_ESPACIO_FOTOS } from '../imagen/slots/cotizador'
 import { SLOT_ARTEFACTO_FOTOS, SLOT_GARANTIA_FOTOS } from '../imagen/slots/internos'
-import { esquemaArchivosCampoMcp, esquemaFotoMcp, esquemaFotosCampoMcp, motivoValorCampo, MAX_FOTOS_MCP } from './imagen-mcp'
+import { esquemaArchivosCampoMcp, esquemaFotoMcp, esquemaFotosCampoMcp, esquemaFotosCampoMcpSinRepetir, motivoValorCampo, MAX_FOTOS_MCP } from './imagen-mcp'
 
 const BUCKET = R2_PUBLIC_DOMAIN
 const FOTO_OK = `${BUCKET}/${PREFIJO_COTIZADOR_ESPACIO_FOTOS}/1734-foto.webp`
@@ -177,6 +177,16 @@ async function main() {
       const seis = lista.safeParse(Array.from({ length: 6 }, (_, i) => foto(i)))
       assert.equal(seis.success, false)
       assert.match(seis.error?.issues[0]?.message ?? '', /Máximo 5 fotos por campo/)
+    })
+
+    ok('una misma foto no puede repetirse en la lista; dos fotos distintas sí', () => {
+      const lista = esquemaFotosCampoMcpSinRepetir(SLOT_GARANTIA_FOTOS, PREFIJO_GARANTIA_FOTO)
+      const a = { url: `${BUCKET}/${PREFIJO_GARANTIA_FOTO}1-a.webp` }
+      const b = { url: `${BUCKET}/${PREFIJO_GARANTIA_FOTO}2-b.webp` }
+      assert.equal(lista.safeParse([a, b]).success, true)
+      const repetida = lista.safeParse([a, a])
+      assert.equal(repetida.success, false)
+      assert.match(repetida.error?.issues[0]?.message ?? '', /no puede repetirse en la lista/)
     })
   } finally {
     if (antes === undefined) delete process.env.CF_R2_PUBLIC_DOMAIN

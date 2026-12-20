@@ -61,6 +61,15 @@ export function esquemaFotosCampoMcp(slot: SlotImagen, carpeta: string) {
   return z.array(esquemaFotoMcp(slot, carpeta)).max(tope, `Máximo ${tope} fotos por campo.`).optional()
 }
 
+/** Lo mismo que esquemaFotosCampoMcp, y además una misma url no puede repetirse: la galería guardaría una sola copia sin avisar. */
+export function esquemaFotosCampoMcpSinRepetir(slot: SlotImagen, carpeta: string) {
+  return esquemaFotosCampoMcp(slot, carpeta).superRefine((lista, ctx) => {
+    if (lista && new Set(lista.map((f) => f.url)).size !== lista.length) {
+      ctx.addIssue({ code: 'custom', message: 'Una misma foto no puede repetirse en la lista.' })
+    }
+  })
+}
+
 /**
  * Lista de archivos de un campo (fichas técnicas, planos): URLs de la carpeta del campo, sin repetir.
  * Además de la regla de carpeta, cada URL tiene que pasar el mismo filtro que el ERP usa al guardar

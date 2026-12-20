@@ -7,7 +7,11 @@
 import { z } from 'zod'
 import { count, desc, eq } from 'drizzle-orm'
 import * as s from '@/lib/db/schema'
-import { esUrlDelBucket } from '@/lib/r2/bucket'
+import { esUrlDeCarpetaDeNuestroBucket, esUrlDelBucket } from '@/lib/r2/bucket'
+import { PREFIJO_PORTAFOLIO_FICHA } from '@/lib/r2/prefijos'
+import { SLOT_PORTAFOLIO_GALERIA } from '@/lib/imagen/slots/internos'
+import { esquemaFotosCampoMcpSinRepetir } from '@/lib/validacion/imagen-mcp'
+import { leerImagenes } from '@/lib/imagen/persistencia'
 import { definir } from '../definir'
 import { buscarEnLista } from '../busqueda'
 import { limiteDe } from '../limites'
@@ -339,6 +343,8 @@ const proyectarPortafolio = (f: typeof s.portafolio.$inferSelect) => ({
   precioReferencial: f.precioReferencial,
   proyectoId: f.proyectoId,
   espacioVarianteId: f.espacioVarianteId,
+  imagenPortafolioUrl: f.imagenPortafolioUrl,
+  galeria: leerImagenes(f.galeriaPortafolioUrl).map(({ url, alt, pie }) => ({ url, alt, pie })),
 })
 
 export const portafolioListar = definir({
@@ -359,9 +365,15 @@ export const portafolioListar = definir({
   },
 })
 
+/** Portada de una entrada: una foto ya subida con archivos.subir (destino portafolio_imagen). No se aceptan URLs de fuera: la web pública la muestra tal cual. */
+const esquemaPortada = z.url('La imagen debe ser una URL').max(500).refine(
+  (u) => esUrlDeCarpetaDeNuestroBucket(u, PREFIJO_PORTAFOLIO_FICHA),
+  'La portada debe ser una foto ya subida con el destino portafolio_imagen (archivos.subir).',
+)
+
 export const portafolioCrear = definir({
   nombre: 'marketing.portafolio_crear',
-  descripcion: `Crea una entrada del portafolio público (título, categoría de espacio y, si hay, descripción, barrio, tipo de proyecto, precio referencial, imagen y enlaces a un proyecto o variante). El slug se genera solo. Requiere confirmación.`,
+  descripcion: `Crea una entrada del portafolio público (título, categoría de espacio y, si hay, descripción, barrio, tipo de proyecto, precio referencial, imagen de portada, galería y enlaces a un proyecto o variante). La portada y las fotos de la galería son fotos ya subidas con archivos.subir (destino portafolio_imagen), y una misma foto no puede repetirse. El slug se genera solo. Requiere confirmación.`,
   dominio: 'marketing',
   tipo: 'escritura',
   permiso: 'marketing:escribir',
@@ -374,7 +386,10 @@ export const portafolioCrear = definir({
     tipoProyecto: texto(80).optional(),
     precioReferencial: texto(40).optional(),
     materialesDestacados: z.array(texto(80)).max(30).optional(),
-    imagenPortafolioUrl: z.url('La imagen debe ser una URL').max(500).optional(),
+    imagenPortafolioUrl: esquemaPortada.optional(),
+    galeria: esquemaFotosCampoMcpSinRepetir(SLOT_PORTAFOLIO_GALERIA, PREFIJO_PORTAFOLIO_FICHA).describe(
+      'Galería de la entrada, en orden: hasta 30 fotos. Cada url viene de archivos.subir con destino portafolio_imagen; alt y pie son opcionales.',
+    ),
     publicado: z.boolean().optional(),
     destacado: z.boolean().optional(),
     orden: z.number().int().nonnegative().optional(),
@@ -382,9 +397,13 @@ export const portafolioCrear = definir({
     espacioVarianteId: UUID.optional(),
   }),
   salida: z.object({ portafolioId: z.string(), slug: z.string() }),
-  proponer: async (e, ctx) => {
-    await enlacesExisten(ctx.ex, e)
-    return { resumen: `Crear la entrada de portafolio "${e.titulo}" (${e.categoriaEspacio})${e.publicado ? ', publicada' : ', sin publicar'}.`, payload: e }
+  proponer: async ({ galeria, ...alta }, ctx) => {
+    await enlacesExisten(ctx.ex, alta)
+    const fotos = galeria?.length ? `, con ${galeria.length} ${galeria.length === 1 ? 'foto' : 'fotos'} en la galería` : ''
+    return {
+      resumen: `Crear la entrada de portafolio "${alta.titulo}" (${alta.categoriaEspacio})${alta.publicado ? ', publicada' : ', sin publicar'}${fotos}.`,
+      payload: { ...alta, galeriaPortafolioUrl: galeria ?? [] },
+    }
   },
   aplicar: async (payload, tx, ctx) => {
     const fila = await crearPortafolio(tx, payload as AltaPortafolio)
@@ -395,7 +414,7 @@ export const portafolioCrear = definir({
 
 export const portafolioActualizar = definir({
   nombre: 'marketing.portafolio_actualizar',
-  descripcion: `Cambia datos de una entrada del portafolio. Indica solo lo que cambia. El slug no se cambia. Requiere confirmación.`,
+  descripcion: `Cambia datos de una entrada del portafolio. Indica solo lo que cambia. La galería, si se indica, reemplaza la anterior completa (una lista vacía la vacía). La portada es una foto ya subida con destino portafolio_imagen; null la quita. El slug no se cambia. Requiere confirmación.`,
   dominio: 'marketing',
   tipo: 'escritura',
   permiso: 'marketing:escribir',
@@ -410,7 +429,10 @@ export const portafolioActualizar = definir({
     tipoProyecto: texto(80).nullable().optional(),
     precioReferencial: texto(40).nullable().optional(),
     materialesDestacados: z.array(texto(80)).max(30).optional(),
-    imagenPortafolioUrl: z.url('La imagen debe ser una URL').max(500).nullable().optional(),
+    imagenPortafolioUrl: esquemaPortada.nullable().optional(),
+    galeria: esquemaFotosCampoMcpSinRepetir(SLOT_PORTAFOLIO_GALERIA, PREFIJO_PORTAFOLIO_FICHA).describe(
+      'Galería completa de la entrada: reemplaza la anterior. Cada url viene de archivos.subir con destino portafolio_imagen; una lista vacía la vacía.',
+    ),
     destacado: z.boolean().optional(),
     orden: z.number().int().nonnegative().optional(),
     proyectoId: UUID.nullable().optional(),
@@ -419,10 +441,12 @@ export const portafolioActualizar = definir({
   salida: z.object({ portafolioId: z.string(), slug: z.string() }),
   proponer: async (e, ctx) => {
     const actual = await portafolioOrThrow(ctx.ex, e.portafolioId)
-    const { portafolioId, ...cambios } = e
-    if (Object.keys(cambios).length === 0) throw new EntradaInvalida('Indica al menos un dato a cambiar.')
-    await enlacesExisten(ctx.ex, { proyectoId: cambios.proyectoId, espacioVarianteId: cambios.espacioVarianteId })
-    return { resumen: `Actualizar la entrada de portafolio "${actual.titulo}": ${Object.keys(cambios).join(', ')}.`, payload: { portafolioId, cambios } }
+    const { portafolioId, galeria, ...resto } = e
+    const campos = Object.keys(e).filter((k) => k !== 'portafolioId')
+    if (campos.length === 0) throw new EntradaInvalida('Indica al menos un dato a cambiar.')
+    await enlacesExisten(ctx.ex, { proyectoId: resto.proyectoId, espacioVarianteId: resto.espacioVarianteId })
+    const cambios = galeria === undefined ? resto : { ...resto, galeriaPortafolioUrl: galeria }
+    return { resumen: `Actualizar la entrada de portafolio "${actual.titulo}": ${campos.join(', ')}.`, payload: { portafolioId, cambios } }
   },
   aplicar: async (payload, tx, ctx) => {
     const p = payload as { portafolioId: string; cambios: CambiosPortafolio }

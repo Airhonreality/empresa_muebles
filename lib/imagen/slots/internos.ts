@@ -10,6 +10,14 @@ export const SLOT_GARANTIA_FOTOS = {
   atributosBase: { alt: true, pie: true },
 } satisfies SlotImagen
 
+/** Galería de una entrada del portafolio público (marketing.portafolio_crear y _actualizar). Sin tope propio: manda el del MCP. */
+export const SLOT_PORTAFOLIO_GALERIA = {
+  id: 'portafolio:galeria',
+  etiqueta: 'Galería del proyecto del portafolio',
+  multiple: true,
+  atributosBase: { alt: true, pie: true },
+} satisfies SlotImagen
+
 export const SLOT_ENTREGA_FOTOS = {
   id: 'entrega:fotos',
   etiqueta: 'Fotos de entrega',

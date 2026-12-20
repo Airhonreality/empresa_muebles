@@ -6,9 +6,9 @@ Acciones protegidas: 141. Públicas (sitio web, fuera de alcance de la IA): 15.
 
 | Estado | Acciones protegidas |
 |---|---|
-| cubierta | 120 |
+| cubierta | 122 |
 | no aplica | 5 |
-| parcial | 15 |
+| parcial | 13 |
 | pendiente | 1 |
 
 | Acción ERP | Archivo | Estado | Equivalente MCP (verificado) | Documento | Nota |
@@ -107,10 +107,10 @@ Acciones protegidas: 141. Públicas (sitio web, fuera de alcance de la IA): 15.
 | `obtenerSnapshotGarantiaAction` | lecturas-garantia.ts | cubierta | garantia.casos_listar, garantia.caso_consultar, garantia.cita_agendar | operacion.md | / lecturas-garantia.ts:obtenerSnapshotGarantiaAction / garantia.casos_listar, garantia.caso_consultar / Lectura parcial: casos. Las citas se crean con garantia.cita_agendar; no tienen lectura propia por MCP. / |
 | `obtenerSnapshotProyectoAction` | lecturas-proyecto.ts | cubierta | lecturas.proyecto | lecturas.md | / lib/data/actions/lecturas-proyecto.ts:obtenerSnapshotProyectoAction / lecturas.proyecto / cubierta / Mismo snapshot que la pantalla de proyecto (función compartida leerSnapshotProyecto). Permiso proyectos:leer. Id inexistente: NO_ENCONTRA |
 | `longPollVersionAction` | longpoll.ts | no aplica | — | lecturas.md | / lib/data/actions/longpoll.ts:longPollVersionAction / ninguna (mecanismo de la UI) / no aplica / Espera en vivo con LISTEN/NOTIFY de Postgres para refrescar la pantalla cuando cambian los datos. El MCP responde bajo demanda: cada lectura y |
-| `actualizarPortafolioAction` | portafolio.ts | parcial | marketing.portafolio_actualizar | equipo-catalogos.md | sin campo de galería en la operación |
+| `actualizarPortafolioAction` | portafolio.ts | cubierta | marketing.portafolio_actualizar | equipo-catalogos.md | / portafolio.ts:actualizarPortafolioAction / marketing.portafolio_actualizar / cubierta / El slug no cambia nunca. Sin cambios se rechaza. La galería, si se indica, reemplaza la anterior completa (una lista vacía la vacía). La portada se ca |
 | `actualizarTestimonioAction` | portafolio.ts | cubierta | marketing.testimonio_actualizar | equipo-catalogos.md | / portafolio.ts:actualizarTestimonioAction / marketing.testimonio_actualizar / cubierta / Sin cambios se rechaza. No cambia id ni fecha de creación (también en el módulo). / |
 | `crearBitacoraArticuloAction` | portafolio.ts | parcial | marketing.bitacora_crear | equipo-catalogos.md | / portafolio.ts:crearBitacoraArticuloAction / marketing.bitacora_crear / parcial / El MCP valida el formato del slug (minúsculas, números y guiones) y que no esté repetido. El ERP no lo valida. / |
-| `crearPortafolioAction` | portafolio.ts | parcial | marketing.portafolio_crear | equipo-catalogos.md | sin campo de galería en la operación |
+| `crearPortafolioAction` | portafolio.ts | cubierta | marketing.portafolio_crear | equipo-catalogos.md | / lib/data/actions/portafolio.ts:crearPortafolioAction / marketing.portafolio_crear / cubierta / El slug se genera (base, luego -2, -3…). Portada y galería: fotos ya subidas con archivos.subir (destino portafolio_imagen); una misma foto no  |
 | `crearTestimonioAction` | portafolio.ts | cubierta | marketing.testimonio_crear | equipo-catalogos.md | / portafolio.ts:crearTestimonioAction / marketing.testimonio_crear / cubierta / Nace sin publicar. Cliente y proyecto enlazados se validan por existencia, no por procedencia. / |
 | `despublicarPortafolioAction` | portafolio.ts | cubierta | marketing.portafolio_despublicar | equipo-catalogos.md | / portafolio.ts:despublicarPortafolioAction / marketing.portafolio_despublicar / cubierta / Despublicar una entrada no publicada se rechaza. / |
 | `despublicarTestimonioAction` | portafolio.ts | cubierta | marketing.testimonio_despublicar | equipo-catalogos.md | / portafolio.ts:despublicarTestimonioAction / marketing.testimonio_despublicar / cubierta / Solo lo quita del sitio; aprobado y curado se quedan como estaban. / |

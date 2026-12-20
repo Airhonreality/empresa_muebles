@@ -32,8 +32,8 @@ acciones de plantillas de `core.ts` usan funciones compartidas (`lib/cotizador/p
 
 | Acción ERP (archivo:función) | Equivalente MCP | Estado | Nota |
 |---|---|---|---|
-| `lib/data/actions/portafolio.ts:crearPortafolioAction` | `marketing.portafolio_crear` | cubierta | El slug se genera (base, luego -2, -3…). Imagen de portada: se sube con archivos.subir (destino portafolio_imagen) y se pasa la URL. Galería: pendiente (sin campo de galería en la operación). |
-| `portafolio.ts:actualizarPortafolioAction` | `marketing.portafolio_actualizar` | cubierta | El slug no cambia nunca. Sin cambios se rechaza. Galería: pendiente (sin campo de galería en la operación). |
+| `lib/data/actions/portafolio.ts:crearPortafolioAction` | `marketing.portafolio_crear` | cubierta | El slug se genera (base, luego -2, -3…). Portada y galería: fotos ya subidas con archivos.subir (destino portafolio_imagen); una misma foto no puede repetirse y la galería admite hasta 30 fotos (tope del MCP). Enlaces a proyecto y variante por existencia. |
+| `portafolio.ts:actualizarPortafolioAction` | `marketing.portafolio_actualizar` | cubierta | El slug no cambia nunca. Sin cambios se rechaza. La galería, si se indica, reemplaza la anterior completa (una lista vacía la vacía). La portada se cambia con una foto subida o se quita con null. Requiere una lectura reciente de la entrada (portafolio_listar). |
 | `portafolio.ts:publicarPortafolioAction` | `marketing.portafolio_publicar` | cubierta | Publicar una entrada ya publicada se rechaza. |
 | `portafolio.ts:despublicarPortafolioAction` | `marketing.portafolio_despublicar` | cubierta | Despublicar una entrada no publicada se rechaza. |
 | `portafolio.ts:eliminarPortafolioAction` | `marketing.portafolio_eliminar` | parcial | El ERP devuelve `true` aunque la entrada ya no exista; el MCP rechaza con «ya no existe». Ninguno toca el proyecto ni la variante. |
@@ -96,7 +96,7 @@ Las pantallas `app/erp/(modern)/catalogo/page.tsx` y `app/erp/(modern)/cotizador
 ## Pendientes y límites
 
 1. **Funciones sin pantalla.** Nada en `app/` ni `components/` llama a las acciones de personas y roles (`f3.ts`). Portafolio, testimonios y atributos técnicos tienen hooks en `lib/data/queries/usePortafolioQueries.ts`, pero ninguna pantalla los usa. El MCP los expone igual.
-2. **Fotos y galerías.** El MCP sube archivos con `archivos.subir` (JPEG, PNG, WebP o PDF; máximo 3 MB) y devuelve la URL. Quedan fuera las fotos de personas (ninguna operación recibe la foto) y la galería del portafolio (ninguna operación recibe varias imágenes). Ver `catalogo-clientes.md`.
+2. **Fotos y galerías.** El MCP sube archivos con `archivos.subir` (JPEG, PNG, WebP o PDF; máximo 3 MB) y devuelve la URL. Quedan fuera las fotos de personas (ninguna operación recibe la foto). La galería del portafolio sí la reciben las operaciones de alta y edición (`marketing.portafolio_crear` y `marketing.portafolio_actualizar`). Ver `catalogo-clientes.md`.
 3. **Bitácora.** El ERP solo crea y lee. El MCP lista y crea. Editar, publicar y borrar artículos no existe en ninguno de los dos (pendiente).
 4. **Reglas duplicadas en plantillas.** `core.ts` conserva su propia lógica de plantillas. Las reglas nuevas viven en `lib/modules/catalogo/plantillas.ts`. Delegar `core.ts` queda pendiente porque ese archivo lo edita otro agente.
 5. **Procedencia.** Tras crear un registro, la IA debe buscarlo antes de editarlo (vigencia de 60 minutos). La prueba lo comprueba.
