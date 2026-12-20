@@ -8,6 +8,7 @@
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { optimizeImage, inferContextFromPrefix } from "./optimize";
 import type { AlmacenArchivos } from "../archivos/subida";
+import { origenPublicoR2 } from "./bucket";
 
 let cachedR2Client: S3Client | null = null;
 
@@ -37,12 +38,9 @@ function getR2Context(): { client: S3Client; bucket: string; publicDomain: strin
     });
   }
 
-  // Fallback canónico seguro: el dominio público r2.dev de Veta Dorada.
-  // Nunca debe apuntar al endpoint privado r2.cloudflarestorage.com porque requiere credenciales S3 y no es público.
-  const configuredDomain = process.env.CF_R2_PUBLIC_DOMAIN;
-  const publicDomain = (configuredDomain && !configuredDomain.includes("r2.cloudflarestorage.com"))
-    ? configuredDomain.replace(/\/$/, "")
-    : "https://pub-ce098e41ccfb4f699b43c40e3e668d44.r2.dev";
+  // Origen público: el mismo que validan las operaciones que reciben estas URLs (lib/r2/bucket.ts).
+  // Nunca el endpoint privado r2.cloudflarestorage.com: requiere credenciales S3 y no es público.
+  const publicDomain = origenPublicoR2();
 
   return { client: cachedR2Client, bucket, publicDomain };
 }

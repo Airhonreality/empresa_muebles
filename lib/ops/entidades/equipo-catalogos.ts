@@ -7,7 +7,7 @@
 import { z } from 'zod'
 import { count, desc, eq } from 'drizzle-orm'
 import * as s from '@/lib/db/schema'
-import { R2_PUBLIC_DOMAIN } from '@/lib/r2/sanitize'
+import { esUrlDelBucket } from '@/lib/r2/bucket'
 import { definir } from '../definir'
 import { buscarEnLista } from '../busqueda'
 import { limiteDe } from '../limites'
@@ -884,22 +884,11 @@ const RENDER_SALIDA = z.object({
   orden: z.number(),
 })
 
-/** Solo https y el host exacto del bucket público del ERP. Comparar el host (no buscar subcadenas) evita URLs falsas. */
-const HOST_BUCKET = new URL(R2_PUBLIC_DOMAIN).host
-
-function esUrlDelBucket(u: string): boolean {
-  try {
-    const url = new URL(u)
-    return url.protocol === 'https:' && url.host === HOST_BUCKET
-  } catch {
-    return false
-  }
-}
-
+// Solo https y el host exacto del origen público del bucket (lib/r2/bucket.ts: el mismo que usa la subida).
 const URL_BUCKET = z
   .string()
   .trim()
-  .refine(esUrlDelBucket, 'imagenUrl debe ser una URL del bucket de R2 del ERP ya subida (no se aceptan URLs de fuera).')
+  .refine((u) => esUrlDelBucket(u), 'imagenUrl debe ser una URL del bucket de R2 del ERP ya subida (no se aceptan URLs de fuera).')
 
 type FilaRender = typeof s.rendersConceptuales.$inferSelect
 
