@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { PREFIJO_FINANZAS_COMPROBANTES } from '@/lib/r2/prefijos'
 import { Badge } from '@/components/veta/badge'
 import { Button } from '@/components/veta/button'
 import { CuentaFinancieraModal } from '@/components/negocio/cuenta-financiera-modal'
@@ -274,7 +275,7 @@ export function MovimientoFinancieroModal({
             onChange={setComprobantes}
             accept="image/*,application/pdf"
             multiple={false}
-            r2Prefix="finanzas/comprobantes"
+            r2Prefix={PREFIJO_FINANZAS_COMPROBANTES}
           />
 
           <div className="rounded border border-border-subtle bg-bg-alt/40">

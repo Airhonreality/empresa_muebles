@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useCallback } from 'react'
+import { PREFIJO_COTIZADOR_ARTEFACTO_FOTOS, PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS } from '@/lib/r2/prefijos'
 import { useCotizadorCompat } from '@/lib/data/queries/cotizador-compat'
 import type { EspacioArtefacto } from '@/lib/data'
 import { usePendingGuard } from '@/lib/hooks/usePendingGuard'
@@ -101,9 +102,9 @@ export function FormArtefacto({
           placeholder="Notas técnicas, condiciones de instalación, referencias..."
         />
       </label>
-      <SlotImagen slot={SLOT_ARTEFACTO_FOTOS} value={fotoUrls} onChange={setFotoUrls} r2Prefix="cotizador/artefactos" />
+      <SlotImagen slot={SLOT_ARTEFACTO_FOTOS} value={fotoUrls} onChange={setFotoUrls} r2Prefix={PREFIJO_COTIZADOR_ARTEFACTO_FOTOS} />
       <FilePicker label="Fichas técnicas / archivos (PDF, planos...)" value={archivosUrls} onChange={setArchivosUrls} accept=".pdf,.dwg,.dxf,.doc,.docx,.xls,.xlsx,.zip"
-        r2Prefix="cotizador/artefactos/archivos" />
+        r2Prefix={PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS} />
       <div className="flex items-center gap-2 pt-1">
         <button
           type="button"

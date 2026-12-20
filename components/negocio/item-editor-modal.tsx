@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { PREFIJO_COTIZADOR_ITEM_IMAGEN } from '@/lib/r2/prefijos'
 import Image from 'next/image'
 import { Modal } from '@/components/veta/modal'
 import { Button } from '@/components/veta/button'
@@ -272,7 +273,7 @@ export function ItemEditorModal({
                   value={fotoUrl ? [fotoUrl] : []}
                   onChange={(v) => setFotoUrl(v[0] ?? '')}
                   multiple={false}
-                  r2Prefix="cotizador/items/"
+                  r2Prefix={PREFIJO_COTIZADOR_ITEM_IMAGEN}
                   hideGrid={true}
                 />
                 {fotoUrl && (

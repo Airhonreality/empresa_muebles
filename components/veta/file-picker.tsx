@@ -12,7 +12,7 @@ export interface FilePickerProps {
   accept?: string;
   /** Múltiples archivos en el mismo picker. Default true. */
   multiple?: boolean;
-  /** Prefijo para la clave en R2 (ej: 'cotizador/artefactos/archivos'). Default: 'archivos'. */
+  /** Prefijo para la clave en R2 (ej: PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS). Default: 'archivos'. */
   r2Prefix?: string;
 }
 

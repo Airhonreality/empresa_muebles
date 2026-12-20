@@ -1,8 +1,9 @@
 "use server";
 
 import { PREFIJO_PORTAFOLIO_POR_DEFECTO } from './prefijos'
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
-import { optimizeImage, inferContextFromPrefix } from "./optimize";
+// La escritura a R2 vive en persistir.ts, que no es "use server": este archivo sí lo es, y exportar desde aquí
+// la publicaría como server action.
+import { persistBufferToR2 } from "./persistir";
 
 const MAX_CLONE_SIZE_BYTES = 5 * 1024 * 1024;
 /** Límite para archivos genéricos (fichas técnicas, planos, PDFs). Debajo del bodySizeLimit de 10 MB de next.config. */
@@ -20,77 +21,6 @@ function isHttpUrl(url: string): boolean {
   } catch {
     return false;
   }
-}
-
-let cachedR2Client: S3Client | null = null;
-
-function getR2Context(): { client: S3Client; bucket: string; publicDomain: string } {
-  const accountId = process.env.CF_R2_ACCOUNT_ID;
-  const accessKeyId = process.env.CF_R2_ACCESS_KEY_ID;
-  const secretAccessKey = process.env.CF_R2_SECRET_ACCESS_KEY;
-  const bucket = process.env.CF_R2_BUCKET_NAME || "veta-dorada";
-
-  if (!accountId || !accessKeyId || !secretAccessKey) {
-    throw new Error(
-      `Credenciales incompletas de Cloudflare R2 en runtime: ` +
-      `ACCOUNT_ID=${accountId ? "OK" : "FALTA"}, ` +
-      `ACCESS_KEY=${accessKeyId ? "OK" : "FALTA"}, ` +
-      `SECRET=${secretAccessKey ? "OK" : "FALTA"}`
-    );
-  }
-
-  if (!cachedR2Client) {
-    cachedR2Client = new S3Client({
-      region: "auto",
-      endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
-      credentials: {
-        accessKeyId,
-        secretAccessKey,
-      },
-    });
-  }
-
-  // Fallback canónico seguro: el dominio público r2.dev de Veta Dorada.
-  // Nunca debe apuntar al endpoint privado r2.cloudflarestorage.com porque requiere credenciales S3 y no es público.
-  const configuredDomain = process.env.CF_R2_PUBLIC_DOMAIN;
-  const publicDomain = (configuredDomain && !configuredDomain.includes("r2.cloudflarestorage.com"))
-    ? configuredDomain.replace(/\/$/, "")
-    : "https://pub-ce098e41ccfb4f699b43c40e3e668d44.r2.dev";
-
-  return { client: cachedR2Client, bucket, publicDomain };
-}
-
-function buildKey(prefix: string, fileName: string, contentType: string): string {
-  const cleanPrefix = prefix.replace(/^\/+|\/+$/g, "");
-  let sanitizedName = fileName
-    .replace(/\s+/g, "_")
-    .replace(/[^a-zA-Z0-9._-]/g, "");
-  if (contentType === "image/webp" && !sanitizedName.endsWith(".webp")) {
-    sanitizedName = sanitizedName.replace(/\.[^/.]+$/, "") + ".webp";
-  }
-  return `${cleanPrefix}/${Date.now()}-${sanitizedName}`;
-}
-
-async function persistBufferToR2(opts: { rawBuffer: Buffer; mime: string; prefix: string; fileName: string }): Promise<string> {
-  const { rawBuffer, mime, prefix, fileName } = opts;
-
-  const context = inferContextFromPrefix(prefix);
-  const { data: optimizedBuffer, contentType } = await optimizeImage(rawBuffer, mime, context);
-
-  const key = buildKey(prefix, fileName, contentType);
-  const { client, bucket, publicDomain } = getR2Context();
-
-  await client.send(
-    new PutObjectCommand({
-      Bucket: bucket,
-      Key: key,
-      Body: optimizedBuffer,
-      ContentType: contentType,
-      CacheControl: "public, max-age=31536000, immutable",
-    })
-  );
-
-  return `${publicDomain}/${key}`;
 }
 
 /**
@@ -146,7 +76,7 @@ export async function uploadFileToR2(
  * (ej. application/pdf) y caché inmutable. Complementa a ImagePicker para los
  * campos de cotización que necesitan fichas técnicas además de fotos.
  * @param input - FormData conteniendo 'file' y opcionalmente 'prefix', o directamente un objeto File.
- * @param prefixParam - Prefijo de carpeta en R2 (ej: 'cotizador/artefactos/archivos').
+ * @param prefixParam - Prefijo de carpeta en R2 (ej: PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS).
  * @returns URL pública permanente en R2.
  */
 export async function uploadArchivoToR2(

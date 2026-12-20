@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
+import { PREFIJO_CATALOGO_PRODUCTO_IMAGEN, PREFIJO_CATALOGO_FICHA_TECNICA } from '@/lib/r2/prefijos'
 import { Modal } from '@/components/veta/modal'
 import { Button } from '@/components/veta/button'
 import { EntityFields, type EntityFieldSpec } from '@/components/veta/entity-fields'
@@ -365,7 +366,7 @@ export function ProductoFormModal({
               onChange={(v) => setCampo('imagenes', v)}
               multiple={true}
               uploadToR2
-              r2Prefix="catalogo/"
+              r2Prefix={PREFIJO_CATALOGO_PRODUCTO_IMAGEN}
             />
 
             {/* 2026-09-17: ficha técnica del producto — imagenes y/o documentos PDF/DWG
@@ -375,7 +376,7 @@ export function ProductoFormModal({
               value={form.fichaTecnicaUrls}
               onChange={(v) => setCampo('fichaTecnicaUrls', v)}
               multiple={true}
-              r2Prefix="catalogo/ficha-tecnica/"
+              r2Prefix={PREFIJO_CATALOGO_FICHA_TECNICA}
             />
 
             {/* Campos personalizados libres clave+valor (2026-09-17). */}

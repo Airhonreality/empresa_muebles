@@ -12,6 +12,12 @@ import {
   PREFIJO_PORTAFOLIO_FICHA,
   PREFIJO_PORTAFOLIO_RENDERS,
   PREFIJO_CATALOGO_ACABADO_FOTO,
+  PREFIJO_COTIZADOR_ARTEFACTO_FOTOS,
+  PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS,
+  PREFIJO_COTIZADOR_ITEM_IMAGEN,
+  PREFIJO_CATALOGO_PRODUCTO_IMAGEN,
+  PREFIJO_CATALOGO_FICHA_TECNICA,
+  PREFIJO_FINANZAS_COMPROBANTES,
   PREFIJO_PORTAFOLIO_POR_DEFECTO,
   TODOS_LOS_PREFIJOS_R2,
 } from './prefijos'
@@ -25,6 +31,13 @@ const HISTORICO: Record<string, string> = {
   PREFIJO_PORTAFOLIO_FICHA: 'portafolio',                        // portafolio/nuevo y proyectos/[id]/portafolio (r2Prefix)
   PREFIJO_PORTAFOLIO_RENDERS: 'renders-conceptuales',            // portafolio/galeria (r2Prefix)
   PREFIJO_CATALOGO_ACABADO_FOTO: 'catalogo/acabados/',           // acabado-picker, acabado-admin-row, catalogo/acabados (r2Prefix)
+  // Registrados al migrar los literales del ERP (mismos valores que tenían en cada componente).
+  PREFIJO_COTIZADOR_ARTEFACTO_FOTOS: 'cotizador/artefactos',                 // FormArtefacto.tsx, FormArtefactoEdicion.tsx (r2Prefix)
+  PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS: 'cotizador/artefactos/archivos',     // FormArtefacto.tsx, FormArtefactoEdicion.tsx (r2Prefix)
+  PREFIJO_COTIZADOR_ITEM_IMAGEN: 'cotizador/items/',                        // item-editor-modal.tsx (r2Prefix)
+  PREFIJO_CATALOGO_PRODUCTO_IMAGEN: 'catalogo/',                            // producto-form-modal.tsx (r2Prefix)
+  PREFIJO_CATALOGO_FICHA_TECNICA: 'catalogo/ficha-tecnica/',                // producto-form-modal.tsx (r2Prefix)
+  PREFIJO_FINANZAS_COMPROBANTES: 'finanzas/comprobantes',                   // movimiento-financiero-modal.tsx (r2Prefix)
 }
 
 let pasadas = 0
@@ -41,6 +54,12 @@ const valores: Record<string, string> = {
   PREFIJO_PORTAFOLIO_FICHA,
   PREFIJO_PORTAFOLIO_RENDERS,
   PREFIJO_CATALOGO_ACABADO_FOTO,
+  PREFIJO_COTIZADOR_ARTEFACTO_FOTOS,
+  PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS,
+  PREFIJO_COTIZADOR_ITEM_IMAGEN,
+  PREFIJO_CATALOGO_PRODUCTO_IMAGEN,
+  PREFIJO_CATALOGO_FICHA_TECNICA,
+  PREFIJO_FINANZAS_COMPROBANTES,
 }
 
 test('cada constante tiene el valor historico exacto', () => {

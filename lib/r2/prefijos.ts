@@ -56,6 +56,42 @@ export const PREFIJO_PORTAFOLIO_RENDERS = 'renders-conceptuales' as const
  */
 export const PREFIJO_CATALOGO_ACABADO_FOTO = 'catalogo/acabados/' as const
 
+/**
+ * Fotos de artefacto del cotizador. Literal en FormArtefacto.tsx y FormArtefactoEdicion.tsx hasta esta migración.
+ * Valor en uso: no se cambia, porque las URLs guardadas apuntan a esta carpeta.
+ */
+export const PREFIJO_COTIZADOR_ARTEFACTO_FOTOS = 'cotizador/artefactos' as const
+
+/**
+ * Archivos de artefacto del cotizador (fichas técnicas en PDF). Literal en FormArtefacto.tsx y
+ * FormArtefactoEdicion.tsx hasta esta migración. Valor en uso: no se cambia.
+ */
+export const PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS = 'cotizador/artefactos/archivos' as const
+
+/**
+ * Imagen de una partida (ítem) del cotizador. Literal en item-editor-modal.tsx hasta esta migración.
+ * Valor en uso: no se cambia.
+ */
+export const PREFIJO_COTIZADOR_ITEM_IMAGEN = 'cotizador/items/' as const
+
+/**
+ * Imagen y galería de un producto del catálogo. Literal en producto-form-modal.tsx hasta esta migración.
+ * Valor en uso: no se cambia.
+ */
+export const PREFIJO_CATALOGO_PRODUCTO_IMAGEN = 'catalogo/' as const
+
+/**
+ * Ficha técnica (PDF) de un producto del catálogo. Literal en producto-form-modal.tsx hasta esta migración.
+ * Valor en uso: no se cambia.
+ */
+export const PREFIJO_CATALOGO_FICHA_TECNICA = 'catalogo/ficha-tecnica/' as const
+
+/**
+ * Comprobantes (soportes) de los movimientos financieros. Literal en movimiento-financiero-modal.tsx hasta esta
+ * migración. Valor en uso: no se cambia.
+ */
+export const PREFIJO_FINANZAS_COMPROBANTES = 'finanzas/comprobantes' as const
+
 /** Prefijo por defecto del uploader de imágenes cuando el llamador no pasa uno. */
 export const PREFIJO_PORTAFOLIO_POR_DEFECTO = PREFIJO_PORTAFOLIO_FICHA
 
@@ -70,4 +106,10 @@ export const TODOS_LOS_PREFIJOS_R2 = [
   PREFIJO_PORTAFOLIO_FICHA,
   PREFIJO_PORTAFOLIO_RENDERS,
   PREFIJO_CATALOGO_ACABADO_FOTO,
+  PREFIJO_COTIZADOR_ARTEFACTO_FOTOS,
+  PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS,
+  PREFIJO_COTIZADOR_ITEM_IMAGEN,
+  PREFIJO_CATALOGO_PRODUCTO_IMAGEN,
+  PREFIJO_CATALOGO_FICHA_TECNICA,
+  PREFIJO_FINANZAS_COMPROBANTES,
 ] as const
