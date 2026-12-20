@@ -8,7 +8,7 @@ Código: `lib/ops/entidades/ficha.ts` (`OPERACIONES_FICHA`, `DOMINIO_FICHA`). Re
 
 ## Cómo la IA usa el área
 
-1. `ficha.consultar` con el `cotizacionId` devuelve la ficha (datos, cliente, parámetros, condiciones, espacios con jornadas, artefactos y acabados, grupos, ítems, documentos y totales con mano de obra). Sus ids quedan vigentes 60 minutos para las escrituras. **Atención:** en cotizaciones grandes el adaptador MCP recorta las listas (ver Hallazgos, punto 1).
+1. `ficha.consultar` con el `cotizacionId` devuelve la ficha (datos, cliente, parámetros, condiciones, espacios con jornadas, artefactos y acabados, grupos, ítems (en cada uno, los campos vacíos no aparecen), documentos y totales con mano de obra). Sus ids quedan vigentes 60 minutos para las escrituras. **Atención:** en cotizaciones grandes el adaptador MCP recorta las listas (ver Hallazgos, punto 1).
 2. Cada escritura se propone con `ejecutar` y se aplica con `propuestas.confirmar`. La propuesta valida todo lo que puede validar sin escribir (reglas del ERP, existencia, procedencia) y devuelve un resumen legible.
 3. Los ids nuevos (un espacio recién creado, un ítem nuevo) no se usan directamente: se vuelve a leer la ficha con `ficha.consultar`, que los deja vigentes.
 
@@ -91,8 +91,8 @@ Referencias: líneas de `lib/data/actions/core.ts` (y `condiciones-comerciales.t
 | `duplicarEspacioAction` (core.ts:296) | duplica espacio o variante | `ficha.espacio_duplicar` |
 | `marcarActivaEspacioAction` (core.ts:300) | activa la variante del espacio | `ficha.variante_activar` |
 | `eliminarEspacioAction` (core.ts:386) | elimina espacio con sus ítems | `ficha.espacio_eliminar` |
-| `crearItemAction` (core.ts:304) | agrega un producto a un espacio | `ficha.item_agregar` (precio del catálogo) |
-| `actualizarItemAction` (core.ts:308) | cantidad, comentario, nombre, referencial | `ficha.item_actualizar` (sin precio) |
+| `crearItemAction` (core.ts:304) | agrega un producto a un espacio, con foto propia opcional | `ficha.item_agregar` (precio del catálogo) |
+| `actualizarItemAction` (core.ts:308) | cantidad, comentario, nombre, foto propia, ficha técnica (marca, referencia, color, dimensiones, acabado, espesor), campos personalizados, jornadas (desarrollo técnico, ensamblaje en taller, instalación en obra) y referencial (con su fuente y su grupo) | `ficha.item_actualizar` (sin precio) |
 | `eliminarItemAction` (core.ts:315) | quita un ítem | `ficha.item_eliminar` |
 | `crearGrupoItemAction` (core.ts:323) | grupo de ítems | `ficha.grupo_crear`, `ficha.subgrupo_crear` |
 | `actualizarGrupoItemAction` (core.ts:327) | nombre, orden, jornadas del grupo | `ficha.grupo_actualizar` |
@@ -110,7 +110,7 @@ Referencias: líneas de `lib/data/actions/core.ts` (y `condiciones-comerciales.t
 | `guardarEspacioComoPlantillaAction` (core.ts:836) | espacio → plantilla | `ficha.espacio_guardar_plantilla` |
 | `actualizarVerificadorAction` (core.ts:170) | verificador de la cotización (comercial activo) | `ficha.verificador_fijar` (personaId de `equipo.personas_buscar`); regla en `fijarVerificadorEn` |
 | `eliminarProyectoAction` (core.ts:58) | borra una cotización | **pendiente**: destructiva; decisión del Supervisor (`qa.cotizacion_borrar` solo borra datos `QA-IA-`) |
-| Subida de fotos (R2) en espacios, artefactos e ítems | imágenes | **espacios: guardado hecho** (`ficha.espacio_actualizar`). **Artefactos: guardado hecho** (`ficha.artefacto_crear` y `ficha.artefacto_actualizar`, con fotos y archivos en los formatos del selector del ERP). **Ítems: guardado pendiente**: `archivos.subir` sube el archivo (destino `item_imagen`) y devuelve la URL; falta que `ficha.*` reciba esa URL. Se eligió subida directa y validada en lugar de URL firmada. Grupos y documentos no tienen destino todavía. |
+| Subida de fotos (R2) en espacios, artefactos e ítems | imágenes | **espacios: guardado hecho** (`ficha.espacio_actualizar`). **Artefactos: guardado hecho** (`ficha.artefacto_crear` y `ficha.artefacto_actualizar`, con fotos y archivos en los formatos del selector del ERP). **Ítems: guardado hecho** (`ficha.item_agregar` y `ficha.item_actualizar`, una sola foto, destino `item_imagen`, como en el ERP; `null` la quita). Se eligió subida directa y validada en lugar de URL firmada. Grupos y documentos no tienen destino todavía. |
 | Jornadas por ítem (`items_variante.jornadas*`) | jornadas por línea | **no expuesto**: no hay operación; si suman a la mano de obra no se verificó en esta entrega |
 
 Acciones de la ficha que cubren otras áreas (no se duplican aquí):

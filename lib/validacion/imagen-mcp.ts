@@ -71,6 +71,14 @@ export function esquemaFotosCampoMcpSinRepetir(slot: SlotImagen, carpeta: string
 }
 
 /**
+ * Una sola foto (una url) que tiene que estar directamente en la carpeta de su destino, en nuestro bucket. No se aceptan
+ * URLs de fuera: el ERP y la web pública la muestran tal cual. `mensaje` le dice al modelo qué destino usar.
+ */
+export function esquemaFotoUnicaMcp(carpeta: string, mensaje: string) {
+  return z.url('La imagen debe ser una URL').max(500).refine((u) => esUrlDeCarpetaDeNuestroBucket(u, carpeta), mensaje)
+}
+
+/**
  * Lista de archivos de un campo (fichas técnicas, planos): URLs de la carpeta del campo, sin repetir.
  * Además de la regla de carpeta, cada URL tiene que pasar el mismo filtro que el ERP usa al guardar
  * (archivosAceptadosDelBucket, lib/r2/bucket.ts). Si no pasa, se rechaza aquí, antes de escribir, en

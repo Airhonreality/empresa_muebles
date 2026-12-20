@@ -11,7 +11,7 @@ import {
 } from '../r2/prefijos'
 import { SLOT_ESPACIO_FOTOS } from '../imagen/slots/cotizador'
 import { SLOT_ARTEFACTO_FOTOS, SLOT_GARANTIA_FOTOS } from '../imagen/slots/internos'
-import { esquemaArchivosCampoMcp, esquemaFotoMcp, esquemaFotosCampoMcp, esquemaFotosCampoMcpSinRepetir, motivoValorCampo, MAX_FOTOS_MCP } from './imagen-mcp'
+import { esquemaArchivosCampoMcp, esquemaFotoMcp, esquemaFotoUnicaMcp, esquemaFotosCampoMcp, esquemaFotosCampoMcpSinRepetir, motivoValorCampo, MAX_FOTOS_MCP } from './imagen-mcp'
 
 const BUCKET = R2_PUBLIC_DOMAIN
 const FOTO_OK = `${BUCKET}/${PREFIJO_COTIZADOR_ESPACIO_FOTOS}/1734-foto.webp`
@@ -187,6 +187,31 @@ async function main() {
       const repetida = lista.safeParse([a, a])
       assert.equal(repetida.success, false)
       assert.match(repetida.error?.issues[0]?.message ?? '', /no puede repetirse en la lista/)
+    })
+
+    ok('una foto única solo acepta una url directa en su carpeta del bucket', () => {
+      const unica = esquemaFotoUnicaMcp(PREFIJO_GARANTIA_FOTO, 'MOTIVO-PRUEBA')
+      assert.equal(unica.safeParse(`${BUCKET}/${PREFIJO_GARANTIA_FOTO}1-a.webp`).success, true)
+      const otraCarpeta = unica.safeParse(`${BUCKET}/${PREFIJO_COTIZADOR_ESPACIO_FOTOS}/1-a.webp`)
+      assert.equal(otraCarpeta.success, false)
+      assert.match(otraCarpeta.error?.issues[0]?.message ?? '', /MOTIVO-PRUEBA/)
+    })
+
+    ok('una foto única rechaza subcarpetas y hosts ajenos con el motivo de su destino', () => {
+      const unica = esquemaFotoUnicaMcp(PREFIJO_GARANTIA_FOTO, 'MOTIVO-PRUEBA')
+      const subcarpeta = unica.safeParse(`${BUCKET}/${PREFIJO_GARANTIA_FOTO}anidada/1-a.webp`)
+      assert.equal(subcarpeta.success, false)
+      assert.match(subcarpeta.error?.issues[0]?.message ?? '', /MOTIVO-PRUEBA/)
+      const hostAjeno = unica.safeParse(`https://otro.example/${PREFIJO_GARANTIA_FOTO}1-a.webp`)
+      assert.equal(hostAjeno.success, false)
+      assert.match(hostAjeno.error?.issues[0]?.message ?? '', /MOTIVO-PRUEBA/)
+    })
+
+    ok('una foto única rechaza lo que no es una url y las urls de más de 500 caracteres', () => {
+      const unica = esquemaFotoUnicaMcp(PREFIJO_GARANTIA_FOTO, 'MOTIVO-PRUEBA')
+      assert.equal(unica.safeParse('no-es-una-url').success, false)
+      const larga = `${BUCKET}/${PREFIJO_GARANTIA_FOTO}${'x'.repeat(500)}.webp`
+      assert.equal(unica.safeParse(larga).success, false)
     })
   } finally {
     if (antes === undefined) delete process.env.CF_R2_PUBLIC_DOMAIN

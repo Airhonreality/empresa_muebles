@@ -19,6 +19,7 @@ import {
   itemActualizarSchema,
   itemCrearSchema,
   jornadasSchema,
+  fuenteReferencialEnum,
   parametrosFinancierosSchema,
 } from '@/lib/validacion/cotizador'
 import { exigirDescuentoContraSubtotal } from '@/lib/validacion/descuento'
@@ -52,11 +53,12 @@ import { guardarEspacioComoPlantillaEn, materializarPlantillaEn, ReglaPlantillaE
 import { mensajeNombrePlantillaDuplicado, nombreDePlantillaDuplicado } from '@/lib/cotizador/plantilla-nombre'
 import { imagenesDocumento } from '@/lib/imagen/interno'
 import { esUrlPermitida } from '@/lib/r2/sanitize'
-import { PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS, PREFIJO_COTIZADOR_ARTEFACTO_FOTOS, PREFIJO_COTIZADOR_ESPACIO_DISENIO, PREFIJO_COTIZADOR_ESPACIO_FOTOS, PREFIJO_COTIZADOR_ESPACIO_REFERENCIA } from '@/lib/r2/prefijos'
+import { PREFIJO_COTIZADOR_ARTEFACTO_ARCHIVOS, PREFIJO_COTIZADOR_ARTEFACTO_FOTOS, PREFIJO_COTIZADOR_ITEM_IMAGEN, PREFIJO_COTIZADOR_ESPACIO_DISENIO, PREFIJO_COTIZADOR_ESPACIO_FOTOS, PREFIJO_COTIZADOR_ESPACIO_REFERENCIA } from '@/lib/r2/prefijos'
 import { SLOT_ESPACIO_DISENIO, SLOT_ESPACIO_FOTOS, SLOT_ESPACIO_REFERENCIA } from '@/lib/imagen/slots/cotizador'
 import { SLOT_ARTEFACTO_FOTOS } from '@/lib/imagen/slots/internos'
 import { leerImagenes } from '@/lib/imagen/persistencia'
-import { esquemaArchivosCampoMcp, esquemaFotosCampoMcp } from '@/lib/validacion/imagen-mcp'
+import { esquemaArchivosCampoMcp, esquemaFotoUnicaMcp, esquemaFotosCampoMcp } from '@/lib/validacion/imagen-mcp'
+import { esquemaCamposPersonalizadosMcp } from './productos'
 
 // ── Utilidades ─────────────────────────────────────────────────────
 
@@ -150,9 +152,14 @@ const monto = z.string().trim().max(20, 'monto demasiado largo; va como texto en
 
 // ── Lectura ────────────────────────────────────────────────────────
 
+/** Quita las claves sin valor (null o undefined). Las respuestas del MCP se acotan por tamaño (lib/ops/limites.ts): lo vacío no se envía. */
+function conValor<T extends Record<string, unknown>>(o: T): Partial<T> {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined)) as Partial<T>
+}
+
 export const fichaConsultar = definir({
   nombre: 'ficha.consultar',
-  descripcion: `Lee la ficha completa de una cotización: datos maestros, cliente, parámetros financieros (IVA, costos operativos, imprevistos, descuento, ajuste), condiciones comerciales, espacios con su descripción, sus fotos (fotosEspacio, fotosDisenio y fotosReferencia: url, alt, pie y valores), sus jornadas de mano de obra, artefactos y acabados, grupos e ítems (anulados incluidos), documentos y los totales con mano de obra que calcula el cotizador. Los ids que devuelve sirven para las operaciones ficha.*.`,
+  descripcion: `Lee la ficha completa de una cotización: datos maestros, cliente, parámetros financieros (IVA, costos operativos, imprevistos, descuento, ajuste), condiciones comerciales, espacios con su descripción, sus fotos (fotosEspacio, fotosDisenio y fotosReferencia: url, alt, pie y valores), sus jornadas de mano de obra, artefactos y acabados, grupos e ítems (anulados incluidos; en cada ítem, los campos vacíos no aparecen: sin fotoUrl, sin marca, sin jornadas), documentos y los totales con mano de obra que calcula el cotizador. Los ids que devuelve sirven para las operaciones ficha.*.`,
   dominio: 'ficha',
   tipo: 'lectura',
   permiso: 'cotizador:leer',
@@ -279,6 +286,22 @@ export const fichaConsultar = definir({
         esReferencial: it.esReferencial,
         comentario: it.comentario,
         grupoId: it.grupoItemId,
+        // Lo que el ERP guarda además: solo los campos con valor. Un ítem vacío no debe pesar más que antes.
+        ...conValor({
+          fotoUrl: it.fotoUrl,
+          marca: it.marca,
+          referencia: it.referencia,
+          color: it.color,
+          dimensiones: it.dimensiones,
+          acabado: it.acabado,
+          espesor: it.espesor,
+          camposPersonalizados: Array.isArray(it.camposPersonalizados) && it.camposPersonalizados.length > 0 ? it.camposPersonalizados : null,
+          jornadasDesarrolloTecnico: Number(it.jornadasDesarrolloTecnico) > 0 ? it.jornadasDesarrolloTecnico : null,
+          jornadasEnsamblajeTaller: Number(it.jornadasEnsamblajeTaller) > 0 ? it.jornadasEnsamblajeTaller : null,
+          jornadasInstalacionObra: Number(it.jornadasInstalacionObra) > 0 ? it.jornadasInstalacionObra : null,
+          fuenteReferencial: it.fuenteReferencial,
+          grupoReferencial: it.grupoReferencial,
+        }),
       })),
       documentos: documentos.map((d) => ({
         id: d.id,
@@ -722,9 +745,15 @@ export const fichaEspacioDuplicar = definir({
 
 // ── Ítems ──────────────────────────────────────────────────────────
 
+/** Foto propia de un ítem: una foto ya subida con archivos.subir (destino item_imagen). Una sola, como en el ERP. */
+const esquemaFotoItem = esquemaFotoUnicaMcp(
+  PREFIJO_COTIZADOR_ITEM_IMAGEN,
+  'La foto del ítem debe ser una imagen ya subida con el destino item_imagen (archivos.subir).',
+)
+
 export const fichaItemAgregar = definir({
   nombre: 'ficha.item_agregar',
-  descripcion: `Agrega un producto del catálogo a un espacio. El precio lo pone el catálogo (no se puede enviar otro). Requiere confirmación del empleado.`,
+  descripcion: `Agrega un producto del catálogo a un espacio. El precio lo pone el catálogo (no se puede enviar otro). Puede llevar una foto propia (de archivos.subir, destino item_imagen). Requiere confirmación del empleado.`,
   dominio: 'ficha',
   tipo: 'escritura',
   permiso: 'proyectos:escribir',
@@ -736,6 +765,7 @@ export const fichaItemAgregar = definir({
     cantidad,
     comentario: z.string().trim().max(500).optional(),
     nombrePersonalizado: texto(120).optional(),
+    fotoUrl: esquemaFotoItem.optional(),
   }),
   salida: z.object({ itemId: z.string(), totalLinea: z.string() }),
   proponer: async (entrada, ctx) =>
@@ -749,6 +779,7 @@ export const fichaItemAgregar = definir({
         precioUnitario: producto.precio,
         comentario: entrada.comentario,
         nombrePersonalizado: entrada.nombrePersonalizado,
+        fotoUrl: entrada.fotoUrl,
       })
       const total = calcularTotalLinea(entrada.cantidad, producto.precio)
       return {
@@ -759,11 +790,12 @@ export const fichaItemAgregar = definir({
           cantidad: entrada.cantidad,
           comentario: entrada.comentario ?? null,
           nombrePersonalizado: entrada.nombrePersonalizado ?? null,
+          fotoUrl: entrada.fotoUrl ?? null,
         },
       }
     }),
   aplicar: async (payload, tx) => {
-    const p = payload as { espacioId: string; productoId: string; cantidad: string; comentario: string | null; nombrePersonalizado: string | null }
+    const p = payload as { espacioId: string; productoId: string; cantidad: string; comentario: string | null; nombrePersonalizado: string | null; fotoUrl: string | null }
     // El precio se lee del catálogo AL APLICAR: lo que cuenta es el precio vigente, no el de la propuesta.
     const producto = await conTraduccion(() => productoVendible(tx, p.productoId))
     const item = await conTraduccion(() =>
@@ -774,6 +806,7 @@ export const fichaItemAgregar = definir({
         precioUnitario: producto.precio,
         comentario: p.comentario,
         nombrePersonalizado: p.nombrePersonalizado,
+        fotoUrl: p.fotoUrl,
       }),
     )
     return { itemId: item.id, totalLinea: String(item.totalLinea) }
@@ -782,7 +815,7 @@ export const fichaItemAgregar = definir({
 
 export const fichaItemActualizar = definir({
   nombre: 'ficha.item_actualizar',
-  descripcion: `Cambia la cantidad, el comentario, el nombre personalizado o si el ítem es referencial. El precio no se cambia aquí: lo fija el catálogo. Requiere confirmación del empleado.`,
+  descripcion: `Cambia la cantidad, el comentario, el nombre personalizado, la foto propia (de archivos.subir, destino item_imagen; null la quita), la ficha técnica (marca, referencia, color, dimensiones, acabado, espesor; null la vacía), los campos personalizados (la lista reemplaza la anterior; [] la vacía), las jornadas (desarrollo técnico, ensamblaje en taller e instalación en obra) o si el ítem es referencial. Si envías esReferencial, la fuente y el grupo referencial que no envíes quedan vacíos (igual que en el ERP). El precio no se cambia aquí: lo fija el catálogo. Requiere confirmación del empleado.`,
   dominio: 'ficha',
   tipo: 'escritura',
   permiso: 'proyectos:escribir',
@@ -793,13 +826,28 @@ export const fichaItemActualizar = definir({
     cantidad: cantidad.optional(),
     comentario: z.string().trim().max(500).nullable().optional(),
     nombrePersonalizado: texto(120).nullable().optional(),
+    fotoUrl: esquemaFotoItem.nullable().optional(),
+    marca: texto(120).nullable().optional(),
+    referencia: texto(120).nullable().optional(),
+    color: texto(120).nullable().optional(),
+    dimensiones: texto(120).nullable().optional(),
+    acabado: texto(120).nullable().optional(),
+    espesor: texto(60).nullable().optional(),
+    camposPersonalizados: esquemaCamposPersonalizadosMcp.optional(),
+    jornadasDesarrolloTecnico: jornada.optional(),
+    jornadasEnsamblajeTaller: jornada.optional(),
+    jornadasInstalacionObra: jornada.optional(),
     esReferencial: z.boolean().optional(),
+    fuenteReferencial: fuenteReferencialEnum.nullable().optional(),
+    grupoReferencial: texto(120).nullable().optional(),
   }),
   salida: z.object({ itemId: z.string() }),
   proponer: async ({ itemId, ...resto }, ctx) =>
     conTraduccion(async () => {
       const it = await itemDe(ctx.ex, itemId)
-      const datos = validarEntrada(itemActualizarSchema, resto)
+      // Mismo criterio que el modal del ERP: al enviar esReferencial, la fuente y el grupo referencial se reemplazan (vacíos si no llegan).
+      const referencial = resto.esReferencial === undefined ? {} : { fuenteReferencial: resto.fuenteReferencial ?? null, grupoReferencial: resto.grupoReferencial ?? null }
+      const datos = validarEntrada(itemActualizarSchema, { ...resto, ...referencial })
       const campos = Object.keys(datos).filter((k) => (datos as Record<string, unknown>)[k] !== undefined)
       if (campos.length === 0) throw new EntradaInvalida('Indica al menos un dato a cambiar.')
       const e = await espacioDe(ctx.ex, it.varianteId)

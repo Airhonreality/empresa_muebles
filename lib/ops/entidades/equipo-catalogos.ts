@@ -7,11 +7,11 @@
 import { z } from 'zod'
 import { count, desc, eq } from 'drizzle-orm'
 import * as s from '@/lib/db/schema'
-import { esUrlDeCarpetaDeNuestroBucket, esUrlDelBucket } from '@/lib/r2/bucket'
+import { esUrlDelBucket } from '@/lib/r2/bucket'
 import { PREFIJO_PERSONA_FOTO, PREFIJO_PORTAFOLIO_FICHA } from '@/lib/r2/prefijos'
 import { SLOT_PERSONA_FOTOS, SLOT_PORTAFOLIO_GALERIA } from '@/lib/imagen/slots/internos'
 import { fotosInternas } from '@/lib/imagen/interno'
-import { esquemaFotosCampoMcpSinRepetir } from '@/lib/validacion/imagen-mcp'
+import { esquemaFotoUnicaMcp, esquemaFotosCampoMcpSinRepetir } from '@/lib/validacion/imagen-mcp'
 import { leerImagenes } from '@/lib/imagen/persistencia'
 import { definir } from '../definir'
 import { buscarEnLista } from '../busqueda'
@@ -374,9 +374,9 @@ export const portafolioListar = definir({
   },
 })
 
-/** Portada de una entrada: una foto ya subida con archivos.subir (destino portafolio_imagen). No se aceptan URLs de fuera: la web pública la muestra tal cual. */
-const esquemaPortada = z.url('La imagen debe ser una URL').max(500).refine(
-  (u) => esUrlDeCarpetaDeNuestroBucket(u, PREFIJO_PORTAFOLIO_FICHA),
+/** Portada de una entrada: una foto ya subida con archivos.subir (destino portafolio_imagen). */
+const esquemaPortada = esquemaFotoUnicaMcp(
+  PREFIJO_PORTAFOLIO_FICHA,
   'La portada debe ser una foto ya subida con el destino portafolio_imagen (archivos.subir).',
 )
 

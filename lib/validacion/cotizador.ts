@@ -41,7 +41,7 @@ const descuentoComercialTexto = z.string().transform((valor, ctx) => {
 const idNoVacio = z.string().trim().min(1, 'no puede estar vacío')
 const textoOpcional = z.string().nullable().optional()
 
-const fuenteReferencialEnum = z.enum(['electrodomestico', 'obra_civil', 'servicio_tercero', 'otro'])
+export const fuenteReferencialEnum = z.enum(['electrodomestico', 'obra_civil', 'servicio_tercero', 'otro'])
 
 const camposPersonalizadosSchema = z.array(z.object({ clave: z.string(), valor: z.string() }))
 

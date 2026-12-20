@@ -35,7 +35,7 @@ Acciones protegidas: 141. Públicas (sitio web, fuera de alcance de la IA): 15.
 | `crearContratoAction` | core.ts | cubierta | contrato.crear | contratos.md | / contrato.crear / escritura / contratos:escribir / consume cotizaciones / crearContratoAction / |
 | `crearEspacioAction` | core.ts | cubierta | ficha.espacio_crear | ficha.md | / crearEspacioAction (core.ts:278) / agrega un espacio / ficha.espacio_crear / |
 | `crearGrupoItemAction` | core.ts | cubierta | ficha.grupo_crear, ficha.subgrupo_crear | ficha.md | / crearGrupoItemAction (core.ts:323) / grupo de ítems / ficha.grupo_crear, ficha.subgrupo_crear / |
-| `crearItemAction` | core.ts | cubierta | ficha.item_agregar | ficha.md | / crearItemAction (core.ts:304) / agrega un producto a un espacio / ficha.item_agregar (precio del catálogo) / |
+| `crearItemAction` | core.ts | cubierta | ficha.item_agregar | ficha.md | / crearItemAction (core.ts:304) / agrega un producto a un espacio, con foto propia opcional / ficha.item_agregar (precio del catálogo) / |
 | `crearNotaReunionAction` | core.ts | cubierta | seguimiento.nota_crear | ficha.md, seguimiento.md | / crearNotaReunionAction (core.ts:517) / seguimiento.nota_crear / |
 | `crearProductoCatalogoAction` | core.ts | parcial | catalogo.producto_crear, catalogo.producto_proveedor | catalogo-clientes.md | / core.ts:crearProductoCatalogoAction / catalogo.producto_crear (existente, solo admin) / parcial / Cubre descripción, unidad, categoría, tipo, precios, stock, publicación (exige imagen), imágenes (la primera es la principal), ficha técnica |
 | `crearProyectoAction` | core.ts | cubierta | ficha.crear | ficha.md | / crearProyectoAction (core.ts:191) / crea una cotización vacía / ficha.crear / |
