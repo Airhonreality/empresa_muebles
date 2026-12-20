@@ -13,7 +13,7 @@
 import { and, eq, inArray } from 'drizzle-orm'
 import * as s from '@/lib/db/schema'
 import type { Ejecutor } from '@/lib/ops/repositorio'
-import { derivarTarifas } from '@/lib/cotizador/tarifas'
+import { derivarTarifas, type TarifasConErrores } from '@/lib/cotizador/tarifas'
 import { redondearPesos } from '@/lib/dinero/calculo'
 import { jornadasDeEspacio, montosManoObra, type MontosManoObra } from '@/lib/propuesta/mano-obra'
 import {
@@ -69,6 +69,25 @@ interface FilaEspacio {
  * Un proyecto sin espacios devuelve materiales y mano de obra en cero, con sus costos.
  * Un id que no existe no aparece en el mapa.
  */
+/**
+ * Tarifas por hora de la base. Una fila por clave (parametros_clave_unique); si una falta, derivarTarifas
+ * usa el valor por defecto del código. La usan los totales de cotizaciones y la creación de cotizaciones
+ * por MCP: una sola lectura y una sola regla.
+ */
+export async function leerTarifasManoObra(ex: Ejecutor): Promise<TarifasConErrores> {
+  const filasTarifa = await ex
+    .select({
+      clave: s.parametros.clave,
+      valorTexto: s.parametros.valorTexto,
+      valorNumeric: s.parametros.valorNumeric,
+    })
+    .from(s.parametros)
+    .where(inArray(s.parametros.clave, [...CLAVES_TARIFA]))
+  const porClave = new Map<string, (typeof filasTarifa)[number]>()
+  for (const fila of filasTarifa) if (!porClave.has(fila.clave)) porClave.set(fila.clave, fila)
+  return derivarTarifas({ parametros: { obtenerPorClave: (clave) => porClave.get(clave) } })
+}
+
 export async function totalesDeProyectos(
   ex: Ejecutor,
   proyectoIds: readonly string[],
@@ -124,18 +143,7 @@ export async function totalesDeProyectos(
     itemsPorVariante.set(it.varianteId, lista)
   }
 
-  // Una fila por clave (parametros_clave_unique). Si alguna falta, derivarTarifas usa el valor por defecto.
-  const filasTarifa = await ex
-    .select({
-      clave: s.parametros.clave,
-      valorTexto: s.parametros.valorTexto,
-      valorNumeric: s.parametros.valorNumeric,
-    })
-    .from(s.parametros)
-    .where(inArray(s.parametros.clave, [...CLAVES_TARIFA]))
-  const porClave = new Map<string, (typeof filasTarifa)[number]>()
-  for (const fila of filasTarifa) if (!porClave.has(fila.clave)) porClave.set(fila.clave, fila)
-  const tarifas = derivarTarifas({ parametros: { obtenerPorClave: (clave) => porClave.get(clave) } })
+  const tarifas = await leerTarifasManoObra(ex)
 
   const espaciosPorProyecto = new Map<string, FilaEspacio[]>()
   for (const e of espacios) {

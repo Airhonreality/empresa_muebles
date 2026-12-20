@@ -9,13 +9,17 @@
 // - Productos: id obtenido de catalogo.productos_buscar en el turno. El precio sale del catálogo al
 //   confirmar; cualquier precio que envíe el modelo se descarta (el esquema no lo conoce).
 // - Código COT-AAAA-MM-DD-NN generado aquí (cuenta las del día dentro de la transacción).
-// - Totales: calcularTotalesCotizacion. Mano de obra, costos e imprevistos = 0 (ver nota en el informe de t-200).
+// - Totales: calcularTotalesCotizacion. Mano de obra = jornadas × tarifa por rol (misma fórmula que los totales
+//   de la cotización, lib/propuesta/mano-obra). Costos, imprevistos, descuento y ajuste = 0 en una cotización nueva.
 // - Revalidación: si el total recalculado al confirmar no coincide con el del resumen, no se escribe y se
 //   lanza ErrorRevalidacion con el total nuevo.
 import { z } from 'zod'
 import { calcularTotalLinea, calcularTotalesCotizacion, type TotalesCotizacion } from '../dinero'
 import { generarCodigoCotizacion, prefijoCodigoFecha } from '../../data/codigos-cotizacion'
 import { TIPOS_ESPACIO } from '../../catalogos/tipos-espacio'
+import { jornadasSchema } from '../../validacion/cotizador'
+import { montosManoObra, sumarMontosManoObra, type MontosManoObra } from '../../propuesta/mano-obra'
+import type { TarifasConErrores } from '../../cotizador/tarifas'
 
 /** Mismo default que la columna proyectos.porcentaje_iva. */
 export const PORCENTAJE_IVA = 19
@@ -44,7 +48,12 @@ const esquemaEspacio = z.object({
   tipoEspacio: z.enum(TIPOS_ESPACIO.map((t) => t.codigo) as [string, ...string[]], { error: 'tipoEspacio no es un tipo de espacio válido' }),
   nombre: z.string().trim().min(1, 'el nombre del espacio no puede estar vacío').max(80),
   items: z.array(esquemaItem).min(1, 'cada espacio necesita al menos un ítem').max(60),
+  /** Jornadas de mano de obra del espacio. Si no se indican, quedan en 0 (igual que ficha.espacio_crear). */
+  jornadas: jornadasSchema.optional(),
 })
+
+/** Jornadas tal como las guarda la base (texto decimal), igual que `jornadasSchema`. */
+export type JornadasEspacioTexto = z.infer<typeof jornadasSchema>
 
 /**
  * Entrada del modelo. z.object sin `strict`: un campo de precio que envíe el modelo se DESCARTA
@@ -67,6 +76,8 @@ export interface LecturaCotizacion {
   clienteNombre(id: string): Promise<string | null>
   /** Producto de catálogo, o null si no existe. */
   productoCatalogo(id: string): Promise<{ precioPublico: string | null; anulado: boolean } | null>
+  /** Tarifas por hora de la base, con los errores si un valor guardado no se puede leer. */
+  tarifasManoObra(): Promise<TarifasConErrores>
 }
 
 export interface FilaProyecto {
@@ -84,6 +95,7 @@ export interface FilaEspacio {
   nombreEspacio: string
   tipoEspacio: string
   orden: number
+  jornadas: JornadasEspacioTexto
 }
 
 export interface FilaItem {
@@ -118,7 +130,7 @@ export interface ItemPlan {
 export interface PlanCotizacion {
   cliente: { id: string; nombre: string }
   proyecto: Omit<FilaProyecto, 'codigo' | 'clienteId'>
-  espacios: Array<{ tipoEspacio: string; nombre: string; items: ItemPlan[] }>
+  espacios: Array<{ tipoEspacio: string; nombre: string; items: ItemPlan[]; jornadas: JornadasEspacioTexto; manoObra: MontosManoObra }>
   totales: TotalesCotizacion
   resumen: string
 }
@@ -139,8 +151,16 @@ export async function planificarCotizacion(entrada: EntradaCotizacionCompleta, l
   if (nombreCliente === null) throw new ErrorCotizacion('El cliente indicado no existe.')
   const cliente = { id: entrada.clienteId, nombre: nombreCliente }
 
+  // Antes de sumar nada: si un valor de tarifa guardado no se puede leer, no se crea una cotización con
+  // mano de obra mal calculada. (Una fila de tarifa ausente usa el valor por defecto, como en los totales.)
+  const tarifas = await lectura.tarifasManoObra()
+  if (tarifas.errores.length > 0) {
+    throw new ErrorCotizacion(`No se puede calcular la mano de obra: ${tarifas.errores.join('; ')}. Corrige la tarifa en parámetros y vuelve a intentarlo.`)
+  }
+
   let materiales = 0
   const espacios: PlanCotizacion['espacios'] = []
+  const manoObraPorEspacio: MontosManoObra[] = []
   for (const esp of entrada.espacios) {
     const items: ItemPlan[] = []
     for (const it of esp.items) {
@@ -153,13 +173,24 @@ export async function planificarCotizacion(entrada: EntradaCotizacionCompleta, l
       materiales += totalLinea
       items.push({ catalogoId: it.productoId, cantidad: it.cantidad, precioUnitario, totalLinea })
     }
-    espacios.push({ tipoEspacio: esp.tipoEspacio, nombre: esp.nombre, items })
+    const jornadas: JornadasEspacioTexto = esp.jornadas ?? {
+      jornadasDesarrolloTecnico: '0',
+      jornadasEnsamblajeTaller: '0',
+      jornadasInstalacionObra: '0',
+    }
+    const montosEspacio = montosManoObra(
+      { dev: jornadas.jornadasDesarrolloTecnico, ens: jornadas.jornadasEnsamblajeTaller, inst: jornadas.jornadasInstalacionObra },
+      tarifas,
+    )
+    manoObraPorEspacio.push(montosEspacio)
+    espacios.push({ tipoEspacio: esp.tipoEspacio, nombre: esp.nombre, items, jornadas, manoObra: montosEspacio })
   }
 
   const aplicaIva = entrada.aplicaIva === true
+  const manoObra = sumarMontosManoObra(manoObraPorEspacio).total
   const totales = calcularTotalesCotizacion({
     materiales,
-    manoObra: 0,
+    manoObra,
     costosOperativos: 0,
     imprevistos: 0,
     descuento: 0,
@@ -176,7 +207,7 @@ export async function planificarCotizacion(entrada: EntradaCotizacionCompleta, l
     aplicaIva
       ? `${ETIQUETA_SUBTOTAL_MATERIALES} ${formatoPesos(totales.subtotal)}, IVA ${PORCENTAJE_IVA}% ${formatoPesos(totales.iva)}, valor con IVA ${formatoPesos(totales.total)}.`
       : `${ETIQUETA_SUBTOTAL_MATERIALES} ${formatoPesos(totales.subtotal)} (sin IVA).`,
-    'No incluye mano de obra: el total final lo calcula el cotizador.',
+    `Mano de obra ${formatoPesos(manoObra)}. Costos operativos, imprevistos, descuento y ajuste en cero (valores de una cotización nueva).`,
   ]
 
   return {
@@ -214,7 +245,13 @@ export async function persistirCotizacion(plan: PlanCotizacion, tx: EscrituraCot
   const espacioIds: string[] = []
   let totalItems = 0
   for (const [orden, esp] of plan.espacios.entries()) {
-    const espacioId = await tx.espacioInsertar({ proyectoId, nombreEspacio: esp.nombre, tipoEspacio: esp.tipoEspacio, orden })
+    const espacioId = await tx.espacioInsertar({
+      proyectoId,
+      nombreEspacio: esp.nombre,
+      tipoEspacio: esp.tipoEspacio,
+      orden,
+      jornadas: esp.jornadas,
+    })
     espacioIds.push(espacioId)
     for (const it of esp.items) {
       await tx.itemInsertar({

@@ -138,6 +138,7 @@ function fakeTx(delDia: number, guardados: string[]): EscrituraCotizacion {
   return {
     clienteNombre: async () => 'Cliente',
     productoCatalogo: async () => null,
+    tarifasManoObra: async () => ({ tarifaDev: 0, tarifaAssembly: 0, tarifaInstall: 0, errores: [] }),
     cotizacionesDelDia: async () => delDia,
     proyectoInsertar: async (fila) => { guardados.push(fila.codigo); return `proy-${++n}` },
     espacioInsertar: async () => `esp-${++n}`,

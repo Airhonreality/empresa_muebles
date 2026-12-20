@@ -13,10 +13,11 @@ import type { Ejecutor } from '../repositorio'
 import { buscarEnLista } from '../busqueda'
 import { esquemaLimite, limiteDe } from '../limites'
 import { subtotalMaterialesDeSumas } from '@/lib/dinero/materiales'
-import { totalesDeProyectos, type TotalesProyectoServidor } from '@/lib/cotizador/totales-servidor'
+import { leerTarifasManoObra, totalesDeProyectos, type TotalesProyectoServidor } from '@/lib/cotizador/totales-servidor'
 import { exigirDescuentoComercial } from '@/lib/validacion/descuento'
-import { ErrorRevalidacion } from '../errores'
+import { EntradaInvalida, ErrorRevalidacion } from '../errores'
 import {
+  ErrorCotizacion,
   esquemaCotizacionCompleta,
   formatoPesos,
   persistirCotizacion,
@@ -280,6 +281,8 @@ function puertoCotizacion(ex: Ejecutor): EscrituraCotizacion {
       const [f] = await ex.select({ nombre: s.clientes.nombre }).from(s.clientes).where(eq(s.clientes.id, id))
       return f?.nombre ?? null
     },
+    // Misma lectura de tarifas que los totales de la cotización (una sola regla).
+    tarifasManoObra: () => leerTarifasManoObra(ex),
     async productoCatalogo(id) {
       const [f] = await ex
         .select({ precioPublico: s.productosCatalogo.precioPublico, anulado: s.productosCatalogo.anulado })
@@ -323,6 +326,10 @@ function puertoCotizacion(ex: Ejecutor): EscrituraCotizacion {
           activa: true,
           visibleEnPropuestaPublica: true,
           orden: fila.orden,
+          // Jornadas de mano de obra del espacio; las que no se indican quedan en 0.
+          jornadasDesarrolloTecnico: fila.jornadas.jornadasDesarrolloTecnico,
+          jornadasEnsamblajeTaller: fila.jornadas.jornadasEnsamblajeTaller,
+          jornadasInstalacionObra: fila.jornadas.jornadasInstalacionObra,
         })
         .returning({ id: s.espacioVariantes.id })
       return f.id
@@ -340,6 +347,19 @@ function puertoCotizacion(ex: Ejecutor): EscrituraCotizacion {
         .returning({ id: s.itemsVariante.id })
       return f.id
     },
+  }
+}
+
+/**
+ * Los errores de negocio de la cotización (cliente inexistente, tarifa no válida, producto sin precio…) llegan
+ * a la IA y al usuario con su mensaje. Sin esta traducción el adaptador los trata como fallo interno.
+ */
+async function conErrorCotizacion<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn()
+  } catch (e) {
+    if (e instanceof ErrorCotizacion) throw new EntradaInvalida(e.message)
+    throw e
   }
 }
 
@@ -361,23 +381,25 @@ export const cotizacionCrearCompleta = definir({
     totalItems: z.number(),
     totales: z.object({ subtotal: z.number(), iva: z.number(), total: z.number() }),
   }),
-  proponer: async (entrada, ctx) => {
-    // El precio sale del catálogo de la base; cualquier precio que envíe el modelo no está en el esquema.
-    const plan = await planificarCotizacion(entrada, puertoCotizacion(ctx.ex))
-    return { resumen: plan.resumen, payload: { entrada, totalEsperado: plan.totales.total } }
-  },
-  aplicar: async (payload, tx, ctx) => {
-    const { entrada, totalEsperado } = payload as { entrada: unknown; totalEsperado: number }
-    const parseada = esquemaCotizacionCompleta.parse(entrada)
-    // Revalidación dentro de la transacción: si el total cambió, no se escribe y la propuesta se reabre.
-    const plan = await planificarCotizacion(parseada, puertoCotizacion(tx))
-    if (totalEsperado !== undefined && plan.totales.total !== totalEsperado) {
-      throw new ErrorRevalidacion(
-        `El total de la cotización cambió de ${formatoPesos(totalEsperado)} a ${formatoPesos(plan.totales.total)}. Revisa la propuesta y vuelve a confirmar.`,
-        { entrada: parseada, totalEsperado: plan.totales.total },
-        plan.resumen,
-      )
-    }
-    return persistirCotizacion(plan, puertoCotizacion(tx), ctx.ahora())
-  },
+  proponer: async (entrada, ctx) =>
+    conErrorCotizacion(async () => {
+      // El precio sale del catálogo de la base; cualquier precio que envíe el modelo no está en el esquema.
+      const plan = await planificarCotizacion(entrada, puertoCotizacion(ctx.ex))
+      return { resumen: plan.resumen, payload: { entrada, totalEsperado: plan.totales.total } }
+    }),
+  aplicar: async (payload, tx, ctx) =>
+    conErrorCotizacion(async () => {
+      const { entrada, totalEsperado } = payload as { entrada: unknown; totalEsperado: number }
+      const parseada = esquemaCotizacionCompleta.parse(entrada)
+      // Revalidación dentro de la transacción: si el total cambió, no se escribe y la propuesta se reabre.
+      const plan = await planificarCotizacion(parseada, puertoCotizacion(tx))
+      if (totalEsperado !== undefined && plan.totales.total !== totalEsperado) {
+        throw new ErrorRevalidacion(
+          `El total de la cotización cambió de ${formatoPesos(totalEsperado)} a ${formatoPesos(plan.totales.total)}. Revisa la propuesta y vuelve a confirmar.`,
+          { entrada: parseada, totalEsperado: plan.totales.total },
+          plan.resumen,
+        )
+      }
+      return persistirCotizacion(plan, puertoCotizacion(tx), ctx.ahora())
+    }),
 })
