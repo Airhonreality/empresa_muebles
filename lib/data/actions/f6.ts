@@ -5,6 +5,7 @@ import { eq, sql } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
 import { calcularCajaDisponible } from '@/lib/modules/finanzas/caja'
+import { actualizarCuentaBancariaProveedor, crearCuentaBancariaProveedor, eliminarCuentaBancariaProveedor } from '@/lib/modules/compras/cuentas-bancarias-proveedor'
 import { validarEntrada } from '@/lib/validacion/validar'
 import { cuentaFinancieraCrearSchema, movimientoEdicionSchema, movimientoManualSchema } from '@/lib/validacion/finanzas'
 import { num } from './mappers'
@@ -270,28 +271,7 @@ export const crearProveedorCuentaBancariaAction = protegerAccion({ permiso: "com
   data: Partial<ProveedorCuentaBancaria> & { proveedorId: string; tipo: ProveedorCuentaBancaria['tipo'] },
 ): Promise<ProveedorCuentaBancaria> {
   return db.transaction(async (tx) => {
-    const ahora = new Date().toISOString()
-    if (data.esPrincipal) {
-      await tx.update(s.proveedorCuentasBancarias)
-        .set({ esPrincipal: false, updatedAt: ahora })
-        .where(eq(s.proveedorCuentasBancarias.proveedorId, data.proveedorId))
-    }
-    const [nueva] = await tx.insert(s.proveedorCuentasBancarias).values({
-      proveedorId: data.proveedorId,
-      tipo: data.tipo,
-      alias: data.alias ?? null,
-      bancoId: data.bancoId ?? null,
-      tipoCuenta: data.tipoCuenta ?? null,
-      numeroCuenta: data.numeroCuenta ?? null,
-      titular: data.titular ?? null,
-      documentoTitular: data.documentoTitular ?? null,
-      tipoLlave: data.tipoLlave ?? null,
-      llave: data.llave ?? null,
-      esPrincipal: data.esPrincipal ?? false,
-      activa: data.activa ?? true,
-      notas: data.notas ?? null,
-      updatedAt: ahora,
-    }).returning()
+    const nueva = await crearCuentaBancariaProveedor(tx, data, new Date().toISOString())
     return nueva as unknown as ProveedorCuentaBancaria
   })
 });
@@ -301,36 +281,11 @@ export const actualizarProveedorCuentaBancariaAction = protegerAccion({ permiso:
   data: Partial<Omit<ProveedorCuentaBancaria, 'id' | 'proveedorId' | 'createdAt' | 'updatedAt'>>,
 ): Promise<ProveedorCuentaBancaria | null> {
   return db.transaction(async (tx) => {
-    const [actual] = await tx.select().from(s.proveedorCuentasBancarias).where(eq(s.proveedorCuentasBancarias.id, id))
-    if (!actual) return null
-    const ahora = new Date().toISOString()
-    if (data.esPrincipal) {
-      await tx.update(s.proveedorCuentasBancarias)
-        .set({ esPrincipal: false, updatedAt: ahora })
-        .where(eq(s.proveedorCuentasBancarias.proveedorId, actual.proveedorId))
-    }
-    const [actualizada] = await tx.update(s.proveedorCuentasBancarias).set({
-      tipo: data.tipo,
-      alias: data.alias,
-      bancoId: data.bancoId,
-      tipoCuenta: data.tipoCuenta,
-      numeroCuenta: data.numeroCuenta,
-      titular: data.titular,
-      documentoTitular: data.documentoTitular,
-      tipoLlave: data.tipoLlave,
-      llave: data.llave,
-      esPrincipal: data.esPrincipal,
-      activa: data.activa,
-      notas: data.notas,
-      updatedAt: ahora,
-    }).where(eq(s.proveedorCuentasBancarias.id, id)).returning()
-    return (actualizada as unknown as ProveedorCuentaBancaria) ?? null
+    const actualizada = await actualizarCuentaBancariaProveedor(tx, id, data, new Date().toISOString())
+    return actualizada as unknown as ProveedorCuentaBancaria | null
   })
 });
 
 export const eliminarProveedorCuentaBancariaAction = protegerAccion({ permiso: "compras:escribir" }, async function eliminarProveedorCuentaBancariaAction(id: string): Promise<boolean> {
-  const [eliminada] = await db.delete(s.proveedorCuentasBancarias)
-    .where(eq(s.proveedorCuentasBancarias.id, id))
-    .returning({ id: s.proveedorCuentasBancarias.id })
-  return Boolean(eliminada)
+  return eliminarCuentaBancariaProveedor(db, id)
 });

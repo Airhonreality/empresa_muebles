@@ -69,6 +69,13 @@ export class ConflictoEstado extends ErrorOperacion {
   }
 }
 
+/**
+ * La propuesta ya no está pendiente (ejecutada, cancelada, fallida o vencida). Es el único conflicto que
+ * `propuestas.confirmar` trata como respuesta idempotente. Un ConflictoEstado de la regla de negocio (lanzado
+ * dentro de `aplicar`) NO es esto: debe llegar al llamador con su motivo.
+ */
+export class PropuestaNoPendiente extends ConflictoEstado {}
+
 /** Se superó un límite de uso (p. ej. peticiones por minuto de un token). */
 export class LimiteSuperado extends ErrorOperacion {
   constructor(mensaje: string) {

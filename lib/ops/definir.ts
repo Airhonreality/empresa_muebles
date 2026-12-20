@@ -154,10 +154,26 @@ function validar(def: Operacion<z.ZodType, z.ZodType>): void {
 }
 
 /** Declara una operación. Valida, copia y congela. Cualquier inconsistencia lanza ConfiguracionInvalida. */
+/**
+ * Entrada estricta: una clave que el esquema no declara se RECHAZA, igual que anuncia el esquema JSON que ve el
+ * modelo (additionalProperties: false). Zod, por defecto, la descartaría en silencio y la operación se ejecutaría
+ * con una entrada que el llamador no entiende. Así una operación con todos los campos opcionales también rechaza
+ * lo que no existe.
+ */
+function estricta<E extends z.ZodType>(entrada: E): E {
+  return entrada instanceof z.ZodObject ? (entrada.strict() as unknown as E) : entrada
+}
+
 export function definir<E extends z.ZodType, S extends z.ZodType>(def: Lectura<E, S> | Accion<E, S> | Escritura<E, S>): Readonly<Operacion<E, S>> {
-  validar(def as unknown as Operacion<z.ZodType, z.ZodType>)
-  return Object.freeze({
+  const normalizada = {
     ...def,
+    entrada: estricta(def.entrada),
+    // La entrada que depende del usuario (ayuda.ts) obedece la misma regla que la entrada fija.
+    ...(def.entradaPara ? { entradaPara: (usuario: SesionEmpleado) => estricta(def.entradaPara!(usuario)) } : {}),
+  }
+  validar(normalizada as unknown as Operacion<z.ZodType, z.ZodType>)
+  return Object.freeze({
+    ...normalizada,
     superficies: Object.freeze([...def.superficies]),
     produce: def.produce ? Object.freeze([...def.produce]) : undefined,
     consume: def.consume ? Object.freeze([...def.consume]) : undefined,

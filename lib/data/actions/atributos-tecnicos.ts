@@ -2,24 +2,16 @@
 // Server Actions de Atributos Técnicos (2026-08-25) — tarjetas del slider "Validación Técnica"
 // de cada landing de espacio. Solo escritura desde el ERP (gateado por middleware.ts); la lectura
 // pública vive en lib/data/actions/public.ts (obtenerAtributosTecnicosAction).
-import { eq, count } from 'drizzle-orm'
+// Las reglas (orden al final, imagen saneada) viven en lib/modules/marketing/atributos.ts y las comparten las operaciones MCP.
 import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
-import { sanitizarUrlIndividual } from '@/lib/r2/sanitize'
 import type { AtributoTecnico } from '../contracts'
 import { protegerAccion } from '@/lib/auth/accion'
+import { actualizarAtributo, crearAtributo, eliminarAtributo } from '@/lib/modules/marketing/atributos'
 
 export const crearAtributoTecnicoAction = protegerAccion({ permiso: "marketing:escribir" }, async function crearAtributoTecnicoAction(data: { tipoEspacio: string; titulo: string; cuerpo: string; badge?: string | null; imagenUrl?: string | null }): Promise<AtributoTecnico> {
-  const [{ value }] = await db.select({ value: count() }).from(s.atributosTecnicos)
-  const [nuevo] = await db.insert(s.atributosTecnicos).values({
-    tipoEspacio: data.tipoEspacio,
-    titulo: data.titulo,
-    cuerpo: data.cuerpo,
-    badge: data.badge ?? null,
-    imagenUrl: data.imagenUrl ? sanitizarUrlIndividual(data.imagenUrl) : null,
-    visible: true,
-    orden: value,
-  }).returning()
+  // Solo los campos del formulario: el orden lo asigna el módulo y `visible` arranca en true.
+  const nuevo = await crearAtributo(db, { tipoEspacio: data.tipoEspacio, titulo: data.titulo, cuerpo: data.cuerpo, badge: data.badge, imagenUrl: data.imagenUrl })
   return nuevo as unknown as AtributoTecnico
 });
 
@@ -27,15 +19,12 @@ export const actualizarAtributoTecnicoAction = protegerAccion({ permiso: "market
   id: string,
   partial: Partial<Pick<AtributoTecnico, 'tipoEspacio' | 'titulo' | 'cuerpo' | 'badge' | 'imagenUrl' | 'visible' | 'orden'>>
 ): Promise<AtributoTecnico | null> {
-  const sanitized = { ...partial };
-  if (partial.imagenUrl !== undefined) sanitized.imagenUrl = sanitizarUrlIndividual(partial.imagenUrl);
-  const [actualizado] = await db.update(s.atributosTecnicos).set(sanitized).where(eq(s.atributosTecnicos.id, id)).returning()
+  const actualizado = await actualizarAtributo(db, id, partial)
   return (actualizado as unknown as AtributoTecnico) ?? null
 });
 
 export const eliminarAtributoTecnicoAction = protegerAccion({ permiso: "marketing:escribir" }, async function eliminarAtributoTecnicoAction(id: string): Promise<boolean> {
-  const eliminados = await db.delete(s.atributosTecnicos).where(eq(s.atributosTecnicos.id, id)).returning({ id: s.atributosTecnicos.id })
-  return eliminados.length > 0
+  return eliminarAtributo(db, id)
 });
 
 // Lectura de la pantalla ERP de atributos técnicos (todos los tipos de espacio). Solo select.

@@ -7,7 +7,7 @@
 import { z } from 'zod'
 import type { SesionEmpleado } from '../auth/session'
 import { puedeEjecutar, type Superficie } from './autorizar'
-import { ConfiguracionInvalida, ConflictoEstado, ErrorRevalidacion, NoAutorizado, NoEncontrado, codigoPg } from './errores'
+import { ConfiguracionInvalida, ConflictoEstado, ErrorRevalidacion, NoAutorizado, NoEncontrado, PropuestaNoPendiente, codigoPg } from './errores'
 import { registrarProduccion, type RepositorioProcedenciaOps } from './procedencia'
 import type { Ejecutor } from './repositorio'
 import type { OperacionDefinida, Escritura, ContextoEscritura, ContextoAplicar } from './definir'
@@ -145,12 +145,12 @@ export async function confirmar(
   }
 
   if (p.estado === 'ejecutada') return { propuestaId: id, estado: 'ejecutada', sinCambios: true }
-  if (p.estado !== 'pendiente') throw new ConflictoEstado(`La propuesta está ${p.estado}; no se puede confirmar.`)
+  if (p.estado !== 'pendiente') throw new PropuestaNoPendiente(`La propuesta está ${p.estado}; no se puede confirmar.`)
 
   const ahora = deps.ahora()
   if (ahora.getTime() >= p.venceEn.getTime()) {
     await deps.repo.cambiarEstado(deps.ex, id, 'pendiente', 'vencida', ahora)
-    throw new ConflictoEstado('La propuesta venció. Vuelve a pedirla.')
+    throw new PropuestaNoPendiente('La propuesta venció. Vuelve a pedirla.')
   }
 
   const ctxAplicar: ContextoAplicar = { usuario, ahora: deps.ahora }

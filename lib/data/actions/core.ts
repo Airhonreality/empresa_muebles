@@ -2,85 +2,56 @@
 // Server Actions del cluster núcleo: proyectos, clientes, espacios, items, artefactos,
 // catálogo, parámetros, contratos. Porta 1:1 la lógica de lib/data/mock-store.ts (73/73
 // tests) a Drizzle/Postgres real. Ver plan_f10_migracion.md §3.1d.
-import { calcularTotalLinea } from '@/lib/dinero/calculo'
 import { eq, and, inArray, or, like, isNull } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
 import { sanitizarUrlIndividual, sanitizarUrlsFotos } from '@/lib/r2/sanitize'
-import { leerImagenes, sanitizarGuardadas, urlsDe } from '@/lib/imagen/persistencia'
-import { fotosInternas } from '@/lib/imagen/interno'
 import { galeriaAGuardar } from '@/lib/imagen/galerias'
 
-/** Forma a guardar en la columna jsonb: prefiere `imagenes` (forma nueva) y cae a la lista vieja. */
-function fotosAGuardar(imagenes: unknown, fotosLegacy: unknown) {
-  const origen = imagenes !== undefined ? imagenes : fotosLegacy
-  return sanitizarGuardadas(origen, (u) => sanitizarUrlsFotos([u])?.[0] ?? null)
-}
-import { exigirVerificadorValido } from '@/lib/auth/verificadores'
 import { sanitizarCamposPersonalizados } from './mappers'
 import { registrarConversionOfflineDeContrato } from '../conversion-offline'
+import { crearContratoEnTx, actualizarContratoEnTx } from '../contratos-escritura'
 import { generarCodigoCotizacion, prefijoCodigoFecha } from '../codigos-cotizacion'
 import { generarSkuUnico } from '../skus'
-import { destinosProyectoValidos, type ResultadoCambioEstadoProyecto } from '../transiciones-proyecto'
-import { filtrarEdicionProyecto, exigirEstadoInicialProyecto, type DatosEdicionProyecto } from '../proyecto-edicion'
-import { requisitosPendientes, derivarEntradaHitos, type HitoParaValidar } from '../contrato-validacion'
-import { ETIQUETA_ESTADO_PROYECTO_ERP } from '@/lib/dominio/estados-proyecto'
+import type { ResultadoCambioEstadoProyecto } from '../transiciones-proyecto'
+import { exigirEstadoInicialProyecto, type DatosEdicionProyecto } from '../proyecto-edicion'
 import { validarEntrada } from '@/lib/validacion/validar'
 import { mensajeDocumentoDuplicado, verificarDocumentoUnicoBloqueado } from '@/lib/validacion/clientes-reglas'
 import { MENSAJE_PUBLICAR_SIN_PRECIO_O_IMAGEN, validarPreciosProducto } from '@/lib/validacion/productos-reglas'
-import { exigirDescuentoComercial, exigirDescuentoContraSubtotal } from '@/lib/validacion/descuento'
-import { subtotalConceptosProyecto } from '../subtotal-conceptos'
+import { exigirDescuentoComercial } from '@/lib/validacion/descuento'
 import {
-  itemCrearSchema, itemActualizarSchema, espacioCrearSchema, espacioActualizarSchema,
-  jornadasSchema, parametrosFinancierosSchema, clienteCrearSchema, clienteActualizarSchema,
+  clienteCrearSchema, clienteActualizarSchema,
   plantillaCrearSchema, plantillaActualizarSchema, plantillaItemCrearSchema,
   plantillaGrupoActualizarSchema, plantillaItemActualizarSchema,
   type PlantillaGrupoActualizarInput, type PlantillaItemActualizarInput,
 } from '@/lib/validacion/cotizador'
-import { normalizarItemParaPlantilla, resolverNombrePrecioItem, validarItemPlantilla, type EntradaItemPlantilla } from '@/lib/cotizador/plantilla-items'
+import { resolverNombrePrecioItem, validarItemPlantilla, type EntradaItemPlantilla } from '@/lib/cotizador/plantilla-items'
 import { mensajeNombrePlantillaDuplicado, nombreDePlantillaDuplicado } from '@/lib/cotizador/plantilla-nombre'
 import type {
-  Proyecto, EstadoProyecto, Cliente, EspacioVariante, ItemVariante, EspacioArtefacto,
-  ProductoCatalogo, Parametro, Contrato, GrupoItem, HitoPagoInput,
+  Proyecto, Cliente, EspacioVariante, ItemVariante, EspacioArtefacto,
+  ProductoCatalogo, Parametro, Contrato, GrupoItem,
   EspacioVarianteAcabado, ContenedorDescriptivo,
   PlantillaEspacio, PlantillaGrupo, PlantillaItem,
+  DatosContratoEdicion, DatosContratoNuevo,
 } from '../contracts'
-// VarianteNoEliminableError vive en errors.ts (no en 'use server':
-// Next.js prohíbe exportar clases desde archivos 'use server').
-import { VarianteNoEliminableError } from '../errors'
 import { protegerAccion } from '@/lib/auth/accion'
+import { cambiarEstadoProyectoEn } from '@/lib/data/cambio-estado-proyecto'
+import { aplicarParametrosFinancieros } from '@/lib/cotizador/parametros-financieros'
+import { crearEspacioEn, actualizarJornadasEn, actualizarEspacioEn, marcarActivaEspacioEn, duplicarEspacioEn, eliminarEspacioEn } from '@/lib/cotizador/espacios'
+import { crearItemEn, actualizarItemEn, eliminarItemEn } from '@/lib/cotizador/items'
+import { crearGrupoItemEn, actualizarGrupoItemEn, eliminarGrupoItemEn, duplicarGrupoEn } from '@/lib/cotizador/grupos'
+import { fijarAcabadosEspacioEn } from '@/lib/cotizador/acabados'
+import { crearArtefactoEn, actualizarArtefactoEn } from '@/lib/cotizador/artefactos'
+import { leerDescripcionGrupoEn, actualizarDescripcionGrupoEn } from '@/lib/cotizador/descripcion-grupo'
+import { guardarEspacioComoPlantillaEn, materializarPlantillaEn } from '@/lib/cotizador/plantillas-espacio'
+import { valoresNuevoProyecto, actualizarDatosProyectoEn, fijarVerificadorEn } from '@/lib/cotizador/proyectos'
 
-const etiquetaEstado = (e: string) => ETIQUETA_ESTADO_PROYECTO_ERP[e] ?? e
 
 export const actualizarEstadoProyectoAction = protegerAccion({ permiso: "proyectos:escribir" }, async function actualizarEstadoProyectoAction(id: string, estado: string): Promise<ResultadoCambioEstadoProyecto<Proyecto>> {
-  return db.transaction(async (tx): Promise<ResultadoCambioEstadoProyecto<Proyecto>> => {
-    const [actual] = await tx.select().from(s.proyectos).where(eq(s.proyectos.id, id))
-    if (!actual) return { ok: false, motivo: 'La cotización no existe o ya fue eliminada.' }
-    const estadoAnterior = actual.estado
-
-    if (estadoAnterior === estado) {
-      return { ok: false, motivo: `La cotización ya está en ${etiquetaEstado(estado)}.` }
-    }
-    const [paramTransiciones] = await tx.select().from(s.parametros).where(eq(s.parametros.clave, 'transiciones_proyecto'))
-    // Si el parámetro no existe o quedó roto, cae en la matriz default: antes devolvía
-    // null para CUALQUIER transición y los proyectos quedaban congelados en Lead.
-    const estadosValidos = destinosProyectoValidos(estadoAnterior, paramTransiciones?.valorTexto)
-    if (!estadosValidos.includes(estado)) {
-      return {
-        ok: false,
-        motivo: `No se puede pasar de ${etiquetaEstado(estadoAnterior)} a ${etiquetaEstado(estado)}.`,
-      }
-    }
-
-    const [actualizado] = await tx.update(s.proyectos)
-      .set({ estado: estado as EstadoProyecto, updatedAt: new Date().toISOString() })
-      .where(eq(s.proyectos.id, id))
-      .returning()
-    await tx.insert(s.proyectosEstadosHistorial).values({
-      proyectoId: id, estadoAnterior: estadoAnterior as EstadoProyecto, estadoNuevo: estado as EstadoProyecto, cambiadoPor: null, razon: null,
-    })
-    return { ok: true, proyecto: actualizado as unknown as Proyecto }
-  })
+  // Regla única del cambio de estado (validación con la matriz + estado + historial): lib/data/cambio-estado-proyecto.ts.
+  // La misma la usa el MCP (seguimiento.estado_cambiar), así la pantalla y la IA no pueden divergir.
+  const resultado = await db.transaction((tx) => cambiarEstadoProyectoEn(tx, id, estado, { personaId: null }))
+  return resultado as unknown as ResultadoCambioEstadoProyecto<Proyecto>
 });
 
 export const eliminarProyectoAction = protegerAccion({ permiso: "proyectos:escribir" }, async function eliminarProyectoAction(id: string): Promise<boolean> {
@@ -187,73 +158,17 @@ export const actualizarParametrosFinancierosAction = protegerAccion({ permiso: "
   id: string,
   partial: Partial<Pick<Proyecto, 'aplicaIva' | 'porcentajeIva' | 'garantiaAnios' | 'costosOperativos' | 'imprevistosInstalacion' | 'descuentoComercial' | 'ajusteArbitrario'>>
 ): Promise<Proyecto | null> {
-  // porcentaje_iva es numeric(5,2) — un valor fuera de [0,100] rompe la constraint de Postgres
-  // con "numeric field overflow" (incidente real en producción, 2026-09-11, causado por un
-  // input sin tope en el cliente). Server-side es la defensa que no se puede saltar.
-  // t-172: validarEntrada rechaza ahora cualquier campo no-numérico/negativo ANTES del clamp de
-  // abajo (que sigue intacto — el clamp resuelve el rango, Zod resuelve la forma/tipo).
-  const datos = { ...validarEntrada(parametrosFinancierosSchema, partial) }
-  if (datos.porcentajeIva !== undefined) {
-    const n = Math.min(Math.max(Number(datos.porcentajeIva) || 0, 0), 100)
-    datos.porcentajeIva = String(n)
-  }
-  // t-195: cada cambio de monto queda en audit_logs (antes/después, usuario, fecha) en la MISMA
-  // transacción que el UPDATE: no puede quedar un monto cambiado sin rastro.
-  const [previo] = await db.select().from(s.proyectos).where(eq(s.proyectos.id, id)).limit(1)
-  if (!previo) return null
-  // Total no negativo (decisión 2026-12-19): si la llamada trae descuento, este no puede superar el
-  // subtotal de conceptos con los montos que quedarían guardados. Sin conceptos, solo cuenta la forma.
-  if (datos.descuentoComercial !== undefined) {
-    const subtotal = await subtotalConceptosProyecto(id, {
-      costosOperativos: datos.costosOperativos ?? previo.costosOperativos,
-      imprevistosInstalacion: datos.imprevistosInstalacion ?? previo.imprevistosInstalacion,
-      ajusteArbitrario: datos.ajusteArbitrario ?? previo.ajusteArbitrario,
-    })
-    exigirDescuentoContraSubtotal(datos.descuentoComercial, subtotal)
-  }
-  const cambios: Record<string, { antes: string | null; despues: string }> = {}
-  for (const campo of CAMPOS_MONTO_PROYECTO) {
-    const nuevo = datos[campo]
-    if (nuevo === undefined) continue
-    const antes = previo[campo] === null || previo[campo] === undefined ? null : String(previo[campo])
-    // Comparación numérica: el descuento es porcentaje con decimales (12.5), y la parte entera
-    // ocultaría un cambio de 12.5 a 12. Para pesos enteros el resultado no cambia.
-    if (antes === null || Number(antes) !== Number(nuevo)) {
-      cambios[campo] = { antes, despues: String(nuevo) }
-    }
-  }
   // Import dinámico: el módulo de sesión exige SESSION_SECRET al cargarse, y no debe bloquear
-  // la carga de este módulo en tests ni en contextos sin sesión.
+  // la carga de este módulo en tests ni en contextos sin sesión. Regla: lib/cotizador/parametros-financieros.ts.
   const sesion = await import('@/lib/auth/session')
     .then((m) => m.getErpSession())
     .catch(() => null)
-  return db.transaction(async (tx) => {
-    const [actualizado] = await tx.update(s.proyectos).set({ ...datos, updatedAt: new Date().toISOString() }).where(eq(s.proyectos.id, id)).returning()
-    if (Object.keys(cambios).length > 0) {
-      await tx.insert(s.auditLogs).values({
-        accion: 'actualizar_montos_proyecto',
-        entidadTipo: 'proyecto',
-        entidadId: id,
-        actorId: sesion?.usuarioId ?? null,
-        actorRol: sesion?.rol ?? null,
-        cambiosJson: cambios,
-      })
-    }
-    return (actualizado as unknown as Proyecto) ?? null
-  })
+  return db.transaction((tx) => aplicarParametrosFinancieros(tx, id, partial, { usuarioId: sesion?.usuarioId ?? null, rol: sesion?.rol ?? null }))
 });
 
-/** Campos monetarios de proyecto que se auditan al cambiar (t-195). */
-const CAMPOS_MONTO_PROYECTO = ['costosOperativos', 'imprevistosInstalacion', 'descuentoComercial', 'ajusteArbitrario'] as const
-
 export const actualizarVerificadorAction = protegerAccion({ permiso: "proyectos:escribir" }, async function actualizarVerificadorAction(id: string, verificadorId: string): Promise<Proyecto | null> {
-  // El verificador debe ser un empleado activo con rol de verificador (D3/I-035). Si no, lanza.
-  await exigirVerificadorValido(verificadorId)
-  // Solo cambia el verificador: el comercial vendedor (comercial_vendedor_id) es otro dato y no se toca aquí.
-  const [actualizado] = await db.update(s.proyectos)
-    .set({ verificadorId, updatedAt: new Date().toISOString() })
-    .where(eq(s.proyectos.id, id)).returning()
-  return (actualizado as unknown as Proyecto) ?? null
+  // La regla y la escritura viven en fijarVerificadorEn (lib/cotizador/proyectos.ts): el ERP y el MCP comparten una sola.
+  return fijarVerificadorEn(db, id, verificadorId)
 });
 
 // t-143: edición de datos maestros de la cotización. Solo escribe los campos de la lista blanca
@@ -264,11 +179,7 @@ export const actualizarProyectoAction = protegerAccion({ permiso: "proyectos:esc
   id: string,
   partial: DatosEdicionProyecto,
 ): Promise<Proyecto | null> {
-  const cambios = filtrarEdicionProyecto(partial)
-  const [actualizado] = await db.update(s.proyectos)
-    .set({ ...cambios, tipoProyecto: cambios.tipoProyecto as 'personalizado' | 'producto_fijo' | undefined, updatedAt: new Date().toISOString() })
-    .where(eq(s.proyectos.id, id)).returning()
-  return (actualizado as unknown as Proyecto) ?? null
+  return actualizarDatosProyectoEn(db, id, partial)
 });
 
 export const crearProyectoAction = protegerAccion({ permiso: "proyectos:escribir" }, async function crearProyectoAction(
@@ -291,28 +202,7 @@ export const crearProyectoAction = protegerAccion({ permiso: "proyectos:escribir
   for (let intento = 0; intento < 5; intento++) {
     const codigo = await siguienteCodigoCotizacion()
     try {
-      const [nuevo] = await db.insert(s.proyectos).values({
-        id: data.id,
-        codigo,
-        nombreProyecto: data.nombreProyecto,
-        estado: 'activa',
-        tipoProyecto: (data.tipoProyecto as 'personalizado' | 'producto_fijo') ?? 'personalizado',
-        direccionObra: data.direccionObra ?? null,
-        costosOperativos: data.costosOperativos ?? '0',
-        imprevistosInstalacion: data.imprevistosInstalacion ?? '0',
-        descuentoComercial,
-        ajusteArbitrario: data.ajusteArbitrario ?? '0',
-        aplicaIva: data.aplicaIva ?? false,
-        porcentajeIva: data.porcentajeIva ?? '19',
-        garantiaAnios: data.garantiaAnios ?? 2,
-        diasEntregaEstimados: data.diasEntregaEstimados ?? null,
-        descripcionSemantica: data.descripcionSemantica ?? null,
-        clienteId: data.clienteId ?? null,
-        comercialId: data.comercialId ?? null,
-        verificadorId: data.verificadorId ?? null,
-        fechaEntradaDesarrollo: data.fechaEntradaDesarrollo ?? null,
-        comercialVendedorId: data.comercialVendedorId ?? null,
-      }).onConflictDoNothing({ target: s.proyectos.id }).returning()
+      const [nuevo] = await db.insert(s.proyectos).values(valoresNuevoProyecto(codigo, data, descuentoComercial)).onConflictDoNothing({ target: s.proyectos.id }).returning()
 
       if (!nuevo) {
         if (!data.id) throw new Error('crearProyectoAction: conflicto de id sin id de entrada')
@@ -380,319 +270,44 @@ export const actualizarClienteAction = protegerAccion({ permiso: "clientes:escri
 });
 
 export const crearEspacioAction = protegerAccion({ permiso: "proyectos:escribir" }, async function crearEspacioAction(data: Partial<EspacioVariante> & { proyectoId: string; nombreEspacio: string }): Promise<EspacioVariante> {
-  const validado = validarEntrada(espacioCrearSchema, data)
-  return db.transaction(async (tx) => {
-    let orden = validado.orden
-    if (orden === undefined) {
-      const existentes = await tx.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.proyectoId, validado.proyectoId))
-      orden = existentes.length
-    }
-
-    // DEC-7 (2026-09-05, plan_cotizador_tanstack_query.md): mismo contrato idempotente que
-    // crearItemAction — id opcional cliente-generado + onConflictDoNothing ante reintentos.
-    const [nuevo] = await tx.insert(s.espacioVariantes).values({
-      id: validado.id,
-      proyectoId: validado.proyectoId,
-      nombreEspacio: validado.nombreEspacio,
-      nombreVariante: validado.nombreVariante ?? 'Inicial',
-      tipoEspacio: validado.tipoEspacio ?? null,
-      activa: validado.activa ?? true,
-      visibleEnPropuestaPublica: validado.visibleEnPropuestaPublica ?? true,
-      orden,
-      jornadasDesarrolloTecnico: validado.jornadasDesarrolloTecnico ?? '0',
-      jornadasEnsamblajeTaller: validado.jornadasEnsamblajeTaller ?? '0',
-      jornadasInstalacionObra: validado.jornadasInstalacionObra ?? '0',
-    }).onConflictDoNothing({ target: s.espacioVariantes.id }).returning()
-
-    if (nuevo) return nuevo as unknown as EspacioVariante
-    if (!validado.id) throw new Error('crearEspacioAction: conflicto de id sin id de entrada')
-    const [existente] = await tx.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.id, validado.id))
-    if (existente) return existente as unknown as EspacioVariante
-    throw new Error('crearEspacioAction: conflicto de id sin fila existente')
-  })
+  return db.transaction((tx) => crearEspacioEn(tx, data));
 });
 
 export const actualizarJornadasAction = protegerAccion({ permiso: "proyectos:escribir" }, async function actualizarJornadasAction(
   id: string,
   jornadas: { jornadasDesarrolloTecnico: string; jornadasEnsamblajeTaller: string; jornadasInstalacionObra: string }
 ): Promise<EspacioVariante | null> {
-  const validado = validarEntrada(jornadasSchema, jornadas)
-  const [actualizado] = await db.update(s.espacioVariantes).set(validado).where(eq(s.espacioVariantes.id, id)).returning()
-  return (actualizado as unknown as EspacioVariante) ?? null
+  return actualizarJornadasEn(db, id, jornadas);
 });
 
 export const actualizarEspacioAction = protegerAccion({ permiso: "proyectos:escribir" }, async function actualizarEspacioAction(
   id: string,
   partial: Partial<Pick<EspacioVariante, 'nombreEspacio' | 'nombreVariante' | 'tipoEspacio' | 'descripcion' | 'activa' | 'visibleEnPropuestaPublica' | 'fotosEspacio' | 'fotosDisenio' | 'fotosReferencia' | 'imagenesEspacio' | 'imagenesDisenio' | 'imagenesReferencia'>>
 ): Promise<EspacioVariante | null> {
-  return db.transaction(async (tx) => {
-    const sanitized = { ...validarEntrada(espacioActualizarSchema, partial) };
-
-    // Separar campos de metadata de campos descriptivos
-    const { descripcion, fotosEspacio, fotosDisenio, fotosReferencia, imagenesEspacio, imagenesDisenio, imagenesReferencia, ...metadataFields } = sanitized;
-
-    // 2026-10-29 (bug real "Guardar detalles no guarda nada"): "Detalles del espacio"
-    // manda SOLO campos descriptivos, así que `metadataFields` viene vacío y Drizzle lanza
-    // "No values to set" con `.set({})` — eso revertía la transacción COMPLETA y ni siquiera
-    // se escribía el contenedor. Solo se actualiza la fila cuando hay algo que actualizar;
-    // si no, se lee tal cual para poder devolver el espacio (hidratado) al cliente.
-    let base: typeof s.espacioVariantes.$inferSelect;
-    if (Object.keys(metadataFields).length > 0) {
-      const [actualizado] = await tx.update(s.espacioVariantes).set(metadataFields).where(eq(s.espacioVariantes.id, id)).returning();
-      if (!actualizado) return null;
-      base = actualizado;
-    } else {
-      const [existente] = await tx.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.id, id));
-      if (!existente) return null;
-      base = existente;
-    }
-
-    // Actualizar/crear contenedor descriptivo
-    let contenedor: typeof s.contenedoresDescriptivos.$inferSelect | null = null;
-    const hayFotos = [fotosEspacio, imagenesEspacio, fotosDisenio, imagenesDisenio, fotosReferencia, imagenesReferencia].some((v) => v !== undefined);
-    if (descripcion !== undefined || hayFotos) {
-      const patch: Partial<typeof s.contenedoresDescriptivos.$inferInsert> = { updatedAt: new Date().toISOString() };
-      if (descripcion !== undefined) patch.descripcion = descripcion;
-      if (fotosEspacio !== undefined || imagenesEspacio !== undefined) patch.fotosEspacio = fotosAGuardar(imagenesEspacio, fotosEspacio);
-      if (fotosDisenio !== undefined || imagenesDisenio !== undefined) patch.fotosDisenio = fotosAGuardar(imagenesDisenio, fotosDisenio);
-      if (fotosReferencia !== undefined || imagenesReferencia !== undefined) patch.fotosReferencia = fotosAGuardar(imagenesReferencia, fotosReferencia);
-
-      const [existente] = await tx.select().from(s.contenedoresDescriptivos).where(eq(s.contenedoresDescriptivos.espacioVarianteId, id));
-
-      if (existente) {
-        const [actualizado] = await tx.update(s.contenedoresDescriptivos).set(patch).where(eq(s.contenedoresDescriptivos.id, existente.id)).returning();
-        contenedor = actualizado ?? existente;
-      } else {
-        const [insertado] = await tx.insert(s.contenedoresDescriptivos).values({
-          espacioVarianteId: id,
-          grupoItemId: null,
-          descripcion: descripcion ?? null,
-          fotosEspacio: fotosAGuardar(imagenesEspacio, fotosEspacio),
-          fotosDisenio: fotosAGuardar(imagenesDisenio, fotosDisenio),
-          fotosReferencia: fotosAGuardar(imagenesReferencia, fotosReferencia),
-        }).returning();
-        contenedor = insertado ?? null;
-      }
-    }
-
-    // Devuelve el espacio con los campos descriptivos proyectados: la UI los lee de acá
-    // (EspacioVariante.descripcion/fotos* son "cargados opcionalmente") y `upsertEspacio`
-    // reemplaza la fila completa en el cache al reconciliar la mutación optimista.
-    return {
-      ...(base as unknown as EspacioVariante),
-      ...(contenedor
-        ? {
-            descripcion: contenedor.descripcion,
-            fotosEspacio: urlsDe(contenedor.fotosEspacio),
-            fotosDisenio: urlsDe(contenedor.fotosDisenio),
-            fotosReferencia: urlsDe(contenedor.fotosReferencia),
-            imagenesEspacio: leerImagenes(contenedor.fotosEspacio),
-            imagenesDisenio: leerImagenes(contenedor.fotosDisenio),
-            imagenesReferencia: leerImagenes(contenedor.fotosReferencia),
-          }
-        : {}),
-    };
-  });
+  return db.transaction((tx) => actualizarEspacioEn(tx, id, partial));
 });
 
 export const duplicarEspacioAction = protegerAccion({ permiso: "proyectos:escribir" }, async function duplicarEspacioAction(id: string, opciones: { vacio: boolean; nuevoNombreEspacio?: string }): Promise<EspacioVariante | null> {
-  return db.transaction(async (tx) => {
-    const [origen] = await tx.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.id, id))
-    if (!origen) return null
-
-    const esGrupoNuevo = Boolean(opciones.nuevoNombreEspacio)
-    const nombreEspacio = opciones.nuevoNombreEspacio ?? origen.nombreEspacio
-    const nombreVariante = esGrupoNuevo ? origen.nombreVariante : `${origen.nombreVariante} (copia)`
-    const hermanos = await tx.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.proyectoId, origen.proyectoId))
-    const nuevoOrden = hermanos.length
-
-    const [nuevo] = await tx.insert(s.espacioVariantes).values({
-      proyectoId: origen.proyectoId, nombreEspacio, nombreVariante, tipoEspacio: origen.tipoEspacio,
-      activa: esGrupoNuevo, visibleEnPropuestaPublica: true, orden: nuevoOrden,
-      jornadasDesarrolloTecnico: opciones.vacio ? '0' : origen.jornadasDesarrolloTecnico,
-      jornadasEnsamblajeTaller: opciones.vacio ? '0' : origen.jornadasEnsamblajeTaller,
-      jornadasInstalacionObra: opciones.vacio ? '0' : origen.jornadasInstalacionObra,
-    }).returning()
-
-    if (!opciones.vacio) {
-      // Copiar contenedor descriptivo
-      const [contenedorOrigen] = await tx.select().from(s.contenedoresDescriptivos).where(eq(s.contenedoresDescriptivos.espacioVarianteId, id))
-      if (contenedorOrigen) {
-        await tx.insert(s.contenedoresDescriptivos).values({
-          espacioVarianteId: nuevo.id,
-          grupoItemId: null,
-          descripcion: contenedorOrigen.descripcion,
-          fotosEspacio: contenedorOrigen.fotosEspacio,
-          fotosDisenio: contenedorOrigen.fotosDisenio,
-          fotosReferencia: contenedorOrigen.fotosReferencia,
-        })
-      }
-
-      // Copiar items
-      const itemsOrigen = await tx.select().from(s.itemsVariante).where(eq(s.itemsVariante.varianteId, id))
-      if (itemsOrigen.length > 0) {
-        await tx.insert(s.itemsVariante).values(itemsOrigen.map(i => ({ ...i, id: undefined, varianteId: nuevo.id })))
-      }
-
-      // Copiar grupos (sin artefactos legacy, que pasan a contenedoresArtefactos)
-      const gruposOrigen = await tx.select().from(s.gruposItem).where(eq(s.gruposItem.espacioVarianteId, id))
-      const mapaGruposOld2New = new Map<string, string>()
-      for (const grupo of gruposOrigen) {
-        const [grupoNuevo] = await tx.insert(s.gruposItem).values({
-          espacioVarianteId: nuevo.id,
-          nombre: grupo.nombre,
-          padreId: null, // Se actualiza después
-          orden: grupo.orden,
-        }).returning()
-        mapaGruposOld2New.set(grupo.id, grupoNuevo.id)
-      }
-      // Actualizar padreId de subgrupos
-      for (const grupo of gruposOrigen) {
-        if (grupo.padreId && mapaGruposOld2New.has(grupo.padreId)) {
-          const nuevoGrupoId = mapaGruposOld2New.get(grupo.id)
-          if (nuevoGrupoId) {
-            await tx.update(s.gruposItem).set({ padreId: mapaGruposOld2New.get(grupo.padreId) }).where(eq(s.gruposItem.id, nuevoGrupoId))
-          }
-        }
-      }
-    }
-
-    return nuevo as unknown as EspacioVariante
-  })
+  return db.transaction((tx) => duplicarEspacioEn(tx, id, opciones));
 });
 
 export const marcarActivaEspacioAction = protegerAccion({ permiso: "proyectos:escribir" }, async function marcarActivaEspacioAction(id: string): Promise<EspacioVariante | null> {
-  return db.transaction(async (tx) => {
-    const [objetivo] = await tx.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.id, id))
-    if (!objetivo) return null
-    const hermanos = await tx.select().from(s.espacioVariantes).where(and(
-      eq(s.espacioVariantes.proyectoId, objetivo.proyectoId),
-      eq(s.espacioVariantes.nombreEspacio, objetivo.nombreEspacio),
-    ))
-    for (const h of hermanos) {
-      const deberiaEstarActiva = h.id === id
-      if (h.activa !== deberiaEstarActiva) {
-        await tx.update(s.espacioVariantes).set({ activa: deberiaEstarActiva }).where(eq(s.espacioVariantes.id, h.id))
-      }
-    }
-    const [actualizado] = await tx.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.id, id))
-    return (actualizado as unknown as EspacioVariante) ?? null
-  })
+  return db.transaction((tx) => marcarActivaEspacioEn(tx, id));
 });
 
 export const crearItemAction = protegerAccion({ permiso: "proyectos:escribir" }, async function crearItemAction(data: Partial<ItemVariante> & { varianteId: string; catalogoId: string | null; cantidad: string }): Promise<ItemVariante> {
-  const validado = validarEntrada(itemCrearSchema, data)
-  const precioUnitario = validado.precioUnitario ?? '0'
-  // DEC-1 (2026-09-05, plan_cotizador_tanstack_query.md): id opcional cliente-generado
-  // (crypto.randomUUID()) para la mutation optimista de TanStack Query. onConflictDoNothing
-  // hace que un reintento con el mismo id (retry de red, doble-submit, re-run del onMutate)
-  // sea idempotente en vez de duplicar la línea — mismo patrón que crearProyectoAction.
-  const [nuevo] = await db.insert(s.itemsVariante).values({
-    id: validado.id,
-    varianteId: validado.varianteId,
-    catalogoId: validado.catalogoId,
-    nombrePersonalizado: validado.nombrePersonalizado ?? null,
-    cantidad: validado.cantidad,
-    precioUnitario,
-    totalLinea: String(calcularTotalLinea(validado.cantidad, precioUnitario)),
-    anulado: validado.anulado ?? false,
-    esReferencial: validado.esReferencial ?? false,
-    fuenteReferencial: validado.fuenteReferencial ?? null,
-    grupoReferencial: validado.grupoReferencial ?? null,
-    comentario: validado.comentario ?? null,
-    grupoItemId: validado.grupoItemId ?? null,
-    fotoUrl: validado.fotoUrl ? (sanitizarUrlsFotos([validado.fotoUrl])?.[0] ?? null) : null,
-    marca: validado.marca ?? null,
-    referencia: validado.referencia ?? null,
-    color: validado.color ?? null,
-    dimensiones: validado.dimensiones ?? null,
-    acabado: validado.acabado ?? null,
-    espesor: validado.espesor ?? null,
-    camposPersonalizados: sanitizarCamposPersonalizados(validado.camposPersonalizados),
-    // 🆕 Jornadas por item (Fase 3.2, 2026-10-29)
-    jornadasDesarrolloTecnico: validado.jornadasDesarrolloTecnico ?? '0',
-    jornadasEnsamblajeTaller: validado.jornadasEnsamblajeTaller ?? '0',
-    jornadasInstalacionObra: validado.jornadasInstalacionObra ?? '0',
-  }).onConflictDoNothing({ target: s.itemsVariante.id }).returning()
-
-  if (!nuevo) {
-    if (!validado.id) throw new Error('crearItemAction: conflicto de id sin id de entrada')
-    const [existente] = await db.select().from(s.itemsVariante).where(eq(s.itemsVariante.id, validado.id))
-    if (existente) return existente as unknown as ItemVariante
-    throw new Error('crearItemAction: conflicto de id sin fila existente')
-  }
-  return nuevo as unknown as ItemVariante
+  return crearItemEn(db, data);
 });
 
 export const actualizarItemAction = protegerAccion({ permiso: "proyectos:escribir" }, async function actualizarItemAction(
   id: string,
   partial: Partial<Pick<ItemVariante, 'catalogoId' | 'cantidad' | 'precioUnitario' | 'nombrePersonalizado' | 'anulado' | 'esReferencial' | 'fuenteReferencial' | 'grupoReferencial' | 'comentario' | 'grupoItemId' | 'fotoUrl' | 'marca' | 'referencia' | 'color' | 'dimensiones' | 'acabado' | 'espesor' | 'camposPersonalizados' | 'jornadasDesarrolloTecnico' | 'jornadasEnsamblajeTaller' | 'jornadasInstalacionObra'>>
 ): Promise<ItemVariante | null> {
-  const validado = validarEntrada(itemActualizarSchema, partial)
-  return db.transaction(async (tx) => {
-    const [actual] = await tx.select().from(s.itemsVariante).where(eq(s.itemsVariante.id, id))
-    if (!actual) return null
-    const cantidad = validado.cantidad ?? actual.cantidad
-    const precioUnitario = validado.precioUnitario ?? actual.precioUnitario
-    const [actualizado] = await tx.update(s.itemsVariante).set({
-      ...validado,
-      ...(validado.camposPersonalizados !== undefined
-        ? { camposPersonalizados: sanitizarCamposPersonalizados(validado.camposPersonalizados) }
-        : {}),
-      fotoUrl: validado.fotoUrl !== undefined ? (validado.fotoUrl ? (sanitizarUrlsFotos([validado.fotoUrl])?.[0] ?? null) : null) : undefined,
-      totalLinea: String(calcularTotalLinea(cantidad, precioUnitario)),
-      updatedAt: new Date().toISOString(),
-    }).where(eq(s.itemsVariante.id, id)).returning()
-    return actualizado as unknown as ItemVariante
-  })
+  return db.transaction((tx) => actualizarItemEn(tx, id, partial));
 });
 
 export const eliminarItemAction = protegerAccion({ permiso: "proyectos:escribir" }, async function eliminarItemAction(id: string): Promise<boolean> {
-  return db.transaction(async (tx) => {
-    const [item] = await tx.select().from(s.itemsVariante).where(eq(s.itemsVariante.id, id))
-    if (!item) return false
-
-    // Verificar si el ítem está referenciado en BOM (producción)
-    const [bom] = await tx
-      .select({ id: s.bomMaterial.id })
-      .from(s.bomMaterial)
-      .where(eq(s.bomMaterial.itemVarianteId, id))
-      .limit(1)
-
-    // Verificar si el proyecto padre ya tiene contrato emitido
-    let tieneContrato = false
-    const [variante] = await tx
-      .select({ proyectoId: s.espacioVariantes.proyectoId })
-      .from(s.espacioVariantes)
-      .where(eq(s.espacioVariantes.id, item.varianteId))
-      .limit(1)
-
-    if (variante?.proyectoId) {
-      const [contrato] = await tx
-        .select({ id: s.contratos.id })
-        .from(s.contratos)
-        .where(eq(s.contratos.proyectoId, variante.proyectoId))
-        .limit(1)
-      tieneContrato = Boolean(contrato)
-    }
-
-    if (bom || tieneContrato) {
-      // Soft delete si hay contrato o BOM (auditoría / trazabilidad)
-      const [actualizado] = await tx
-        .update(s.itemsVariante)
-        .set({ anulado: true, updatedAt: new Date().toISOString() })
-        .where(eq(s.itemsVariante.id, id))
-        .returning()
-      return Boolean(actualizado)
-    }
-
-    // Hard delete en borrador (cero registros fantasmas en Neon)
-    const [eliminado] = await tx
-      .delete(s.itemsVariante)
-      .where(eq(s.itemsVariante.id, id))
-      .returning({ id: s.itemsVariante.id })
-    return Boolean(eliminado)
-  })
+  return db.transaction((tx) => eliminarItemEn(tx, id));
 });
 
 // --- Grupos de ítems de cotización (t-157, 2026-09-10) — árbol Espacio → Grupo → Subgrupo →
@@ -700,33 +315,14 @@ export const eliminarItemAction = protegerAccion({ permiso: "proyectos:escribir"
 // contracts.ts y de gruposItem en lib/db/schema.ts.
 
 export const crearGrupoItemAction = protegerAccion({ permiso: "proyectos:escribir" }, async function crearGrupoItemAction(espacioVarianteId: string, nombre: string, padreId: string | null = null): Promise<GrupoItem> {
-  return db.transaction(async (tx) => {
-    const hermanos = await tx.select().from(s.gruposItem).where(
-      padreId
-        ? and(eq(s.gruposItem.espacioVarianteId, espacioVarianteId), eq(s.gruposItem.padreId, padreId))
-        : and(eq(s.gruposItem.espacioVarianteId, espacioVarianteId), isNull(s.gruposItem.padreId))
-    )
-    const [nuevo] = await tx.insert(s.gruposItem).values({
-      espacioVarianteId,
-      nombre,
-      padreId,
-      orden: hermanos.length,
-    }).returning()
-    return nuevo as unknown as GrupoItem
-  })
+  return db.transaction((tx) => crearGrupoItemEn(tx, espacioVarianteId, nombre, padreId));
 });
 
 export const actualizarGrupoItemAction = protegerAccion({ permiso: "proyectos:escribir" }, async function actualizarGrupoItemAction(
   id: string,
   cambios: Partial<Pick<GrupoItem, 'nombre' | 'padreId' | 'orden' | 'jornadasDesarrolloTecnico' | 'jornadasEnsamblajeTaller' | 'jornadasInstalacionObra' | 'estado'>>
 ): Promise<GrupoItem | null> {
-  return db.transaction(async (tx) => {
-    const [actualizado] = await tx.update(s.gruposItem).set({
-      ...cambios,
-      updatedAt: new Date().toISOString(),
-    }).where(eq(s.gruposItem.id, id)).returning()
-    return (actualizado as unknown as GrupoItem) ?? null
-  })
+  return db.transaction((tx) => actualizarGrupoItemEn(tx, id, cambios));
 });
 
 /**
@@ -736,27 +332,7 @@ export const actualizarGrupoItemAction = protegerAccion({ permiso: "proyectos:es
  * agrupación es opcional, así que perder el grupo nunca debe perder el ítem.
  */
 export const eliminarGrupoItemAction = protegerAccion({ permiso: "proyectos:escribir" }, async function eliminarGrupoItemAction(id: string): Promise<boolean> {
-  return db.transaction(async (tx) => {
-    const [grupo] = await tx.select().from(s.gruposItem).where(eq(s.gruposItem.id, id))
-    if (!grupo) return false
-
-    const [subgrupo] = await tx.select({ id: s.gruposItem.id }).from(s.gruposItem).where(eq(s.gruposItem.padreId, id)).limit(1)
-    if (subgrupo) return false
-
-    await tx.update(s.itemsVariante).set({ grupoItemId: null, updatedAt: new Date().toISOString() }).where(eq(s.itemsVariante.grupoItemId, id))
-
-    // 2026-10-29: el contenedor descriptivo del grupo tiene FK sin cascade — hay que
-    // borrar sus artefactos y el contenedor antes del grupo, o el DELETE falla.
-    const contenedores = await tx.select({ id: s.contenedoresDescriptivos.id }).from(s.contenedoresDescriptivos).where(eq(s.contenedoresDescriptivos.grupoItemId, id))
-    if (contenedores.length > 0) {
-      const ids = contenedores.map((c) => c.id)
-      await tx.delete(s.contenedoresArtefactos).where(inArray(s.contenedoresArtefactos.contenedorDescriptivoId, ids))
-      await tx.delete(s.contenedoresDescriptivos).where(inArray(s.contenedoresDescriptivos.id, ids))
-    }
-
-    const [eliminado] = await tx.delete(s.gruposItem).where(eq(s.gruposItem.id, id)).returning({ id: s.gruposItem.id })
-    return Boolean(eliminado)
-  })
+  return db.transaction((tx) => eliminarGrupoItemEn(tx, id));
 });
 
 /**
@@ -765,60 +341,8 @@ export const eliminarGrupoItemAction = protegerAccion({ permiso: "proyectos:escr
  * Los items copiados reciben nuevos ids automáticos.
  */
 export const duplicarGrupoAction = protegerAccion({ permiso: "proyectos:escribir" }, async function duplicarGrupoAction(grupoId: string): Promise<GrupoItem | null> {
-  return db.transaction(async (tx) => {
-    const [grupoOrigen] = await tx.select().from(s.gruposItem).where(eq(s.gruposItem.id, grupoId))
-    if (!grupoOrigen) return null
-
-    // Obtener hermanos para calcular nuevo orden
-    const hermanos = await tx.select().from(s.gruposItem).where(
-      grupoOrigen.padreId
-        ? and(eq(s.gruposItem.espacioVarianteId, grupoOrigen.espacioVarianteId), eq(s.gruposItem.padreId, grupoOrigen.padreId))
-        : and(eq(s.gruposItem.espacioVarianteId, grupoOrigen.espacioVarianteId), isNull(s.gruposItem.padreId))
-    )
-
-    // Crear el grupo duplicado
-    const [grupoNuevo] = await tx.insert(s.gruposItem).values({
-      espacioVarianteId: grupoOrigen.espacioVarianteId,
-      nombre: `${grupoOrigen.nombre} (copia)`,
-      padreId: grupoOrigen.padreId,
-      orden: hermanos.length,
-      jornadasDesarrolloTecnico: grupoOrigen.jornadasDesarrolloTecnico,
-      jornadasEnsamblajeTaller: grupoOrigen.jornadasEnsamblajeTaller,
-      jornadasInstalacionObra: grupoOrigen.jornadasInstalacionObra,
-      estado: 'temporal',
-      productoCatalogoId: null,
-    }).returning()
-
-    if (!grupoNuevo) return null
-
-    // Copiar contenedor descriptivo si existe
-    const [contenedorOrigen] = await tx.select().from(s.contenedoresDescriptivos).where(eq(s.contenedoresDescriptivos.grupoItemId, grupoId))
-    if (contenedorOrigen) {
-      await tx.insert(s.contenedoresDescriptivos).values({
-        espacioVarianteId: null,
-        grupoItemId: grupoNuevo.id,
-        descripcion: contenedorOrigen.descripcion,
-        fotosEspacio: contenedorOrigen.fotosEspacio,
-        fotosDisenio: contenedorOrigen.fotosDisenio,
-        fotosReferencia: contenedorOrigen.fotosReferencia,
-      })
-    }
-
-    // Copiar items del grupo (id nuevo: el de la fila origen no se reutiliza)
-    const itemsOrigen = await tx.select().from(s.itemsVariante).where(eq(s.itemsVariante.grupoItemId, grupoId))
-    if (itemsOrigen.length > 0) {
-      const copias: (typeof s.itemsVariante.$inferInsert)[] = itemsOrigen.map((item) => ({
-        ...item,
-        id: undefined,
-        grupoItemId: grupoNuevo.id,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      }))
-      await tx.insert(s.itemsVariante).values(copias)
-    }
-
-    return grupoNuevo as unknown as GrupoItem
-  })
+  // Regla única en lib/cotizador/grupos.ts (duplicarGrupoEn): la misma usa el MCP (ficha.grupo_duplicar).
+  return db.transaction((tx) => duplicarGrupoEn(tx, grupoId))
 });
 
 // --- Acabados asociados a un espacio de cotización (t-172, 2026-09-30) ---
@@ -835,19 +359,8 @@ export const reemplazarAcabadosEspacioAction = protegerAccion({ permiso: "proyec
   espacioVarianteId: string,
   items: { acabadoId: string; descripcionUso: string }[],
 ): Promise<EspacioVarianteAcabado[]> {
-  return db.transaction(async (tx) => {
-    await tx.delete(s.espacioVarianteAcabados).where(eq(s.espacioVarianteAcabados.espacioVarianteId, espacioVarianteId))
-    if (items.length === 0) return []
-    const filas = await tx.insert(s.espacioVarianteAcabados).values(
-      items.map((item, orden) => ({
-        espacioVarianteId,
-        acabadoId: item.acabadoId,
-        descripcionUso: item.descripcionUso,
-        orden,
-      }))
-    ).returning()
-    return filas as unknown as EspacioVarianteAcabado[]
-  })
+  // Regla única en lib/cotizador/acabados.ts (fijarAcabadosEspacioEn): la misma usa el MCP (ficha.espacio_acabados_fijar).
+  return db.transaction((tx) => fijarAcabadosEspacioEn(tx, espacioVarianteId, items))
 });
 
 
@@ -865,96 +378,20 @@ export const reemplazarAcabadosEspacioAction = protegerAccion({ permiso: "proyec
  * @returns true si la fila de `espacio_variantes` existía y fue eliminada.
  */
 export const eliminarEspacioAction = protegerAccion({ permiso: "proyectos:escribir" }, async function eliminarEspacioAction(id: string): Promise<boolean> {
-  return db.transaction(async (tx) => {
-    const items = await tx.select({ id: s.itemsVariante.id }).from(s.itemsVariante).where(eq(s.itemsVariante.varianteId, id))
-
-    if (items.length > 0) {
-      const idsItems = items.map((it) => it.id)
-      const bomVinculado = await tx.select({ id: s.bomMaterial.id }).from(s.bomMaterial).where(inArray(s.bomMaterial.itemVarianteId, idsItems))
-      if (bomVinculado.length > 0) {
-        throw new VarianteNoEliminableError(
-          'Esta variante ya tiene lista de materiales (BOM) y no puede eliminarse: cuenta en producción.',
-        )
-      }
-    }
-
-    const modulosVinculados = await tx.select({ id: s.modulos.id }).from(s.modulos).where(eq(s.modulos.espacioVarianteId, id))
-    if (modulosVinculados.length > 0) {
-      throw new VarianteNoEliminableError(
-        'Esta variante tiene módulos asociados y no puede eliminarse: cuenta en producción.',
-      )
-    }
-
-    // t-172: los acabados de un espacio se guardan en `espacio_variante_acabados`
-    // (puente INSTANCIA) — tabla separada creada para la cotización. Debe borrarse
-    // en cascada al eliminar la variante, igual que artefactos e ítems; de lo
-    // contrario la FK puede impedir el DELETE o, en este caso concreto, puede
-    // haber datos antiguos que bloquean la eliminación por integridad si no
-    // limpiamos primero.
-    await tx.delete(s.espacioVarianteAcabados).where(eq(s.espacioVarianteAcabados.espacioVarianteId, id))
-    await tx.delete(s.espaciosArtefactos).where(eq(s.espaciosArtefactos.espacioVarianteId, id))
-    await tx.delete(s.itemsVariante).where(eq(s.itemsVariante.varianteId, id))
-
-    // 2026-10-29 (Fase 2/3): grupos_item y contenedores_descriptivos tienen FK SIN cascade
-    // hacia espacio_variantes/grupos_item, así que sin esta limpieza el DELETE del espacio
-    // revienta con violación de FK (y deja el espacio imposible de borrar). Se borran primero
-    // los hijos de los contenedores (contenedores_artefactos) y luego los contenedores.
-    const grupos = await tx.select({ id: s.gruposItem.id }).from(s.gruposItem).where(eq(s.gruposItem.espacioVarianteId, id))
-    const idsGrupos = grupos.map((g) => g.id)
-    const contenedoresEspacio = await tx.select({ id: s.contenedoresDescriptivos.id }).from(s.contenedoresDescriptivos).where(eq(s.contenedoresDescriptivos.espacioVarianteId, id))
-    const contenedoresGrupo = idsGrupos.length > 0
-      ? await tx.select({ id: s.contenedoresDescriptivos.id }).from(s.contenedoresDescriptivos).where(inArray(s.contenedoresDescriptivos.grupoItemId, idsGrupos))
-      : []
-    const idsContenedores = [...contenedoresEspacio, ...contenedoresGrupo].map((c) => c.id)
-    if (idsContenedores.length > 0) {
-      await tx.delete(s.contenedoresArtefactos).where(inArray(s.contenedoresArtefactos.contenedorDescriptivoId, idsContenedores))
-      await tx.delete(s.contenedoresDescriptivos).where(inArray(s.contenedoresDescriptivos.id, idsContenedores))
-    }
-    if (idsGrupos.length > 0) {
-      await tx.delete(s.gruposItem).where(inArray(s.gruposItem.id, idsGrupos))
-    }
-
-    const [eliminado] = await tx.delete(s.espacioVariantes).where(eq(s.espacioVariantes.id, id)).returning({ id: s.espacioVariantes.id })
-    return Boolean(eliminado)
-  })
+  return db.transaction((tx) => eliminarEspacioEn(tx, id));
 });
 
 export const crearArtefactoAction = protegerAccion({ permiso: "proyectos:escribir" }, async function crearArtefactoAction(data: Partial<EspacioArtefacto> & { espacioVarianteId: string; categoria: EspacioArtefacto['categoria'] }): Promise<EspacioArtefacto> {
-  // DEC-8 (plan_cotizador_tanstack_query.md): mismo contrato idempotente que crearItemAction/
-  // crearEspacioAction — id opcional cliente-generado + onConflictDoNothing ante reintentos.
-  const [nuevo] = await db.insert(s.espaciosArtefactos).values({
-    id: data.id,
-    espacioVarianteId: data.espacioVarianteId,
-    categoria: data.categoria,
-    dimensionesMm: data.dimensionesMm ?? null,
-    tipoSpecifique: data.tipoSpecifique ?? null,
-    ubicacion: data.ubicacion ?? null,
-    descripcion: data.descripcion ?? null,
-    fotoUrls: fotosInternas(data.fotoUrls),
-    archivosUrls: sanitizarUrlsFotos(data.archivosUrls, { permitirExternas: false }) ?? [],
-    requiereVerificacion: data.requiereVerificacion ?? true,
-    validadoPor: data.validadoPor ?? null,
-    validadoEn: data.validadoEn ?? null,
-  }).onConflictDoNothing({ target: s.espaciosArtefactos.id }).returning()
-
-  if (!nuevo) {
-    if (!data.id) throw new Error('crearArtefactoAction: conflicto de id sin id de entrada')
-    const [existente] = await db.select().from(s.espaciosArtefactos).where(eq(s.espaciosArtefactos.id, data.id))
-    if (existente) return existente as unknown as EspacioArtefacto
-    throw new Error('crearArtefactoAction: conflicto de id sin fila existente')
-  }
-  return nuevo as unknown as EspacioArtefacto
+  // Regla única en lib/cotizador/artefactos.ts (crearArtefactoEn): la misma usa el MCP (ficha.artefacto_crear).
+  return crearArtefactoEn(db, data)
 });
 
 export const actualizarArtefactoAction = protegerAccion({ permiso: "proyectos:escribir" }, async function actualizarArtefactoAction(
   id: string,
   partial: Partial<Pick<EspacioArtefacto, 'dimensionesMm' | 'tipoSpecifique' | 'ubicacion' | 'descripcion' | 'fotoUrls' | 'archivosUrls'>>
 ): Promise<EspacioArtefacto | null> {
-  const sanitizado = { ...partial }
-  if (sanitizado.fotoUrls !== undefined) sanitizado.fotoUrls = fotosInternas(sanitizado.fotoUrls)
-  if (sanitizado.archivosUrls !== undefined) sanitizado.archivosUrls = sanitizarUrlsFotos(sanitizado.archivosUrls, { permitirExternas: false }) ?? []
-  const [actualizado] = await db.update(s.espaciosArtefactos).set({ ...sanitizado, updatedAt: new Date().toISOString() }).where(eq(s.espaciosArtefactos.id, id)).returning()
-  return (actualizado as unknown as EspacioArtefacto) ?? null
+  // Regla única en lib/cotizador/artefactos.ts (actualizarArtefactoEn): la misma usa el MCP (ficha.artefacto_actualizar).
+  return actualizarArtefactoEn(db, id, partial)
 });
 
 export const crearProductoCatalogoAction = protegerAccion({ permiso: "catalogo:escribir" }, async function crearProductoCatalogoAction(data: Partial<Omit<ProductoCatalogo, 'id' | 'sku' | 'createdAt'>> & { descripcion: string; unidadMedida: string }): Promise<ProductoCatalogo | null> {
@@ -1045,176 +482,25 @@ export const actualizarParametroAction = protegerAccion({ permiso: "sistema:escr
   }
 });
 
-/** Columnas del contrato que se escriben en alta y en edición. `proyectoId` y
- *  `codigoContrato` quedan AFUERA a propósito: son inmutables una vez creado el contrato
- *  (cambiar el código rompería el UNIQUE y la referencia del cliente ya emitido). */
-function columnasContrato(data: {
-  valorTotal: string
-  fechaContrato?: string | null
-  plazoSemanas?: number | null
-  plazoEjecucionTexto?: string
-  fechaEntregaMaxima?: string | null
-  holguraDias?: number
-  garantiaAnios?: number
-  objetoItems?: string | null
-  alcanceSuministros?: string | null
-  anexoPropuestaIdentificacion?: string | null
-  especificacionesEstructura?: string | null
-  especificacionesHerrajes?: string | null
-  especificacionesMesones?: string | null
-  especificacionesDesmonte?: string | null
-  contratanteDomicilio?: string | null
-  emailAsunto?: string | null
-  emailCuerpo?: string | null
-  aplicaClausulaPenalidad?: boolean
-  aplicaPenalidadDefinitiva?: boolean
-  incluyeIVA?: boolean
-}) {
-  return {
-    valorTotal: data.valorTotal,
-    fechaContrato: data.fechaContrato ?? null,
-    plazoSemanas: data.plazoSemanas ?? null,
-    plazoEjecucionTexto: data.plazoEjecucionTexto ?? '4 a 5',
-    fechaEntregaMaxima: data.fechaEntregaMaxima ?? null,
-    holguraDias: data.holguraDias ?? 8,
-    garantiaAnios: data.garantiaAnios ?? 2,
-    objetoItems: data.objetoItems ?? null,
-    alcanceSuministros: data.alcanceSuministros ?? null,
-    anexoPropuestaIdentificacion: data.anexoPropuestaIdentificacion ?? null,
-    especificacionesEstructura: data.especificacionesEstructura ?? null,
-    especificacionesHerrajes: data.especificacionesHerrajes ?? null,
-    especificacionesMesones: data.especificacionesMesones ?? null,
-    especificacionesDesmonte: data.especificacionesDesmonte ?? null,
-    contratanteDomicilio: data.contratanteDomicilio ?? null,
-    emailAsunto: data.emailAsunto ?? null,
-    emailCuerpo: data.emailCuerpo ?? null,
-    // t-170: `?? true` y no `?? false`. Un UPDATE que no mencione el campo tiene que dejar el
-    // numeral SEXTA como estaba; si el default fuera `false`, reabrir el modal para cambiar otra
-    // cosa borraría en silencio la cláusula de penalidad de un contrato ya firmado.
-    aplicaClausulaPenalidad: data.aplicaClausulaPenalidad ?? true,
-    aplicaPenalidadDefinitiva: data.aplicaPenalidadDefinitiva ?? true,
-    incluyeIVA: data.incluyeIVA ?? false,
-  }
-}
-
-/** t-166: `orden` en base 1. Antes `crearContratoAction` insertaba `i` (base 0) mientras el
- *  mock usaba `i + 1` (base 1) — la UI numera los hitos desde 1, así que base 1 es la
- *  correcta y la divergencia queda cerrada. */
-function filasHitos(contratoId: string, hitos: HitoPagoInput[]) {
-  return hitos.map((h, i) => ({
-    contratoId,
-    orden: i + 1,
-    tipo: h.tipo,
-    montoOPorcentaje: h.monto,
-    razon: h.razon,
-  }))
-}
-
-/** Campos del contrato que mira la validación, tal como quedan guardados al escribir. */
-type CamposValidablesContrato = {
-  valorTotal: string
-  plazoSemanas?: number | null
-  fechaEntregaMaxima?: string | null
-  anexoPropuestaIdentificacion?: string | null
-}
-
-/**
- * Valida el contrato con la MISMA función que usa la pantalla (requisitosPendientes, en
- * lib/data/contrato-validacion.ts): 0 hitos, suma de porcentajes distinta de 100, fecha o anexo
- * vacíos, plazo inválido o contratante sin nombre se rechazan aquí también.
- * Lo que la pantalla trae consigo se completa desde el proyecto: el cliente vinculado.
- * Corre dentro de la misma transacción que escribe, así que un rechazo no deja filas. No marca
- * el contrato como firmado: solo valida que esté completo.
- */
-async function exigirContratoCompleto(
-  tx: TransaccionDb,
-  proyectoId: string,
-  campos: CamposValidablesContrato,
-  hitos: readonly HitoParaValidar[],
-): Promise<void> {
-  const [proyecto] = await tx.select({ clienteId: s.proyectos.clienteId }).from(s.proyectos).where(eq(s.proyectos.id, proyectoId))
-  if (!proyecto) throw new Error('El contrato no se guarda: la cotización no existe.')
-  let nombreCliente = ''
-  if (proyecto.clienteId) {
-    const [cliente] = await tx.select({ nombre: s.clientes.nombre }).from(s.clientes).where(eq(s.clientes.id, proyecto.clienteId))
-    nombreCliente = cliente?.nombre ?? ''
-  }
-  const pendientes = requisitosPendientes({
-    tieneCliente: proyecto.clienteId !== null,
-    nombreCliente,
-    valorTotal: campos.valorTotal,
-    plazoSemanas: campos.plazoSemanas == null ? '' : String(campos.plazoSemanas),
-    fechaEntregaMaxima: campos.fechaEntregaMaxima ?? '',
-    anexoPropuestaIdentificacion: campos.anexoPropuestaIdentificacion ?? '',
-    ...derivarEntradaHitos(campos.valorTotal, hitos),
-  })
-  if (pendientes.length > 0) {
-    throw new Error(`El contrato no se guarda. ${pendientes.map((r) => r.mensaje).join(' ')}`)
-  }
-}
-
-export const crearContratoAction = protegerAccion({ permiso: "contratos:escribir" }, async function crearContratoAction(data: import('@/lib/data/contracts').DatosContratoNuevo): Promise<Contrato> {
-  const nuevo = await db.transaction(async (tx) => {
-    await exigirContratoCompleto(tx, data.proyectoId, data, data.hitos ?? [])
-    const [creado] = await tx
-      .insert(s.contratos)
-      .values({ proyectoId: data.proyectoId, codigoContrato: data.codigoContrato, ...columnasContrato(data) })
-      .returning()
-    const hitos = data.hitos ?? []
-    if (hitos.length > 0) {
-      await tx.insert(s.hitosPago).values(filasHitos(creado.id, hitos))
-    }
-    return creado as unknown as Contrato
-  })
-
+// Contrato del proyecto: la regla de guardado vive en lib/data/contratos-escritura.ts (la comparten el ERP y el MCP).
+export const crearContratoAction = protegerAccion({ permiso: "contratos:escribir" }, async function crearContratoAction(data: DatosContratoNuevo): Promise<Contrato> {
+  const nuevo = await db.transaction((tx) => crearContratoEnTx(tx, data))
   await registrarConversionOfflineDeContrato(nuevo)
-  return nuevo
+  return nuevo as unknown as Contrato
 });
 
 /**
- * t-166: edita un contrato ya existente — el mecanismo que hacía falta para poder corregir
- * o reemitir un contrato sin que el segundo guardado fallara por el UNIQUE de
- * `codigo_contrato` (el código es determinista por proyecto, así que una segunda fila
- * nunca podía existir).
- *
- * Contrato y hitos se escriben en la MISMA transacción: si el plan de pagos quedara a medias
- * con el encabezado actualizado, el contrato impreso ya no cuadraría con los hitos.
- * Devuelve `null` si el id no existe.
+ * t-166: edita un contrato ya existente. Contrato y hitos se escriben en la misma transacción (ver
+ * actualizarContratoEnTx). Devuelve `null` si el id no existe.
  */
 export const actualizarContratoAction = protegerAccion({ permiso: "contratos:escribir" }, async function actualizarContratoAction(
   id: string,
-  data: import('@/lib/data/contracts').DatosContratoEdicion,
+  data: DatosContratoEdicion,
 ): Promise<Contrato | null> {
-  const actualizado = await db.transaction(async (tx) => {
-    const [previo] = await tx.select({ proyectoId: s.contratos.proyectoId }).from(s.contratos).where(eq(s.contratos.id, id))
-    if (!previo) return null
-    // Sin `hitos` en la entrada, el plan que queda es el que ya existe: se valida contra ese.
-    const hitosQueQuedan: HitoParaValidar[] = data.hitos ?? (await tx
-      .select({ tipo: s.hitosPago.tipo, monto: s.hitosPago.montoOPorcentaje })
-      .from(s.hitosPago)
-      .where(eq(s.hitosPago.contratoId, id)))
-    await exigirContratoCompleto(tx, previo.proyectoId, data, hitosQueQuedan)
-    const [fila] = await tx
-      .update(s.contratos)
-      .set({ ...columnasContrato(data), updatedAt: new Date().toISOString() })
-      .where(eq(s.contratos.id, id))
-      .returning()
-    if (!fila) return null
-
-    if (data.hitos !== undefined) {
-      // Reemplazo completo del plan de pagos: se borra el anterior y se reinserta el nuevo
-      // con `orden` reasignado, para que quitar un hito medio no deje huecos en la numeración.
-      await tx.delete(s.hitosPago).where(eq(s.hitosPago.contratoId, id))
-      if (data.hitos.length > 0) {
-        await tx.insert(s.hitosPago).values(filasHitos(id, data.hitos))
-      }
-    }
-    return fila as unknown as Contrato
-  })
-
+  const actualizado = await db.transaction((tx) => actualizarContratoEnTx(tx, id, data))
   // t-188: la cola es idempotente, así que re-editar el contrato no duplica el evento.
   if (actualizado) await registrarConversionOfflineDeContrato(actualizado)
-  return actualizado
+  return actualizado as unknown as Contrato | null
 });
 
 // ── F-08-ext · Modo Presentación Comercial — Server Action (ZN-004) ──────
@@ -1252,62 +538,16 @@ export const crearNotaReunionAction = protegerAccion({ permiso: "proyectos:escri
 export const obtenerContenedorDescriptivoGrupoAction = protegerAccion({ permiso: "proyectos:leer" }, async function obtenerContenedorDescriptivoGrupoAction(
   grupoItemId: string
 ): Promise<ContenedorDescriptivo | null> {
-  const [contenedor] = await db
-    .select()
-    .from(s.contenedoresDescriptivos)
-    .where(eq(s.contenedoresDescriptivos.grupoItemId, grupoItemId))
-    .limit(1)
-  return (contenedor as unknown as ContenedorDescriptivo) ?? null
+  // Regla única en lib/cotizador/descripcion-grupo.ts (leerDescripcionGrupoEn): la misma usa el MCP (ficha.grupo_descripcion_consultar).
+  return leerDescripcionGrupoEn(db, grupoItemId)
 });
 
 export const actualizarContenedorDescriptivoGrupoAction = protegerAccion({ permiso: "proyectos:escribir" }, async function actualizarContenedorDescriptivoGrupoAction(
   grupoItemId: string,
   cambios: Partial<Pick<import('@/lib/data/contracts').ContenedorDescriptivo, 'descripcion' | 'fotosEspacio' | 'fotosDisenio' | 'fotosReferencia'>>
 ): Promise<import('@/lib/data/contracts').ContenedorDescriptivo | null> {
-  return db.transaction(async (tx) => {
-    // Sanitizar URLs de fotos
-    const sanitized = {
-      descripcion: cambios.descripcion,
-      fotosEspacio: cambios.fotosEspacio ? fotosAGuardar(undefined, cambios.fotosEspacio) : undefined,
-      fotosDisenio: cambios.fotosDisenio ? fotosAGuardar(undefined, cambios.fotosDisenio) : undefined,
-      fotosReferencia: cambios.fotosReferencia ? fotosAGuardar(undefined, cambios.fotosReferencia) : undefined,
-    }
-
-    // Buscar contenedor existente
-    const [contenedor] = await tx
-      .select()
-      .from(s.contenedoresDescriptivos)
-      .where(eq(s.contenedoresDescriptivos.grupoItemId, grupoItemId))
-
-    if (!contenedor) {
-      // Crear contenedor nuevo si no existe
-      const [nuevo] = await tx
-        .insert(s.contenedoresDescriptivos)
-        .values({
-          grupoItemId,
-          espacioVarianteId: null,
-          ...Object.fromEntries(
-            Object.entries(sanitized).filter(([, v]) => v !== undefined)
-          ),
-        })
-        .returning()
-      return nuevo as unknown as import('@/lib/data/contracts').ContenedorDescriptivo
-    }
-
-    // Actualizar existente
-    const [actualizado] = await tx
-      .update(s.contenedoresDescriptivos)
-      .set({
-        ...Object.fromEntries(
-          Object.entries(sanitized).filter(([, v]) => v !== undefined)
-        ),
-        updatedAt: new Date().toISOString(),
-      })
-      .where(eq(s.contenedoresDescriptivos.id, contenedor.id))
-      .returning()
-
-    return actualizado as unknown as import('@/lib/data/contracts').ContenedorDescriptivo
-  })
+  // Regla única en lib/cotizador/descripcion-grupo.ts (actualizarDescripcionGrupoEn): la misma usa el MCP (ficha.grupo_descripcion_actualizar).
+  return db.transaction((tx) => actualizarDescripcionGrupoEn(tx, grupoItemId, cambios))
 });
 
 // ════════════════════════════════════════════════════════════════════════════════
@@ -1588,228 +828,19 @@ export const eliminarPlantillaVarianteAction = protegerAccion({ permiso: "catalo
 });
 
 export const guardarEspacioComoPlantillaAction = protegerAccion({ permiso: "catalogo:escribir" }, async function guardarEspacioComoPlantillaAction(espacioId: string, nombre: string): Promise<PlantillaEspacio> {
-  const [origen] = await db.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.id, espacioId))
-  if (!origen) throw new Error(`Espacio no encontrado: ${espacioId}`)
-
-  return db.transaction(async (tx) => {
-    // Otra plantilla no puede llamarse igual (H3): se rechaza antes de copiar nada.
-    const existentes = await tx.select({ nombre: s.plantillasEspacio.nombre }).from(s.plantillasEspacio)
-    if (nombreDePlantillaDuplicado(nombre, existentes.map((e) => e.nombre))) {
-      throw new Error(mensajeNombrePlantillaDuplicado(nombre))
-    }
-    const variantesEspacio = (await tx.select().from(s.espacioVariantes).where(and(
-      eq(s.espacioVariantes.proyectoId, origen.proyectoId),
-      eq(s.espacioVariantes.nombreEspacio, origen.nombreEspacio),
-    ))).sort(ordenarVariantesOrigenPrimero(origen.id))
-
-    let plantillaOrigen: PlantillaEspacio | null = null
-
-    for (const variante of variantesEspacio) {
-      const [plantilla] = await tx.insert(s.plantillasEspacio).values({
-        nombre: nombre,
-        nombreVariante: variante.nombreVariante || 'Inicial',
-        tipoEspacio: variante.tipoEspacio ?? '',
-        orden: 0,
-        activa: true,
-        jornadasDesarrolloTecnico: variante.jornadasDesarrolloTecnico ?? '0',
-        jornadasEnsamblajeTaller: variante.jornadasEnsamblajeTaller ?? '0',
-        jornadasInstalacionObra: variante.jornadasInstalacionObra ?? '0',
-      }).returning()
-      if (!plantilla) throw new Error('No se pudo crear la plantilla')
-      if (variante.id === origen.id) plantillaOrigen = plantilla as unknown as PlantillaEspacio
-
-      const grupos = await tx.select().from(s.gruposItem).where(eq(s.gruposItem.espacioVarianteId, variante.id))
-      const items = await tx.select().from(s.itemsVariante).where(and(
-        eq(s.itemsVariante.varianteId, variante.id),
-        eq(s.itemsVariante.anulado, false),
-      ))
-
-      // Reglas de ítem de plantilla al copiar (normalizarItemParaPlantilla): catálogo sin referencial ni
-      // fuente; referencial sin producto con fuente por defecto. Lo no copiable se rechaza antes de insertar.
-      const itemsPlantilla = items.map((it) => {
-        const normalizado = normalizarItemParaPlantilla({ catalogoId: it.catalogoId, esReferencial: it.esReferencial, fuenteReferencial: it.fuenteReferencial })
-        if (!normalizado) {
-          throw new Error(`El ítem "${it.nombrePersonalizado ?? ''}" no tiene producto de catálogo ni es referencial con fuente válida; no se puede guardar como plantilla.`)
-        }
-        const copia = { ...it, ...normalizado }
-        exigirItemPlantillaValido({ catalogoId: copia.catalogoId, esReferencial: copia.esReferencial, fuenteReferencial: copia.fuenteReferencial })
-        return copia
-      })
-
-      const mapaGruposOld2New = new Map<string, string>()
-      const gruposOrdenados = [...grupos].sort((a, b) => {
-        const depth = (g: typeof grupos[0], visited = new Set<string>()): number => {
-          if (!g.padreId || visited.has(g.id)) return 0
-          visited.add(g.id)
-          const padre = grupos.find((x) => x.id === g.padreId)
-          return padre ? 1 + depth(padre, visited) : 0
-        }
-        return depth(a) - depth(b)
-      })
-      for (const grupo of gruposOrdenados) {
-        const nuevoPadreId = grupo.padreId ? mapaGruposOld2New.get(grupo.padreId) ?? null : null
-        const [grupoNuevo] = await tx.insert(s.plantillaGrupos).values({
-          plantillaEspacioId: plantilla.id,
-          nombre: grupo.nombre,
-          padreId: nuevoPadreId,
-          orden: grupo.orden,
-          jornadasDesarrolloTecnico: grupo.jornadasDesarrolloTecnico,
-          jornadasEnsamblajeTaller: grupo.jornadasEnsamblajeTaller,
-          jornadasInstalacionObra: grupo.jornadasInstalacionObra,
-        }).returning()
-        if (grupoNuevo) mapaGruposOld2New.set(grupo.id, grupoNuevo.id)
-      }
-
-      if (itemsPlantilla.length > 0) {
-        await tx.insert(s.plantillaItems).values(itemsPlantilla.map((it) => ({
-          id: undefined,
-          plantillaEspacioId: plantilla.id,
-          plantillaGrupoId: it.grupoItemId ? mapaGruposOld2New.get(it.grupoItemId) ?? null : null,
-          catalogoId: it.catalogoId ?? null,
-          nombrePersonalizado: it.nombrePersonalizado ?? '',
-          cantidad: it.cantidad,
-          precioUnitario: it.catalogoId ? '0' : it.precioUnitario,
-          esReferencial: it.esReferencial,
-          fuenteReferencial: it.fuenteReferencial,
-          grupoReferencial: it.grupoReferencial,
-        })))
-      }
-    }
-
-    if (!plantillaOrigen) throw new Error('No se pudo crear la plantilla de la variante origen')
-    return plantillaOrigen
-  })
+  // Regla única en lib/cotizador/plantillas-espacio.ts (guardarEspacioComoPlantillaEn): la misma usa el MCP (ficha.espacio_guardar_plantilla).
+  const { plantilla } = await db.transaction((tx) => guardarEspacioComoPlantillaEn(tx, espacioId, nombre))
+  return plantilla
 });
-
-/** Orden de variantes: la fila de referencia primero, el resto por nombreVariante. */
-function ordenarVariantesOrigenPrimero<T extends { id: string; nombreVariante: string | null }>(origenId: string) {
-  return (a: T, b: T): number => {
-    if (a.id === origenId) return -1
-    if (b.id === origenId) return 1
-    return (a.nombreVariante ?? '').localeCompare(b.nombreVariante ?? '')
-  }
-}
 
 /** Materializa TODAS las variantes de la plantilla como variantes del mismo espacio en el proyecto
  *  (mismo nombre_espacio). Snapshot: los ítems de catálogo toman nombre y precio vigentes del
  *  producto en este momento; la copia no queda enlazada a la plantilla. Devuelve el id del espacio
  *  de la variante de referencia (la que queda activa). */
 export const materializarPlantillaAction = protegerAccion({ permiso: "cotizador:escribir" }, async function materializarPlantillaAction(plantillaEspacioId: string, proyectoId: string): Promise<string> {
-  return db.transaction(async (tx) => {
-    const [origen] = await tx.select().from(s.plantillasEspacio).where(eq(s.plantillasEspacio.id, plantillaEspacioId))
-    if (!origen) throw new Error(`Plantilla no encontrada: ${plantillaEspacioId}`)
-
-    const variantes = (await tx.select().from(s.plantillasEspacio).where(eq(s.plantillasEspacio.nombre, origen.nombre)))
-      .sort(ordenarVariantesOrigenPrimero(origen.id))
-
-    // Carga previa de grupos e ítems de todas las variantes para resolver catálogo en una sola consulta.
-    const datos = []
-    for (const v of variantes) {
-      const grupos = await tx.select().from(s.plantillaGrupos).where(eq(s.plantillaGrupos.plantillaEspacioId, v.id))
-      const items = await tx.select().from(s.plantillaItems).where(eq(s.plantillaItems.plantillaEspacioId, v.id))
-      datos.push({ v, grupos, items })
-    }
-    const idsCatalogo = [...new Set(datos.flatMap((d) => d.items.flatMap((it) => (it.catalogoId ? [it.catalogoId] : []))))]
-    const productos = idsCatalogo.length === 0 ? [] : await tx.select({
-      id: s.productosCatalogo.id,
-      descripcion: s.productosCatalogo.descripcion,
-      precioPublico: s.productosCatalogo.precioPublico,
-    }).from(s.productosCatalogo).where(inArray(s.productosCatalogo.id, idsCatalogo))
-    const mapaProductos = new Map(productos.map((p) => [p.id, p]))
-
-    const hermanos = await tx.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.proyectoId, proyectoId))
-    const ordenNuevo = hermanos.length
-
-    let espacioOrigenId: string | null = null
-    for (const { v, grupos, items } of datos) {
-      const [nuevoEspacio] = await tx.insert(s.espacioVariantes).values({
-        proyectoId,
-        nombreEspacio: origen.nombre,
-        nombreVariante: v.nombreVariante,
-        tipoEspacio: v.tipoEspacio,
-        // Una sola variante activa por espacio: la de referencia.
-        activa: v.id === origen.id,
-        visibleEnPropuestaPublica: true,
-        orden: ordenNuevo,
-        jornadasDesarrolloTecnico: v.jornadasDesarrolloTecnico,
-        jornadasEnsamblajeTaller: v.jornadasEnsamblajeTaller,
-        jornadasInstalacionObra: v.jornadasInstalacionObra,
-        plantillaEspacioId: v.id,
-      }).returning()
-      if (!nuevoEspacio) throw new Error('No se pudo crear el espacio de destino')
-      if (v.id === origen.id) espacioOrigenId = nuevoEspacio.id
-
-      const espacioId = nuevoEspacio.id
-
-      const mapaGruposOld2New = new Map<string, string>()
-      const gruposOrdenados = [...grupos].sort((a, b) => {
-        const depth = (g: typeof grupos[0], visited = new Set<string>()): number => {
-          if (!g.padreId || visited.has(g.id)) return 0
-          visited.add(g.id)
-          const padre = grupos.find((x) => x.id === g.padreId)
-          return padre ? 1 + depth(padre, visited) : 0
-        }
-        return depth(a) - depth(b)
-      })
-      for (const grupo of gruposOrdenados) {
-        const nuevoPadreId = grupo.padreId ? mapaGruposOld2New.get(grupo.padreId) ?? null : null
-        const [grupoNuevo] = await tx.insert(s.gruposItem).values({
-          espacioVarianteId: espacioId,
-          nombre: grupo.nombre,
-          padreId: nuevoPadreId,
-          orden: grupo.orden,
-          jornadasDesarrolloTecnico: grupo.jornadasDesarrolloTecnico,
-          jornadasEnsamblajeTaller: grupo.jornadasEnsamblajeTaller,
-          jornadasInstalacionObra: grupo.jornadasInstalacionObra,
-          estado: 'temporal',
-          productoCatalogoId: null,
-        }).returning()
-        if (grupoNuevo) mapaGruposOld2New.set(grupo.id, grupoNuevo.id)
-      }
-
-      if (items.length > 0) {
-        await tx.insert(s.itemsVariante).values(items.map((it) => {
-          const producto = it.catalogoId ? mapaProductos.get(it.catalogoId) : undefined
-          if (it.catalogoId && !producto) {
-            throw new Error(`Producto de catálogo no encontrado para el ítem "${it.nombrePersonalizado}": ${it.catalogoId}`)
-          }
-          // Snapshot del precio vigente del catálogo (mismo campo que usa el cotizador: precioPublico).
-          const precioUnitario = producto ? (producto.precioPublico ?? '0') : it.precioUnitario
-          return {
-            id: undefined,
-            varianteId: espacioId,
-            catalogoId: it.catalogoId ?? null,
-            nombrePersonalizado: producto ? producto.descripcion : it.nombrePersonalizado,
-            cantidad: it.cantidad,
-            precioUnitario,
-            // Misma regla que crearItemAction/actualizarItemAction: cantidad x precio, redondeado a pesos.
-            // Con NULL el material desaparecía del resumen ERP y de la propuesta pública.
-            totalLinea: String(calcularTotalLinea(it.cantidad, precioUnitario)),
-            anulado: false,
-            esReferencial: it.esReferencial,
-            fuenteReferencial: it.fuenteReferencial,
-            grupoReferencial: it.grupoReferencial,
-            comentario: null,
-            grupoItemId: it.plantillaGrupoId ? mapaGruposOld2New.get(it.plantillaGrupoId) ?? null : null,
-            fotoUrl: null,
-            marca: null,
-            referencia: null,
-            color: null,
-            dimensiones: null,
-            acabado: null,
-            espesor: null,
-            camposPersonalizados: [],
-            jornadasDesarrolloTecnico: '0',
-            jornadasEnsamblajeTaller: '0',
-            jornadasInstalacionObra: '0',
-          }
-        }))
-      }
-    }
-
-    if (!espacioOrigenId) throw new Error('No se pudo materializar la variante de referencia')
-    return espacioOrigenId
-  })
+  // Regla única en lib/cotizador/plantillas-espacio.ts (materializarPlantillaEn): la misma usa el MCP (ficha.espacio_desde_plantilla).
+  const { espacioOrigenId } = await db.transaction((tx) => materializarPlantillaEn(tx, plantillaEspacioId, proyectoId))
+  return espacioOrigenId
 });
 
 /** Guarda TODAS las variantes del espacio (mismo proyecto y nombre_espacio que la variante origen)

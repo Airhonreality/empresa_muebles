@@ -5,23 +5,19 @@ import { eq } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
 import { sanitizarUrlIndividual } from '@/lib/r2/sanitize'
-import { imagenesDocumento } from '@/lib/imagen/interno'
+import { crearDocumentoEn, eliminarDocumentoEn } from '@/lib/cotizador/documentos'
 import type { FotoRaw } from '@/lib/imagen/tipos'
 import type { DocumentoProyecto, MacroFaseProyecto, AlojadorDocumento, CuentaCobroProveedor, CatalogoAcabado } from '../contracts'
 import { protegerAccion } from '@/lib/auth/accion'
 
 export const crearDocumentoProyectoAction = protegerAccion({ permiso: "proyectos:escribir" }, async function crearDocumentoProyectoAction(data: { proyectoId: string; etapa: MacroFaseProyecto; alojador: AlojadorDocumento; imagenes: FotoRaw[]; nombre: string }): Promise<DocumentoProyecto | null> {
-  const imagenes = imagenesDocumento(data.alojador, data.imagenes)
-  if (imagenes.length === 0) return null
-  const [nuevo] = await db.insert(s.documentosProyecto).values({
-    proyectoId: data.proyectoId, etapa: data.etapa, alojador: data.alojador, imagenes, nombre: data.nombre,
-  }).returning()
-  return nuevo as unknown as DocumentoProyecto
+  // Regla única en lib/cotizador/documentos.ts (crearDocumentoEn): la misma usa el MCP (ficha.documento_crear).
+  return crearDocumentoEn(db, data)
 });
 
 export const eliminarDocumentoProyectoAction = protegerAccion({ permiso: "proyectos:escribir" }, async function eliminarDocumentoProyectoAction(id: string): Promise<boolean> {
-  const [borrado] = await db.delete(s.documentosProyecto).where(eq(s.documentosProyecto.id, id)).returning()
-  return Boolean(borrado)
+  // Regla única en lib/cotizador/documentos.ts (eliminarDocumentoEn): la misma usa el MCP (ficha.documento_eliminar).
+  return eliminarDocumentoEn(db, id)
 });
 
 export const crearCuentaCobroProveedorAction = protegerAccion({ permiso: "finanzas:escribir" }, async function crearCuentaCobroProveedorAction(data: { proveedorId: string; concepto: string; valor: string; firmaDigital: string; fechaEmision: string; fechaVencimiento?: string | null }): Promise<CuentaCobroProveedor | null> {

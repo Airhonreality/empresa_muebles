@@ -4,7 +4,7 @@
 // operaciones habilitadas por configuración), límites de resultado, errores y la conversación de las propuestas.
 import { z } from 'zod'
 import type { SesionEmpleado } from '../../auth/session'
-import { MAX_CARACTERES_RESULTADO, acotarElementos } from '../limites'
+import { PRESUPUESTO_SALIDA, acotarSalida } from '../limites'
 import { ejecutar, type DepsOps } from '../ejecutar'
 import { OPERACIONES } from '../registro'
 import { puedeEjecutar, type Superficie } from '../autorizar'
@@ -105,7 +105,9 @@ export async function ejecutarOperacion(p: ParamsEjecutar): Promise<Resultado> {
     if (p.alcance.habilitadas != null && !p.alcance.habilitadas.includes(p.nombre)) {
       return error(`Operación no disponible: ${p.nombre}`)
     }
-    const op = OPERACIONES.find((o) => o.nombre === p.nombre)
+    // Mismo registro que usa el ejecutor (nucleo.operaciones), no el global: si no, una operación que el núcleo
+    // conoce pero el registro global no lista nunca recibe conversación y su escritura falla.
+    const op = (p.nucleo.operaciones ?? OPERACIONES).find((o) => o.nombre === p.nombre)
     const conversacionId = op?.tipo === 'escritura' ? await p.conversacion() : undefined
     const r = await ejecutar(
       p.nombre,
@@ -128,7 +130,8 @@ export async function ejecutarOperacion(p: ParamsEjecutar): Promise<Resultado> {
         propuesta: datos,
       }
     }
-    return ok(acotarElementos(JSON.stringify(r.salida)).slice(0, MAX_CARACTERES_RESULTADO))
+    // Presupuesto según la superficie (MCP completo, chat acotado). Nunca se corta el texto a la mitad: ver acotarSalida.
+    return ok(acotarSalida(JSON.stringify(r.salida), PRESUPUESTO_SALIDA[p.superficie]))
   } catch (err) {
     return error(textoDeError(err))
   }

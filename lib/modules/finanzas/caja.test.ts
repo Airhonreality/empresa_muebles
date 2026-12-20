@@ -16,4 +16,14 @@ test('calcularCajaDisponible: resta obligaciones pendientes de la suma de cuenta
   assert.equal(calcularCajaDisponible(cuentas, obligaciones), 1300000)
 })
 
+test('calcularCajaDisponible: una obligación anulada no compromete caja', () => {
+  const cuentas = [{ saldoActual: '1000000' }]
+  const obligaciones = [
+    { montoTotal: '300000', montoPagado: '0', estado: 'pendiente' },
+    { montoTotal: '800000', montoPagado: '0', estado: 'anulada' },
+  ]
+  // 1.000.000 - 300.000 (la anulada no cuenta)
+  assert.equal(calcularCajaDisponible(cuentas, obligaciones), 700000)
+})
+
 console.log(`\n${pasadas} pruebas OK.`)

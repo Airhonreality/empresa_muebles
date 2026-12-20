@@ -1,14 +1,15 @@
 'use server'
 // Server Actions del cluster F-03 (portafolio de proyectos) + testimonios + módulos-artefactos + F-15 (bitácora).
 // Porta 1:1 la lógica de lib/data/mock-store.ts. Ver plan_f10_migracion.md §3.1d.
-import { and, eq, count, desc } from 'drizzle-orm'
+// Las reglas de escritura (slug, saneado de URLs, publicar un testimonio, slug de la bitácora) viven en
+// lib/modules/marketing/ y las comparten las operaciones MCP. Aquí solo se protege cada acción y se hacen las lecturas.
+import { and, eq, desc } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
 import type { Portafolio, Testimonio, BitacoraArticulo } from '../contracts'
-import { generarSlugPortafolioBase } from '@/lib/utils/portafolio-slug'
-import { sanitizarUrlIndividual } from '@/lib/r2/sanitize'
-import { galeriaAGuardar } from '@/lib/imagen/galerias'
 import { protegerAccion } from '@/lib/auth/accion'
+import { actualizarPortafolio, crearPortafolio, eliminarPortafolio, fijarPublicadoPortafolio } from '@/lib/modules/marketing/portafolio'
+import { actualizarTestimonio, crearArticuloBitacora, crearTestimonio, despublicarTestimonio, publicarTestimonio } from '@/lib/modules/marketing/contenido'
 
 // Lectura server-side para páginas públicas (SSR/generateMetadata) que corren fuera de
 // <store de datos (retirado)> (no hay React ni store de datos (retirado) disponible ahí). Réplica del patrón
@@ -27,58 +28,34 @@ export const obtenerPortafolioPorSlugAction = protegerAccion({ publica: true, mo
 // t-146 (2026-08-31): proyectoId ahora es opcional — es NULL para entradas de portafolio libres
 // (independientes del proyecto pero relacionables).
 export const crearPortafolioAction = protegerAccion({ permiso: "marketing:escribir" }, async function crearPortafolioAction(data: Partial<Portafolio> & { titulo: string; categoriaEspacio: string }): Promise<Portafolio> {
-  return db.transaction(async (tx) => {
-    let orden = data.orden
-    if (orden === undefined) {
-      const [{ value }] = await tx.select({ value: count() }).from(s.portafolio)
-      orden = value
-    }
-    const base = generarSlugPortafolioBase(data.categoriaEspacio, data.barrio ?? null)
-    let slug = base
-    let sufijo = 2
-    while ((await tx.select({ id: s.portafolio.id }).from(s.portafolio).where(eq(s.portafolio.slug, slug))).length > 0) {
-      slug = `${base}-${sufijo}`
-      sufijo++
-    }
-    const [nuevo] = await tx.insert(s.portafolio).values({
-      proyectoId: data.proyectoId, titulo: data.titulo, descripcionComercial: data.descripcionComercial ?? null,
-      categoriaEspacio: data.categoriaEspacio, espacioVarianteId: data.espacioVarianteId ?? null, materialesDestacados: data.materialesDestacados ?? [],
-      precioReferencial: data.precioReferencial ?? null, imagenPortafolioUrl: data.imagenPortafolioUrl ? sanitizarUrlIndividual(data.imagenPortafolioUrl) : null,
-      galeriaPortafolioUrl: galeriaAGuardar(data.galeriaPortafolioUrl), barrio: data.barrio ?? null, tipoProyecto: data.tipoProyecto ?? null,
-      publicado: data.publicado ?? false, destacado: data.destacado ?? false, orden, slug,
-    }).returning()
-    return nuevo as unknown as Portafolio
-  })
+  const nuevo = await db.transaction((tx) => crearPortafolio(tx, data))
+  return nuevo as unknown as Portafolio
 });
 
 export const actualizarPortafolioAction = protegerAccion({ permiso: "marketing:escribir" }, async function actualizarPortafolioAction(
   id: string,
   partial: Partial<Pick<Portafolio, 'titulo' | 'descripcionComercial' | 'categoriaEspacio' | 'espacioVarianteId' | 'materialesDestacados' | 'precioReferencial' | 'imagenPortafolioUrl' | 'galeriaPortafolioUrl' | 'barrio' | 'tipoProyecto' | 'destacado' | 'orden'>>
 ): Promise<Portafolio | null> {
-  // Guard en runtime, no solo de tipos: si algún caller todavía manda `slug` en el objeto
-  // (el spread de un Partial no lo bloquea TypeScript en tiempo de ejecución), se descarta acá.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { slug: _slugIgnorado, ...seguro } = partial as typeof partial & { slug?: string }
-  if (seguro.imagenPortafolioUrl !== undefined) seguro.imagenPortafolioUrl = sanitizarUrlIndividual(seguro.imagenPortafolioUrl)
-  if (seguro.galeriaPortafolioUrl !== undefined) seguro.galeriaPortafolioUrl = galeriaAGuardar(seguro.galeriaPortafolioUrl)
-  const [actualizado] = await db.update(s.portafolio).set({ ...seguro, updatedAt: new Date().toISOString() }).where(eq(s.portafolio.id, id)).returning()
+  // El módulo descarta cualquier `slug` que llegue (el slug no se edita) y sanea las URLs de imagen y galería.
+  const actualizado = await actualizarPortafolio(db, id, partial)
   return (actualizado as unknown as Portafolio) ?? null
 });
 
 export const publicarPortafolioAction = protegerAccion({ permiso: "marketing:escribir" }, async function publicarPortafolioAction(id: string): Promise<Portafolio | null> {
-  const [actualizado] = await db.update(s.portafolio).set({ publicado: true, updatedAt: new Date().toISOString() }).where(eq(s.portafolio.id, id)).returning()
+  const actualizado = await fijarPublicadoPortafolio(db, id, true)
   return (actualizado as unknown as Portafolio) ?? null
 });
 
 export const despublicarPortafolioAction = protegerAccion({ permiso: "marketing:escribir" }, async function despublicarPortafolioAction(id: string): Promise<Portafolio | null> {
-  const [actualizado] = await db.update(s.portafolio).set({ publicado: false, updatedAt: new Date().toISOString() }).where(eq(s.portafolio.id, id)).returning()
+  const actualizado = await fijarPublicadoPortafolio(db, id, false)
   return (actualizado as unknown as Portafolio) ?? null
 });
 
 // Elimina UNA entrada de portafolio. No toca el proyecto padre, los cotizados (espacioVariante)
 // ni los otros espacios del mismo proyecto — son independientes pero relacionables.
+// Devuelve true aunque la entrada ya no existiera: es el contrato que espera la pantalla.
 export const eliminarPortafolioAction = protegerAccion({ permiso: "marketing:escribir" }, async function eliminarPortafolioAction(id: string): Promise<boolean> {
-  await db.delete(s.portafolio).where(eq(s.portafolio.id, id))
+  await eliminarPortafolio(db, id)
   return true
 });
 
@@ -91,41 +68,27 @@ export const listarTestimoniosAction = protegerAccion({ permiso: "marketing:leer
 });
 
 export const crearTestimonioAction = protegerAccion({ permiso: "marketing:escribir" }, async function crearTestimonioAction(data: Partial<Testimonio> & { contenido: string }): Promise<Testimonio> {
-  const [nuevo] = await db.insert(s.testimonios).values({
-    contenido: data.contenido, nombreAutor: data.nombreAutor ?? null, rating: data.rating ?? null, curado: data.curado ?? false, aprobado: data.aprobado ?? false,
-    publicado: data.publicado ?? false, fuente: data.fuente ?? 'GBP', barrio: data.barrio ?? null,
-    tipoProyecto: data.tipoProyecto ?? null, urlFuente: data.urlFuente ?? null, fechaPublicacion: data.fechaPublicacion ?? null,
-    clienteId: data.clienteId ?? null, proyectoId: data.proyectoId ?? null,
-  }).returning()
+  const nuevo = await crearTestimonio(db, data)
   return nuevo as unknown as Testimonio
 });
 
 export const actualizarTestimonioAction = protegerAccion({ permiso: "marketing:escribir" }, async function actualizarTestimonioAction(id: string, partial: Partial<Testimonio>): Promise<Testimonio | null> {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { id: _omit, createdAt: _c, ...rest } = partial as Partial<Testimonio> & { id?: string; createdAt?: string }
-  const [actualizado] = await db.update(s.testimonios).set({ ...rest, updatedAt: new Date().toISOString() }).where(eq(s.testimonios.id, id)).returning()
+  const actualizado = await actualizarTestimonio(db, id, partial)
   return (actualizado as unknown as Testimonio) ?? null
 });
 
 export const publicarTestimonioAction = protegerAccion({ permiso: "marketing:escribir" }, async function publicarTestimonioAction(id: string): Promise<Testimonio | null> {
-  const [actualizado] = await db.update(s.testimonios).set({ publicado: true, aprobado: true, curado: true, updatedAt: new Date().toISOString() }).where(eq(s.testimonios.id, id)).returning()
+  const actualizado = await publicarTestimonio(db, id)
   return (actualizado as unknown as Testimonio) ?? null
 });
 
 export const despublicarTestimonioAction = protegerAccion({ permiso: "marketing:escribir" }, async function despublicarTestimonioAction(id: string): Promise<Testimonio | null> {
-  const [actualizado] = await db.update(s.testimonios).set({ publicado: false, updatedAt: new Date().toISOString() }).where(eq(s.testimonios.id, id)).returning()
+  const actualizado = await despublicarTestimonio(db, id)
   return (actualizado as unknown as Testimonio) ?? null
 });
 
-
 export const crearBitacoraArticuloAction = protegerAccion({ permiso: "marketing:escribir" }, async function crearBitacoraArticuloAction(data: Partial<BitacoraArticulo> & { slug: string; titulo: string; contenidoLargo: string }): Promise<BitacoraArticulo> {
-  const now = new Date().toISOString()
-  const [nuevo] = await db.insert(s.bitacoraArticulos).values({
-    slug: data.slug, titulo: data.titulo, extracto: data.extracto ?? '', contenidoLargo: data.contenidoLargo,
-    categoria: data.categoria ?? 'casos_estudio', imagenPortada: data.imagenPortada ? sanitizarUrlIndividual(data.imagenPortada) : null,
-    fechaPublicacion: data.fechaPublicacion ?? now, autorId: data.autorId ?? null,
-    proyectoRelacionadoId: data.proyectoRelacionadoId ?? null, publicado: data.publicado ?? false,
-  }).returning()
+  const nuevo = await crearArticuloBitacora(db, data)
   return nuevo as unknown as BitacoraArticulo
 });
 
@@ -139,4 +102,3 @@ export const listarBitacoraAction = protegerAccion({ publica: true, motivo: "Sit
   const rows = await db.select().from(s.bitacoraArticulos).where(eq(s.bitacoraArticulos.publicado, true)).orderBy(s.bitacoraArticulos.fechaPublicacion)
   return rows as unknown as BitacoraArticulo[]
 });
-

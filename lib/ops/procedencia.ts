@@ -17,6 +17,9 @@ export type ExtractorIds = (entrada: Record<string, unknown>) => string[]
 
 const campo = (nombre: string): ExtractorIds => (entrada) => [typeof entrada[nombre] === 'string' ? (entrada[nombre] as string) : '']
 
+/** Campo opcional: si la entrada no lo trae, no hay id que verificar (lista vacía, no ''). */
+const campoOpcional = (nombre: string): ExtractorIds => (entrada) => (typeof entrada[nombre] === 'string' ? [entrada[nombre] as string] : [])
+
 /**
  * Tipos de id que las operaciones declaran en `produce` y `consume`. Única fuente: definir() valida contra estas
  * claves y ejecutar() usa estos extractores.
@@ -28,13 +31,54 @@ export const IDS_CONSUMIDOS: Readonly<Record<string, ExtractorIds>> = {
   cuentas: campo('cuentaId'),
   proveedores: campo('proveedorId'),
   cotizaciones: campo('cotizacionId'),
+  // Comercial (propuestas-ia.ts): leads por id, obtenidos por comercial.lead_de_proyecto.
+  leads: campo('leadId'),
+  // Finanzas (finanzas-ia.ts): movimientos, obligaciones, cuentas de cobro y órdenes de compra por id.
+  movimientos: campo('movimientoId'),
+  obligaciones: campo('obligacionId'),
+  cuentas_cobro: campo('cuentaCobroId'),
+  ordenes_compra: campo('ordenCompraId'),
+  // Catálogo (catalogo-ia.ts): parámetro del sistema por id, obtenido con parametros.buscar.
+  parametros: campo('parametroId'),
+  // Proveedores (catalogo-ia.ts): cuenta bancaria o llave de pago de un proveedor, obtenida con proveedores.cuentas_listar.
+  cuentas_bancarias: campo('cuentaBancariaId'),
+  // productos: todas las líneas de una cotización completa (espacios[].items[].productoId) o, en una
+  // operación de un solo ítem (ficha.item_agregar), el productoId de la entrada.
   productos: (entrada) => {
     const espacios = Array.isArray(entrada.espacios) ? (entrada.espacios as Array<{ items?: unknown }>) : []
-    return espacios.flatMap((esp) => {
+    const deEspacios = espacios.flatMap((esp) => {
       const items = Array.isArray(esp.items) ? (esp.items as Array<{ productoId?: unknown }>) : []
       return items.map((it) => (typeof it.productoId === 'string' ? it.productoId : ''))
     })
+    return typeof entrada.productoId === 'string' ? [...deEspacios, entrada.productoId] : deEspacios
   },
+  // espacios y items: ids de la ficha (espacio_variantes e items_variante) que una búsqueda reciente devolvió.
+  espacios: campo('espacioId'),
+  items: campo('itemId'),
+  // Área operación (garantía, pedidos web, taller y tienda). ordenes_compra ya la declara finanzas.
+  proyectos: campoOpcional('proyectoId'),
+  casos_garantia: campo('casoId'),
+  pedidos_web: campo('pedidoWebId'),
+  ordenes_trabajo: campo('ordenTrabajoId'),
+  // acabados: un solo acabadoId (tienda.*) o la lista entrada.acabados[].acabadoId (ficha.espacio_acabados_fijar).
+  // Lista ausente → el criterio de antes (un id). Lista vacía → nada que verificar (quitar todos los acabados).
+  acabados: (entrada) =>
+    Array.isArray(entrada.acabados)
+      ? (entrada.acabados as Array<{ acabadoId?: unknown }>).map((a) => (typeof a.acabadoId === 'string' ? a.acabadoId : ''))
+      : campo('acabadoId')(entrada),
+  grupos: campo('grupoId'),
+  // Área ficha: artefacto y documento por id (los produce ficha.consultar).
+  artefactos: campo('artefactoId'),
+  documentos: campo('documentoId'),
+  // Equipo y catálogos (equipo-catalogos.ts): personas, portafolio, testimonios, atributos técnicos y
+  // plantillas de espacio, por id obtenido con su operación de búsqueda o listado.
+  personas: campo('personaId'),
+  portafolios: campo('portafolioId'),
+  testimonios: campo('testimonioId'),
+  atributos: campo('atributoId'),
+  plantillas: campo('plantillaId'),
+  // Renders conceptuales de la galería: id que devuelve marketing.renders_listar.
+  renders: campo('renderId'),
 }
 
 export function esTipoDeProcedencia(tipo: string): boolean {

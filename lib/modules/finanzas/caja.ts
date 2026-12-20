@@ -10,9 +10,13 @@ function numDe(s: string | null | undefined): number {
  * Recalculado siempre a partir de los datos vivos (R4: nunca cacheado). */
 export function calcularCajaDisponible(
   cuentas: Pick<CuentaFinanciera, 'saldoActual'>[],
-  obligaciones: Pick<ObligacionPendiente, 'montoTotal' | 'montoPagado'>[]
+  obligaciones: Array<Pick<ObligacionPendiente, 'montoTotal' | 'montoPagado'> & { estado?: string | null }>
 ): number {
   const sumaCuentas = cuentas.reduce((acc, c) => acc + numDe(c.saldoActual), 0)
-  const sumaPendientes = obligaciones.reduce((acc, o) => acc + Math.max(0, numDe(o.montoTotal) - numDe(o.montoPagado)), 0)
+  // Una obligación anulada (p. ej. la de una cuenta de cobro anulada) ya no compromete caja.
+  const sumaPendientes = obligaciones.reduce(
+    (acc, o) => (o.estado === 'anulada' ? acc : acc + Math.max(0, numDe(o.montoTotal) - numDe(o.montoPagado))),
+    0
+  )
   return sumaCuentas - sumaPendientes
 }

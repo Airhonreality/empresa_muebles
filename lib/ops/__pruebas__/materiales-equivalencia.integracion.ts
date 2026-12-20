@@ -34,11 +34,11 @@ async function main() {
     const espacioC = '22222222-0000-4000-8000-0000000000c1'
     await raw`INSERT INTO espacio_variantes (id, proyecto_id, nombre_espacio, nombre_variante, activa, orden) VALUES
       (${espacioA}, ${proyectoConItems}, 'A activo', 'Inicial', true, 1),
-      (${espacioB}, ${proyectoConItems}, 'B inactivo', 'Inicial', false, 2),
+      (${espacioB}, ${proyectoConItems}, 'A activo', 'Alterna', false, 2),
       (${espacioC}, ${proyectoConItems}, 'C activo', 'Inicial', true, 3)`
 
     // Espacio A: normal + normal con decimales; anulado y referencial deben quedar fuera.
-    // Espacio B (inactivo): entero fuera. Espacio C: dos normales de 1000.4 -> redondeo al final (352001 total).
+    // Espacio B (variante inactiva del mismo espacio A): entero fuera. Espacio C: dos normales de 1000.4 -> redondeo al final (352001 total).
     const item = (espacio: string, total: string, anulado = false, referencial = false) => raw`
       INSERT INTO items_variante (variante_id, catalogo_id, cantidad, precio_unitario, total_linea, anulado, es_referencial)
       VALUES (${espacio}, ${SEMBRADO.productoTablero}, 1, ${total}, ${total}, ${anulado}, ${referencial})`

@@ -13,11 +13,8 @@ import { crearBaseEfimera, verificarUrlSegura } from '../../db/__pruebas__/base-
 import { AHORA, SEMBRADO, sembrar } from '../../db/__pruebas__/m2-datos'
 import { prepararAcciones, type AccionesPrueba } from '../../db/__pruebas__/acciones-prueba'
 import type { SesionEmpleado } from '../../auth/session'
-import { ejecutar, type DepsOps } from '../ejecutar'
-import { OPERACIONES } from '../registro'
-import { repositorioPropuestasDrizzle, repositorioProcedenciaDrizzle } from '../repositorio'
+import type { DepsOps } from '../ejecutar'
 import { generarSkuUnico } from '../../data/skus'
-import { verificarDocumentoUnico, mensajeDocumentoDuplicado } from '../../validacion/clientes-reglas'
 import { validarPreciosProducto } from '../../validacion/productos-reglas'
 
 /** Guarda de seguridad: la URL debe apuntar a localhost o 127.0.0.1. Falla cerrado con un error claro. */
@@ -53,19 +50,6 @@ async function caso(nombre: string, fn: () => Promise<void>): Promise<void> {
   console.log(`ok   ${nombre}`)
 }
 
-/** Ejecuta una operación del MCP y devuelve { ok, resultado } o { ok: false, mensaje } sin lanzar. */
-async function mcp(
-  deps: DepsOps,
-  nombre: string,
-  entrada: unknown,
-): Promise<{ ok: true; resultado: Awaited<ReturnType<typeof ejecutar>> } | { ok: false; mensaje: string }> {
-  try {
-    return { ok: true, resultado: await ejecutar(nombre, entrada, { sesion: SESION, superficie: 'mcp', conversacionId: SEMBRADO.conversacion }, deps) }
-  } catch (e) {
-    return { ok: false, mensaje: e instanceof Error ? e.message : String(e) }
-  }
-}
-
 async function main() {
   exigirLocal(process.env.PRUEBA_INT_DATABASE_URL, 'PRUEBA_INT_DATABASE_URL')
   const base = await crearBaseEfimera('paridadclientesproductos')
@@ -76,6 +60,23 @@ async function main() {
     acciones = await prepararAcciones(base.url)
     exigirLocal(process.env.DATABASE_URL, 'DATABASE_URL reasignada')
     exigirClienteLocal((await import('../../db/client')).client, 'el cliente de lib/db/client.ts')
+    // Importaciones que tocan el registro: DESPUÉS de fijar la base efímera (mismo patrón que operacion-ia). Un import
+    // estático cargaría lib/db/client.ts con la URL de .env.local antes de la guarda y abortaría la prueba.
+    const { ejecutar } = await import('../ejecutar')
+    const { OPERACIONES } = await import('../registro')
+    const { repositorioPropuestasDrizzle, repositorioProcedenciaDrizzle } = await import('../repositorio')
+    const { verificarDocumentoUnico, mensajeDocumentoDuplicado } = await import('../../validacion/clientes-reglas')
+    const mcp = async (
+      deps: DepsOps,
+      nombre: string,
+      entrada: unknown,
+    ): Promise<{ ok: true; resultado: Awaited<ReturnType<typeof ejecutar>> } | { ok: false; mensaje: string }> => {
+      try {
+        return { ok: true, resultado: await ejecutar(nombre, entrada, { sesion: SESION, superficie: 'mcp', conversacionId: SEMBRADO.conversacion }, deps) }
+      } catch (e) {
+        return { ok: false, mensaje: e instanceof Error ? e.message : String(e) }
+      }
+    }
     const { core } = acciones
 
     const ex = drizzle(raw, { schema })

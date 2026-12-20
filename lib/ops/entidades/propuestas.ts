@@ -10,7 +10,7 @@ import * as s from '@/lib/db/schema'
 import { definir } from '../definir'
 import type { Ejecutor } from '../repositorio'
 import { cancelar, confirmar } from '../escrituras'
-import { ConflictoEstado } from '../errores'
+import { PropuestaNoPendiente } from '../errores'
 
 /** Estados que expone la operación listar. `vencida` existe en el núcleo pero no se lista (decisión D9). */
 export const ESTADOS_LISTABLES = ['pendiente', 'ejecutada', 'cancelada', 'fallida'] as const
@@ -72,8 +72,9 @@ export const propuestasConfirmar = definir({
       const r = await confirmar(id, ctx.usuario, ctx.superficie, ctx.ciclo)
       return { estado: r.estado, resultado: r.salida ?? null, sinCambios: r.sinCambios }
     } catch (error) {
-      // Ya resuelta (cancelada, fallida o vencida): no es un error para el llamador.
-      if (error instanceof ConflictoEstado) return { estado: await estadoActual(ctx, id), resultado: null, sinCambios: true }
+      // Ya resuelta (cancelada, fallida o vencida): no es un error para el llamador. Cualquier otro conflicto,
+      // como una regla de negocio que falla dentro de aplicar, se propaga con su motivo.
+      if (error instanceof PropuestaNoPendiente) return { estado: await estadoActual(ctx, id), resultado: null, sinCambios: true }
       throw error
     }
   },

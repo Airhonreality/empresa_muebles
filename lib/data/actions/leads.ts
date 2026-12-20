@@ -8,16 +8,20 @@
 // t-189: también acepta `proyectoId` para el mapping inverso — un cliente/proyecto que ya
 // existía en el ERP (creado a mano en el cotizador) se puede vincular a un clic concreto del
 // sitio. Si ese proyecto ya tiene contrato, la conversión se encola de una vez.
-import { desc, eq } from 'drizzle-orm'
+//
+// Las reglas viven en lib/modules/comercial/leads-operaciones.ts (compartidas con el MCP). Aquí solo se valida la
+// entrada, se aplica la protección de acción y se abre la transacción cuando hace falta.
 import { z } from 'zod'
 import { db } from '@/lib/db/client'
-import * as s from '@/lib/db/schema'
-import { validarEntrada } from '@/lib/validacion/validar'
 import type { Cliente, Lead } from '../contracts'
-import { registrarConversionOfflineDeContrato } from '../conversion-offline'
 import { protegerAccion } from '@/lib/auth/accion'
-import { esLeadEtapa, etapaTrasAsociar, motivoBloqueoCambioEtapa } from '@/lib/modules/comercial/leads'
-import { resolverClienteDeLead } from '../leads-cliente'
+import { validarEntrada } from '@/lib/validacion/validar'
+import {
+  asociarLeadACliente,
+  cambiarEtapaLead,
+  convertirLeadEnCliente,
+  leadDeProyecto,
+} from '@/lib/modules/comercial/leads-operaciones'
 
 const asociarSchema = z.object({
   leadId: z.uuid(),
@@ -43,71 +47,8 @@ export const asociarLeadAClienteAction = protegerAccion({ permiso: "comercial:es
   clienteId: string
   proyectoId?: string | null
 }): Promise<Lead | null> {
-  const { leadId, clienteId, proyectoId } = validarEntrada(asociarSchema, input)
-
-  const [cliente] = await db
-    .select({ id: s.clientes.id })
-    .from(s.clientes)
-    .where(eq(s.clientes.id, clienteId))
-    .limit(1)
-  if (!cliente) throw new Error('El cliente no existe')
-
-  const [leadActual] = await db.select().from(s.leads).where(eq(s.leads.id, leadId)).limit(1)
-  if (!leadActual) return null
-
-  let valorContrato: string | null = null
-  let contratoId: string | null = null
-
-  if (proyectoId) {
-    const [proyecto] = await db
-      .select({ id: s.proyectos.id, clienteId: s.proyectos.clienteId })
-      .from(s.proyectos)
-      .where(eq(s.proyectos.id, proyectoId))
-      .limit(1)
-    if (!proyecto) throw new Error('El proyecto no existe')
-    if (proyecto.clienteId && proyecto.clienteId !== clienteId) {
-      throw new Error('El proyecto no pertenece a ese cliente')
-    }
-
-    const [contrato] = await db
-      .select({ id: s.contratos.id, valorTotal: s.contratos.valorTotal })
-      .from(s.contratos)
-      .where(eq(s.contratos.proyectoId, proyectoId))
-      .limit(1)
-    if (contrato) {
-      contratoId = contrato.id
-      valorContrato = contrato.valorTotal
-    }
-  }
-
-  // Etapa: reglas de lib/modules/comercial/leads.ts (`etapaTrasAsociar`). Sin matriz: el contrato
-  // firmado manda desde cualquier etapa (incluida descartado), y el proyecto solo lleva a cotizado
-  // a un lead que todavía no tiene cotización.
-  const proyectoFinal = proyectoId ?? leadActual.proyectoId
-  const etapa = etapaTrasAsociar(leadActual.etapa, { conContrato: contratoId !== null, conProyecto: proyectoId != null })
-  const cambio =
-    clienteId !== leadActual.clienteId || proyectoFinal !== leadActual.proyectoId || etapa !== leadActual.etapa
-
-  // updated_at solo se mueve si algo cambió: reescribirlo reinicia el reloj de silencio del detector.
-  const [actualizado] = await db
-    .update(s.leads)
-    .set({
-      clienteId,
-      proyectoId: proyectoFinal,
-      etapa,
-      ...(cambio ? { updatedAt: new Date().toISOString() } : {}),
-    })
-    .where(eq(s.leads.id, leadId))
-    .returning()
-
-  if (contratoId && proyectoId) {
-    await registrarConversionOfflineDeContrato(
-      { id: contratoId, proyectoId, valorTotal: valorContrato },
-      leadId,
-    )
-  }
-
-  return (actualizado as unknown as Lead) ?? null
+  const entrada = validarEntrada(asociarSchema, input)
+  return asociarLeadACliente(db, entrada)
 });
 
 /**
@@ -116,25 +57,7 @@ export const asociarLeadAClienteAction = protegerAccion({ permiso: "comercial:es
  */
 export const convertirLeadEnClienteAction = protegerAccion({ permiso: "comercial:escribir" }, async function convertirLeadEnClienteAction(input: { leadId: string }): Promise<Cliente | null> {
   const { leadId } = validarEntrada(convertirSchema, input)
-
-  return db.transaction(async (tx) => {
-    const [lead] = await tx.select().from(s.leads).where(eq(s.leads.id, leadId)).limit(1)
-    if (!lead) return null
-
-    // Misma regla de cliente que el formulario web (D8a): reutiliza el de mismo teléfono.
-    const cliente = await resolverClienteDeLead(tx, lead)
-
-    // Solo se toca el lead si cambia el enlace: reescribir updated_at en un lead sin cambios
-    // reiniciaría el reloj de silencio de la regla de riesgo `cotizado`.
-    if (cliente.id !== lead.clienteId) {
-      await tx
-        .update(s.leads)
-        .set({ clienteId: cliente.id, updatedAt: new Date().toISOString() })
-        .where(eq(s.leads.id, leadId))
-    }
-
-    return cliente as unknown as Cliente
-  })
+  return db.transaction((tx) => convertirLeadEnCliente(tx, leadId))
 });
 
 /**
@@ -149,25 +72,7 @@ export const cambiarEtapaLeadAction = protegerAccion({ permiso: "comercial:escri
   etapa: string
 }): Promise<Lead> {
   const { leadId, etapa } = validarEntrada(cambiarEtapaSchema, input)
-  if (!esLeadEtapa(etapa)) throw new Error(`Etapa de lead no válida: ${etapa}`)
-
-  return db.transaction(async (tx) => {
-    const [lead] = await tx.select().from(s.leads).where(eq(s.leads.id, leadId)).limit(1).for('update')
-    if (!lead) throw new Error('El lead no existe')
-    if (!esLeadEtapa(lead.etapa)) throw new Error(`El lead tiene una etapa no reconocida: ${lead.etapa}`)
-
-    const bloqueo = motivoBloqueoCambioEtapa(lead.etapa, etapa)
-    if (bloqueo) throw new Error(bloqueo)
-
-    if (lead.etapa === etapa) return lead as unknown as Lead
-
-    const [actualizado] = await tx
-      .update(s.leads)
-      .set({ etapa, updatedAt: new Date().toISOString() })
-      .where(eq(s.leads.id, leadId))
-      .returning()
-    return actualizado as unknown as Lead
-  })
+  return db.transaction((tx) => cambiarEtapaLead(tx, leadId, etapa))
 });
 
 /**
@@ -179,12 +84,5 @@ export const obtenerLeadDeProyectoAction = protegerAccion({ permiso: "cotizador:
   proyectoId: string
 }): Promise<Lead | null> {
   const { proyectoId } = validarEntrada(leadDeProyectoSchema, input)
-
-  const [lead] = await db
-    .select()
-    .from(s.leads)
-    .where(eq(s.leads.proyectoId, proyectoId))
-    .orderBy(desc(s.leads.createdAt))
-    .limit(1)
-  return (lead as unknown as Lead) ?? null
+  return leadDeProyecto(db, proyectoId)
 });

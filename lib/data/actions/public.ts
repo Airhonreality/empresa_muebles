@@ -5,22 +5,19 @@
 // el layout raíz) contenía TODAS las tablas del ERP sin proyección — cualquier página pública
 // filtraba client-side sobre datos de TODOS los clientes/proyectos, ya presentes en el HTML/RSC
 // payload. Acá cada función trae por SQL solo lo que la página necesita (solo drizzle; el DataStore ya fue retirado).
-import { eq, and, or, inArray, desc, sql } from 'drizzle-orm'
+import { eq, and, or, inArray } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
-import { aplicarContenedoresAEspacios, aplicarContenedoresAGrupos, normalizarDescripcion } from '@/lib/data/contenedores'
-import { publicarEspacio } from '@/lib/propuesta/publicar-espacio'
-import { cargarAcabadosPorEspacio, quitarCamposInternos } from '@/lib/propuesta/hidratacion-cliente'
-import { calcularManoObraPropuesta, type MontosManoObra } from '@/lib/propuesta/mano-obra'
+import { quitarCamposInternos } from '@/lib/propuesta/hidratacion-cliente'
+import type { MontosManoObra } from '@/lib/propuesta/mano-obra'
+import type { CondicionesComercialesPropuesta } from '@/lib/propuesta/condiciones-comerciales'
 import {
-  CLAVES_PARAMETROS_CONDICIONES,
-  parametrosCondicionesDesdeFilas,
-  resolverCondicionesComerciales,
-  type AbonoCondiciones,
-  type CondicionesComercialesPropuesta,
-} from '@/lib/propuesta/condiciones-comerciales'
-import { resolverTarifasPublicas } from '@/lib/propuesta/tarifas-publicas'
-import { filtrarSnapshotPublico } from '@/lib/propuesta/snapshot-publico'
+  construirSnapshotPropuesta,
+  eliminarVersionPropuesta,
+  publicarVersionPropuesta,
+  ultimaVersionPropuesta,
+  versionesPropuesta,
+} from '@/lib/propuesta/publicacion-servidor'
 import type {
   Portafolio, ProductoTienda, CatalogoAcabado, AcabadoMuestra,
   Proyecto, EspacioVariante, ItemVariante, Contrato, HitoPago,
@@ -286,110 +283,7 @@ export const previsualizarPropuestaPublicaAction = protegerAccion({ permiso: "co
 });
 
 async function construirSnapshotPropuestaPublica(proyectoId: string): Promise<PropuestaPublicaData | null> {
-  // Ronda 1: queries independientes
-  const [proyectoResult, espaciosResult, contratoRowResult, parametrosRowsResult] = await Promise.all([
-    db.select().from(s.proyectos).where(eq(s.proyectos.id, proyectoId)).limit(1),
-    db.select().from(s.espacioVariantes).where(eq(s.espacioVariantes.proyectoId, proyectoId)),
-    db.select().from(s.contratos).where(eq(s.contratos.proyectoId, proyectoId)).limit(1),
-    db.select().from(s.parametros).where(inArray(s.parametros.clave, ['valor_hora_desarrollador', 'valor_hora_carpintero', 'valor_hora_auxiliar', ...Object.values(CLAVES_PARAMETROS_CONDICIONES)])),
-  ])
-
-  const [proyecto] = proyectoResult
-  if (!proyecto) return null
-
-  const varianteIds = espaciosResult.map((e) => e.id)
-  const [contratoRow] = contratoRowResult
-  const parametrosRows = parametrosRowsResult
-
-  // Ronda 2: queries que dependen de Ronda 1
-  const [itemsResult, gruposItemResult, hitosResult, contenedoresResult] = await Promise.all([
-    varianteIds.length
-      ? db.select().from(s.itemsVariante).where(and(inArray(s.itemsVariante.varianteId, varianteIds), eq(s.itemsVariante.anulado, false)))
-      : Promise.resolve([]),
-    varianteIds.length
-      ? db.select().from(s.gruposItem).where(inArray(s.gruposItem.espacioVarianteId, varianteIds))
-      : Promise.resolve([]),
-    contratoRow
-      ? db.select().from(s.hitosPago).where(eq(s.hitosPago.contratoId, contratoRow.id))
-      : Promise.resolve([]),
-    // 2026-10-29: descripción/fotos viven en contenedores_descriptivos. Sin esta proyección,
-    // la propuesta pública (y sus snapshots publicados) sale sin descripción ni fotos.
-    varianteIds.length
-      ? db.select().from(s.contenedoresDescriptivos).where(inArray(s.contenedoresDescriptivos.espacioVarianteId, varianteIds))
-      : Promise.resolve([]),
-  ])
-
-  const items = itemsResult
-  const hitos = hitosResult
-  const espacios = aplicarContenedoresAEspacios(espaciosResult, contenedoresResult).map(publicarEspacio) as unknown as EspacioVariante[]
-
-  // Descripción de grupos: comparten contenedores_descriptivos con los espacios, indexados
-  // por grupoItemId. Sin esto, un grupo con descripción salía sin texto en la propuesta.
-  const grupoIds = gruposItemResult.map((g) => g.id)
-  const gruposContenedores = grupoIds.length
-    ? await db.select().from(s.contenedoresDescriptivos).where(inArray(s.contenedoresDescriptivos.grupoItemId, grupoIds))
-    : []
-  const gruposItem = aplicarContenedoresAGrupos(gruposItemResult, gruposContenedores).map((g) => ({
-    ...g,
-    descripcion: normalizarDescripcion(g.descripcion),
-  })) as unknown as GrupoItem[]
-
-  // Ronda 3: query de catálogo (depende de items de Ronda 2)
-  const catalogoIds = [...new Set(items.map((it) => it.catalogoId).filter((id): id is string => Boolean(id)))]
-  const catalogoRows = catalogoIds.length
-    ? await db.select().from(s.productosCatalogo).where(inArray(s.productosCatalogo.id, catalogoIds))
-    : []
-
-  // Ronda 3b: acabados de catálogo referenciados por los espacios (t-172) + mapa por espacio
-  const acabadosPorEspacio = await cargarAcabadosPorEspacio(varianteIds)
-
-  const catalogoPorId: Record<string, CatalogoItemPublico> = {}
-  for (const c of catalogoRows) {
-    catalogoPorId[c.id] = {
-      descripcion: c.descripcion,
-      unidadMedida: c.unidadMedida,
-      imagenUrl: c.imagenUrl,
-      galeriaImagenesUrl: urlsDe(c.galeriaImagenesUrl),
-      sku: c.sku,
-      camposPersonalizados: (c.camposPersonalizados as Array<{ clave: string; valor: string }> | null) ?? [],
-    }
-  }
-
-  // Tarifas por hora: parámetro ausente => default legítimo; presente e inválido => error explícito
-  // (la propuesta no se publica). Ver lib/propuesta/tarifas-publicas.ts.
-  const filasTarifa: Record<string, { valorNumeric: string | null; valorTexto: string | null }> = {}
-  for (const r of parametrosRows) filasTarifa[r.clave] = r
-  const tarifas = resolverTarifasPublicas(filasTarifa)
-  if (!tarifas.ok) {
-    throw new Error(`Propuesta no publicable, tarifa por hora inválida: ${tarifas.errores.join('; ')}. Corríjala en el panel de Finanzas.`)
-  }
-
-  const manoObra = calcularManoObraPropuesta(espacios as unknown as EspacioVariante[], tarifas.tarifas)
-  return {
-    proyecto: proyecto as unknown as Proyecto,
-    espacios: espacios as unknown as EspacioVariante[],
-    items: items as unknown as ItemVariante[],
-    catalogoPorId,
-    contrato: (contratoRow as unknown as Contrato) ?? null,
-    hitos: hitos as unknown as HitoPago[],
-    acabadosPorEspacio,
-    manoObra: manoObra.manoObra,
-    manoObraPorVariante: manoObra.manoObraPorVariante,
-    gruposItem: gruposItem as unknown as GrupoItem[],
-    // Condiciones comerciales congeladas en la versión (garantía, plazo, abonos, textos). Se resuelven
-    // UNA vez, aquí, con la jerarquía de lib/propuesta/condiciones-comerciales.ts. Las versiones
-    // publicadas ya no cambian si después se edita el contrato o el proyecto.
-    condiciones: resolverCondicionesComerciales(
-      contratoRow ? { garantiaAnios: contratoRow.garantiaAnios ?? 0, plazoSemanas: contratoRow.plazoSemanas } : null,
-      {
-        garantiaAnios: proyecto.garantiaAnios ?? 0,
-        diasEntregaEstimados: proyecto.diasEntregaEstimados ?? null,
-        condiciones: proyecto.condicionesComerciales ?? null,
-      },
-      hitos as unknown as AbonoCondiciones[],
-      parametrosCondicionesDesdeFilas(parametrosRows),
-    ),
-  }
+  return construirSnapshotPropuesta(db, proyectoId)
 }
 
 // --- Propuestas versionadas (decisión axiomática 2026-09-10, Decisión 2 — cierra t-156) ---
@@ -397,18 +291,13 @@ async function construirSnapshotPropuestaPublica(proyectoId: string): Promise<Pr
 // el bug del legacy (snapshot_json mutable desincronizado entre sí).
 
 async function obtenerUltimaVersionPropuesta(proyectoId: string): Promise<PropuestaVersion | null> {
-  const [row] = await db.select().from(s.propuestasVersiones)
-    .where(eq(s.propuestasVersiones.proyectoId, proyectoId))
-    .orderBy(desc(s.propuestasVersiones.version))
-    .limit(1)
-  return (row as unknown as PropuestaVersion) ?? null
+  return ultimaVersionPropuesta(db, proyectoId)
 }
 
 // Histórico completo de versiones de un proyecto, orden ascendente (v1, v2, v3...). Lectura interna
 // sin comprobación de acceso: solo la llaman acciones que ya la decidieron (ver abajo).
 async function leerVersionesPropuesta(proyectoId: string): Promise<PropuestaVersion[]> {
-  const rows = await db.select().from(s.propuestasVersiones).where(eq(s.propuestasVersiones.proyectoId, proyectoId))
-  return (rows as unknown as PropuestaVersion[]).slice().sort((a, b) => a.version - b.version)
+  return versionesPropuesta(db, proyectoId)
 }
 
 // Uso interno del cotizador (empleados). El portal cliente NO la llama: recibe sus versiones dentro de
@@ -445,30 +334,8 @@ export type VersionPropuestaPublica = Omit<PropuestaVersion, 'nombre' | 'publica
 // pública sin ?version=) NUNCA se elimina: es lo que el cliente ve hoy. Para retirarla primero se publica una
 // versión nueva. La comprobación y el borrado van en una transacción para no retirar la vigente por error.
 // `codigo` viaja también en el mensaje: las acciones de Next no siempre conservan propiedades al cliente.
-class VersionVigenteNoEliminableError extends Error {
-  readonly codigo = 'VERSION_VIGENTE_NO_ELIMINABLE' as const
-  constructor(version: number) {
-    super(`No se puede eliminar la versión vigente (v${version}): es la más reciente publicada. Publica una versión nueva antes de retirar esta.`)
-    this.name = 'VersionVigenteNoEliminableError'
-  }
-}
-
 export const eliminarVersionPropuestaAction = protegerAccion({ permiso: "cotizador:escribir" }, async function eliminarVersionPropuestaAction(id: string): Promise<boolean> {
-  return db.transaction(async (tx) => {
-    const [fila] = await tx
-      .select({ proyectoId: s.propuestasVersiones.proyectoId, version: s.propuestasVersiones.version })
-      .from(s.propuestasVersiones)
-      .where(eq(s.propuestasVersiones.id, id))
-      .limit(1)
-    if (!fila) return false
-    const [{ maxVersion }] = await tx
-      .select({ maxVersion: sql<number | null>`max(${s.propuestasVersiones.version})` })
-      .from(s.propuestasVersiones)
-      .where(eq(s.propuestasVersiones.proyectoId, fila.proyectoId))
-    if (fila.version === maxVersion) throw new VersionVigenteNoEliminableError(fila.version)
-    const eliminadas = await tx.delete(s.propuestasVersiones).where(eq(s.propuestasVersiones.id, id)).returning()
-    return eliminadas.length > 0
-  })
+  return db.transaction((tx) => eliminarVersionPropuesta(tx, id))
 });
 
 export interface EstadoPublicacionPropuesta {
@@ -501,31 +368,10 @@ export const obtenerEstadoPublicacionPropuestaAction = protegerAccion({ permiso:
 // retirado a propósito (auditoría de seguridad). Un id mandado por el cliente permitía atribuir
 // una publicación a cualquier usuario.
 export const publicarPropuestaAction = protegerAccion({ permiso: "cotizador:escribir" }, async function publicarPropuestaAction(proyectoId: string, nombre?: string | null): Promise<PropuestaVersion> {
-  const construido = await construirSnapshotPropuestaPublica(proyectoId)
-  if (!construido) throw new Error(`No se pudo publicar: el proyecto ${proyectoId} no existe`)
-  // DT-02: lo que se congela ya no lleva campos internos (el filtro se aplica también al leer).
-  const snapshot = filtrarSnapshotPublico(construido)
-
+  // publicadaPorId se resuelve SIEMPRE de la sesión de empleado (no del cliente): auditoría de seguridad.
   const { requireSesionEmpleado } = await import('@/lib/auth/session')
   const publicadaPorId = (await requireSesionEmpleado())?.usuarioId ?? null
-
-  const nombreLimpio = nombre?.trim() || null
-
-  return db.transaction(async (tx) => {
-    const [{ maxVersion }] = await tx
-      .select({ maxVersion: sql<number | null>`max(${s.propuestasVersiones.version})` })
-      .from(s.propuestasVersiones)
-      .where(eq(s.propuestasVersiones.proyectoId, proyectoId))
-    const version = (maxVersion ?? 0) + 1
-    const [nueva] = await tx.insert(s.propuestasVersiones).values({
-      proyectoId,
-      version,
-      nombre: nombreLimpio,
-      snapshotJson: snapshot as unknown as Record<string, unknown>,
-      publicadaPorId: publicadaPorId ?? null,
-    }).returning()
-    return nueva as unknown as PropuestaVersion
-  })
+  return db.transaction((tx) => publicarVersionPropuesta(tx, { proyectoId, nombre, publicadaPorId }))
 });
 
 // Reescrita (decisión axiomática 2026-09-10, Decisión 2): antes consultaba el proyecto EN VIVO

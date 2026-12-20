@@ -1,16 +1,19 @@
 // lib/ops/entidades/cotizacion.ts
 // Operaciones de cotización (plan M2), solo lectura: cotizacion.buscar y cotizacion.consultar.
 // Portadas desde lib/asistente/ops/cotizacion.ts y su adaptador de lectura (operaciones/cotizaciones-produccion.ts).
-// Los montos son el SUBTOTAL DE MATERIALES (ítems activos y no referenciales), con la función única del cotizador
-// (lib/ops/dinero.ts). No incluyen mano de obra, costos, imprevistos ni IVA; no se devuelve un "total" de cotización.
+// Los montos son EL TOTAL DE LA COTIZACIÓN igual que en la pantalla del cotizador: materiales, mano de obra
+// (jornadas × tarifa por rol), costos operativos, imprevistos, descuento, ajuste e IVA. El cálculo es el de
+// lib/cotizador/totales-servidor.ts, que usa las mismas piezas que la pantalla. El subtotal de materiales sigue
+// disponible aparte, con su etiqueta, pero ya no es el único número que ve la IA.
 import { z } from 'zod'
-import { and, eq, inArray, like, sql } from 'drizzle-orm'
+import { and, eq, inArray, like } from 'drizzle-orm'
 import * as s from '@/lib/db/schema'
 import { definir } from '../definir'
 import type { Ejecutor } from '../repositorio'
 import { buscarEnLista } from '../busqueda'
 import { esquemaLimite, limiteDe } from '../limites'
 import { subtotalMaterialesDeSumas } from '@/lib/dinero/materiales'
+import { totalesDeProyectos, type TotalesProyectoServidor } from '@/lib/cotizador/totales-servidor'
 import { exigirDescuentoComercial } from '@/lib/validacion/descuento'
 import { ErrorRevalidacion } from '../errores'
 import {
@@ -40,8 +43,26 @@ export function subtotalMateriales(totalesLinea: ReadonlyArray<string | number |
   return subtotalMaterialesDeSumas(totalesLinea)
 }
 
-const NOTA_MATERIALES =
-  `Montos = ${ETIQUETA_SUBTOTAL_MATERIALES}, sin costos ni imprevistos. El valor con mano de obra lo calcula el cotizador y puede ser mayor.`
+const NOTA_TOTALES =
+  `Montos del bloque "totales": el mismo cálculo del cotizador (materiales, mano de obra, costos operativos, imprevistos, descuento, ajuste e IVA). "total" es lo que paga el cliente. ${ETIQUETA_SUBTOTAL_MATERIALES} es solo la parte de materiales.`
+
+/** Montos de un total de cotización en texto, como el resto de montos del MCP. */
+function formatoTotales(t: TotalesProyectoServidor) {
+  return {
+    materiales: String(t.materiales),
+    manoObra: { desarrollo: String(t.manoObra.dev), ensamblaje: String(t.manoObra.ens), instalacion: String(t.manoObra.inst), total: String(t.manoObra.total) },
+    costosOperativos: String(t.costosOperativos),
+    imprevistos: String(t.imprevistos),
+    descuento: String(t.descuento),
+    ajuste: String(t.ajuste),
+    subtotal: String(t.subtotal),
+    aplicaIva: t.aplicaIva,
+    porcentajeIva: String(t.porcentajeIva),
+    iva: String(t.iva),
+    total: String(t.total),
+    tarifasErrores: t.tarifasErrores,
+  }
+}
 
 interface FilaProyectoBusqueda {
   id: string
@@ -69,23 +90,9 @@ async function listarProyectos(ex: Ejecutor): Promise<FilaProyectoBusqueda[]> {
     .leftJoin(s.clientes, eq(s.proyectos.clienteId, s.clientes.id))
 }
 
-/** Subtotal de materiales por proyecto: solo espacios activos, ítems no anulados y no referenciales. */
-async function materialesPorProyecto(ex: Ejecutor): Promise<Map<string, number>> {
-  const filas = await ex
-    .select({
-      proyectoId: s.espacioVariantes.proyectoId,
-      materiales: sql<string>`coalesce(sum(${s.itemsVariante.totalLinea}), 0)`,
-    })
-    .from(s.itemsVariante)
-    .innerJoin(s.espacioVariantes, eq(s.itemsVariante.varianteId, s.espacioVariantes.id))
-    .where(and(eq(s.espacioVariantes.activa, true), eq(s.itemsVariante.anulado, false), eq(s.itemsVariante.esReferencial, false)))
-    .groupBy(s.espacioVariantes.proyectoId)
-  return new Map(filas.map((f) => [f.proyectoId, Number(f.materiales)]))
-}
-
 export const cotizacionBuscar = definir({
   nombre: 'cotizacion.buscar',
-  descripcion: `Busca cotizaciones por código (COT-…), nombre del proyecto o cliente, y opcionalmente por estado. Devuelve id, código, cliente y Subtotal materiales (sin mano de obra).`,
+  descripcion: `Busca cotizaciones por código (COT-…), nombre del proyecto o cliente, y opcionalmente por estado. Devuelve id, código, cliente, y el total de cada cotización con el mismo cálculo del cotizador (materiales, mano de obra, costos, imprevistos, descuento, IVA).`,
   dominio: 'cotizacion',
   tipo: 'lectura',
   permiso: 'cotizador:leer',
@@ -104,23 +111,32 @@ export const cotizacionBuscar = definir({
     ),
   }),
   ejecutar: async ({ texto, estado, limite }, ctx) => {
-    const [proyectos, materiales] = await Promise.all([listarProyectos(ctx.ex), materialesPorProyecto(ctx.ex)])
+    const proyectos = await listarProyectos(ctx.ex)
     const filtrados = estado ? proyectos.filter((p) => p.estado === estado) : proyectos
     // Sin texto, las más recientes primero.
     const ordenados = texto ? filtrados : [...filtrados].sort((a, b) => b.creadoEn.localeCompare(a.creadoEn))
     const { total, resultados } = buscarEnLista(ordenados, texto, (p) => [p.codigo, p.nombreProyecto, p.clienteNombre ?? ''], limiteDe(limite))
     for (const p of resultados) await ctx.producir('cotizaciones', p.id)
+    // Totales solo de lo que se devuelve (no de todas las cotizaciones de la base).
+    const totales = await totalesDeProyectos(
+      ctx.ex,
+      resultados.map((p) => p.id),
+    )
     return {
       total,
-      nota: NOTA_MATERIALES,
-      resultados: resultados.map((p) => ({
-        id: p.id,
-        codigo: p.codigo,
-        nombreProyecto: p.nombreProyecto,
-        cliente: p.clienteNombre,
-        estado: p.estado,
-        [ETIQUETA_SUBTOTAL_MATERIALES]: String(subtotalMateriales([materiales.get(p.id) ?? 0])),
-      })),
+      nota: NOTA_TOTALES,
+      resultados: resultados.map((p) => {
+        const t = totales.get(p.id)
+        return {
+          id: p.id,
+          codigo: p.codigo,
+          nombreProyecto: p.nombreProyecto,
+          cliente: p.clienteNombre,
+          estado: p.estado,
+          totales: t ? formatoTotales(t) : null,
+          [ETIQUETA_SUBTOTAL_MATERIALES]: String(t?.materiales ?? 0),
+        }
+      }),
     }
   },
 })
@@ -212,7 +228,7 @@ async function detalleProyecto(ex: Ejecutor, proyectoId: string): Promise<Detall
 
 export const cotizacionConsultar = definir({
   nombre: 'cotizacion.consultar',
-  descripcion: `Consulta una cotización por su id (obtenido con cotizacion.buscar): cliente, espacios activos con sus ítems (productoId de catálogo) y Subtotal materiales (sin mano de obra).`,
+  descripcion: `Consulta una cotización por su id (obtenido con cotizacion.buscar): cliente, espacios activos con sus ítems (productoId de catálogo), y el desglose de totales igual al del cotizador (materiales, mano de obra por rol, costos, imprevistos, descuento, IVA y total).`,
   dominio: 'cotizacion',
   tipo: 'lectura',
   permiso: 'cotizador:leer',
@@ -227,10 +243,10 @@ export const cotizacionConsultar = definir({
     if (detalle.cliente) await ctx.producir('clientes', detalle.cliente.id)
     const productoIds = detalle.espacios.flatMap((e) => e.items.map((i) => i.productoId)).filter((x): x is string => x !== null)
     for (const pid of productoIds) await ctx.producir('productos', pid)
-    const subtotal = subtotalMateriales(detalle.espacios.flatMap((e) => e.items.map((i) => i.totalLinea)))
+    const totales = (await totalesDeProyectos(ctx.ex, [detalle.id])).get(detalle.id)
     return {
       encontrado: true,
-      nota: NOTA_MATERIALES,
+      nota: NOTA_TOTALES,
       proyecto: {
         id: detalle.id,
         codigo: detalle.codigo,
@@ -242,7 +258,15 @@ export const cotizacionConsultar = definir({
         cliente: detalle.cliente,
       },
       espacios: detalle.espacios,
-      [ETIQUETA_SUBTOTAL_MATERIALES]: String(subtotal),
+      totales: totales ? formatoTotales(totales) : null,
+      totalesPorEspacio: (totales?.espacios ?? []).map((e) => ({
+        espacioId: e.espacioId,
+        nombreEspacio: e.nombreEspacio,
+        materiales: String(e.materiales),
+        manoObra: String(e.manoObra),
+        total: String(e.total),
+      })),
+      [ETIQUETA_SUBTOTAL_MATERIALES]: String(totales?.materiales ?? 0),
     }
   },
 })

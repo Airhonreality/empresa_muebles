@@ -10,6 +10,9 @@ import { and, desc, eq } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import * as s from '@/lib/db/schema'
 
+/** Ejecutor: la base o una transacción del llamador (en cuyo caso la escritura va en un savepoint). */
+export type EjecutorConversion = Pick<typeof db, 'select' | 'insert' | 'update' | 'transaction'>
+
 /**
  * Marca `contrato_firmado` en el lead que originó el proyecto del contrato, desde cualquier etapa
  * (incluida `descartado`: un lead descartado que firma es cliente real).
@@ -27,11 +30,15 @@ export async function registrarConversionOfflineDeContrato(
     valorTotal: string | null
   },
   leadIdForzado?: string,
+  ex: EjecutorConversion = db,
 ): Promise<boolean> {
   try {
+    // Con `ex` = transacción del llamador, esto es un savepoint: un fallo aquí revierte solo esta parte y la
+    // transacción de la firma o de la asociación sigue viva. El error se registra y se devuelve false.
+    return await ex.transaction(async (t) => {
     const [lead] = leadIdForzado
-      ? await db.select().from(s.leads).where(eq(s.leads.id, leadIdForzado)).limit(1)
-      : await db
+      ? await t.select().from(s.leads).where(eq(s.leads.id, leadIdForzado)).limit(1)
+      : await t
           .select()
           .from(s.leads)
           .where(eq(s.leads.proyectoId, contrato.proyectoId))
@@ -43,7 +50,7 @@ export async function registrarConversionOfflineDeContrato(
     // Evento de Ads: solo con identificador de clic, y una sola vez por (lead, contrato).
     let encolado = false
     if (lead.gclid || lead.wbraid || lead.gbraid) {
-      const [existente] = await db
+      const [existente] = await t
         .select({ id: s.eventosConversionOffline.id })
         .from(s.eventosConversionOffline)
         .where(
@@ -54,7 +61,7 @@ export async function registrarConversionOfflineDeContrato(
         )
         .limit(1)
       if (!existente) {
-        await db.insert(s.eventosConversionOffline).values({
+        await t.insert(s.eventosConversionOffline).values({
           leadId: lead.id,
           contratoId: contrato.id,
           nombreEventoGoogle: 'contrato_firmado',
@@ -70,13 +77,14 @@ export async function registrarConversionOfflineDeContrato(
     // Etapa: contrato firmado manda desde cualquier etapa, incluida descartado (un lead descartado
     // que firma es cliente real). Con ya en contrato_firmado no se reescribe updated_at.
     if (lead.etapa !== 'contrato_firmado') {
-      await db
+      await t
         .update(s.leads)
         .set({ etapa: 'contrato_firmado', updatedAt: new Date().toISOString() })
         .where(eq(s.leads.id, lead.id))
     }
 
     return encolado
+    })
   } catch (error) {
     console.error('No se pudo encolar la conversión offline del contrato:', error)
     return false
