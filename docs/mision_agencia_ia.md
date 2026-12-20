@@ -23,12 +23,12 @@
 | 1b | Token sin vencimiento | **Hecha** (EJ-23). |
 | 2 | Operaciones del núcleo: catálogo, seguimiento, propuestas, operación, finanzas, contratos, ficha, equipo, marketing, plantillas y lecturas | **Hecha en código y pruebas.** 184 operaciones registradas (ficha: 31). Sin desplegar. |
 | 2b | Borrado de datos QA (`qa.*`) | **Hecha en código.** Solo borra datos marcados `QA-IA-`. En producción todavía no existe (sin desplegar). |
-| 2c | Cotización por MCP con mano de obra, costos, descuento e IVA | **Hecha para las jornadas fijadas.** La llamada de creación completa (`cotizacion.crear_completa`) no fija jornadas: ver pendiente 1. |
+| 2c | Cotización por MCP con mano de obra, costos, descuento e IVA | **Hecha.** `cotizacion.crear_completa` acepta jornadas por espacio y devuelve el total con mano de obra, igual que `consultar` (commit `2705146c`). |
 | 2d | Salida acotada sin cortes en silencio | **Hecha.** |
 | 2e | Verificador de la cotización (`ficha.verificador_fijar`) | **Hecha.** La regla D3/I-035 vive en un solo lugar. |
 | 2f | Renders conceptuales por MCP | **Parcial.** Listar, crear, editar y quitar con una imagen que ya está en el bucket. Subir imágenes nuevas, no. |
 | 3 | QA "power" | Batería completa en verde (ver Verificación). Falta el navegador contra producción, tras desplegar. |
-| 4 | Documentación y commits locales | Hecha en esta entrega (ver Commits). |
+| 4 | Documentación y commits locales | En curso (ver Commits). |
 
 ## Lo que la IA todavía no puede hacer
 
@@ -50,14 +50,13 @@ La matriz (`docs/paridad/MATRIZ.md`) cruza las 141 acciones protegidas del ERP c
 
 **Fuera de la matriz:**
 - **Archivos binarios en general.** Sin subida, la IA no puede poner una imagen o un PDF nuevo en ningún lado. Siguiente paso técnico: `archivos.subir`, con validación del tipo por contenido, tamaño y persistencia en el bucket. Requiere exportar `persistBufferToR2` (`lib/r2/upload.ts`, hoy privada) y una prueba contra R2 real, que no se puede hacer en este entorno.
-- **Mano de obra en la creación de la cotización.** `cotizacion.crear_completa` no recibe jornadas. Hoy la IA debe llamar `ficha.jornadas_fijar` por cada espacio; si no lo hace, la mano de obra queda en 0 (ver hallazgo 1).
 - **Cotizaciones muy grandes.** Por MCP caben unos 165 ítems de ficha por respuesta (60.000 caracteres). Lo que no cabe llega con `_recortes`. No hay paginación todavía.
 
 ## Hallazgos (para el Supervisor)
 
-Verificados contra el código el 2026-12-19: 1, 5, 7, 10, 11, 12, 13 y 14. Los demás vienen de la auditoría de paridad y no se volvieron a comprobar.
+Verificados contra el código el 2026-12-19: 1, 5, 7, 10, 11, 12, 13, 14 y 15. Los demás vienen de la auditoría de paridad y no se volvieron a comprobar.
 
-1. **Tarifas de mano de obra (verificado).** Un valor guardado que no se puede leer (por ejemplo, negativo) da aviso en `totales.tarifasErrores` y la mano de obra de ese rol queda en 0 (prueba: `cotizacion-totales.integracion.ts`, sección 4). **Si la fila de la tarifa no existe, la tarifa vale 0 sin ningún aviso**: el valor por defecto está en `lib/modules/finanzas/parametros.ts:41-45`, y la prueba fija ese comportamiento a propósito. La función `derivarTarifas` la usan también la pantalla del cotizador del ERP (`app/erp/(modern)/cotizador/[proyectoId]/page.tsx`) y el cálculo de totales. Decisión del Supervisor: ¿una tarifa faltante debe bloquear la cotización?
+1. **Tarifas de mano de obra (verificado; decisión pendiente).** Un valor guardado que no se puede leer (por ejemplo, negativo) da aviso en `totales.tarifasErrores` y la mano de obra de ese rol queda en 0 (prueba: `cotizacion-totales.integracion.ts`, sección 4). En la creación por MCP ese caso **rechaza** la cotización, sin escribir nada (sección 5). **Si la fila de la tarifa no existe, la tarifa vale 0 sin ningún aviso**: el valor por defecto está en `lib/modules/finanzas/parametros.ts:41-45`, y la prueba fija ese comportamiento a propósito. La función `derivarTarifas` la usan también la pantalla del cotizador del ERP (`app/erp/(modern)/cotizador/[proyectoId]/page.tsx`) y el cálculo de totales. Decisión del Supervisor: ¿una tarifa faltante debe bloquear la cotización, también en el ERP?
 2. **IVA en cero por defecto (no re-verificado).** Las cotizaciones sin `aplicaIva` quedan con IVA 0. Confirmar con negocio cuál es el valor esperado.
 3. **Entrada estricta (implementado).** Zod descartaba en silencio las claves que el esquema no declara, mientras el JSON Schema decía lo contrario. Ahora `definir()` rechaza esas claves (`lib/ops/definir.ts`). El Supervisor debe registrarlo en `arnes/decisiones_cerradas.md`; no se tocó el arnés por tratarse de un checkpoint.
 4. **Prueba m6 colgada (resuelto).** Se cierran las conexiones keep-alive y cada llamada tiene tope de tiempo.
@@ -71,6 +70,7 @@ Verificados contra el código el 2026-12-19: 1, 5, 7, 10, 11, 12, 13 y 14. Los d
 12. **Render con URL inválida en el ERP (verificado).** `crearRenderConceptualAction` y `actualizarRenderConceptualAction` (`lib/data/actions/renders.ts:16` y `:29`) guardan una imagen vacía si la URL no sirve, sin avisar. El MCP la rechaza.
 13. **Validación R2 débil (verificado).** `esUrlR2` (`lib/r2/sanitize.ts:8`) busca `.r2.dev` o `cloudflarestorage.com` como subcadena: `https://ejemplo.com/.r2.dev/x.webp` pasa. Los renders por MCP comparan el host exacto; el ERP y las fichas técnicas siguen con la regla débil.
 14. **Refactor de `core.ts` (verificado en el diff).** Se quitaron 1.037 líneas: las acciones del ERP ahora delegan en funciones compartidas con el MCP. Algunas pruebas de integración las ejercitan (`reglas-cotizador`, `n1-redondeo`, `paridad-clientes-productos`), pero no todas. Riesgo: una regresión en una pantalla del ERP sin prueba de navegador. Antes de desplegar conviene una pasada de navegador.
+15. **`crear_completa` devolvía un total sin mano de obra (resuelto).** La planificación fijaba `manoObra: 0` y el resumen decía «No incluye mano de obra». Además, sus errores de negocio (cliente inexistente, producto sin precio, tarifa) llegaban a la IA como «No se pudo completar la operación». Ahora la creación acepta jornadas por espacio, usa la misma lectura de tarifas y la misma fórmula que los totales, rechaza una tarifa inválida con mensaje y muestra sus errores. Pruebas: `cotizacion-totales.integracion.ts`, sección 5; y las que crean cotizaciones (`m2-flujo`, `m3-mcp`, `m6-qa-sesion`, `bucle.test.ts`, `chat.test.ts`).
 
 ## Datos de prueba en producción (marca `QA-IA-20261219`)
 
@@ -86,39 +86,42 @@ Creados por el MCP real con `tests/qa/sembrar-qa.ts`. Inventario completo en `te
 
 | Qué | Resultado |
 |---|---|
-| `npx tsc --noEmit` (árbol completo, tras el último cambio de código) | EXIT=0, 0 errores |
-| ESLint de los archivos tocados (renders, prueba de renders, procedencia, matriz, prueba de totales) | 0 avisos |
+| `npx tsc --noEmit` (árbol completo, después del último cambio de código) | EXIT=0, 0 errores |
+| ESLint de los archivos tocados (cotización, totales, renders, procedencia, matriz) | 0 avisos |
 | Batería completa de integración (50 pruebas, cada una en Postgres 18 efímero) | 50 de 50 con EXIT=0 |
-| Batería completa de unitarias (81 archivos) | 81 de 81 con EXIT=0 |
-| Prueba de totales, después de añadir la sección de tarifas | EXIT=0 (6 líneas `ok`) |
-| Prueba de la ficha (incluye salida grande por MCP y verificador) | EXIT=0 (19 líneas `ok`) |
+| Batería completa de unitarias (81 archivos) | 81 de 81 con EXIT=0. Repetida después del último cambio de descripción: 81 de 81 con EXIT=0 |
+| Prueba de totales (`cotizacion-totales`, con la sección de `crear_completa`) | EXIT=0 (8 líneas `ok`), repetida tras el último cambio |
+| Prueba de la ficha (salida grande por MCP y verificador) | EXIT=0 (19 líneas `ok`) |
 | Prueba de equipo y catálogos (incluye renders) | EXIT=0 (27 líneas `ok`) |
+| Pruebas que crean cotizaciones por el mismo camino (`m2-flujo`, `m3-mcp`, `m6-qa-sesion`) | EXIT=0 (7, 6 y 12 líneas `ok`) |
 | Puerta trasera en navegador (Chromium headless, `next dev` local y base efímera) | 9 de 9 pasos. Verificado en `2f477ac0`; no se repitió hoy |
 | Matriz de paridad (`scripts/paridad-matriz.ts`) | protegidas 141, públicas 15; cubierta 117, parcial 18, pendiente 1, no aplica 5; fantasmas: ninguno; sin documentar: 0 |
 
-Las baterías completas corrieron antes de añadir la sección de tarifas a la prueba de totales; esa prueba se volvió a ejecutar sola después, con EXIT=0.
+Nota: la batería completa corrió sobre el código de `crear_completa` antes del último cambio, que solo toca la descripción de la operación y el texto del campo `jornadas`. Ese cambio se verificó con las 81 unitarias y con la prueba de totales.
 
 No verificado:
 
 - Pantallas del ERP en navegador tras el refactor de `core.ts` (hallazgo 14).
-- Mano de obra en una cotización creada por MCP sin `ficha.jornadas_fijar` (no hay prueba del flujo completo de la IA).
+- El flujo completo de la IA con un modelo real creando una cotización con mano de obra: la prueba llama a la operación por MCP, no pasa por un modelo.
 - Subida real a R2: no hay credenciales en este entorno y no se hizo.
 - Producción: el MCP de producción no tiene esta rama. Las pruebas de integración usan solo bases efímeras.
 - Navegador contra `vetadorada.co`.
 
 ## Commits (rama `mcp-agencia-ia`, sin push)
 
-- `b55eea0f` — código del MCP, operaciones, pruebas unitarias y generador de la matriz.
+- `b55eea0f` — código del MCP, operaciones, pruebas unitarias y generador de la matriz (mensaje corregido).
 - `1c40bf96` — prueba de totales: casos de tarifa inválida y de fila ausente.
-- Último commit de la rama — esta documentación (`docs/mision_agencia_ia.md`, `docs/paridad/`).
+- `d3c9e2cf` — documentación de la misión y de paridad.
+- `2705146c` — `crear_completa` acepta jornadas por espacio y suma la mano de obra.
+- `730845e4` — prueba de `crear_completa` con jornadas y con tarifa inválida.
+- El commit que añade la descripción de las jornadas y la documentación de este ciclo son los siguientes en la rama.
 
 ## Pendiente (en orden)
 
-1. **Mano de obra en una sola llamada.** `cotizacion.crear_completa` debe aceptar jornadas por espacio, o su descripción debe indicar que hay que llamar a `ficha.jornadas_fijar`. Es el siguiente bloque técnico y no necesita decisión del Supervisor. Se cierra con una prueba de totales que cree la cotización sin paso extra.
-2. **Confirmación explícita para `push` a `dev`.** Pushear despliega a producción. Sin eso, la puerta trasera, `qa.*` y las operaciones nuevas no existen en producción.
-3. Tras desplegar: borrar el lote QA (`qa.cotizacion_borrar`, `qa.cliente_borrar`) después de la revisión de Javier, como pidió en la orden; y repetir el navegador contra `vetadorada.co` con `VETA_NAV_CONFIRMAR_HOST=1`.
-4. Decisión del Supervisor sobre `eliminarProyectoAction`.
-5. `archivos.subir`: exportar `persistBufferToR2`, validar el tipo por contenido (JPEG, PNG, WEBP, PDF), tamaño máximo de 5 MB y nombres seguros. Con prueba de validación; el envío real a R2 no se puede verificar aquí.
-6. Paginación de lecturas grandes (cotizaciones de más de unos 165 ítems).
-7. Decisiones del Supervisor sobre los hallazgos 1, 2, 3 y 6 a 14, y sobre cada diferencia ERP ↔ MCP de la lista de parciales.
-8. **Rotar la contraseña de la base de Neon** (lo hace el usuario). Apareció en un volcado de `.env.local` durante esta sesión, y ese archivo contiene el host de producción.
+1. **Confirmación explícita para `push` a `dev`.** Pushear despliega a producción. Sin eso, la puerta trasera, `qa.*` y las operaciones nuevas no existen en producción.
+2. Tras desplegar: borrar el lote QA (`qa.cotizacion_borrar`, `qa.cliente_borrar`) después de la revisión de Javier, como pidió en la orden; y repetir el navegador contra `vetadorada.co` con `VETA_NAV_CONFIRMAR_HOST=1`.
+3. Decisión del Supervisor sobre `eliminarProyectoAction`.
+4. `archivos.subir`: exportar `persistBufferToR2`, validar el tipo por contenido (JPEG, PNG, WEBP, PDF), tamaño máximo de 5 MB y nombres seguros. Con prueba de validación; el envío real a R2 no se puede verificar aquí.
+5. Paginación de lecturas grandes (cotizaciones de más de unos 165 ítems).
+6. Decisiones del Supervisor sobre los hallazgos 1 (¿una tarifa faltante bloquea la cotización?), 2, 3 y 6 a 14, y sobre cada diferencia ERP ↔ MCP de la lista de parciales.
+7. **Rotar la contraseña de la base de Neon** (lo hace el usuario). Apareció en un volcado de `.env.local` durante esta sesión, y ese archivo contiene el host de producción.
