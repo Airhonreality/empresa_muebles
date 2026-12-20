@@ -57,14 +57,16 @@ function leerFilas(): FilaDoc[] {
 
 /**
  * Estado de una acción a partir de todas sus filas. Regla: si una parte está cubierta y otra no (o hay una parcial),
- * es "parcial"; si no hay nada cubierto, manda el peor estado conocido.
+ * es "parcial"; si no hay nada cubierto, manda el peor estado conocido. "no aplica" significa que el ERP no tiene
+ * esa parte: no resta cobertura a lo que sí existe, así que con una parte cubierta la acción queda "cubierta"
+ * (la parte que no aplica se ve en la nota de su fila).
  */
 function estadoAgregado(estados: string[], enRegistro: number, nota: string): string {
   const tiene = (k: string) => estados.includes(k)
   if (tiene('parcial') || (tiene('cubierta') && (tiene('pendiente') || tiene('no expuesto')))) return 'parcial'
   if (tiene('pendiente')) return 'pendiente'
   if (tiene('no expuesto')) return 'no expuesto'
-  if (tiene('no aplica')) return 'no aplica'
+  if (tiene('no aplica') && !tiene('cubierta')) return 'no aplica'
   if (tiene('excluida')) return 'excluida'
   if (tiene('fuera de alcance')) return 'fuera de alcance'
   if (tiene('cubierta') || enRegistro > 0) return nota ? 'parcial' : 'cubierta'

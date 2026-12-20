@@ -22,6 +22,30 @@ export const MENSAJE_STOCK_NEGATIVO = 'El stock no puede ser negativo.'
 export const MENSAJE_PUBLICAR_SIN_PRECIO_O_IMAGEN = 'Para publicar en la web el producto necesita precio público e imagen.'
 const MENSAJE_NO_NUMERICO = 'El valor debe ser un número.'
 
+/** Tipos de producto del catálogo (glosario H07). El formulario del ERP ofrece estos mismos valores, más "Sin tipo". */
+export const TIPOS_PRODUCTO = ['producto_fijo', 'insumo', 'herraje', 'servicio'] as const
+export type TipoProducto = (typeof TIPOS_PRODUCTO)[number]
+
+/**
+ * Imágenes de un producto (alta y edición por MCP). La primera es la principal: productos_catalogo.imagen_url guarda
+ * solo la URL, así que no puede llevar texto alternativo ni pie. Rechazarlo aquí evita perderlos en silencio.
+ */
+export const MENSAJE_PRINCIPAL_CON_TEXTO = 'La imagen principal (la primera) no guarda texto alternativo ni pie: quítalos, o pon esa imagen en la galería.'
+export const MENSAJE_IMAGEN_REPETIDA = 'Una misma imagen no puede aparecer dos veces en la lista del producto.'
+
+/** Devuelve el primer motivo de rechazo de una lista de imágenes, o null. Lista vacía o ausente = sin imágenes (válido). */
+export function validarImagenesProducto(imagenes: readonly { url: string; alt?: string; pie?: string }[] | undefined): string | null {
+  if (!imagenes?.length) return null
+  const [principal] = imagenes
+  if (principal.alt?.trim() || principal.pie?.trim()) return MENSAJE_PRINCIPAL_CON_TEXTO
+  const urls = new Set<string>()
+  for (const img of imagenes) {
+    if (urls.has(img.url)) return MENSAJE_IMAGEN_REPETIDA
+    urls.add(img.url)
+  }
+  return null
+}
+
 /** Devuelve el primer motivo de rechazo en español, o null si los valores cumplen las reglas. */
 export function validarPreciosProducto(entrada: EntradaPreciosProducto): string | null {
   const { precioPublico, precioDirecto, stock } = entrada

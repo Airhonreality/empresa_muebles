@@ -96,9 +96,12 @@ export async function abrirArnesMcp(nombre: string) {
     }
   }
 
-  /** Propone y confirma una escritura de la ficha: devuelve la salida de la operación, o el motivo del rechazo. */
-  async function escribir(operacion: string, argumentos: Record<string, unknown>): Promise<Escritura> {
-    const propuesta = await llamar('ficha', operacion, argumentos)
+  /**
+   * Propone y confirma una escritura: devuelve la salida de la operación, o el motivo del rechazo. Por defecto es de la
+   * ficha; las de otro dominio (p. ej. 'catalogo' para productos) pasan el dominio como tercer argumento.
+   */
+  async function escribir(operacion: string, argumentos: Record<string, unknown>, dominio = 'ficha'): Promise<Escritura> {
+    const propuesta = await llamar(dominio, operacion, argumentos)
     if (!propuesta.ok) return { ok: false, texto: propuesta.texto, salida: {} }
     const propuestaId = (propuesta.json as { propuestaId: string }).propuestaId
     const confirmacion = await llamar('propuestas', 'confirmar', { id: propuestaId })

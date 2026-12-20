@@ -21,7 +21,13 @@ import { EntradaInvalida, ErrorDuplicado, NoEncontrado } from '../errores'
 import type { DominioCatalogo } from '../dominios'
 import { formatoPesos } from './cotizacion-logica'
 import { mensajeDocumentoDuplicado, verificarDocumentoUnico, verificarDocumentoUnicoBloqueado } from '@/lib/validacion/clientes-reglas'
-import { MENSAJE_PUBLICAR_SIN_PRECIO_O_IMAGEN, validarPreciosProducto } from '@/lib/validacion/productos-reglas'
+import { MENSAJE_PUBLICAR_SIN_PRECIO_O_IMAGEN, TIPOS_PRODUCTO, validarImagenesProducto, validarPreciosProducto } from '@/lib/validacion/productos-reglas'
+import { esquemaCamposPersonalizadosMcp } from './productos'
+import { esquemaArchivosCampoMcp, esquemaFotosCampoMcp } from '@/lib/validacion/imagen-mcp'
+import { SLOT_PRODUCTO_GALERIA } from '@/lib/imagen/slots/catalogo'
+import { galeriaAGuardar } from '@/lib/imagen/galerias'
+import { leerImagenes } from '@/lib/imagen/persistencia'
+import { PREFIJO_CATALOGO_FICHA_TECNICA, PREFIJO_CATALOGO_PRODUCTO_IMAGEN } from '@/lib/r2/prefijos'
 import { MENSAJE_SOLO_PESOS_ENTEROS, parsearMontoEntrada } from '@/lib/utils/monto-entrada'
 import {
   actualizarCuentaBancariaProveedor,
@@ -186,7 +192,7 @@ const PRECIO = /^\d{1,12}(\.\d{1,2})?$/
 const MENSAJE_PRECIO = 'el precio debe ser un número mayor o igual que cero, con hasta 2 decimales (texto, sin separadores)'
 const precio = z.string().regex(PRECIO, MENSAJE_PRECIO)
 
-const CAMPOS_PRODUCTO = ['descripcion', 'unidadMedida', 'categoriaComercial', 'precioPublico', 'precioDirecto', 'stockActual', 'publicadoWeb'] as const
+const CAMPOS_PRODUCTO = ['descripcion', 'unidadMedida', 'categoriaComercial', 'tipo', 'precioPublico', 'precioDirecto', 'stockActual', 'publicadoWeb', 'imagenes', 'fichaTecnicaUrls', 'camposPersonalizados'] as const
 
 const esquemaProductoEditar = z
   .object({
@@ -194,10 +200,14 @@ const esquemaProductoEditar = z
     descripcion: z.string().trim().min(1, 'La descripción del producto no puede estar vacía').max(200).optional(),
     unidadMedida: z.string().trim().min(1, 'La unidad no puede estar vacía').max(20).optional(),
     categoriaComercial: z.string().trim().max(80).nullable().optional(),
+    tipo: z.enum(TIPOS_PRODUCTO, { error: 'tipo debe ser producto_fijo, insumo, herraje o servicio.' }).nullable().optional(),
     precioPublico: precio.optional(),
     precioDirecto: precio.nullable().optional(),
     stockActual: z.number().int().min(0, 'El stock no puede ser negativo').max(1_000_000).optional(),
     publicadoWeb: z.boolean().optional(),
+    imagenes: esquemaFotosCampoMcp(SLOT_PRODUCTO_GALERIA, PREFIJO_CATALOGO_PRODUCTO_IMAGEN),
+    fichaTecnicaUrls: esquemaArchivosCampoMcp(PREFIJO_CATALOGO_FICHA_TECNICA),
+    camposPersonalizados: esquemaCamposPersonalizadosMcp.optional(),
   })
   .refine((e) => CAMPOS_PRODUCTO.some((c) => e[c] !== undefined), { message: 'Indica al menos un dato del producto que cambiar' })
 
@@ -212,6 +222,12 @@ async function leerProducto(ex: Ejecutor, id: string): Promise<FilaProducto> {
 /** Imagen o galería: lo mismo que exige la UI para publicar (R5, t-139). */
 const tieneImagen = (p: FilaProducto): boolean => Boolean(p.imagenUrl) || (Array.isArray(p.galeriaImagenesUrl) && p.galeriaImagenesUrl.length > 0)
 
+/** Imágenes en el orden de la pantalla: la principal y luego la galería, con alt y pie cuando los tienen. */
+const imagenesDelProducto = (p: FilaProducto) => [
+  ...(p.imagenUrl ? [{ url: p.imagenUrl }] : []),
+  ...leerImagenes(p.galeriaImagenesUrl).map(({ url, alt, pie }) => ({ url, alt, pie })),
+]
+
 /** Estado que quedaría tras el cambio: se valida el resultado final, no solo el parche (como actualizarProductoCatalogoAction). */
 function motivoProductoFinal(actual: FilaProducto, e: EntradaProductoEditar): string | null {
   const precioPublico = e.precioPublico ?? actual.precioPublico
@@ -220,7 +236,11 @@ function motivoProductoFinal(actual: FilaProducto, e: EntradaProductoEditar): st
   const publicadoWeb = e.publicadoWeb ?? actual.publicadoWeb
   const porPrecios = validarPreciosProducto({ precioPublico, precioDirecto, stock })
   if (porPrecios) return porPrecios
-  if (publicadoWeb && (!precioPublico || !(tieneImagen(actual)))) return MENSAJE_PUBLICAR_SIN_PRECIO_O_IMAGEN
+  const porImagenes = validarImagenesProducto(e.imagenes)
+  if (porImagenes) return porImagenes
+  // Publicar exige precio e imagen en el estado final: si el cambio trae imágenes, cuenta la lista nueva (vacía = sin imagen).
+  const conImagen = e.imagenes !== undefined ? e.imagenes.length > 0 : tieneImagen(actual)
+  if (publicadoWeb && (!precioPublico || !conImagen)) return MENSAJE_PUBLICAR_SIN_PRECIO_O_IMAGEN
   return null
 }
 
@@ -233,6 +253,15 @@ function cambiosProducto(e: EntradaProductoEditar): Partial<typeof s.productosCa
   if (e.precioDirecto !== undefined) c.precioDirecto = e.precioDirecto
   if (e.stockActual !== undefined) c.stockActual = e.stockActual
   if (e.publicadoWeb !== undefined) c.publicadoWeb = e.publicadoWeb
+  if (e.tipo !== undefined) c.tipo = e.tipo
+  // Las imágenes reemplazan la lista completa: la primera es la principal (imagenUrl) y el resto va en la galería.
+  if (e.imagenes !== undefined) {
+    const [principal, ...galeria] = e.imagenes
+    c.imagenUrl = principal?.url ?? null
+    c.galeriaImagenesUrl = galeriaAGuardar(galeria)
+  }
+  if (e.fichaTecnicaUrls !== undefined) c.fichaTecnicaUrls = e.fichaTecnicaUrls
+  if (e.camposPersonalizados !== undefined) c.camposPersonalizados = e.camposPersonalizados
   return c
 }
 
@@ -245,12 +274,16 @@ function resumenProductoEditar(actual: FilaProducto, e: EntradaProductoEditar): 
   if (e.precioDirecto !== undefined) partes.push(`precio directo → ${e.precioDirecto === null ? '(ninguno)' : formatoPesos(Number(e.precioDirecto))}`)
   if (e.stockActual !== undefined) partes.push(`stock ${actual.stockActual ?? 0} → ${e.stockActual}`)
   if (e.publicadoWeb !== undefined) partes.push(`publicado en la web → ${e.publicadoWeb ? 'sí' : 'no'}`)
+  if (e.tipo !== undefined) partes.push(`tipo → ${e.tipo ?? '(ninguno)'}`)
+  if (e.imagenes !== undefined) partes.push(`imágenes → ${e.imagenes.length} (reemplazan la lista)`)
+  if (e.fichaTecnicaUrls !== undefined) partes.push(`ficha técnica → ${e.fichaTecnicaUrls.length} archivo(s) (reemplazan la lista)`)
+  if (e.camposPersonalizados !== undefined) partes.push(`campos personalizados → ${e.camposPersonalizados.length} (reemplazan la lista)`)
   return `Editar producto "${actual.descripcion}" (SKU ${actual.sku}): ${partes.join('; ')}.`
 }
 
 export const catalogoProductoConsultar = definir({
   nombre: 'catalogo.producto_consultar',
-  descripcion: `Devuelve un producto del catálogo por su id (el que dio catalogo.productos_buscar): descripción, SKU, unidad, categoría, precio público y directo, stock, proveedor, si está publicado en la web, si tiene imagen y si está anulado.`,
+  descripcion: `Devuelve un producto del catálogo por su id (el que dio catalogo.productos_buscar): descripción, SKU, unidad, categoría, tipo, precio público y directo, stock, proveedor, si está publicado en la web, imágenes (la principal primero, con alt y pie), ficha técnica, si tiene imagen y si está anulado.`,
   dominio: 'catalogo',
   tipo: 'lectura',
   permiso: 'catalogo:leer',
@@ -267,7 +300,11 @@ export const catalogoProductoConsultar = definir({
     stockActual: z.number().nullable(),
     proveedorId: z.string().nullable(),
     publicadoWeb: z.boolean(),
+    tipo: z.string().nullable(),
     tieneImagen: z.boolean(),
+    imagenes: z.array(z.object({ url: z.string(), alt: z.string().optional(), pie: z.string().optional() })),
+    fichaTecnicaUrls: z.array(z.string()),
+    camposPersonalizados: z.array(z.object({ clave: z.string(), valor: z.string() })),
     anulado: z.boolean(),
   }),
   ejecutar: async ({ id }, ctx) => {
@@ -283,7 +320,11 @@ export const catalogoProductoConsultar = definir({
       stockActual: p.stockActual,
       proveedorId: p.proveedorId,
       publicadoWeb: p.publicadoWeb,
+      tipo: p.tipo ?? null,
       tieneImagen: tieneImagen(p),
+      imagenes: imagenesDelProducto(p),
+      fichaTecnicaUrls: Array.isArray(p.fichaTecnicaUrls) ? p.fichaTecnicaUrls : [],
+      camposPersonalizados: Array.isArray(p.camposPersonalizados) ? p.camposPersonalizados : [],
       anulado: p.anulado,
     }
   },
@@ -291,7 +332,7 @@ export const catalogoProductoConsultar = definir({
 
 export const catalogoProductoEditar = definir({
   nombre: 'catalogo.producto_editar',
-  descripcion: `Cambia datos de un producto del catálogo: descripción, unidad, categoría, precio público, precio directo, stock y publicación en la web (solo los campos que indiques). Mismas reglas que la pantalla: precio público mayor que cero, precio directo no mayor que el público, stock no negativo, publicar exige precio e imagen. El SKU no cambia. Las cotizaciones ya hechas no cambian. Requiere confirmación. Solo administradores.`,
+  descripcion: `Cambia datos de un producto del catálogo: descripción, unidad, categoría, tipo, precio público, precio directo, stock, publicación en la web, imágenes, ficha técnica y campos personalizados (solo los campos que indiques; las imágenes, la ficha técnica y los campos personalizados reemplazan la lista completa, y la primera imagen es la principal). El proveedor se cambia con catalogo.producto_proveedor. Mismas reglas que la pantalla: precio público mayor que cero, precio directo no mayor que el público, stock no negativo, publicar exige precio e imagen. El SKU no cambia. Las cotizaciones ya hechas no cambian. Requiere confirmación. Solo administradores.`,
   dominio: 'catalogo',
   tipo: 'escritura',
   permiso: 'catalogo:escribir',

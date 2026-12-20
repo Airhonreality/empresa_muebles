@@ -6,9 +6,9 @@ Acciones protegidas: 141. Públicas (sitio web, fuera de alcance de la IA): 15.
 
 | Estado | Acciones protegidas |
 |---|---|
-| cubierta | 118 |
+| cubierta | 119 |
 | no aplica | 5 |
-| parcial | 17 |
+| parcial | 16 |
 | pendiente | 1 |
 
 | Acción ERP | Archivo | Estado | Equivalente MCP (verificado) | Documento | Nota |
@@ -27,7 +27,7 @@ Acciones protegidas: 141. Públicas (sitio web, fuera de alcance de la IA): 15.
 | `actualizarJornadasAction` | core.ts | cubierta | ficha.jornadas_fijar | ficha.md | / actualizarJornadasAction (core.ts:282) / jornadas de mano de obra por espacio / ficha.jornadas_fijar / |
 | `actualizarParametroAction` | core.ts | parcial | parametros.fijar | catalogo-clientes.md, ficha.md | / core.ts:actualizarParametroAction, usada desde finanzas/parametros / parametros.fijar (nuevo, sistema:escribir) / cubierta / Solo las 13 claves que la pantalla cambia: tarifas por hora por rol y arriendo (pesos enteros, misma regla que la |
 | `actualizarParametrosFinancierosAction` | core.ts | cubierta | ficha.parametros_financieros_actualizar | ficha.md | / actualizarParametrosFinancierosAction (core.ts:158) / IVA, garantía, costos, imprevistos, descuento, ajuste / ficha.parametros_financieros_actualizar / |
-| `actualizarProductoCatalogoAction` | core.ts | parcial | catalogo.producto_editar | catalogo-clientes.md | / core.ts:actualizarProductoCatalogoAction (precios, datos, stock, publicación) / catalogo.producto_editar (nuevo, solo admin) / cubierta / Reglas de productos-reglas.ts: precio público > 0, precio directo ≤ público, stock ≥ 0, publicar exi |
+| `actualizarProductoCatalogoAction` | core.ts | cubierta | catalogo.producto_editar, catalogo.producto_proveedor, catalogo.producto_quitar_proveedor | catalogo-clientes.md | / core.ts:actualizarProductoCatalogoAction (precios, datos, stock, publicación, tipo, imágenes, ficha técnica, campos personalizados) / catalogo.producto_editar (nuevo, solo admin) / cubierta / Reglas de productos-reglas.ts: precio público  |
 | `actualizarProyectoAction` | core.ts | cubierta | ficha.datos_actualizar, ficha.cliente_asignar | ficha.md | / actualizarProyectoAction (core.ts:184) / datos maestros y cliente / ficha.datos_actualizar, ficha.cliente_asignar / |
 | `actualizarVerificadorAction` | core.ts | cubierta | ficha.verificador_fijar, equipo.personas_buscar | ficha.md | / actualizarVerificadorAction (core.ts:170) / verificador de la cotización (comercial activo) / ficha.verificador_fijar (personaId de equipo.personas_buscar); regla en fijarVerificadorEn / |
 | `crearArtefactoAction` | core.ts | cubierta | ficha.artefacto_crear | ficha.md | / crearArtefactoAction (core.ts:390) / artefacto del espacio (determinante, electrodoméstico, bloqueante, obra civil, servicio de tercero) / ficha.artefacto_crear con fotos y archivos (PDF, DWG, DXF, Word, Excel, ZIP e imágenes: los formato |
@@ -37,7 +37,7 @@ Acciones protegidas: 141. Públicas (sitio web, fuera de alcance de la IA): 15.
 | `crearGrupoItemAction` | core.ts | cubierta | ficha.grupo_crear, ficha.subgrupo_crear | ficha.md | / crearGrupoItemAction (core.ts:323) / grupo de ítems / ficha.grupo_crear, ficha.subgrupo_crear / |
 | `crearItemAction` | core.ts | cubierta | ficha.item_agregar | ficha.md | / crearItemAction (core.ts:304) / agrega un producto a un espacio / ficha.item_agregar (precio del catálogo) / |
 | `crearNotaReunionAction` | core.ts | cubierta | seguimiento.nota_crear | ficha.md, seguimiento.md | / crearNotaReunionAction (core.ts:517) / seguimiento.nota_crear / |
-| `crearProductoCatalogoAction` | core.ts | parcial | catalogo.producto_crear, catalogo.producto_editar, catalogo.producto_proveedor | catalogo-clientes.md | / core.ts:crearProductoCatalogoAction / catalogo.producto_crear (existente, solo admin) / parcial / Cubre descripción, unidad, categoría y precios. No cubre stock, tipo ni proveedor en el alta: se completan con catalogo.producto_editar y ca |
+| `crearProductoCatalogoAction` | core.ts | parcial | catalogo.producto_crear, catalogo.producto_proveedor | catalogo-clientes.md | / core.ts:crearProductoCatalogoAction / catalogo.producto_crear (existente, solo admin) / parcial / Cubre descripción, unidad, categoría, tipo, precios, stock, publicación (exige imagen), imágenes (la primera es la principal), ficha técnica |
 | `crearProyectoAction` | core.ts | cubierta | ficha.crear | ficha.md | / crearProyectoAction (core.ts:191) / crea una cotización vacía / ficha.crear / |
 | `duplicarEspacioAction` | core.ts | cubierta | ficha.espacio_duplicar | ficha.md | / duplicarEspacioAction (core.ts:296) / duplica espacio o variante / ficha.espacio_duplicar / |
 | `duplicarGrupoAction` | core.ts | cubierta | ficha.grupo_duplicar | ficha.md | / duplicarGrupoAction (core.ts:349) / copia un grupo con sus ítems y su descripción / ficha.grupo_duplicar / |
