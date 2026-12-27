@@ -20,7 +20,7 @@ import {
   actualizarProyectoAction, crearContratoAction, actualizarContratoAction,
   crearProductoCatalogoAction, actualizarProductoCatalogoAction, eliminarProductoCatalogoAction,
   duplicarGrupoAction, actualizarContenedorDescriptivoGrupoAction,
-  materializarPlantillaAction,
+  materializarPlantillaAction, insertarPlantillaEnVarianteAction,
 } from '@/lib/data/actions/core'
 import { crearCatalogoAcabadoAction } from '@/lib/data/actions/f7-tienda'
 import { crearProveedorAction } from '@/lib/data/actions/f6'
@@ -42,7 +42,7 @@ export const ACCIONES_COTIZADOR = {
   crearCatalogoAcabadoAction, crearProveedorAction,
   publicarPropuestaAction, eliminarVersionPropuestaAction,
   duplicarGrupoAction, actualizarContenedorDescriptivoGrupoAction,
-  materializarPlantillaAction,
+  materializarPlantillaAction, insertarPlantillaEnVarianteAction,
 }
 
 type Acciones = typeof ACCIONES_COTIZADOR
