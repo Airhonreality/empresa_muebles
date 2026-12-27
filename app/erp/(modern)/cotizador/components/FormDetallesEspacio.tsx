@@ -123,13 +123,22 @@ export function SeccionTextoEspacio({ form }: { form: FormDetallesEspacioState }
   )
 }
 
-/** Subsección "Imágenes": los tres slots de imagen del espacio, a ancho completo. */
+/** Subsección "Imágenes": los tres slots de imagen del espacio, cada uno con su título individual. */
 export function SeccionImagenesEspacio({ form }: { form: FormDetallesEspacioState }) {
   return (
     <div className="flex flex-col gap-4">
-      <SlotImagen slot={SLOT_ESPACIO_FOTOS} value={form.fotosEspacio} onChange={form.setFotosEspacio} r2Prefix={PREFIJO_COTIZADOR_ESPACIO_FOTOS} />
-      <SlotImagen slot={SLOT_ESPACIO_DISENIO} value={form.fotosDisenio} onChange={form.setFotosDisenio} r2Prefix={PREFIJO_COTIZADOR_ESPACIO_DISENIO} />
-      <SlotImagen slot={SLOT_ESPACIO_REFERENCIA} value={form.fotosReferencia} onChange={form.setFotosReferencia} r2Prefix={PREFIJO_COTIZADOR_ESPACIO_REFERENCIA} />
+      <div className="flex flex-col gap-2">
+        <h3 className="text-sm font-semibold text-text-muted">{SLOT_ESPACIO_FOTOS.etiqueta}</h3>
+        <SlotImagen slot={SLOT_ESPACIO_FOTOS} value={form.fotosEspacio} onChange={form.setFotosEspacio} r2Prefix={PREFIJO_COTIZADOR_ESPACIO_FOTOS} />
+      </div>
+      <div className="flex flex-col gap-2">
+        <h3 className="text-sm font-semibold text-text-muted">{SLOT_ESPACIO_DISENIO.etiqueta}</h3>
+        <SlotImagen slot={SLOT_ESPACIO_DISENIO} value={form.fotosDisenio} onChange={form.setFotosDisenio} r2Prefix={PREFIJO_COTIZADOR_ESPACIO_DISENIO} />
+      </div>
+      <div className="flex flex-col gap-2">
+        <h3 className="text-sm font-semibold text-text-muted">{SLOT_ESPACIO_REFERENCIA.etiqueta}</h3>
+        <SlotImagen slot={SLOT_ESPACIO_REFERENCIA} value={form.fotosReferencia} onChange={form.setFotosReferencia} r2Prefix={PREFIJO_COTIZADOR_ESPACIO_REFERENCIA} />
+      </div>
     </div>
   )
 }
