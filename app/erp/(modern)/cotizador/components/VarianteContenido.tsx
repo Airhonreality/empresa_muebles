@@ -3,8 +3,8 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { Button } from '@/components/veta/button'
 import { NumberInput } from '@/components/veta/number-input'
-
-import { type ProductoCatalogo, type ItemVariante, type EspacioVariante, type GrupoItem, type ContenedorDescriptivo } from '@/lib/data'
+import { Plus } from 'lucide-react'
+import { type ProductoCatalogo, type ItemVariante, type EspacioVariante, type GrupoItem, type ContenedorDescriptivo, type PlantillaEspacio } from '@/lib/data'
 import { useCotizadorCompat } from '@/lib/data/queries/cotizador-compat'
 import { useIsMobile } from '@/lib/hooks/useMediaQuery'
 import { parseNum } from '@/lib/cotizador/tarifas'
@@ -23,6 +23,9 @@ import { useItemSelection } from '@/lib/hooks/useItemSelection'
 import { formatCurrency } from '@/lib/utils/format'
 import { montosManoObra } from '@/lib/propuesta/mano-obra'
 import { totalesEspacio } from '@/lib/propuesta/resumen-costos'
+import { useToast } from '@/components/veta/toast-provider'
+import { listarPlantillasEspacioAction } from '@/lib/data/actions/core'
+import { Modal } from '@/components/veta/modal'
 /**
  * Contenido de UNA variante (la seleccionada en las tabs del EspacioGroup).
  * Sin borde/collapse propio — ese lo maneja el contenedor.
@@ -102,6 +105,17 @@ export function VarianteContenido({
   const [itemDropdownAbierto, setItemDropdownAbierto] = useState<string | null>(null)
   const [grupoAñadiendo, setGrupoAñadiendo] = useState<string | null>(null)
   const [itemAnidando, setItemAnidando] = useState<string | null>(null)
+  const { mostrarInfo } = useToast()
+  const [mostrarPlantillasCatalogo, setMostrarPlantillasCatalogo] = useState(false)
+  const [plantillasCatalogo, setPlantillasCatalogo] = useState<PlantillaEspacio[]>([])
+  const cargarPlantillas = async () => {
+    try {
+      const plantillas = await listarPlantillasEspacioAction()
+      setPlantillasCatalogo(plantillas)
+    } catch {
+      mostrarInfo('No se pudo cargar el catálogo de plantillas.')
+    }
+  }
 
   const artefactosList = store.artefactos.porEspacio(espacio.id)
   const cantImagenes = formDetalles.fotosEspacio.length + formDetalles.fotosDisenio.length + formDetalles.fotosReferencia.length
@@ -173,16 +187,20 @@ export function VarianteContenido({
             <button
               type="button"
               onClick={() => setMenuAñadirAbierto((v) => !v)}
-              className="p-2 rounded border border-border-subtle hover:border-gold-400 hover:bg-bg-alt text-text-muted hover:text-gold-600 transition-all duration-fast"
-              aria-label="Opciones adicionales para agregar ítems"
-              title="Más opciones (Crear producto, Grupo)"
+              className="flex items-center gap-1 px-2 py-1 rounded border border-border-subtle hover:border-gold-400 hover:bg-bg-alt text-text-muted hover:text-gold-600 transition-all duration-fast"
+              title="Más opciones (Crear producto, Agrupar)"
             >
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                <circle cx="8" cy="3" r="1.5" />
-                <circle cx="8" cy="8" r="1.5" />
-                <circle cx="8" cy="13" r="1.5" />
-              </svg>
+              <Plus size={14} /> añadir otro
             </button>
+            <Button
+              variant="ghost"
+              size="md"
+              onClick={() => { cargarPlantillas(); setMostrarPlantillasCatalogo(true) }}
+              className="text-xs"
+              title="Cargar una plantilla de catálogo dentro de este espacio"
+            >
+              Añadir grupo
+            </Button>
             {menuAñadirAbierto && (
               <div className="absolute right-0 top-full mt-1 w-48 bg-bg-raised border border-border-subtle rounded shadow-md z-20 py-1">
                 <button
@@ -207,7 +225,7 @@ export function VarianteContenido({
                   className="w-full text-left px-4 py-2 text-xs text-text-heading hover:bg-bg-alt transition-colors duration-fast"
                   title="Agrupar ítems (Grupo → Subgrupo → Ítems)"
                 >
-                  Grupo
+                  Agrupar
                 </button>
                 <div className="border-t border-border-subtle my-1" />
                 <button
@@ -222,6 +240,29 @@ export function VarianteContenido({
             )}
           </div>
         </div>
+
+          {mostrarPlantillasCatalogo && (
+            <Modal open={true} onClose={() => setMostrarPlantillasCatalogo(false)} title="Seleccionar plantilla del catálogo para insertar en este espacio">
+              <div className="space-y-4">
+                {plantillasCatalogo.length === 0 ? (
+                  <p className="text-xs text-text-muted">Cargando plantillas...</p>
+                ) : plantillasCatalogo.map((p) => (
+                  <div key={p.id} className="flex items-center justify-between rounded border border-border-subtle bg-bg-paper p-3">
+                    <h4 className="text-xs font-bold text-text-heading">{p.nombre}</h4>
+                    <Button variant="primary" size="md" onClick={async () => {
+                      try {
+                        await store.espacios.insertarPlantillaEnVariante(p.id, espacio.id)
+                        mostrarInfo(`Plantilla "${p.nombre}" insertada en el espacio.`)
+                        setMostrarPlantillasCatalogo(false)
+                      } catch {
+                        mostrarInfo('No se pudo insertar la plantilla.')
+                      }
+                    }}>Insertar</Button>
+                  </div>
+                ))}
+              </div>
+            </Modal>
+          )}
 
         {creandoGrupoPadreId === null && (
           <div className="flex items-center gap-2 mb-3">

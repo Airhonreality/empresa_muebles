@@ -42,6 +42,7 @@ import {
   useDuplicarGrupoMutation,
   useActualizarContenedorDescriptivoGrupoMutation,
   useMaterializarPlantillaMutation,
+  useInsertarPlantillaEnVarianteMutation,
 } from './useCotizadorQueries'
 import type { InputArtefactoOptimista, InputEspacioOptimista, InputItemOptimista } from './optimistic'
 import { registrarAccionDeshacer, patchInverso } from './historial-deshacer'
@@ -88,6 +89,8 @@ export interface CotizadorCompatStore {
     marcarActiva(id: string): Promise<EspacioVariante | null>
     /** WS-G2-0: materializa una plantilla de espacio en este proyecto (materializarPlantillaAction). Devuelve el id del espacio creado. */
     materializarPlantilla(plantillaEspacioId: string): Promise<string>
+    /** Inserta el contenido de la plantilla (grupos e ítems) DENTRO de la variante indicada, sin crear espacios nuevos. */
+    insertarPlantillaEnVariante(plantillaEspacioId: string, espacioVarianteId: string): Promise<{ gruposCreados: number; itemsCreados: number }>
     actualizarJornadas(id: string, jornadas: { jornadasDesarrolloTecnico: string; jornadasEnsamblajeTaller: string; jornadasInstalacionObra: string }): Promise<EspacioVariante | null>
   }
   items: {
@@ -192,6 +195,7 @@ export function CotizadorCompatProvider({ proyectoId, children }: { proyectoId: 
   const duplicarGrupo = useDuplicarGrupoMutation(proyectoId)
   const actualizarContenedorDescriptivo = useActualizarContenedorDescriptivoGrupoMutation(proyectoId)
   const materializarPlantilla = useMaterializarPlantillaMutation(proyectoId)
+  const insertarPlantillaEnVariante = useInsertarPlantillaEnVarianteMutation(proyectoId)
 
   const value = useMemo<CotizadorCompatContexto>(() => {
     const d = data ?? {
@@ -227,6 +231,8 @@ export function CotizadorCompatProvider({ proyectoId, children }: { proyectoId: 
           duplicar: (id, opciones) => duplicarEspacio.mutateAsync({ id, opciones }),
           marcarActiva: (id) => marcarEspacioActiva.mutateAsync({ id }),
           materializarPlantilla: (plantillaEspacioId) => materializarPlantilla.mutateAsync({ plantillaEspacioId }),
+          insertarPlantillaEnVariante: (plantillaEspacioId, espacioVarianteId) =>
+            insertarPlantillaEnVariante.mutateAsync({ plantillaEspacioId, espacioVarianteId }),
           actualizarJornadas: (id, jornadas) => actualizarJornadas.mutateAsync({ id, jornadas }),
         },
         items: {
@@ -325,6 +331,7 @@ export function CotizadorCompatProvider({ proyectoId, children }: { proyectoId: 
     crearArtefacto, actualizarArtefacto,
     crearGrupoItem, actualizarGrupoItem, eliminarGrupoItem,
     duplicarGrupo, actualizarContenedorDescriptivo, materializarPlantilla,
+    insertarPlantillaEnVariante,
     reemplazarAcabadosEspacio, crearAcabadoCatalogo,
     actualizarCliente, crearCliente, vincularClienteProyecto, crearContrato, actualizarContrato, actualizarProyecto,
     crearProductoCatalogo, actualizarProductoCatalogo, eliminarProductoCatalogo, crearProveedorCotizador,

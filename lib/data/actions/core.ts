@@ -43,7 +43,7 @@ import { crearGrupoItemEn, actualizarGrupoItemEn, eliminarGrupoItemEn, duplicarG
 import { fijarAcabadosEspacioEn } from '@/lib/cotizador/acabados'
 import { crearArtefactoEn, actualizarArtefactoEn } from '@/lib/cotizador/artefactos'
 import { leerDescripcionGrupoEn, actualizarDescripcionGrupoEn } from '@/lib/cotizador/descripcion-grupo'
-import { guardarEspacioComoPlantillaEn, materializarPlantillaEn } from '@/lib/cotizador/plantillas-espacio'
+import { guardarEspacioComoPlantillaEn, materializarPlantillaEn, insertarPlantillaEnVarianteEn } from '@/lib/cotizador/plantillas-espacio'
 import { valoresNuevoProyecto, actualizarDatosProyectoEn, fijarVerificadorEn } from '@/lib/cotizador/proyectos'
 
 
@@ -841,7 +841,14 @@ export const materializarPlantillaAction = protegerAccion({ permiso: "cotizador:
   // Regla única en lib/cotizador/plantillas-espacio.ts (materializarPlantillaEn): la misma usa el MCP (ficha.espacio_desde_plantilla).
   const { espacioOrigenId } = await db.transaction((tx) => materializarPlantillaEn(tx, plantillaEspacioId, proyectoId))
   return espacioOrigenId
-});
+})
+
+/** Inserta el contenido de una variante de plantilla dentro de una variante de espacio existente.
+ *  Devuelve el número de grupos e ítems creados. */
+export const insertarPlantillaEnVarianteAction = protegerAccion({ permiso: "cotizador:escribir" }, async function insertarPlantillaEnVarianteAction(plantillaEspacioId: string, espacioVarianteId: string): Promise<{ gruposCreados: number; itemsCreados: number }> {
+  // Regla única en lib/cotizador/plantillas-espacio.ts (insertarPlantillaEnVarianteEn): la misma usa el MCP (ficha.espacio_desde_plantilla variant).
+  return await db.transaction((tx) => insertarPlantillaEnVarianteEn(tx, plantillaEspacioId, espacioVarianteId))
+})
 
 /** Guarda TODAS las variantes del espacio (mismo proyecto y nombre_espacio que la variante origen)
  *  como variantes de una plantilla con el mismo nombre. Conserva catalogo_id de cada ítem; el precio

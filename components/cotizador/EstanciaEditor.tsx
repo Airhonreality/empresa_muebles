@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState, useRef, useEffect, type ReactElement } from 'react'
+import { Plus } from 'lucide-react'
 import { Button } from '@/components/veta/button'
 import { BulkActionsBar } from '@/components/cotizador/BulkActionsBar'
 import { EstanciaBusquedaCatalogo } from '@/components/cotizador/EstanciaBusquedaCatalogo'
@@ -136,15 +137,11 @@ function EstanciaEditorCuerpo({ destino, catalogo, proyectoId }: EstanciaEditorP
             <button
               type="button"
               onClick={() => setMenuAñadirAbierto((v) => !v)}
-              className="p-2 rounded border border-border-subtle hover:border-gold-400 hover:bg-bg-alt text-text-muted hover:text-gold-600 transition-all duration-fast"
+              className="flex items-center gap-1 px-2 py-1 rounded border border-border-subtle hover:border-gold-400 hover:bg-bg-alt text-text-muted hover:text-gold-600 transition-all duration-fast"
               aria-label="Opciones adicionales para agregar ítems"
-              title="Más opciones (Crear producto, Grupo)"
+              title="Más opciones (Crear producto, Agrupar)"
             >
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                <circle cx="8" cy="3" r="1.5" />
-                <circle cx="8" cy="8" r="1.5" />
-                <circle cx="8" cy="13" r="1.5" />
-              </svg>
+              <Plus size={14} /> añadir otro
             </button>
             {menuAñadirAbierto && (
               <div className="absolute right-0 top-full mt-1 w-48 bg-bg-raised border border-border-subtle rounded shadow-md z-20 py-1">
@@ -170,7 +167,7 @@ function EstanciaEditorCuerpo({ destino, catalogo, proyectoId }: EstanciaEditorP
                   className="w-full text-left px-4 py-2 text-xs text-text-heading hover:bg-bg-alt transition-colors duration-fast"
                   title="Agrupar ítems (Grupo → Subgrupo → Ítems)"
                 >
-                  Grupo
+                  Agrupar
                 </button>
                 <div className="border-t border-border-subtle my-1" />
                 <button

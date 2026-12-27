@@ -56,10 +56,10 @@ async function crearCabecera(page: Page, nombre: string): Promise<Locator> {
   return dialogo
 }
 
-/** Grupo de ítems dentro del editor de plantilla (menú ⋮ → Grupo). */
+/** Grupo de ítems dentro del editor de plantilla (menú "añadir otro" → Agrupar). */
 async function agregarGrupo(dialogo: Locator, nombreGrupo: string) {
   await dialogo.getByRole('button', { name: 'Opciones adicionales para agregar ítems' }).click()
-  await dialogo.getByRole('button', { name: 'Grupo', exact: true }).click()
+  await dialogo.getByRole('button', { name: 'Agrupar', exact: true }).click()
   await dialogo.getByPlaceholder('Nombre del grupo (ej: Cocina alta, Módulos bajos)').fill(nombreGrupo)
   await dialogo.getByRole('button', { name: 'Crear', exact: true }).click()
   await expect(dialogo.getByText(nombreGrupo, { exact: true })).toBeVisible()

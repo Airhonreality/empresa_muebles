@@ -16,6 +16,7 @@ import {
   duplicarGrupoAction,
   actualizarContenedorDescriptivoGrupoAction,
   materializarPlantillaAction,
+  insertarPlantillaEnVarianteAction,
 } from '@/lib/data/actions/core'
 import { crearProveedorAction } from '@/lib/data/actions/f6'
 import { cambiarEtapaLeadAction, obtenerLeadDeProyectoAction } from '@/lib/data/actions/leads'
@@ -363,6 +364,17 @@ export function useMaterializarPlantillaMutation(proyectoId: string) {
   return useMutationOptGenerico<CotizadorSnapshot, { plantillaEspacioId: string }, Awaited<ReturnType<typeof materializarPlantillaAction>>>(
     cotizadorKeys.detalle(proyectoId),
     ({ plantillaEspacioId }) => encolarCotizador('materializarPlantillaAction', proyectoId, plantillaEspacioId, proyectoId),
+    (snap) => snap,
+    undefined,
+    { invalidarSiempre: true },
+  )
+}
+
+// WS-G2-0: insertar una plantilla de espacio dentro de una variante existente (grupos e ítems).
+export function useInsertarPlantillaEnVarianteMutation(proyectoId: string) {
+  return useMutationOptGenerico<CotizadorSnapshot, { plantillaEspacioId: string; espacioVarianteId: string }, Awaited<ReturnType<typeof insertarPlantillaEnVarianteAction>>>(
+    cotizadorKeys.detalle(proyectoId),
+    ({ plantillaEspacioId, espacioVarianteId }) => encolarCotizador('insertarPlantillaEnVarianteAction', proyectoId, plantillaEspacioId, espacioVarianteId),
     (snap) => snap,
     undefined,
     { invalidarSiempre: true },
