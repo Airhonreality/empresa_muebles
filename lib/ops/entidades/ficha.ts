@@ -821,17 +821,105 @@ export const fichaItemAgregar = definir({
   },
 })
 
-export const fichaItemActualizar = definir({
-  nombre: 'ficha.item_actualizar',
-  descripcion: `Cambia la cantidad, el comentario, el nombre personalizado, la foto propia (de archivos.subir, destino item_imagen; null la quita), la ficha técnica (marca, referencia, color, dimensiones, acabado, espesor; null la vacía), los campos personalizados (la lista reemplaza la anterior; [] la vacía), las jornadas (desarrollo técnico, ensamblaje en taller e instalación en obra) o si el ítem es referencial. Si envías esReferencial, la fuente y el grupo referencial que no envíes quedan vacíos (igual que en el ERP). El precio no se cambia aquí: lo fija el catálogo. Requiere confirmación del empleado.`,
+export const fichaItemLibreAgregar = definir({
+  nombre: 'ficha.item_libre_agregar',
+  descripcion: `Agrega un ítem libre a un espacio: sin producto de catálogo, con nombre, cantidad y precio propios (como el alta libre del ERP). Puede ser referencial (con su fuente y su grupo referencial) y puede ir dentro de un grupo del mismo espacio (grupoId de ficha.consultar). Requiere confirmación del empleado.`,
   dominio: 'ficha',
   tipo: 'escritura',
   permiso: 'proyectos:escribir',
   superficies: ['chat', 'mcp'],
-  consume: ['items'],
+  consume: ['espacios', 'grupos'],
+  entrada: z.strictObject({
+    espacioId: uuid('espacioId'),
+    nombrePersonalizado: texto(120),
+    cantidad,
+    precioUnitario: monto,
+    comentario: z.string().trim().max(500).optional(),
+    esReferencial: z.boolean().optional(),
+    fuenteReferencial: fuenteReferencialEnum.nullable().optional(),
+    grupoReferencial: texto(120).nullable().optional(),
+    grupoId: uuid('grupoId').optional(),
+  }),
+  salida: z.object({ itemId: z.string(), totalLinea: z.string() }),
+  proponer: async (entrada, ctx) =>
+    conTraduccion(async () => {
+      const e = await espacioDe(ctx.ex, entrada.espacioId)
+      if (entrada.grupoId) {
+        const g = await grupoDe(ctx.ex, entrada.grupoId)
+        if (g.espacioVarianteId !== e.id) throw new EntradaInvalida('El grupo pertenece a otro espacio.')
+      }
+      const datos = validarEntrada(itemCrearSchema, {
+        varianteId: e.id,
+        catalogoId: null,
+        cantidad: entrada.cantidad,
+        precioUnitario: entrada.precioUnitario,
+        nombrePersonalizado: entrada.nombrePersonalizado,
+        comentario: entrada.comentario,
+        esReferencial: entrada.esReferencial,
+        fuenteReferencial: entrada.fuenteReferencial,
+        grupoReferencial: entrada.grupoReferencial,
+        grupoItemId: entrada.grupoId,
+      })
+      const precio = datos.precioUnitario ?? '0'
+      const total = calcularTotalLinea(datos.cantidad, precio)
+      return {
+        resumen: `Agregar a "${etiquetaEspacio(e)}" el ítem libre "${datos.nombrePersonalizado}": ${datos.cantidad} × $${precio} c/u (total $${total})${datos.esReferencial ? ', referencial' : ''}.`,
+        payload: {
+          espacioId: e.id,
+          nombrePersonalizado: datos.nombrePersonalizado,
+          cantidad: datos.cantidad,
+          precioUnitario: precio,
+          comentario: datos.comentario ?? null,
+          esReferencial: datos.esReferencial ?? false,
+          fuenteReferencial: datos.fuenteReferencial ?? null,
+          grupoReferencial: datos.grupoReferencial ?? null,
+          grupoId: datos.grupoItemId ?? null,
+        },
+      }
+    }),
+  aplicar: async (payload, tx) => {
+    const p = payload as {
+      espacioId: string
+      nombrePersonalizado: string
+      cantidad: string
+      precioUnitario: string
+      comentario: string | null
+      esReferencial: boolean
+      fuenteReferencial: z.infer<typeof fuenteReferencialEnum> | null
+      grupoReferencial: string | null
+      grupoId: string | null
+    }
+    const item = await conTraduccion(() =>
+      crearItemEn(tx, {
+        varianteId: p.espacioId,
+        catalogoId: null,
+        cantidad: p.cantidad,
+        precioUnitario: p.precioUnitario,
+        nombrePersonalizado: p.nombrePersonalizado,
+        comentario: p.comentario,
+        esReferencial: p.esReferencial,
+        fuenteReferencial: p.fuenteReferencial,
+        grupoReferencial: p.grupoReferencial,
+        grupoItemId: p.grupoId,
+      }),
+    )
+    return { itemId: item.id, totalLinea: String(item.totalLinea) }
+  },
+})
+
+export const fichaItemActualizar = definir({
+  nombre: 'ficha.item_actualizar',
+  descripcion: `Cambia la cantidad, el comentario, el nombre personalizado, la foto propia (de archivos.subir, destino item_imagen; null la quita), la ficha técnica (marca, referencia, color, dimensiones, acabado, espesor; null la vacía), los campos personalizados (la lista reemplaza la anterior; [] la vacía), las jornadas (desarrollo técnico, ensamblaje en taller e instalación en obra; no suman a la mano de obra del total: decisión pendiente del Supervisor) o si el ítem es referencial. Si envías esReferencial, la fuente y el grupo referencial que no envíes quedan vacíos (igual que en el ERP). Precio y producto: precioUnitario (pesos enteros) cambia el precio de cualquier ítem, de catálogo o libre; catalogoId cambia el producto de catálogo (debe estar vigente y tener precio): el nombre personalizado queda vacío y el precio es el del catálogo, salvo que envíes precioUnitario. Requiere confirmación del empleado.`,
+  dominio: 'ficha',
+  tipo: 'escritura',
+  permiso: 'proyectos:escribir',
+  superficies: ['chat', 'mcp'],
+  consume: ['items', 'productos'],
   entrada: z.strictObject({
     itemId: uuid('itemId'),
     cantidad: cantidad.optional(),
+    catalogoId: uuid('catalogoId').optional(),
+    precioUnitario: monto.optional(),
     comentario: z.string().trim().max(500).nullable().optional(),
     nombrePersonalizado: texto(120).nullable().optional(),
     fotoUrl: esquemaFotoItem.nullable().optional(),
@@ -853,19 +941,40 @@ export const fichaItemActualizar = definir({
   proponer: async ({ itemId, ...resto }, ctx) =>
     conTraduccion(async () => {
       const it = await itemDe(ctx.ex, itemId)
+      // Cambio de producto, como el ERP: el producto debe estar vigente y tener precio; el nombre personalizado queda
+      // vacío (si no llega otro) y el precio es el del catálogo (si no llega precioUnitario).
+      const producto = resto.catalogoId === undefined ? null : await productoVendible(ctx.ex, resto.catalogoId)
+      const alCambiarProducto = producto
+        ? {
+            catalogoId: producto.id,
+            nombrePersonalizado: resto.nombrePersonalizado === undefined ? null : resto.nombrePersonalizado,
+            precioUnitario: resto.precioUnitario ?? producto.precio,
+          }
+        : {}
       // Mismo criterio que el modal del ERP: al enviar esReferencial, la fuente y el grupo referencial se reemplazan (vacíos si no llegan).
       const referencial = resto.esReferencial === undefined ? {} : { fuenteReferencial: resto.fuenteReferencial ?? null, grupoReferencial: resto.grupoReferencial ?? null }
-      const datos = validarEntrada(itemActualizarSchema, { ...resto, ...referencial })
+      const datos = validarEntrada(itemActualizarSchema, { ...resto, ...referencial, ...alCambiarProducto })
       const campos = Object.keys(datos).filter((k) => (datos as Record<string, unknown>)[k] !== undefined)
       if (campos.length === 0) throw new EntradaInvalida('Indica al menos un dato a cambiar.')
       const e = await espacioDe(ctx.ex, it.varianteId)
+      const cambios = campos.map((k) => {
+        if (k === 'catalogoId') return `producto → "${producto?.descripcion ?? ''}"`
+        if (k === 'precioUnitario') return `precio $${Number(it.precioUnitario)} → $${Number(datos.precioUnitario ?? 0)}`
+        return k
+      })
       return {
-        resumen: `Cambiar un ítem de "${etiquetaEspacio(e)}": ${campos.join(', ')}.`,
-        payload: { itemId, cambios: datos },
+        resumen: `Cambiar un ítem de "${etiquetaEspacio(e)}": ${cambios.join(', ')}.`,
+        // precioDelCatalogo: el precio sale del catálogo AL APLICAR (como ficha.item_agregar), no el de la propuesta.
+        payload: { itemId, cambios: datos, precioDelCatalogo: producto !== null && resto.precioUnitario === undefined },
       }
     }),
-  aplicar: async ({ itemId, cambios }, tx) => {
-    const r = await conTraduccion(() => actualizarItemEn(tx, itemId, cambios as Parameters<typeof actualizarItemEn>[2]))
+  aplicar: async ({ itemId, cambios, precioDelCatalogo }, tx) => {
+    const aplicar = { ...(cambios as Record<string, unknown>) } as Parameters<typeof actualizarItemEn>[2]
+    if (precioDelCatalogo && typeof aplicar.catalogoId === 'string') {
+      const producto = await conTraduccion(() => productoVendible(tx, aplicar.catalogoId as string))
+      aplicar.precioUnitario = producto.precio
+    }
+    const r = await conTraduccion(() => actualizarItemEn(tx, itemId, aplicar))
     if (!r) throw new NoEncontrado('El ítem indicado no existe.')
     return { itemId }
   },
@@ -970,7 +1079,7 @@ export const fichaSubgrupoCrear = definir({
 
 export const fichaGrupoActualizar = definir({
   nombre: 'ficha.grupo_actualizar',
-  descripcion: `Edita un grupo o subgrupo: nombre, orden y jornadas (desarrollo, ensamblaje, instalación). Requiere confirmación del empleado.`,
+  descripcion: `Edita un grupo o subgrupo: nombre, orden, jornadas (desarrollo, ensamblaje, instalación) y estado (temporal o permanente, como en el ERP). Requiere confirmación del empleado.`,
   dominio: 'ficha',
   tipo: 'escritura',
   permiso: 'proyectos:escribir',
@@ -980,6 +1089,7 @@ export const fichaGrupoActualizar = definir({
     grupoId: uuid('grupoId'),
     nombre: texto(80).optional(),
     orden: z.number().int().min(0).max(9999).optional(),
+    estado: z.enum(['temporal', 'permanente']).optional(),
     jornadasDesarrolloTecnico: jornada.optional(),
     jornadasEnsamblajeTaller: jornada.optional(),
     jornadasInstalacionObra: jornada.optional(),
@@ -1393,6 +1503,7 @@ export const OPERACIONES_FICHA = Object.freeze([
   fichaEspacioEliminar,
   fichaEspacioDuplicar,
   fichaItemAgregar,
+  fichaItemLibreAgregar,
   fichaItemActualizar,
   fichaItemEliminar,
   fichaItemMoverAGrupo,

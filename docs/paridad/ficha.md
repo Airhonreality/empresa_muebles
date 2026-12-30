@@ -4,7 +4,7 @@ Orden del Supervisor (2026-12-19): todo lo que un humano hace en la ficha de una
 
 Código: `lib/ops/entidades/ficha.ts` (`OPERACIONES_FICHA`, `DOMINIO_FICHA`). Reglas compartidas con el ERP: `lib/cotizador/*`. Prueba: `lib/ops/__pruebas__/ficha.integracion.ts`.
 
-**Estado (2026-12-19):** 31 operaciones. Queda fuera de la ficha una sola acción: `eliminarProyectoAction` (borrar una cotización real es una decisión del Supervisor; ver la tabla "Estado de las acciones que la matriz lee"). El hallazgo del adaptador MCP que recortaba las lecturas en silencio quedó corregido en esta entrega (ver "Hallazgos fuera de esta área", punto 1).
+**Estado (2026-12-29):** 32 operaciones (se añadió `ficha.item_libre_agregar`; `ficha.item_actualizar` cambia precio y producto; `ficha.grupo_actualizar` cambia el estado del grupo). Queda fuera de la ficha una sola acción: `eliminarProyectoAction` (borrar una cotización real es una decisión del Supervisor; ver la tabla "Estado de las acciones que la matriz lee"). El hallazgo del adaptador MCP que recortaba las lecturas en silencio quedó corregido en esta entrega (ver "Hallazgos fuera de esta área", punto 1).
 
 ## Cómo la IA usa el área
 
@@ -12,7 +12,7 @@ Código: `lib/ops/entidades/ficha.ts` (`OPERACIONES_FICHA`, `DOMINIO_FICHA`). Re
 2. Cada escritura se propone con `ejecutar` y se aplica con `propuestas.confirmar`. La propuesta valida todo lo que puede validar sin escribir (reglas del ERP, existencia, procedencia) y devuelve un resumen legible.
 3. Los ids nuevos (un espacio recién creado, un ítem nuevo) no se usan directamente: se vuelve a leer la ficha con `ficha.consultar`, que los deja vigentes.
 
-## Operaciones (31)
+## Operaciones (32)
 
 Todas en el dominio `ficha`, disponibles en `mcp` y `chat`.
 
@@ -37,7 +37,8 @@ Todas en el dominio `ficha`, disponibles en `mcp` y `chat`.
 | `ficha.artefacto_crear` | escritura | `proyectos:escribir` | espacios | — |
 | `ficha.artefacto_actualizar` | escritura | `proyectos:escribir` | artefactos | — |
 | `ficha.item_agregar` | escritura | `proyectos:escribir` | espacios, productos | — |
-| `ficha.item_actualizar` | escritura | `proyectos:escribir` | items | — |
+| `ficha.item_libre_agregar` | escritura | `proyectos:escribir` | espacios, grupos | — |
+| `ficha.item_actualizar` | escritura | `proyectos:escribir` | items, productos | — |
 | `ficha.item_eliminar` | escritura | `proyectos:escribir` | items | — |
 | `ficha.item_mover_a_grupo` | escritura | `proyectos:escribir` | items, grupos | — |
 | `ficha.grupo_crear` | escritura | `proyectos:escribir` | espacios | — |
@@ -91,11 +92,11 @@ Referencias: líneas de `lib/data/actions/core.ts` (y `condiciones-comerciales.t
 | `duplicarEspacioAction` (core.ts:296) | duplica espacio o variante | `ficha.espacio_duplicar` |
 | `marcarActivaEspacioAction` (core.ts:300) | activa la variante del espacio | `ficha.variante_activar` |
 | `eliminarEspacioAction` (core.ts:386) | elimina espacio con sus ítems | `ficha.espacio_eliminar` |
-| `crearItemAction` (core.ts:304) | agrega un producto a un espacio, con foto propia opcional | `ficha.item_agregar` (precio del catálogo) |
-| `actualizarItemAction` (core.ts:308) | cantidad, comentario, nombre, foto propia, ficha técnica (marca, referencia, color, dimensiones, acabado, espesor), campos personalizados, jornadas (desarrollo técnico, ensamblaje en taller, instalación en obra) y referencial (con su fuente y su grupo) | `ficha.item_actualizar` (sin precio) |
+| `crearItemAction` (core.ts:304) | agrega un producto a un espacio, con foto propia opcional | `ficha.item_agregar` (precio del catálogo). Ítem libre, con nombre y precio propios y sin producto de catálogo: `ficha.item_libre_agregar` |
+| `actualizarItemAction` (core.ts:308) | cantidad, comentario, nombre, foto propia, ficha técnica (marca, referencia, color, dimensiones, acabado, espesor), campos personalizados, jornadas (desarrollo técnico, ensamblaje en taller, instalación en obra), referencial (con su fuente y su grupo), precio y producto de catálogo | `ficha.item_actualizar` (precio y producto; al cambiar de producto, nombre vacío y precio del catálogo salvo que se envíe precio) |
 | `eliminarItemAction` (core.ts:315) | quita un ítem | `ficha.item_eliminar` |
 | `crearGrupoItemAction` (core.ts:323) | grupo de ítems | `ficha.grupo_crear`, `ficha.subgrupo_crear` |
-| `actualizarGrupoItemAction` (core.ts:327) | nombre, orden, jornadas del grupo | `ficha.grupo_actualizar` |
+| `actualizarGrupoItemAction` (core.ts:327) | nombre, orden, jornadas del grupo y estado (temporal o permanente) | `ficha.grupo_actualizar`. El cambio de padre no se expone: no hay pantalla para ello y no hay validación de ciclos |
 | `eliminarGrupoItemAction` (core.ts:340) | elimina grupo (no si tiene subgrupos) | `ficha.grupo_eliminar` |
 | mover un ítem a un grupo (en la ficha) | cambia el grupo del ítem | `ficha.item_mover_a_grupo` |
 | `duplicarGrupoAction` (core.ts:349) | copia un grupo con sus ítems y su descripción | `ficha.grupo_duplicar` |
@@ -111,7 +112,7 @@ Referencias: líneas de `lib/data/actions/core.ts` (y `condiciones-comerciales.t
 | `actualizarVerificadorAction` (core.ts:170) | verificador de la cotización (comercial activo) | `ficha.verificador_fijar` (personaId de `equipo.personas_buscar`); regla en `fijarVerificadorEn` |
 | `eliminarProyectoAction` (core.ts:58) | borra una cotización | **pendiente**: destructiva; decisión del Supervisor (`qa.cotizacion_borrar` solo borra datos `QA-IA-`) |
 | Subida de fotos (R2) en espacios, artefactos e ítems | imágenes | **espacios: guardado hecho** (`ficha.espacio_actualizar`). **Artefactos: guardado hecho** (`ficha.artefacto_crear` y `ficha.artefacto_actualizar`, con fotos y archivos en los formatos del selector del ERP). **Ítems: guardado hecho** (`ficha.item_agregar` y `ficha.item_actualizar`, una sola foto, destino `item_imagen`, como en el ERP; `null` la quita). Se eligió subida directa y validada en lugar de URL firmada. Grupos y documentos no tienen destino todavía. |
-| Jornadas por ítem (`items_variante.jornadas*`) | jornadas por línea | **no expuesto**: no hay operación; si suman a la mano de obra no se verificó en esta entrega |
+| Jornadas por ítem (`items_variante.jornadas*`) | jornadas por línea | **expuesto en `ficha.item_actualizar`, pero no suman al total**: la mano de obra del total (`lib/cotizador/totales-servidor.ts`, `calcularResumenCostos`) solo cuenta las jornadas de espacio y de grupo, no las de ítem. Cambiar eso es una decisión pendiente del Supervisor; no se cambió en esta entrega |
 
 Acciones de la ficha que cubren otras áreas (no se duplican aquí):
 
@@ -128,7 +129,9 @@ Acciones de la ficha que cubren otras áreas (no se duplican aquí):
 - **Eliminar un espacio con contrato:** el ERP no lo bloquea (ni la acción ni la mutación de la pantalla). La operación MCP replica esa paridad. Recomendación: que el resumen advierta y que el servidor lo bloquee; es un cambio de regla de negocio, así que no lo cambié.
 - **IVA fuera de 0–100:** el ERP lo recortaba en silencio. La operación MCP lo rechaza al proponer, para que la IA no crea que aplicó un valor distinto.
 - **Abonos que no suman 100:** se rechazan al proponer (la regla está en `lib/propuesta/condiciones-comerciales.ts`), no al confirmar.
-- **Precio de un ítem:** siempre el del catálogo, al proponer y al aplicar. La operación no acepta un precio enviado.
+- **Precio y producto de un ítem (decisión del dueño del proyecto, 2026-12-29):** el MCP puede cambiarlos como un administrador, con las mismas reglas del ERP. Esto revierte la decisión anterior ("precio siempre del catálogo"). `ficha.item_actualizar` acepta `precioUnitario` (pesos enteros, no negativo) en cualquier ítem, de catálogo o libre. Al cambiar de producto (`catalogoId`), el producto debe estar vigente y tener precio; el nombre personalizado queda vacío (si no llega otro) y el precio es el del catálogo, salvo que se envíe `precioUnitario`. `ficha.item_agregar` sigue sin aceptar precio: el alta de catálogo toma el precio del catálogo.
+- **Ítem libre:** `ficha.item_libre_agregar` replica el alta libre del ERP (sin `catalogoId`, con nombre, cantidad y precio propios). Si lleva grupo, el grupo tiene que ser del mismo espacio.
+- **Procedencia de los ids nuevos en las operaciones:** `productos` verifica también `catalogoId` (cambio de producto), y `grupos` verifica `grupoId` solo si viene (ítem libre). Las demás operaciones no cambian: el grupo que es obligatorio ya lo exige su esquema.
 - **Ids nuevos:** no se usan sin volver a leer la ficha (la procedencia solo la da una lectura).
 - **Fotos y archivos:** la IA sube con `archivos.subir` (los permisos son los de la acción del ERP que guarda cada archivo). Las fotos de **espacio** y de **artefacto** (con sus archivos) ya se guardan con `ficha.espacio_actualizar` y `ficha.artefacto_*`. Falta que `ficha.*` reciba las URLs de la **descripción de grupo**, y que los **documentos** tengan destino en `archivos.subir`. Se descartó la URL firmada: la subida directa valida el contenido y acota el tamaño a 3 MB.
 - **Fotos de espacio por MCP (más estrictas que el ERP a propósito):** cada URL debe ser https de nuestro bucket (`lib/r2/bucket.ts`: el origen público configurado, que es el que usa la subida, o el dominio r2.dev histórico) y ser un archivo directo de la carpeta de su campo (`cotizador/espacio`, `cotizador/disenio`, `cotizador/referencia`). Cada valor debe estar declarado en el slot (hoy `descripcion`: texto de hasta 600 caracteres que sale a la propuesta pública).
@@ -162,6 +165,16 @@ Esta tabla es la que `scripts/paridad-matriz.ts` lee para el estado de cada acci
 4. **Mano de obra al crear la cotización (resuelto el 2026-12-19):** `cotizacion.crear_completa` acepta `jornadas` por espacio (commit `2705146c`) y su total incluye la mano de obra, igual que `consultar`. Sin jornadas, la mano de obra queda en cero. `ficha.jornadas_fijar` sigue sirviendo para corregirlas después de crear la cotización.
 5. **Procedencia `productos`:** el extractor sirve también para `ficha.item_agregar` (una sola línea), además de la cotización completa.
 6. **Imports sin uso en `core.ts`:** al delegar, quedaron importaciones huérfanas (`leerImagenes`, `sanitizarGuardadas`, `urlsDe`, esquemas de espacio, ítem, jornadas y parámetros, entre otras). Se retiraron en esta entrega; no cambió ninguna acción. La acción de cambio de estado usa `cambiarEstadoProyectoEn` (`lib/data/cambio-estado-proyecto.ts`), que es de otra área.
+
+## Verificación (2026-12-29: precio y producto de ítem, ítem libre, estado de grupo)
+
+| Qué | Resultado |
+|---|---|
+| Prueba de la ficha (`ficha.integracion.ts`), contrato de 32 operaciones | `EXIT=0`, todos los bloques `ok` (incluye 7: precio y producto; 7b: ítem libre; estado del grupo). Postgres 18 efímero, contenedor eliminado |
+| `item-ficha.integracion.ts`, `item-foto.integracion.ts`, `ficha-paginacion.integracion.ts` | `EXIT=0` cada una |
+| Unitarias `definir.test.ts`, `escrituras.test.ts`, `procedencia.test.ts`, `mcp.test.ts` | `EXIT=0` cada una (`mcp` 15/15) |
+| ESLint de los archivos tocados | 0 errores |
+| `npx tsc --noEmit` | 0 errores en el código fuente. El comando completo devuelve 2 solo por `.next/types` (caché de build, ignorada por git) con referencias a páginas que ya no existen; sin esa carpeta, 0 errores |
 
 ## Verificación (2026-12-19)
 

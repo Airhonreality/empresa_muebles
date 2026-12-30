@@ -1,6 +1,7 @@
 // Ficha técnica, campos personalizados, jornadas y fuente referencial de un ítem por MCP (ficha.item_actualizar).
 // Son los campos que el modal del ERP guarda con actualizarItemAction (components/negocio/item-editor-modal.tsx).
-// El precio no entra: lo fija el catálogo, y la prueba comprueba que el MCP lo rechaza.
+// El precio y el producto se cambian con ficha.item_actualizar (decisión del dueño, 2026-12-29); su prueba está en ficha.integracion.ts.
+// Aquí solo se comprueba que un precio negativo se rechaza.
 // Cada escena se comprueba dos veces: contra la tabla leída directo de Postgres y contra ficha.consultar.
 // Recorrido: alta de un ítem de prueba, ediciones (poner, omitir, vaciar), rechazos con la tabla sin cambios, y la
 // capacidad de la lectura con 150 ítems sin detalle.
@@ -231,16 +232,16 @@ async function main() {
     pruebas += 1
     console.log('ok   5) referencial: la fuente y el grupo se guardan; dejar de ser referencial los vacía')
 
-    // 6) Rechazos: la tabla no cambia en ninguno. El precio no entra aquí.
+    // 6) Rechazos: la tabla no cambia en ninguno. Un precio negativo no entra.
     await rechazado({ itemId: id, jornadasDesarrolloTecnico: '-1' }, MOTIVO_JORNADA)
     await rechazado({ itemId: id, jornadasEnsamblajeTaller: 'abc' }, MOTIVO_JORNADA)
     await rechazado({ itemId: id, jornadasInstalacionObra: '2.555' }, MOTIVO_JORNADA)
     await rechazado({ itemId: id, fuenteReferencial: 'otra_cosa' })
     await rechazado({ itemId: id, marca: 'x'.repeat(121) })
     await rechazado({ itemId: id, camposPersonalizados: [{ clave: '', valor: 'x' }] }, 'Cada campo personalizado necesita una clave')
-    await rechazado({ itemId: id, precioUnitario: '1' })
+    await rechazado({ itemId: id, precioUnitario: '-5' })
     pruebas += 1
-    console.log('ok   6) rechazos: jornadas negativas, texto y con más de 2 decimales; fuente inválida; marca larga; campo sin clave; precio. La tabla no cambia')
+    console.log('ok   6) rechazos: jornadas negativas, texto y con más de 2 decimales; fuente inválida; marca larga; campo sin clave; precio negativo. La tabla no cambia')
 
     // 7) Capacidad: 150 ítems sin detalle caben en una lectura de ficha, sin recorte. Sin el criterio de «solo con valor»,
     // cada ítem pesaba casi el doble y la lectura recortaba la lista (lib/ops/limites.ts). Siembra directa de la base

@@ -1,15 +1,16 @@
 // Ficha del proyecto y cotizador por MCP (área FICHA, orden del Supervisor 2026-12-19).
 // La IA hace cada cambio como lo haría un humano: proponer → confirmar, con las mismas reglas del ERP.
 // Recorrido (HTTP real contra el manejador MCP, base efímera con las migraciones reales):
-//   1) contrato del área: 30 operaciones ficha.*, nombres únicos, dominio ficha, disponibles en MCP.
+//   1) contrato del área: 32 operaciones ficha.*, nombres únicos, dominio ficha, disponibles en MCP.
 //   2) mano de obra: fijar jornadas por espacio cambia el total con la tarifa por rol; jornadas inválidas se rechazan.
 //   3) parámetros financieros: descuento > subtotal, IVA fuera de 0-100 y garantía fuera de rango se rechazan;
 //      los válidos llegan a subtotal, IVA y total, y quedan auditados.
 //   4) datos maestros y cliente: solo con un id de búsqueda reciente (procedencia); sin ella se rechazan.
 //   5) condiciones: abonos que no suman 100 se rechazan al proponer.
 //   6) espacios y variantes: crear (con jornadas), editar, duplicar, activar variante, eliminar; con BOM no se borra.
-//   7) ítems: el precio lo fija el catálogo (no se envía), cantidad, comentario, eliminar; con BOM queda anulado;
-//      producto anulado se rechaza.
+//   7) ítems: al agregar, el precio lo fija el catálogo (no se envía); al editar, el precio y el producto se pueden
+//      cambiar (decisión del dueño, 2026-12-29: como un administrador en el ERP); cantidad, comentario, eliminar; con BOM
+//      queda anulado; producto anulado se rechaza. 7b) ítem libre: sin producto, con nombre, precio y grupo del espacio.
 //   8) grupos: crear, subgrupo, mover (mismo espacio), renombrar, eliminar con y sin subgrupos.
 //   9) crear cotización vacía: código COT-AAAA-MM-DD-NNN (como el generador del ERP), estado activa, sin cliente.
 //  10) grupos: duplicar trae ítems y descripción (ids nuevos, "(copia)"); la descripción se lee y escribe solo como texto.
@@ -70,10 +71,14 @@ type Consulta = {
     id: string
     espacioId: string
     productoId: string | null
+    nombre: string | null
     cantidad: unknown
     precioUnitario: unknown
     totalLinea: unknown
     anulado: boolean
+    esReferencial: boolean
+    fuenteReferencial?: string
+    grupoReferencial?: string
     comentario: string | null
     grupoId: string | null
   }>
@@ -200,12 +205,12 @@ async function main() {
 
     // ── 1) Contrato del área ─────────────────────────────────────────────────────
     const nombres = OPERACIONES_FICHA.map((o) => o.nombre)
-    assert.equal(OPERACIONES_FICHA.length, 31, 'el área ficha tiene 31 operaciones')
+    assert.equal(OPERACIONES_FICHA.length, 32, 'el área ficha tiene 32 operaciones')
     assert.equal(new Set(nombres).size, nombres.length, 'nombres de operación únicos')
     assert.ok(nombres.every((n) => n.startsWith('ficha.')), 'todas las operaciones empiezan por ficha.')
     assert.ok(OPERACIONES_FICHA.every((o) => o.dominio === 'ficha' && o.superficies.includes('mcp')), 'dominio ficha y disponibles en MCP')
     assert.ok(DOMINIO_FICHA.nombre.length > 0, 'el dominio tiene nombre')
-    console.log('ok   contrato: 31 operaciones ficha.*, dominio ficha, disponibles en MCP')
+    console.log('ok   contrato: 32 operaciones ficha.*, dominio ficha, disponibles en MCP')
 
     // Tarifas por hora explícitas (si no, son cero): 50.000 desarrollo, 30.000 ensamblaje, 20.000 instalación.
     await raw`INSERT INTO parametros (clave, tipo, valor_numeric) VALUES
@@ -420,14 +425,62 @@ async function main() {
     assert.equal(num(conCantidad.items.find((i) => i.id === bisagraId)?.totalLinea), 17500, 'cantidad 5 × 3.500')
     const cantidadCero = await proponer('item_actualizar', { itemId: bisagraId, cantidad: '0' })
     assert.equal(cantidadCero.ok, false, 'cantidad cero: rechazada')
-    const precioEnActualizar = await proponer('item_actualizar', { itemId: bisagraId, precioUnitario: '1' })
-    assert.equal(precioEnActualizar.ok, false, 'el precio no se cambia desde el ítem')
+    // Precio: como en el ERP, el precio de cualquier ítem se puede cambiar; la propuesta muestra antes → después.
+    const propuestaPrecio = await proponer('item_actualizar', { itemId: bisagraId, precioUnitario: '4000' })
+    assert.equal(propuestaPrecio.ok, true, propuestaPrecio.texto)
+    assert.match(propuestaPrecio.texto, /precio \$3500 → \$4000/, 'la propuesta muestra el precio antes y después')
+    const precioNuevo = await escribir('item_actualizar', { itemId: bisagraId, precioUnitario: '4000' })
+    assert.equal(precioNuevo.ok, true, precioNuevo.texto)
+    const conPrecioNuevo = await consultar()
+    const itemPrecio = conPrecioNuevo.items.find((i) => i.id === bisagraId)
+    assert.equal(num(itemPrecio?.precioUnitario), 4000, 'el precio cambia a 4.000')
+    assert.equal(num(itemPrecio?.totalLinea), 20000, 'el total de la línea se recalcula: 5 × 4.000')
+
+    // Producto: el ERP lo cambia por otro de catálogo vigente y con precio; sin precio enviado, el precio es el del catálogo
+    // y el nombre personalizado queda vacío.
+    const nombrePropio = await escribir('item_actualizar', { itemId: bisagraId, nombrePersonalizado: 'Bisagra de prueba' })
+    assert.equal(nombrePropio.ok, true, nombrePropio.texto)
+    const cambioProducto = await proponer('item_actualizar', { itemId: bisagraId, catalogoId: SEMBRADO.productoTablero })
+    assert.equal(cambioProducto.ok, true, cambioProducto.texto)
+    assert.match(cambioProducto.texto, /producto → /, 'la propuesta muestra el cambio de producto')
+    const productoNuevo = await escribir('item_actualizar', { itemId: bisagraId, catalogoId: SEMBRADO.productoTablero })
+    assert.equal(productoNuevo.ok, true, productoNuevo.texto)
+    const conProducto = await consultar()
+    const itemProducto = conProducto.items.find((i) => i.id === bisagraId)
+    assert.equal(itemProducto?.productoId, SEMBRADO.productoTablero, 'el ítem apunta al producto nuevo')
+    assert.equal(num(itemProducto?.precioUnitario), 45000, 'sin precio enviado, el precio es el del catálogo')
+    assert.equal(num(itemProducto?.totalLinea), 225000, 'total de la línea: 5 × 45.000')
+    assert.equal(itemProducto?.nombre, null, 'al cambiar de producto, el nombre personalizado queda vacío')
+    const productoSinBusqueda = await proponer('item_actualizar', { itemId: bisagraId, catalogoId: ID_INEXISTENTE })
+    assert.equal(productoSinBusqueda.ok, false, 'un producto que no devolvió una búsqueda no se usa')
+    assert.match(productoSinBusqueda.texto, /búsqueda reciente/)
+    const productoAnuladoEnItem = await proponer('item_actualizar', { itemId: bisagraId, catalogoId: SEMBRADO.productoAnulado })
+    assert.equal(productoAnuladoEnItem.ok, false, 'un producto anulado no se asigna al ítem')
+    assert.match(productoAnuladoEnItem.texto, /anulado/)
+    const conPrecioPropio = await escribir('item_actualizar', { itemId: bisagraId, catalogoId: SEMBRADO.productoBisagra, precioUnitario: '3000' })
+    assert.equal(conPrecioPropio.ok, true, conPrecioPropio.texto)
+    const conPrecioDeCambio = await consultar()
+    const itemPrecioPropio = conPrecioDeCambio.items.find((i) => i.id === bisagraId)
+    assert.equal(itemPrecioPropio?.productoId, SEMBRADO.productoBisagra, 'vuelve a la bisagra')
+    assert.equal(num(itemPrecioPropio?.precioUnitario), 3000, 'un precio enviado con el producto nuevo gana sobre el del catálogo')
+    const precioNegativo = await proponer('item_actualizar', { itemId: bisagraId, precioUnitario: '-5' })
+    assert.equal(precioNegativo.ok, false, 'precio negativo: rechazado')
+    // El precio del catálogo se lee AL CONFIRMAR (como ficha.item_agregar): si el producto cambia de precio entre la
+    // propuesta y la confirmación, se aplica el vigente.
+    const propuestaCambio = await proponer('item_actualizar', { itemId: bisagraId, catalogoId: SEMBRADO.productoTablero })
+    assert.equal(propuestaCambio.ok, true, propuestaCambio.texto)
+    await raw`UPDATE productos_catalogo SET precio_publico = 46000 WHERE id = ${SEMBRADO.productoTablero}`
+    const confirmaCambio = await llamar('propuestas', 'confirmar', { id: (propuestaCambio.json as { propuestaId: string }).propuestaId })
+    assert.equal(confirmaCambio.ok, true, confirmaCambio.texto)
+    const trasCambioPrecio = await consultar()
+    assert.equal(num(trasCambioPrecio.items.find((i) => i.id === bisagraId)?.precioUnitario), 46000, 'al confirmar se aplica el precio vigente del catálogo (46.000), no el de la propuesta (45.000)')
+    await raw`UPDATE productos_catalogo SET precio_publico = 45000 WHERE id = ${SEMBRADO.productoTablero}`
 
     const borrarBisagra = await escribir('item_eliminar', { itemId: bisagraId })
     assert.equal(borrarBisagra.ok, true, borrarBisagra.texto)
     const sinBisagra = await consultar()
     assert.equal(sinBisagra.items.some((i) => i.id === bisagraId), false, 'sin contrato ni BOM, el ítem se borra')
-    console.log('ok   ítems: precio del catálogo, cantidad, comentario y borrado; producto anulado y precio enviado se rechazan')
+    console.log('ok   ítems: al agregar, precio del catálogo; al editar, precio (4.000) y producto (tablero, precio del catálogo, nombre vacío) cambian; anulado, sin búsqueda y precio negativo se rechazan')
 
     // ── 8) Grupos y subgrupos ─────────────────────────────────────────────────────
     const grupo = await escribir('grupo_crear', { espacioId: SEMBRADO.espacio, nombre: 'Puertas' })
@@ -460,6 +513,13 @@ async function main() {
     assert.equal(renombrarGrupo.ok, true, renombrarGrupo.texto)
     const conRenombrado = await consultar()
     assert.equal(conRenombrado.grupos.find((g) => g.id === grupoId)?.nombre, 'Puertas y frentes', 'grupo renombrado')
+    const estadoInvalido = await proponer('grupo_actualizar', { grupoId, estado: 'archivado' })
+    assert.equal(estadoInvalido.ok, false, 'un estado fuera de temporal o permanente se rechaza')
+    const permanente = await escribir('grupo_actualizar', { grupoId, estado: 'permanente' })
+    assert.equal(permanente.ok, true, permanente.texto)
+    const estadoGrupo = await raw`SELECT estado FROM grupos_item WHERE id = ${grupoId}`
+    assert.equal(estadoGrupo[0]?.estado, 'permanente', 'el grupo queda permanente, como en el ERP')
+    await consultar()
 
     const borrarSubgrupo = await escribir('grupo_eliminar', { grupoId: subgrupoId })
     assert.equal(borrarSubgrupo.ok, true, borrarSubgrupo.texto)
@@ -469,6 +529,59 @@ async function main() {
     assert.equal(conFinGrupos.grupos.some((g) => g.id === grupoId), false, 'el grupo ya no está')
     assert.equal(conFinGrupos.items.find((i) => i.id === tablero.id)?.grupoId ?? null, null, 'al borrar el grupo, sus ítems quedan sin grupo y no se borran')
     console.log('ok   grupos: crear, subgrupo, mover (mismo espacio), renombrar y eliminar en orden; ítems no se pierden')
+
+    // ── 7b) Ítem libre: sin producto de catálogo, con nombre y precio propios, dentro de un grupo de su espacio ──
+    const espacioLibre = await escribir('espacio_crear', { cotizacionId: FICHA_COTIZACION, nombreEspacio: 'Espacio libre QA' })
+    assert.equal(espacioLibre.ok, true, espacioLibre.texto)
+    const espacioLibreId = espacioLibre.salida.espacioId as string
+    await consultar()
+    const grupoLibre = await escribir('grupo_crear', { espacioId: espacioLibreId, nombre: 'Herrajes QA' })
+    assert.equal(grupoLibre.ok, true, grupoLibre.texto)
+    const grupoLibreId = grupoLibre.salida.grupoId as string
+    await consultar()
+    const argumentosLibre = {
+      espacioId: espacioLibreId,
+      nombrePersonalizado: 'Manija de latón',
+      cantidad: '2',
+      precioUnitario: '15000',
+      comentario: 'Acabado mate',
+      esReferencial: true,
+      fuenteReferencial: 'otro',
+      grupoReferencial: 'Herrajes',
+      grupoId: grupoLibreId,
+    }
+    const libreSinBusqueda = await proponer('item_libre_agregar', { ...argumentosLibre, grupoId: ID_INEXISTENTE })
+    assert.equal(libreSinBusqueda.ok, false, 'un grupo que no devolvió una búsqueda no se usa')
+    assert.match(libreSinBusqueda.texto, /búsqueda reciente/)
+    const libreAjeno = await proponer('item_libre_agregar', { ...argumentosLibre, grupoId: cajonesId })
+    assert.equal(libreAjeno.ok, false, 'un ítem libre no entra a un grupo de otro espacio')
+    assert.match(libreAjeno.texto, /otro espacio/)
+    const libreSinPrecio = await proponer('item_libre_agregar', { ...argumentosLibre, precioUnitario: undefined, grupoId: undefined })
+    assert.equal(libreSinPrecio.ok, false, 'el ítem libre necesita precio')
+    const libreResumen = await proponer('item_libre_agregar', { ...argumentosLibre, grupoId: undefined })
+    assert.equal(libreResumen.ok, true, libreResumen.texto)
+    assert.match(libreResumen.texto, /ítem libre/, 'la propuesta lo describe como ítem libre')
+    assert.match(libreResumen.texto, /total \$30000/, 'la propuesta muestra el total de la línea')
+    const libre = await escribir('item_libre_agregar', argumentosLibre)
+    assert.equal(libre.ok, true, libre.texto)
+    assert.equal(num(libre.salida.totalLinea), 30000, '2 × 15.000')
+    const libreId = libre.salida.itemId as string
+    const conLibre = await consultar()
+    const itemLibre = conLibre.items.find((i) => i.id === libreId)
+    assert.ok(itemLibre, 'el ítem libre queda en la ficha')
+    assert.equal(itemLibre?.productoId, null, 'sin producto de catálogo')
+    assert.equal(itemLibre?.nombre, 'Manija de latón', 'nombre propio')
+    assert.equal(num(itemLibre?.precioUnitario), 15000, 'precio propio, no el de un catálogo')
+    assert.equal(num(itemLibre?.totalLinea), 30000)
+    assert.equal(itemLibre?.esReferencial, true, 'referencial')
+    assert.equal(itemLibre?.fuenteReferencial, 'otro', 'con su fuente referencial')
+    assert.equal(itemLibre?.grupoReferencial, 'Herrajes', 'con su grupo referencial')
+    assert.equal(itemLibre?.grupoId, grupoLibreId, 'dentro de su grupo')
+    assert.equal(itemLibre?.comentario, 'Acabado mate')
+    const libreSinGrupo = await escribir('item_libre_agregar', { espacioId: espacioLibreId, nombrePersonalizado: 'Tornillos', cantidad: '10', precioUnitario: '100' })
+    assert.equal(libreSinGrupo.ok, true, libreSinGrupo.texto)
+    assert.equal(num(libreSinGrupo.salida.totalLinea), 1000, 'sin grupo, el total se calcula igual')
+    console.log('ok   ítem libre: sin producto, con nombre, precio, total, referencial y grupo del mismo espacio; grupo ajeno y sin búsqueda se rechazan')
 
     // ── 9) Crear cotización vacía ─────────────────────────────────────────────────
     const nueva = await escribir('crear', { nombreProyecto: 'Proyecto QA ficha', direccionObra: 'Cra 1 # 2' })

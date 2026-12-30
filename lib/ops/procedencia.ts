@@ -43,14 +43,16 @@ export const IDS_CONSUMIDOS: Readonly<Record<string, ExtractorIds>> = {
   // Proveedores (catalogo-ia.ts): cuenta bancaria o llave de pago de un proveedor, obtenida con proveedores.cuentas_listar.
   cuentas_bancarias: campo('cuentaBancariaId'),
   // productos: todas las líneas de una cotización completa (espacios[].items[].productoId) o, en una
-  // operación de un solo ítem (ficha.item_agregar), el productoId de la entrada.
+  // operación de un solo ítem (ficha.item_agregar), el productoId de la entrada. catalogoId (ficha.item_actualizar,
+  // cambio de producto) se verifica igual que productoId; si no viene, no hay nada que verificar.
   productos: (entrada) => {
     const espacios = Array.isArray(entrada.espacios) ? (entrada.espacios as Array<{ items?: unknown }>) : []
     const deEspacios = espacios.flatMap((esp) => {
       const items = Array.isArray(esp.items) ? (esp.items as Array<{ productoId?: unknown }>) : []
       return items.map((it) => (typeof it.productoId === 'string' ? it.productoId : ''))
     })
-    return typeof entrada.productoId === 'string' ? [...deEspacios, entrada.productoId] : deEspacios
+    const sueltos = [entrada.productoId, entrada.catalogoId].filter((x): x is string => typeof x === 'string')
+    return [...deEspacios, ...sueltos]
   },
   // espacios y items: ids de la ficha (espacio_variantes e items_variante) que una búsqueda reciente devolvió.
   espacios: campo('espacioId'),
@@ -66,7 +68,9 @@ export const IDS_CONSUMIDOS: Readonly<Record<string, ExtractorIds>> = {
     Array.isArray(entrada.acabados)
       ? (entrada.acabados as Array<{ acabadoId?: unknown }>).map((a) => (typeof a.acabadoId === 'string' ? a.acabadoId : ''))
       : campo('acabadoId')(entrada),
-  grupos: campo('grupoId'),
+  // grupos: opcional para ficha.item_libre_agregar (grupoId puede no venir). Las operaciones que lo exigen lo validan
+  // ya en su esquema, así que para ellas la comprobación no cambia.
+  grupos: campoOpcional('grupoId'),
   // Área ficha: artefacto y documento por id (los produce ficha.consultar).
   artefactos: campo('artefactoId'),
   documentos: campo('documentoId'),

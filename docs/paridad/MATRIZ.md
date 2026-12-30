@@ -6,9 +6,9 @@ Acciones protegidas: 141. Públicas (sitio web, fuera de alcance de la IA): 15.
 
 | Estado | Acciones protegidas |
 |---|---|
-| cubierta | 123 |
+| cubierta | 124 |
 | no aplica | 5 |
-| parcial | 12 |
+| parcial | 11 |
 | pendiente | 1 |
 
 | Acción ERP | Archivo | Estado | Equivalente MCP (verificado) | Documento | Nota |
@@ -22,8 +22,8 @@ Acciones protegidas: 141. Públicas (sitio web, fuera de alcance de la IA): 15.
 | `actualizarContratoAction` | core.ts | cubierta | contrato.actualizar | contratos.md | / contrato.actualizar / escritura / contratos:escribir / consume cotizaciones / actualizarContratoAction / |
 | `actualizarEspacioAction` | core.ts | cubierta | ficha.espacio_actualizar, ficha.variante_activar | ficha.md | / actualizarEspacioAction (core.ts:289) / nombre, variante, tipo, descripción, visibilidad, fotos del espacio, diseño y referencia / ficha.espacio_actualizar (fotos con url, alt, pie y valores; la variante activa se cambia con ficha.variant |
 | `actualizarEstadoProyectoAction` | core.ts | cubierta | seguimiento.estado_cambiar | ficha.md, seguimiento.md | / actualizarEstadoProyectoAction (core.ts:51) / seguimiento.estado_cambiar / |
-| `actualizarGrupoItemAction` | core.ts | cubierta | ficha.grupo_actualizar | ficha.md | / actualizarGrupoItemAction (core.ts:327) / nombre, orden, jornadas del grupo / ficha.grupo_actualizar / |
-| `actualizarItemAction` | core.ts | parcial | ficha.item_actualizar | ficha.md | sin precio |
+| `actualizarGrupoItemAction` | core.ts | cubierta | ficha.grupo_actualizar | ficha.md | / actualizarGrupoItemAction (core.ts:327) / nombre, orden, jornadas del grupo y estado (temporal o permanente) / ficha.grupo_actualizar. El cambio de padre no se expone: no hay pantalla para ello y no hay validación de ciclos / |
+| `actualizarItemAction` | core.ts | cubierta | ficha.item_actualizar | ficha.md | / actualizarItemAction (core.ts:308) / cantidad, comentario, nombre, foto propia, ficha técnica (marca, referencia, color, dimensiones, acabado, espesor), campos personalizados, jornadas (desarrollo técnico, ensamblaje en taller, instalació |
 | `actualizarJornadasAction` | core.ts | cubierta | ficha.jornadas_fijar | ficha.md | / actualizarJornadasAction (core.ts:282) / jornadas de mano de obra por espacio / ficha.jornadas_fijar / |
 | `actualizarParametroAction` | core.ts | parcial | parametros.fijar | catalogo-clientes.md, ficha.md | / core.ts:actualizarParametroAction, usada desde finanzas/parametros / parametros.fijar (nuevo, sistema:escribir) / cubierta / Solo las 13 claves que la pantalla cambia: tarifas por hora por rol y arriendo (pesos enteros, misma regla que la |
 | `actualizarParametrosFinancierosAction` | core.ts | cubierta | ficha.parametros_financieros_actualizar | ficha.md | / actualizarParametrosFinancierosAction (core.ts:158) / IVA, garantía, costos, imprevistos, descuento, ajuste / ficha.parametros_financieros_actualizar / |
@@ -35,7 +35,7 @@ Acciones protegidas: 141. Públicas (sitio web, fuera de alcance de la IA): 15.
 | `crearContratoAction` | core.ts | cubierta | contrato.crear | contratos.md | / contrato.crear / escritura / contratos:escribir / consume cotizaciones / crearContratoAction / |
 | `crearEspacioAction` | core.ts | cubierta | ficha.espacio_crear | ficha.md | / crearEspacioAction (core.ts:278) / agrega un espacio / ficha.espacio_crear / |
 | `crearGrupoItemAction` | core.ts | cubierta | ficha.grupo_crear, ficha.subgrupo_crear | ficha.md | / crearGrupoItemAction (core.ts:323) / grupo de ítems / ficha.grupo_crear, ficha.subgrupo_crear / |
-| `crearItemAction` | core.ts | cubierta | ficha.item_agregar | ficha.md | / crearItemAction (core.ts:304) / agrega un producto a un espacio, con foto propia opcional / ficha.item_agregar (precio del catálogo) / |
+| `crearItemAction` | core.ts | cubierta | ficha.item_agregar, ficha.item_libre_agregar | ficha.md | / crearItemAction (core.ts:304) / agrega un producto a un espacio, con foto propia opcional / ficha.item_agregar (precio del catálogo). Ítem libre, con nombre y precio propios y sin producto de catálogo: ficha.item_libre_agregar / |
 | `crearNotaReunionAction` | core.ts | cubierta | seguimiento.nota_crear | ficha.md, seguimiento.md | / crearNotaReunionAction (core.ts:517) / seguimiento.nota_crear / |
 | `crearProductoCatalogoAction` | core.ts | parcial | catalogo.producto_crear, catalogo.producto_proveedor | catalogo-clientes.md | / core.ts:crearProductoCatalogoAction / catalogo.producto_crear (existente, solo admin) / parcial / Cubre descripción, unidad, categoría, tipo, precios, stock, publicación (exige imagen), imágenes (la primera es la principal), ficha técnica |
 | `crearProyectoAction` | core.ts | cubierta | ficha.crear | ficha.md | / crearProyectoAction (core.ts:191) / crea una cotización vacía / ficha.crear / |
