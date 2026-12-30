@@ -104,17 +104,11 @@ export function SeccionTextoEspacio({ form }: { form: FormDetallesEspacioState }
   return (
     <div className="space-y-3">
       <MarkdownField
-        label="Descripción"
         value={form.descripcion}
         onChange={form.setDescripcion}
         height={150}
         placeholder="Describe el espacio: títulos, listas, negritas…"
-        helpText="Se muestra en la propuesta pública y en el PDF."
       />
-
-      <p className="text-[11px] text-text-muted">
-        La variante activa se controla desde el header del espacio, junto al ícono de ojo y el tab con punto verde.
-      </p>
 
       <div className="flex justify-end">
         <AutosaveStatus estado={form.estadoAutosave} onReintentar={form.reintentarAutosave} />
